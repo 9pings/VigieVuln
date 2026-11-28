@@ -122,3 +122,17 @@ test('CLI project push uses the saved account session and never forwards descrip
   assert.equal(req.url,'https://www.vigievuln.fr/v1/projects');assert.ok(!req.body.includes('/secret'));
  } finally {fs.rmSync(home,{recursive:true,force:true})}
 });
+
+test('a refusal carries the reason the service gives, bounded and printable',async()=>{
+ const {projectRequest}=require('../lib/service/project-client');
+ const ask=response=>projectRequest('/v1/projects',{session:'s',fetcher:async()=>response}).then(()=>null,error=>error);
+ let error=await ask(Response.json({error:'direct dependency limit exceeded (263/100 distinct coordinates)',code:'direct_dependency_quota_exceeded'},{status:403}));
+ assert.equal(error.code,'FORBIDDEN');assert.equal(error.status,403);
+ assert.equal(error.message,'project request failed (HTTP 403): direct dependency limit exceeded (263/100 distinct coordinates)');
+ error=await ask(Response.json({error:'bad\u001b[31m\nred '+'x'.repeat(400)},{status:400}));
+ assert.ok(!/[\u0000-\u001f\u007f-￿]/.test(error.message.replace('…','')),'control and non-ASCII characters are removed');
+ assert.ok(error.message.length<260);
+ for(const response of [new Response('<html>denied</html>',{status:403,headers:{'content-type':'text/html'}}),Response.json({error:{nested:true}},{status:403}),
+  new Response('{"error":"'+'y'.repeat(5000)+'"}',{status:403,headers:{'content-type':'application/json'}}),new Response('not json',{status:403,headers:{'content-type':'application/json'}})])
+  assert.equal((await ask(response)).message,'project request failed (HTTP 403)');
+});

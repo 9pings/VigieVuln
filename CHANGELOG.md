@@ -1,5 +1,18 @@
 # Release notes — VigieVuln
 
+## Unreleased
+
+- Close every HTML and Word report on a disclaimer, in the report language, and carry it in `findings.json` (`disclaimer`): an automated aid built from public data that may be incomplete or wrong, provided as is, without liability.
+- Scan only the container images a project declares with `vigievuln scan <path> --images-only`: the report goes to `./vigievuln-report-images`, apart from the dependency report of a scan without the option.
+- Acquire images whose index states the image config type as `artifactType` (cgr.dev: Wolfi, Chainguard); they were refused as "no runnable images".
+- Ask a relay for one release of the Freexian tracker: the complete record of a kernel package exceeded the relay's answer limit, so a proxied scan of a Debian system lost that source.
+- Stop requiring a second advisory source for components owned by an OS package: a proxied system scan reported them unassessed.
+- Follow Maven dependencies whose version comes from `dependencyManagement`, a parent or a BOM in hosted project monitoring: `watch` exported them with an unknown relation, which excluded them (4 of 93 Maven dependencies of a multi-module project were followed, 54 now).
+- Show why the service refused a project (`project request failed (HTTP 403): direct dependency limit exceeded (263/100 distinct coordinates)`) instead of the status alone.
+- Count the reviewed VigieVuln advisories as a consulted source when OSV is disabled: a proxied scan run with `--no-osv` was cancelled as unassessed although they had answered.
+- Treat a consultation made during the run as current under `--advisory-query-ttl 0`: the reviewed advisories just fetched were reported stale and not counted.
+- Correct the `watch` help and the usage guide, which still named the removed `-s` option.
+
 ## [1.4.0] — 2026-11-28
 
 - Assess Wolfi and Chainguard OS systems from the security database of their package repositories.

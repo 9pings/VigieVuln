@@ -149,3 +149,14 @@ test('credentials bound to a registry host are sent to that host only',async()=>
  await attempt('nginx:1.27',{registry:'docker.io',token:'HUB'});
  assert.deepEqual(seen[0],['registry-1.docker.io','Bearer HUB'],'docker.io names the Docker Hub registry');
 });
+test('an index entry whose artifactType names the image config type is an image; another type is an artifact',async t=>{
+ // cgr.dev publishes each platform manifest with artifactType application/vnd.oci.image.config.v1+json.
+ const f=await registryFixture(),dir=await temp(t),index=JSON.parse(f.objects.get('latest'));
+ for(const m of index.manifests)m.artifactType='application/vnd.oci.image.config.v1+json';
+ const sbom=encode({schemaVersion:2,artifactType:'application/spdx+json',config:{mediaType:'application/vnd.oci.empty.v1+json'},layers:[]});
+ const artifact=desc(sbom,{artifactType:'application/spdx+json',platform:index.manifests[0].platform});index.manifests.push(artifact);f.objects.set(artifact.digest,sbom);f.objects.set('latest',encode(index));
+ const acquired=await fetchRegistryImage('example.org/a',{fetcher:f.fetcher,tmpDir:dir});t.after(acquired.cleanup);
+ assert.equal(acquired.metadata.platforms.length,2,'both platform images are kept');
+ assert.deepEqual(acquired.metadata.diagnostics.map(d=>[d.kind,d.artifactType]),[['non-image-artifact','application/spdx+json']]);
+ assert.ok(!f.requests.some(x=>x.url.includes(artifact.digest)),'the artifact is not fetched as an image');
+});

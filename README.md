@@ -76,7 +76,10 @@ Add `--images` to scan supported container images referenced by the project alon
 
 ```bash
 vigievuln scan ./code --images
+vigievuln scan ./code --images-only    # the images alone → ./vigievuln-report-images
 ```
+
+Images often bring far more findings than the dependencies: `--images-only` keeps them in a report of their own, next to the dependency report of a scan without the option.
 
 The report keeps source and image findings in separate summaries and charts, highlighting vulnerable images and their most critical CVEs. [Image inputs, options and coverage](docs/IMAGES.md).
 
@@ -112,7 +115,7 @@ for versions, sources and limitations. `⚠️` indicates partial or conditional
 | **Send a report, not a JSON dump**                                                       | ✅ HTML + `.doc` | ⚠️ HTML list | ⚠️ template | ❌ | ⚠️ HTML list | ⚠️ `snyk-to-html` |
 | **Charts, per-CVE drill-down and a pasteable Word copy**                                 | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Make delta reports showing only what changed**                                         | ✅ `--baseline` | ❌ | ❌ | ❌ | ❌ | ⚠️ cloud |
-| **Audit CMS/framework instances as such** — plugins, themes, publisher advisories       | ✅ 9 products | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Audit CMS/framework instances as such** — plugins, themes, publisher advisories       | ✅ 11 products | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Share one cache across the fleet**, API keys server-side                               | ✅ `serve-cache` | ❌ | ⚠️ local DB | ⚠️ local DB | ⚠️ local DB | ⚠️ cloud |
 
 
