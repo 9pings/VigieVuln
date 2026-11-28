@@ -205,11 +205,13 @@ test('hosted OSV database options perform only package lookups and never downloa
   fs.rmSync(calls,{force:true});
   const findings=path.join(home,'vigievuln-report','findings.json');fs.rmSync(findings,{force:true});
   const r=spawnSync(process.execPath,[path.join(__dirname,'../vigievuln.js'),'scan',project,'--proxy-cache','default',...isolatedFlags,...flags],{cwd:home,env,encoding:'utf8',timeout:15000});
-  // OSV answers through the hosted proxy but no second source covers the package:
-  // the report is published (default directory), marked incomplete.
+  // OSV and the reviewed advisories both answer through the hosted proxy, consulted during
+  // this run (`--advisory-query-ttl 0` asks for new consultations, which then count). The
+  // report is published (default directory), marked incomplete for the missing CVE index only.
   require('./helpers/incomplete-scan')(r,null);
   const report=JSON.parse(fs.readFileSync(findings,'utf8'));assert.equal(report.summary.scanReliable,false);
-  assert.ok(report.warnings.some(w=>w.code==='package-advisory-coverage'&&w.items.some(i=>i.id==='org.example:widget@1.0'&&i.detail==='a second advisory source')),JSON.stringify(report.warnings));
+  assert.ok(report.warnings.some(w=>w.type==='source-unavailable'&&w.source==='cveproject'),JSON.stringify(report.warnings));
+  assert.ok(!report.warnings.some(w=>w.code==='package-advisory-coverage'||w.type==='source-stale'),JSON.stringify(report.warnings));
   const requests=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse);
   assert.ok(requests.some(c=>c.body&&JSON.parse(c.body).provider==='osv'));
   assert.ok(requests.every(c=>!c.url.includes('storage.googleapis.com')));
@@ -388,12 +390,15 @@ test('official proxy key fetches VV partial ranges without OSV and reuses them o
  const env={...process.env,HOME:home,USERPROFILE:home,NODE_OPTIONS:`--require=${hook}`,VIGIEVULN_PROXY_CACHE_TOKEN:'test-key',VIGIEVULN_ENV:'',FAD_CHECKER_ENV:'',FORCE_COLOR:'0'};
  const flags=['--cve-offline','--no-osv','--no-gcve','--no-transitive','--no-all-libs','--no-nvd','--no-euvd','--no-certfr','--no-epss','--no-kev','--no-eol','--no-retire','--no-binaries','--no-jars','--no-certs','--retries','0'];
  const run=(name,extra=[],runEnv=env)=>spawnSync(process.execPath,[path.join(__dirname,'../vigievuln.js'),'scan',project,'--proxy-cache','default',...flags,'--report-json',path.join(home,name),...extra],{env:runEnv,encoding:'utf8',timeout:20000});
- const online=run('online.json');assert.equal(online.status,2,online.stdout+online.stderr);require('./helpers/cancelled-scan')(online,[path.join(home,'online.json')]);
+ // The reviewed advisories answered for the package: the scan is published, marked incomplete
+ // because OSV was disabled, and carries their finding.
+ const published=name=>{const report=JSON.parse(fs.readFileSync(path.join(home,name)));assert.ok(report.cve.some(x=>x.id==='CVE-2026-103387'&&x.aliases.includes('VV:CVE-2026-103387')),name);assert.equal(report.summary.scanReliable,false,name);};
+ const online=run('online.json');assert.equal(online.status,0,online.stdout+online.stderr);published('online.json');
  const requests=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse),resource=requests.find(x=>x.body&&JSON.parse(x.body).provider==='vigievuln');assert.equal(resource.token,'test-key');
  const savedEnv={...env,VIGIEVULN_PROXY_CACHE_TOKEN:'',FAD_PROXY_CACHE_TOKEN:''};
  const save=spawnSync(process.execPath,[path.join(__dirname,'../vigievuln.js'),'--set-proxy-cache-token','stored-key'],{env:savedEnv,encoding:'utf8'});assert.equal(save.status,0,save.stderr);
- fs.rmSync(calls);const saved=run('saved.json',['--advisory-query-ttl','0'],savedEnv);assert.equal(saved.status,2,saved.stdout+saved.stderr);const savedCalls=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse);assert.ok(savedCalls.some(x=>x.body&&JSON.parse(x.body).provider==='vigievuln'&&x.token==='stored-key'));
- const before=fs.readFileSync(calls,'utf8');const offline=run('offline.json',['--offline']);assert.equal(offline.status,2,offline.stdout+offline.stderr);assert.equal(fs.readFileSync(calls,'utf8'),before);require('./helpers/cancelled-scan')(offline,[path.join(home,'offline.json')]);
+ fs.rmSync(calls);const saved=run('saved.json',['--advisory-query-ttl','0'],savedEnv);assert.equal(saved.status,0,saved.stdout+saved.stderr);published('saved.json');const savedCalls=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse);assert.ok(savedCalls.some(x=>x.body&&JSON.parse(x.body).provider==='vigievuln'&&x.token==='stored-key'));
+ const before=fs.readFileSync(calls,'utf8');const offline=run('offline.json',['--offline']);assert.equal(offline.status,0,offline.stdout+offline.stderr);assert.equal(fs.readFileSync(calls,'utf8'),before);published('offline.json');
 });
 
 test('hosted status preflight retries a temporary 429 before validating the service',async()=>{

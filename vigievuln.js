@@ -613,6 +613,7 @@ program
 	.option("--image-retire", "scan bundled JavaScript in image contents with RetireJS (excludes package stores)", false)
 	.option("--images", "enable image analysis in source-tree scans (off by default)", false)
 	.option("--no-images", "skip image declaration discovery and image analysis in source-tree scans")
+	.option("--images-only", "scan only the container images the project declares (Dockerfile, Compose, Kubernetes…), into ./vigievuln-report-images: dependencies, CMS instances, binaries and certificates are left to a scan without this option")
 	.option("--image-platform <os/arch[/variant]>", "image platform when no platform is declared", "linux/amd64")
 	.option("--no-jars", "skip scanning embedded .jar/.war/.ear binaries for Maven coordinates")
 	.option("--no-certs", "skip scanning committed certificates, private/public keys (PEM/SSH/PuTTY/PGP) and keystores")
@@ -792,6 +793,15 @@ if (options.advisoryQueryTtl !== undefined && (!/^(?:0|[1-9]\d*)$/.test(String(o
 if (options.imagePlatform && (typeof options.imagePlatform !== 'string' || !/^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)?$/.test(options.imagePlatform))) {
 	console.error(chalk.red('❌  --image-platform must be os/architecture[/variant].'));
 	process.exit(2);
+}
+// Images of a project can yield far more findings than its dependencies: --images-only keeps
+// them in a report of their own, so a scan without it stays the dependency report.
+if (options.imagesOnly) {
+	if (program.getOptionValueSource('images') === 'cli' && options.images === false) { console.error(chalk.red('❌  --images-only cannot be combined with --no-images.')); process.exit(2); }
+	if (options.importAnonymized || options.prepareOffline || options.exportAnonymized || options.prepareProject) { console.error(chalk.red('❌  --images-only applies to a source tree scan: vigievuln scan <path> --images-only.')); process.exit(2); }
+	options.images = true;
+	options.certs = false;
+	if (program.getOptionValueSource('reportOutput') !== 'cli') options.reportOutput = "./vigievuln-report-images";
 }
 options.advisoryQueryTtlMs = options.advisoryQueryTtl === undefined ? 4 * 3600 * 1000 : Number(options.advisoryQueryTtl) * 3600 * 1000;
 try { options.maxAdvisoryAgeMs = options.maxAdvisoryAge ? require('./lib/advisories/freshness').parseMaxAge(options.maxAdvisoryAge) : 0; }
@@ -1138,6 +1148,7 @@ let preparedSource;
 	if (excludePath.length) ui.kv("exclude-path", chalk.white(excludePath.join(chalk.dim(", "))));
 	if (!defaultExcludes) ui.kv("default-excludes", chalk.yellow("off (walking node_modules/vendor/.git/…)"));
 	ui.kv("mode", chalk.white(runMode));
+	if (options.imagesOnly) ui.kv("scope", chalk.white("container images only") + chalk.dim(" — dependencies are scanned without --images-only"));
 	if (options.proxyCache && !options.offline) {
 		let proxyDisplay = 'configured';
 		try { const url = new URL(options.proxyCache); url.username = ''; url.password = ''; url.search = ''; url.hash = ''; proxyDisplay = url.toString(); } catch { /* do not print malformed credentials */ }
@@ -1247,17 +1258,18 @@ let preparedSource;
 	const { detectCodecs, allCodecs, getCodec } = require("./lib/codecs");
 	const { resolveActiveCodecs } = require("./lib/codecs/select");
 	const eco = (options.ecosystem || "auto").toLowerCase();
-	const detected = (eco === "auto")
+	const detected = options.imagesOnly ? []
+		: (eco === "auto")
 		? (await timedPhase("detecting ecosystems", () => detectCodecs(options.src, walkOpts))).map(c => c.id)
 		: allCodecs().map(c => c.id);
 	// The binary scanner is a cross-cutting catch-all (committed native libs in ANY
 	// project), and detectCodecs' manifest-glob matcher misses versioned sonames
 	// (libz.so.1). Always make it a candidate in auto mode; --no-binaries removes it.
-	if (eco === "auto" && !detected.includes("binary")) detected.push("binary");
+	if (eco === "auto" && !options.imagesOnly && !detected.includes("binary")) detected.push("binary");
 	const noCodecs = ["maven", "gradle", "npm", "yarn", "nuget", "composer", "pypi", "go", "ruby"].filter(id => options[id] === false);
 	// `--no-binaries` maps to options.binaries (plural) but the codec id is `binary`.
 	if (options.binaries === false) noCodecs.push("binary");
-	const activeIds = resolveActiveCodecs(eco, detected, { noCodecs, noJs: !options.js });
+	const activeIds = options.imagesOnly ? [] : resolveActiveCodecs(eco, detected, { noCodecs, noJs: !options.js });
 	const runMaven = activeIds.includes("maven");
 	const runGradle = activeIds.includes("gradle");
 	const runNpm = activeIds.includes("npm") || activeIds.includes("yarn");
@@ -1588,7 +1600,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	const directCount = resolved.size;
 	let appState = { applications: [], inventory: [], findings: [], coverage: [], diagnostics: [] };
 	let applicationRelations = [];
-	if (options.src) {
+	if (options.src && !options.imagesOnly) {
 		const wordfenceApiKey = ['us', 'eu'].includes(options.sourceProfile) ? null : (options.wordfenceApiKey || process.env.WORDFENCE_API_KEY || null);
 		const { DRUPAL_ADVISORIES_URL, WORDFENCE_PRODUCTION_URL, PRESTASHOP_GITHUB_ADVISORIES_URL, TYPO3_GITHUB_ADVISORIES_URL } = require("./lib/applications/live-snapshot");
 		const wordfenceLiveUrl = options.wordfenceFeedUrl || ((options.wordfenceLive || wordfenceApiKey) && !options.wordfenceFeed ? WORDFENCE_PRODUCTION_URL : null);
@@ -2061,7 +2073,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		}
 	}
 	else {
-		try { cveMatches=mergeBySource(cveMatches,require('./lib/providers/osv/query').queryReviewedForDeps(resolved,{store:cveStore,offline,maxAdvisoryAgeMs:options.maxAdvisoryAgeMs,queryTtlMs:options.advisoryQueryTtlMs,onWarning:w=>scanWarnings.push(w)})); }
+		// Without OSV the reviewed records are still a consulted advisory source:
+		// the coverage assessment must count them, or the scan looks unassessed.
+		try { cveMatches=mergeBySource(cveMatches,require('./lib/providers/osv/query').queryReviewedForDeps(resolved,{store:cveStore,offline,maxAdvisoryAgeMs:options.maxAdvisoryAgeMs,queryTtlMs:options.advisoryQueryTtlMs,onWarning:w=>scanWarnings.push(w)})); reviewedMatched = true; }
 		catch(err) { scanWarnings.push({type:'source-unavailable',message:`VigieVuln: reviewed advisory matching failed (${err.message}); coverage is incomplete.`}); }
 	}
 

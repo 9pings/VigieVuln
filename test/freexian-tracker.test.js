@@ -28,3 +28,31 @@ test('assessing a second system of the same release keeps the first one replayab
  repo.put(ns,'snapshot',{...snapshot,queriedPackages:['other'],packages:{other:snapshot.packages.other}},{fetchedAt:snapshot.fetchedAt,stale:false});
  replay=await offline();assert.equal(execution(replay),'completed');assert.equal(replay.matches.length,online.matches.length);
 });
+test('a relay projects one release: other releases and their CVEs are left out',async()=>{
+ const {forRelease}=require('../lib/providers/freexian/tracker');
+ const many={demo:{...data.demo,'CVE-2026-5678':{description:'two releases',releases:{bullseye:{status:'open'},bookworm:{status:'resolved',fixed_version:'2'}}}},'only-bookworm':{'CVE-2026-6789':{releases:{bookworm:{status:'open'}}}}};
+ assert.equal(forRelease(many,undefined),many,'no release: the complete records');
+ const reduced=forRelease(many,'bullseye');
+ assert.deepEqual(Object.keys(reduced),['demo'],'a package without a record for the release is omitted');
+ assert.deepEqual(Object.keys(reduced.demo).sort(),['CVE-2026-1234','CVE-2026-2345','CVE-2026-3456','CVE-2026-5678']);
+ assert.deepEqual(reduced.demo['CVE-2026-5678'],{releases:{bullseye:{status:'open'}}},'description and other releases are dropped');
+ const provider=require('../lib/providers/freexian'),fixture=Buffer.from(JSON.stringify(many)),hook=provider.snapshotProjection('tracker',{packages:['demo'],release:'bullseye'});
+ const full=await hook.project(fixture,{packages:['demo','only-bookworm']}),one=await hook.project(fixture,{packages:['demo','only-bookworm'],release:'bookworm'});
+ assert.ok(one.length<full.length);assert.deepEqual(Object.keys(JSON.parse(one).packages).sort(),['demo','only-bookworm']);
+ assert.deepEqual(JSON.parse(one).packages.demo,{'CVE-2026-4567':{releases:{bookworm:{status:'open'}}},'CVE-2026-5678':{releases:{bookworm:{status:'resolved',fixed_version:'2'}}}});
+});
+test('through a proxy the client asks for its release, and repeats the former request to a relay that refuses it',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-elts-release-')),providers=require('../lib/providers');
+ t.after(()=>{providers.configureResourceRoute({proxyUrl:null,hosted:false});require('../lib/cache/db').closeCacheDbs();fs.rmSync(dir,{recursive:true,force:true});});
+ providers.configureResourceRoute({proxyUrl:'https://relay.example',hosted:true});
+ const headers={'x-fad-proxy-fetched-at':new Date().toISOString(),'x-vigievuln-source-sha256':'b'.repeat(64)},inventory={distribution,packages:[pkg('demo','1:2.0-1')]};
+ const {forRelease}=require('../lib/providers/freexian/tracker');
+ let asked=[];
+ const current=await assessFreexianTracker(inventory,{cacheDir:path.join(dir,'current'),fetchResource:async(_type,params)=>{asked.push(params);return Response.json({packages:forRelease(data,params.release)},{headers});}});
+ assert.deepEqual(asked,[{packages:['demo'],release:'bullseye'}]);
+ assert.deepEqual(current.assessments.map(x=>x.status),['affected','not-affected','affected']);assert.equal(current.coverage[0].execution,'completed');
+ asked=[];
+ const former=await assessFreexianTracker(inventory,{cacheDir:path.join(dir,'former'),fetchResource:async(_type,params)=>{asked.push(params);return params.release?Response.json({error:'params.release: unknown'},{status:400}):Response.json({packages:data},{headers});}});
+ assert.deepEqual(asked,[{packages:['demo'],release:'bullseye'},{packages:['demo']}]);
+ assert.deepEqual(former.assessments,current.assessments,'both shapes give the same assessment');
+});

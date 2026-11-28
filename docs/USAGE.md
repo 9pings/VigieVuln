@@ -49,6 +49,11 @@ workflow, then the dedicated `vigievuln system scan` command for archives, regis
 images, root filesystems, publisher SBOMs and offline inventories.
 Discovered references that cannot be inspected are identified in coverage warnings.
 
+Use `--images-only` to scan the declared images alone: the report is written to
+`./vigievuln-report-images`, so it stays apart from the dependency report of a scan
+without the option. Every HTML and Word report ends with a disclaimer, also present in
+`findings.json` as `disclaimer`.
+
 By default the HTML report and a `findings.json` land in `./vigievuln-report/` (the JSON so the next run can `--baseline` against it; add `--report-doc` for the Word file). Override with `--report-output <dir>`.
 
 ## Ecosystem selection
@@ -170,6 +175,7 @@ Each data source can be disabled independently:
 | `--stable-advisory-age-days <days>` | Set the minimum age for advisory reuse (1–36500 days; default 365). Records with missing or future source dates are refreshed normally. |
 | `--force-update` | Revalidate consulted online sources, including eligible individual records, regardless of stable reuse. Unavailable sources retain cached data with their provenance. Incompatible with `--offline`. |
 | `--images` / `-a images` | Enable image discovery and analysis in source scans and descriptor preparation (off by default). |
+| `--images-only` | Scan only the container images the project declares, into `./vigievuln-report-images` unless `-o` is given. Dependencies, CMS instances, binaries and certificates are left to a scan without this option, so the two reports stay separate. |
 | `--proxy-rate-limit-wait-ms <milliseconds>` | Maximum proxy retry wait per request (default 45000 ms). |
 
 When using the VigieVuln service, reviewed and published VigieVuln advisories for the Maven and npm packages in the scan are refreshed by package under this same consultation TTL, independently of OSV. No global seed is required. Project cache preparation includes the relevant cached advisories and consultations for offline scans; proposals awaiting human review are never served as published advisories.
@@ -855,7 +861,7 @@ in that case. If your enclave policy prefers it, you can still run two exchanges
 
 > **If instead your online/warming machine DOES have the source tree** (the common
 > `--export-cache` workflow, not the anonymized one), none of this applies: the parent
-> POMs are fetched and cached during the online run, and the offline `-s ./proj --offline`
+> POMs are fetched and cached during the online run, and the offline `scan ./proj --offline`
 > re-parses the real POMs and backfills from the cached parents. One exchange, no hints
 > needed. The hints exist only for the source-never-leaves-the-enclave case above.
 
