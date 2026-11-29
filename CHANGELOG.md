@@ -1,10 +1,13 @@
 # Release notes — VigieVuln
 
+## Unreleased
+
+- Wrap long legend entries in the report charts: one entry naming several modules ("Shared: …") shrank the four charts of the summary row.
+
 ## [1.4.0] — 2026-11-28
 
 - Close every HTML and Word report on a disclaimer, in the report language, and carry it in `findings.json` (`disclaimer`): an automated aid built from public data that may be incomplete or wrong, provided as is, without liability.
 - Scan only the container images a project declares with `vigievuln scan <path> --images-only`: the report goes to `./vigievuln-report-images`, apart from the dependency report of a scan without the option.
-- Wrap long legend entries in the report charts: one entry naming several modules ("Shared: …") shrank the four charts of the summary row.
 - Acquire images whose index states the image config type as `artifactType` (cgr.dev: Wolfi, Chainguard); they were refused as "no runnable images".
 - Ask a relay for one release of the Freexian tracker: the complete record of a kernel package exceeded the relay's answer limit, so a proxied scan of a Debian system lost that source.
 - Stop requiring a second advisory source for components owned by an OS package: a proxied system scan reported them unassessed.
