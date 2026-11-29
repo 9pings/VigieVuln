@@ -17,7 +17,7 @@ It scans dependencies of **10 ecosystems + 11 CMS/frameworks + systems/dockers i
 
 🌐 **[Project site & docs →](https://9pings.github.io/VigieVuln/)**
 
-*Terminal demo recorded with VigieVuln 1.2.1.*
+*Terminal demo recorded with VigieVuln 1.4.0.*
 
 <p align="center"><img src="docs/assets/demo.gif" alt="vigievuln animated terminal demo: an offline Maven audit — dependencies absent from Maven Central flagged as private/internal, the compact single-line vulnerability-database progress, then findings coloured by severity" height="500"></p>
 
@@ -192,10 +192,11 @@ Review the descriptor before sharing and the report's coverage and freshness inf
 
 ### Interactive HTML samples
 
-- **[Apache Dubbo 2.7.8 — open the report](https://9pings.github.io/VigieVuln/samples/dubbo.html)**: the project used for the report screenshot below, rescanned with VigieVuln 1.2.1; 105 Maven descriptors, direct/transitive CVEs, KEV matches, EOL and fix recommendations.
-- **[Multi-instance CMS & frameworks — open the report](https://9pings.github.io/VigieVuln/samples/multi-cms-frameworks.html)**: WordPress 6.4.2, Drupal 8.5.0, Symfony Demo (Symfony 7.1.1) and BookStack v24.10 (Laravel 10.48.22), with findings attributed to each instance.
+- **[Apache Dubbo 2.7.8 — open the report](https://9pings.github.io/VigieVuln/samples/dubbo.html)**: the project used for the report screenshot below; 105 Maven descriptors, 400 dependencies, direct/transitive CVEs, KEV matches, EOL and fix recommendations.
+- **[Multi-instance CMS & frameworks — open the report](https://9pings.github.io/VigieVuln/samples/multi-cms-frameworks.html)**: WordPress 6.4.2, Drupal 8.5.0, Symfony Demo (Symfony 7.1.1) and BookStack v24.10 (Laravel 10.48.22), every ecosystem assessed, with findings attributed to each instance.
+- **[Traefik v2.11.0 image](https://9pings.github.io/VigieVuln/samples/traefik-image.html)** and **[NGINX 1.24.0 image](https://9pings.github.io/VigieVuln/samples/nginx-image.html)**: container images acquired from the registry and inventoried without being run (Alpine and Debian packages, Go modules of the binary).
 
-These are standalone reports from real source scans, generated on **2026-11-04** with VigieVuln **1.2.1**. Dubbo uses the hosted proxy; the CMS sample uses its local cache offline and focuses on PHP dependencies. Missing Wordfence/Drupal advisory and WordPress checksum inputs are explicitly marked incomplete. [Sample scope, sources and reproduction commands](docs/samples/README.md).
+These are standalone reports from real scans, generated on **2026-11-29** with VigieVuln **1.4.0**, online against the public sources. Three of them are published marked incomplete, with each gap listed in chapter 0 (manifests without a lockfile, distributions out of support). [Sample scope, sources and reproduction commands](docs/samples/README.md).
 
 ### Resolution and coverage
 
