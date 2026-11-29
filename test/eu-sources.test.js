@@ -109,6 +109,61 @@ test("CERT-FR pure helpers: CVE extraction, staleness by revision, newest-first 
 	assert.deepEqual(byCve["CVE-1"].map(a => a.ref), ["CERTFR-2022-AVI-016", "CERTFR-2021-AVI-951"]);
 });
 
+test("CERT-FR: an alert edited in place is read again — by its new title, and daily while it is recent", async () => {
+	const { refreshCertFrIndex, recheckDue, RECHECK_DAYS, RECHECK_EVERY_MS } = require("../lib/providers/certfr/enrich");
+	const day = 86400000, now = Date.now(), stamp = ms => new Date(ms).toISOString().slice(0, 19) + ".000000";
+	const recent = stamp(now - 5 * day), old = stamp(now - 60 * day);
+	const entries = {
+		"CERTFR-2026-ALE-015": { kind: "alerte", rev: recent, title: "Vulnérabilité dans OpenSSH", cves: [], description: "kept by the caller" },
+		"CERTFR-2026-ALE-014": { kind: "alerte", rev: recent, title: "Vulnérabilité dans PHP", cves: ["CVE-2026-0001"], description: "kept by the caller" },
+		"CERTFR-2026-ALE-009": { kind: "alerte", rev: old, title: "Vulnérabilité ancienne", cves: [] },
+		"CERTFR-2026-AVI-0900": { kind: "avis", rev: recent, title: "Avis récent", cves: [] },
+		"CERTFR-2026-AVI-0901": { kind: "avis", rev: recent, title: "Avis renommé", cves: [] },
+	};
+	const alerts = [{ reference: "CERTFR-2026-ALE-015", last_revision_date: recent, title: "[MàJ] Vulnérabilité dans OpenSSH" },
+		{ reference: "CERTFR-2026-ALE-014", last_revision_date: recent, title: "Vulnérabilité dans PHP" },
+		{ reference: "CERTFR-2026-ALE-009", last_revision_date: old, title: "Vulnérabilité ancienne" }];
+	const avis = [{ reference: "CERTFR-2026-AVI-0900", last_revision_date: recent, title: "Avis récent" }, { reference: "CERTFR-2026-AVI-0901", last_revision_date: recent, title: "[MàJ] Avis renommé" }];
+	// Without a recheck window: only what the listing shows under another title.
+	assert.deepEqual(staleAdvisories(alerts, entries, "alerte"), [{ kind: "alerte", ref: "CERTFR-2026-ALE-015", rev: recent, title: "[MàJ] Vulnérabilité dans OpenSSH", recheck: true }]);
+	assert.deepEqual(staleAdvisories(avis, entries, "avis").map(a => a.ref), ["CERTFR-2026-AVI-0901"]);
+	// With one: every alert of the window, not the older one, not the routine advisories.
+	const since = now - RECHECK_DAYS * day;
+	assert.deepEqual(staleAdvisories(alerts, entries, "alerte", { recheckSince: since }).map(a => a.ref), ["CERTFR-2026-ALE-015", "CERTFR-2026-ALE-014"]);
+	assert.deepEqual(staleAdvisories(avis, entries, "avis", { recheckSince: since }).map(a => a.ref), ["CERTFR-2026-AVI-0901"]);
+	assert.equal(recheckDue(now - RECHECK_EVERY_MS + 60000, now), null, "less than a day since the last recheck");
+	assert.equal(recheckDue(now - RECHECK_EVERY_MS, now), since); assert.equal(recheckDue(undefined, now), since);
+
+	const dir = tmp();
+	require("../lib/cache/directory").setActiveCacheDir(dir);
+	try {
+		const calls = [], content = { "CERTFR-2026-ALE-015": { cves: [{ name: "CVE-2026-123158" }] }, "CERTFR-2026-ALE-014": { cves: [{ name: "CVE-2026-0001" }] }, "CERTFR-2026-AVI-0901": { cves: [] } };
+		const fetcher = async url => {
+			calls.push(url);
+			const idx = /\/(avis|alerte)\/json\/$/.exec(url); if (idx) return json(idx[1] === "avis" ? avis : alerts);
+			const adv = /\/(CERT[^/]+)\/json\/$/.exec(url); return content[adv?.[1]] ? json(content[adv[1]]) : new Response("", { status: 404 });
+		};
+		const data = { meta: { fetchedAt: 0 }, entries: structuredClone(entries) };
+		const first = await refreshCertFrIndex(data, { fetcher, cacheDir: false, recheckSince: since });
+		assert.deepEqual([...first.changed].sort(), ["CERTFR-2026-ALE-015", "CERTFR-2026-AVI-0901"], "written: the alert that gained a CVE and a title, the retitled advisory");
+		assert.equal(first.rechecked, true); assert.ok(data.meta.recheckedAt >= now);
+		assert.deepEqual(data.entries["CERTFR-2026-ALE-015"], { kind: "alerte", rev: recent, title: "[MàJ] Vulnérabilité dans OpenSSH", cves: ["CVE-2026-123158"] });
+		assert.equal(data.entries["CERTFR-2026-ALE-014"].description, "kept by the caller", "an alert read again and found unchanged keeps its entry");
+		assert.deepEqual(calls.filter(u => /\/CERT/.test(u)).map(u => /\/(CERT[^/]+)\//.exec(u)[1]).sort(), ["CERTFR-2026-ALE-014", "CERTFR-2026-ALE-015", "CERTFR-2026-AVI-0901"]);
+		// The next run of the day reads the listings only; a recheck that meets a 404 keeps what is known.
+		calls.length = 0;
+		assert.deepEqual(await refreshCertFrIndex(data, { fetcher, cacheDir: false }), { changed: [], failed: 0, rechecked: false });
+		assert.equal(calls.length, 2);
+		// A second edit under the same revision: the copy read a moment ago is not served again.
+		content["CERTFR-2026-ALE-014"] = { cves: [{ name: "CVE-2026-0001" }, { name: "CVE-2026-0002" }] };
+		assert.deepEqual((await refreshCertFrIndex(data, { fetcher, cacheDir: false, recheckSince: since })).changed, ["CERTFR-2026-ALE-014"]);
+		assert.deepEqual(data.entries["CERTFR-2026-ALE-014"].cves, ["CVE-2026-0001", "CVE-2026-0002"]);
+		delete content["CERTFR-2026-ALE-015"];
+		assert.deepEqual((await refreshCertFrIndex(data, { fetcher, cacheDir: false, recheckSince: since })).changed, []);
+		assert.deepEqual(data.entries["CERTFR-2026-ALE-015"].cves, ["CVE-2026-123158"]);
+	} finally { require("../lib/cache/directory").setActiveCacheDir(null); require('../lib/cache/db').closeCacheDbs(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("CERT-FR: cold run indexes every advisory, a later run fetches only what was revised", async () => {
 	const dir = tmp();
 	try {
