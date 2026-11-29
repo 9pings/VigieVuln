@@ -7,9 +7,8 @@ npm install -g vigievuln
 vigievuln --version
 ```
 
-If `fad-checker` is installed globally, uninstall it first to avoid conflicting
-command aliases. VigieVuln provides `vigievuln`, `fad` and `fad-checker`; use
-`vigievuln` in new scripts. `--verbose` enables logging; `-v` prints the version.
+The command is `vigievuln`. Since 1.4.1 the package no longer installs the `fad`
+and `fad-checker` command aliases: replace them with `vigievuln` in scripts. `--verbose` enables logging; `-v` prints the version.
 
 ## Configuration and caches
 

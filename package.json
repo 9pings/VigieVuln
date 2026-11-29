@@ -76,9 +76,7 @@
     "pp9Ping <pp9Ping@gmail.com>"
   ],
   "bin": {
-    "vigievuln": "vigievuln.js",
-    "fad-checker": "vigievuln.js",
-    "fad": "vigievuln.js"
+    "vigievuln": "vigievuln.js"
   },
   "exports": {
     ".": "./vigievuln.js",

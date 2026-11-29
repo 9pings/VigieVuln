@@ -37,4 +37,4 @@ _fad_check_complete() {
 		return 0
 	fi
 }
-complete -F _fad_check_complete vigievuln fad-checker fad
+complete -F _fad_check_complete vigievuln
