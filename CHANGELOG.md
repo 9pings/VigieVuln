@@ -1,6 +1,6 @@
 # Release notes — VigieVuln
 
-## Unreleased
+## [1.4.1] — 2026-11-29
 
 - Read a CERT-FR advisory again when its listing shows another title, and once a day the alerts revised in the last 30 days: CERT-FR edits a recent alert in place (a CVE added, "[MàJ]" before the title) without a new revision, so the index kept the first version and the CVE was never linked to the alert.
 - Wrap long legend entries in the report charts: one entry naming several modules ("Shared: …") shrank the four charts of the summary row.
