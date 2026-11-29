@@ -430,3 +430,18 @@ test('CWE chart labels folded categories with the readable remainder, not an int
  const chart=html.slice(html.indexOf('id="chart-cwe"'),html.indexOf('id="chart-subdeps"'));
  assert.match(chart,/\+2 more/);assert.doesNotMatch(chart,/__more__/);
 });
+
+test("a long legend entry wraps instead of shrinking the four charts of the row", () => {
+	const paths = Array.from({ length: 9 }, (_, i) => `/p/module-with-a-long-name-${i}/pom.xml`);
+	const moduleNames = new Map(paths.map((path, i) => [path, `acme-module-with-a-long-name-${i}`]));
+	const html = renderCharts({ prodMatches: [hit("CRITICAL", paths), hit("HIGH", [paths[0]])], moduleNames, descriptorCount: 9 }, { interactive: false });
+	const widths = [...html.matchAll(/<svg class="chart-svg"[^>]* viewBox="0 0 (\d+) /g)].map(m => Number(m[1]));
+	assert.equal(widths.length, 3, "components, sub-dependencies and fix priority; no CWE in this fixture");
+	assert.ok(widths.every(w => w === widths[0] && w <= 330), `one shared, bounded width: ${widths}`);
+	// Nothing is cut: every module of the shared entry is still printed, over several lines.
+	const legend = [...html.matchAll(/<text x="11"[^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
+	assert.ok(legend.every(line => line.length <= 72), "no line exceeds the wrap length");
+	for (const name of moduleNames.values()) assert.ok(legend.some(line => line.includes(name)), name);
+	assert.ok(legend.filter(line => /acme-module-with-a-long-name-\d/.test(line)).length > 2, "the shared entry spans several lines");
+	assert.doesNotMatch(html, /…/);
+});

@@ -21,7 +21,7 @@ Pour recalculer à partir des entrées locales inchangées, placer `nginx` et `t
 node docs/benchmark-evidence/2026-11-05-images/scripts/compare.cjs <répertoire-entrées> <répertoire-sortie> final
 ```
 
-Les rapports HTML correspondants sont [NGINX](../../../samples/nginx-image.html) et [Traefik](../../../samples/traefik-image.html). Les dates de génération des fichiers de comparaison peuvent varier ; les empreintes d'entrée et les comptes doivent correspondre.
+Les rapports HTML correspondants sont [NGINX](../reports/nginx-image.html) et [Traefik](../reports/traefik-image.html). Les dates de génération des fichiers de comparaison peuvent varier ; les empreintes d'entrée et les comptes doivent correspondre.
 
 Le [test de projection mémoire](snapshot-memory-proof.json) lit le dump réel de 138 188 488 octets avec une limite de heap JavaScript de 192 MiB : un seul téléchargement amont et deux projections isolées (`apt` et `curl`) ont réussi. Cette limite concerne le heap, pas la mémoire totale du processus : le RSS maximal observé est de 528 792 KiB. Ce test valide le correctif local de traitement du dump ; il ne constitue pas une preuve de déploiement en production.
 

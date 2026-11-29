@@ -46,7 +46,7 @@ observations restent à examiner. L'identité du binaire ne prouve pas que le co
 vulnérable est atteint.
 
 [Comparaison et preuves Traefik](benchmark-evidence/2026-11-05-images/reduction/README.md)
-· [Rapport d'exemple](samples/traefik-image.html).
+· [Rapport du banc d'essai](benchmark-evidence/2026-11-06-images/reports/traefik-image.html).
 
 ### NGINX
 
@@ -61,7 +61,7 @@ un fournisseur ne couvrent pas automatiquement d'autres dates ou distributions.
 
 [Résultats et preuves NGINX](benchmark-evidence/2026-11-06-images/elts/README.md)
 · [Avis historiques Debian](HISTORICAL-DEBIAN.md)
-· [Rapport d'exemple](samples/nginx-image.html).
+· [Rapport du banc d'essai](benchmark-evidence/2026-11-06-images/reports/nginx-image.html).
 
 ## Parcours et reproduction
 

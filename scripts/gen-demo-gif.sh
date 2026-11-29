@@ -19,6 +19,8 @@
 # 952x940 asset. Steps share a row; the final findings remain readable.
 # Pass --warm to refresh the cache online before recording; otherwise use it as-is.
 set -euo pipefail
+# script(1) writes its header and footer in the session language; the converter strips the English ones.
+export LC_ALL=C
 cd "$(dirname "$0")/.."
 
 FIXTURE=test/fixtures/private-lib-detection

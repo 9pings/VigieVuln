@@ -1,86 +1,65 @@
 # HTML report samples
 
-Generated with **VigieVuln 1.2.1** from real scans: source-tree samples on **2026-11-04** and image samples on **2026-11-06**. The Dubbo scan uses the official hosted proxy; the CMS scan runs offline against the local cache scoped to that same proxy. These are complete, standalone HTML exports, copied unchanged from actual scans. No findings or scores were added for the demo. Data-source dates, exclusions and limitations are included in each report. Counts describe this snapshot, not current upstream releases; one advisory affecting several dependencies can produce several findings.
+Generated with **VigieVuln 1.4.0** on **2026-11-29** from real scans, online, against the public sources (no hosted proxy). These are complete, standalone HTML exports, copied unchanged from the scans. No finding or score was added for the demo. Each report states its own source dates, exclusions, coverage gaps and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases; one advisory affecting several dependencies produces several findings.
 
 | Sample | Source and scope | What to explore |
 | --- | --- | --- |
-| [Dubbo](dubbo.html) | Apache Dubbo **2.7.8**, commit `0be2a1bbbf9168490acecaf1eed1bd16cb8db402`; **105 Maven descriptors**, **400 dependencies** | 668 production findings, 127 dev findings, 7 KEV matches, 4 EOL frameworks; per-POM ownership, evidence, priority and remediation |
-| [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **281 application components**, **251 Composer dependencies** | 192 production findings and 8 dev findings; per-instance ownership, application coverage, vendored JavaScript and certificate inventory |
+| [Dubbo](dubbo.html) | Apache Dubbo **2.7.8**, commit `0be2a1bbbf9168490acecaf1eed1bd16cb8db402`; **105 Maven descriptors**, **400 dependencies** | 672 production findings and 128 dev/test findings for 447 distinct advisories, 7 KEV matches, 4 end-of-life frameworks; per-POM ownership, evidence, priority and remediation |
+| [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **272 application components**, **1 242 dependencies** (npm, Yarn, Composer) | 446 production findings and 223 dev findings, 8 KEV matches, one known-malicious package; per-instance ownership, CMS advisories, vendored JavaScript and certificate inventory; published **marked incomplete** |
+| [Traefik image](traefik-image.html) | `traefik:v2.11.0`, linux/amd64, Alpine 3.19.1; **328 components** | 281 findings for 248 distinct advisories; Go modules of the binary, Alpine packages, update candidate on the same branch; marked incomplete (distribution out of support) |
+| [NGINX image](nginx-image.html) | `nginx:1.24.0`, linux/amd64, Debian 11; **907 components** | 704 findings for 452 distinct advisories, 2 KEV matches; Debian tracker, Freexian Extended LTS evidence; marked incomplete |
+
+A report **marked incomplete** is a normal outcome: when a check could not be completed, VigieVuln publishes what it established, with a banner and a chapter 0 naming each gap, instead of withholding the report. Three of the four samples show it.
 
 ## Source corpus
 
-### Native image samples — 6 November 2026
+### Apache Dubbo 2.7.8
 
-The image update observations were refreshed from Docker Registry and replayed offline.
-Traefik `v2.11.61` is a newer observed tag on the `v2.11` branch with a verified
-Linux amd64 manifest; NGINX `1.24.0` remains the latest comparable numeric tag
-observed on its `1.24` branch. These observations do not establish that any
-vulnerability is fixed. The original OCI acquisition is preserved and the verified
-registry reference is recorded separately. See the [registry and offline replay
-evidence](../benchmark-evidence/2026-11-05-images/image-updates/README.md).
+[Sources at commit `0be2a1b`](https://github.com/apache/dubbo/tree/0be2a1bbbf9168490acecaf1eed1bd16cb8db402). The README report screenshot (`docs/assets/report.png`) is captured from this HTML sample. Two parent POMs and five coordinates are absent from the public Maven repositories: the report lists them as possibly private, and the dependencies they would bring are not assessed.
 
-The standalone [Traefik v2.11.0](traefik-image.html) and
-[NGINX 1.24.0](nginx-image.html) reports include the latest
-[recall corrections](../BENCHMARK-IMAGES.md). Traefik has **285 raw findings**,
-273 package/CVE tuples and 234 distinct CVEs. NGINX has **739 raw findings**,
-661 package/CVE tuples and 429 distinct CVEs. Several advisories can describe
-one package/CVE; the report consolidates them and retains their independent evidence.
+### Multi-instance CMS and frameworks
 
-The same immutable OCI images and saved inventories were used. Corrections cover
-Debian tracker inheritance and maintenance annotations, public Freexian ELA
-advisories, native CVE package matching and GitHub publisher advisories for the
-identified Go module. Freexian release evidence qualifies the former 185 Trivy-only tuples: 31 are now confirmed, 77 are not affected for Bullseye and 77 remain indeterminate. The raw comparison still has 154 missing tuples (77 not affected and 77 indeterminate). NGINX reports 175 additional observations; they do not inflate confirmed vulnerability counts. Alpine observations follow the same rule.
-
-Both reports were replayed from prepared caches with a network tripwire: **zero
-network attempts**. The NGINX replay also succeeds with the standalone executable
-and `PATH=/nonexistent`. The reports preserve the actual EUVD HTTP 403 blocks
-encountered online (28 details for NGINX, 11 for Traefik). Cached snapshots retain
-their own timestamps; not every source was freshly downloaded.
-See the [evidence and limits](../benchmark-evidence/2026-11-06-images/elts/README.md).
-
-Descriptions come from one source per CVE panel. Dates with a timezone are
-localized by report JavaScript using HTML time elements; date-only values retain
-their calendar date. Remediation leads with image update/rebuild guidance.
-No source declaration files were supplied for these OCI samples, and the reports
-say so. Remaining comparator differences are documented, not automatically treated
-as either scanner misses or comparator false positives.
-
-### Source-tree samples — 4 November 2026
-
-- [Apache Dubbo 2.7.8](https://github.com/apache/dubbo/tree/0be2a1bbbf9168490acecaf1eed1bd16cb8db402): the README report screenshot is captured directly from this HTML sample.
 - [WordPress 6.4.2](https://wordpress.org/wordpress-6.4.2.zip), under `wp/`.
 - [Drupal 8.5.0](https://ftp.drupal.org/files/projects/drupal-8.5.0.tar.gz), under `drupal/`.
-- [Symfony Demo v2.6.0](https://github.com/symfony/demo/tree/v2.6.0), under `symfony-demo/`; the supplied lockfile resolves `symfony/framework-bundle` **7.1.1**.
-- [BookStack v24.10](https://github.com/BookStackApp/BookStack/tree/v24.10), under `bookstack/`; the supplied lockfile resolves `laravel/framework` **10.48.22**.
+- [Symfony Demo v2.6.0](https://github.com/symfony/demo/tree/v2.6.0), under `symfony-demo/`; its lockfile resolves `symfony/framework-bundle` **7.1.1**.
+- [BookStack v24.10](https://github.com/BookStackApp/BookStack/tree/v24.10), under `bookstack/`; its lockfile resolves `laravel/framework` **10.48.22**.
 
-The CMS corpus contains source trees and their existing lockfiles, without installing packages or running application code. It is a demonstration of several independent applications in one directory, not a deployed service.
+The corpus holds source trees and their existing lockfiles; no package was installed and no application code was run. It demonstrates several independent applications in one directory, not a deployed service.
 
-## Coverage to keep in mind
+Unlike the previous sample, the scan is not restricted to Composer: every ecosystem found is assessed (584 npm, 407 Yarn and 251 Composer dependencies), WordPress is consulted against WPVulnerability and Drupal against its security advisories; Symfony and Laravel are assessed through the advisories of their packages.
 
-- The CMS scan selects **Composer** for dependency analysis. Vendored JavaScript and certificate discovery remain enabled. npm/yarn lockfiles are outside this sample's selected scope.
-- Test directories are explicitly excluded. Default exclusions are also recorded in the report.
-- WordPress inventory ran against the official distribution. **Wordfence advisory matching, WordPress checksum comparison and the Drupal publisher-advisory check did not run** in the CMS snapshot because their required inputs were absent from the scoped cache. The report marks those three checks as indeterminate.
-- The 146 certificates belong to WordPress's bundled CA trust store. They are public certificates, not 146 leaked private keys.
-- Drupal, Symfony and Laravel package findings come from the available dependency advisory lanes; the CMS inventory attributes them to their application components. No synthetic advisory feed was used.
-- Cache gaps, missing lockfiles and unknown licenses are retained in the output. These samples do not claim complete runtime reachability or current security status.
-- The CMS snapshot retains stale-source notices and advisory ranges that could not be evaluated. Its Packagist registry/advisory cache is missing, and the available lifecycle cache does not establish the lifecycle status of these PHP applications: zero EOL results is not a claim that they remain supported. The Dubbo online scan retains dated Maven/OSV/NVD/EPSS cache notices and partial CVEProject/GCVE coverage, and also reports unresolved parent POMs. Its enriched results include 7 KEV matches and 4 EOL frameworks; absence of findings does not establish that a dependency is safe.
+- **Why it is marked incomplete.** Eighteen manifests have no lockfile (Drupal core ships a `composer.json` per module, and one `package.json`): their version ranges are not resolved, so their dependencies are not assessed. The WordPress checksum comparison did not run. Chapter 0 lists each case.
+- **The known-malicious package** is `fsevents` 1.1.1, a development dependency in `drupal/core/yarn.lock` (advisory `MAL-2023-462`). It is a real advisory on a real lockfile entry of that 2018 release.
+- The 146 certificates are WordPress's bundled CA trust store: public certificates, not leaked private keys.
+- Test directories are excluded on the command line; default exclusions are recorded in the report.
+- 71 findings carry no severity, 68 of them WPVulnerability advisories on WordPress core for which no source gives a rating: the report shows them as unrated rather than guessing.
+
+### Container images
+
+Both images were acquired from Docker Hub by the CLI's own registry client, for linux/amd64, and inventoried without being run.
+
+- `traefik:v2.11.0`, manifest `sha256:903f89ddacc3059657565d3e5b3b8e8dcba4cc3b8af08183dad6fdc415459111`. Alpine 3.19 left support on 2025-11-01: its security tracker no longer records fixes, which the report states as a coverage limit. The registry lists `v2.11.64` on the same branch; the report presents it as an update candidate, not as a verified fix.
+- `nginx:1.24.0`, manifest `sha256:2e26275ed7a47e8e93f264d39a09ca4bc3f4058c904c75087e237f4ea883f2a1`. Debian 11 left support on 2026-08-31; fixes published since then come from the public Freexian Extended LTS data. The `nginx` package itself is built by nginx.org, not by Debian: distribution advisory ranges do not establish applicability for it, and the report marks that package as lacking a second source.
+
+Both tags are mutable: the digests above identify what was scanned.
+
+The reports of the November 2026 image benchmark (VigieVuln 1.2.1, same two images, compared with Trivy and Grype) are kept with their evidence under [`docs/benchmark-evidence/2026-11-06-images/reports/`](../benchmark-evidence/2026-11-06-images/reports/); the figures of [`BENCHMARK-IMAGES.md`](../BENCHMARK-IMAGES.md) refer to those, not to the samples above.
 
 ## Reproduce
 
-Arrange the CMS directories above under `multi-cms-frameworks/`. Use the existing upstream lockfiles. Create and verify a Vigie Vuln account, then run `vigievuln login` to configure access to the official proxy. The CMS offline command requires a previously warmed cache for this proxy origin; it does not contact the service. Results may change as source data is updated.
+Arrange the CMS directories above under `multi-cms-frameworks/`, keeping the upstream lockfiles, then:
 
 ```sh
-vigievuln scan ./dubbo --proxy-cache https://api.vigievuln.fr --source-profile proxy \
-  --retries 0 --licenses --report html,json --report-output ./sample-dubbo
+vigievuln scan ./dubbo -a licenses -r html,json -o ./sample-dubbo
 
-vigievuln scan ./multi-cms-frameworks --offline \
-  --proxy-cache https://api.vigievuln.fr --source-profile proxy --ecosystem composer \
-  --licenses --exclude-path '**/tests/**' '**/test/**' '**/Tests/**' '**/Test/**' \
+vigievuln scan ./multi-cms-frameworks -a licenses \
+  --exclude-path '**/tests/**' '**/test/**' '**/Tests/**' '**/Test/**' \
   -r html,json -o ./sample-cms
+
+vigievuln system scan traefik:v2.11.0 --registry --platform linux/amd64 -r html,json -o ./sample-traefik
+vigievuln system scan nginx:1.24.0 --registry --platform linux/amd64 -r html,json -o ./sample-nginx
 ```
 
-The source trees used for this regeneration were `/tmp/vigie-benchmark-20261102/dubbo` and `/tmp/vigievuln-samples-20261104/multi-cms-frameworks`. Only the four upstream source directories were copied into the CMS corpus; neighboring test feeds were not included. The CMS cached OSV catalogue was collected on 2026-11-03 and its NVD cache reports 2026-10-29; the report records the other source timestamps individually.
+Copy each `cve-report.html` to its filename here. The HTML opens locally, without a server or a network connection. Findings change as the sources, the registry tags and the tool evolve: this directory keeps a dated demonstration, not an archive of every upstream feed. The scans ran with an NVD API key and a cache already filled by earlier scans; a first run takes longer.
 
-Copy each `cve-report.html` to its corresponding filename here. HTML opens locally without a server or network connection. Updated source trees, cache contents or tool versions can change the findings; this directory preserves the demonstration snapshot, not a reproducible archive of every upstream feed.
-
-`SHA256SUMS` covers all four published HTML files.
+`SHA256SUMS` covers the four published HTML files.
