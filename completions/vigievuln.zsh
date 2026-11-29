@@ -1,4 +1,4 @@
-#compdef vigievuln fad-checker fad
+#compdef vigievuln
 # Zsh completion for vigievuln (VigieVuln — autonomous dependency auditor)
 _fad_check() {
 	if (( CURRENT == 2 )); then
