@@ -64,6 +64,27 @@ Primary documentation: [OSV-Scanner usage and licenses](https://google.github.io
 Offline scans require prepared advisory data and dependency metadata. See
 [usage](USAGE.md), [images](IMAGES.md) and [data sources](DATA-SOURCES.md).
 
+## Maven resolution, tested
+
+Tested on 29 November 2026 with OSV-Scanner 2.7.1 and Trivy 0.76.2, on a machine with
+neither Maven nor Java installed and an empty local repository (`~/.m2`).
+
+| Case | VigieVuln 1.4.1 | OSV-Scanner 2.7.1 | Trivy 0.76.2 |
+| --- | --- | --- | --- |
+| Public project, one `pom.xml` (WebGoat 2023.4), online | 203 dependencies | 32 declared + 188 transitive | 27 direct + 115 indirect |
+| Same project, the tool's offline mode | resolved from a prepared cache | 32 declared only | 27 direct only |
+| `test/fixtures/private-lib-detection` (a parent POM and two libraries that no public repository holds) | 10 CVEs, transitive dependencies included; the private parent and libraries are named | resolution fails ("failed to merge parents"), declared dependencies only, 2 CVEs | 10 CVEs, transitive dependencies included; nothing says a parent or libraries are missing |
+| What the resolution relies on | its own resolver; the registry or a prepared cache | the deps.dev service by default (cut off: the resolution fails); the registry alone with `--data-source native` | its own resolver; the Maven repository, or `~/.m2` offline |
+
+Notes. Trivy's direct requests to Maven Central were answered HTTP 429 during the test
+(its own message then advises running `mvn dependency:resolve` first); it ran through a
+`settings.xml` mirror of Maven Central. The dependency counts are not comparable one to
+one: the tools do not count test scopes and managed coordinates the same way. Snyk and
+OWASP Dependency-Check were not tested: Snyk's documentation asks for Maven and a prior
+`mvn install`. Sources: [Trivy, Java coverage](https://trivy.dev/docs/dev/guide/coverage/language/java/),
+[OSV-Scanner, transitive dependencies for Maven](https://osv.dev/blog/posts/announcing-transitive-dependency-support-for-maven-pomxml-in-osv-scanner),
+[Snyk CLI with Maven and Gradle](https://docs.snyk.io/supported-languages-package-managers-and-frameworks/java-and-kotlin/snyk-cli-with-maven-and-gradle).
+
 ## Measured comparisons
 
 The [17 November application benchmark](BENCHMARK.md#application-checks--17-november-2026)
