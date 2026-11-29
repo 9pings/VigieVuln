@@ -17,7 +17,7 @@ Open Source (OSS) from Container; features can depend on a plan, authentication 
 | SBOM input | Image command: CycloneDX / SPDX | CycloneDX / SPDX | SBOM scan | CycloneDX / SPDX | Not assessed | SBOM test |
 | SBOM output | CycloneDX 1.6 | CycloneDX / SPDX¹ | CycloneDX / SPDX | Syft: CycloneDX / SPDX | Not assessed | OSS: Enterprise² |
 | Offline vulnerability scan | Prepared cache | Prepared OSV database | Prepared DB; offline flags | Prepared DB; update disabled³ | Cached data; --noupdate⁴ | Service-backed; exceptions vary |
-| CMS instance inventory | Nine products; coverage varies | Not assessed | Not assessed | Not assessed | Not assessed | Not assessed |
+| CMS instance inventory | Eleven products; coverage varies | WordPress plugins listed (OSV-SCALIBR extractor)⁵ | Not assessed | WordPress plugins listed (Syft)⁵ | Not assessed | Not assessed |
 | End-of-life context | Application frameworks; optional support data | Not assessed | OS distributions | OS distro warnings | Not assessed | Not assessed |
 | License review | Optional registry / SPDX checks | --licenses; deps.dev | License scanner | Syft metadata; Grant policy | Not assessed | OSS license policies |
 | Secrets / key material | Keys and certificates only | Not assessed | Secret scanner | Not assessed | Not assessed | Separate Snyk products |
@@ -31,7 +31,12 @@ by default; offline use requires a prepared database and suitable update/age con
 ⁴ OWASP `--noupdate` disables specified automatic updates; prepare required data and disable or
 configure network-dependent analyzers for the intended offline workflow. License findings and
 secret scanning have different scopes; VigieVuln's key/certificate inventory is not a general
-secret scanner.
+secret scanner. ⁵ From their documentation, read 29 November 2026
+([OSV-SCALIBR inventory types](https://github.com/google/osv-scalibr/blob/main/docs/supported_inventory_types.md),
+[Syft WordPress cataloger](https://github.com/anchore/syft/tree/main/syft/pkg/cataloger/wordpress)):
+an inventory of installed plugins; whether advisories are matched for them was not assessed,
+and [OSV.dev lists](https://osv-vulnerabilities.storage.googleapis.com/ecosystems.txt) no
+WordPress, Drupal or Joomla ecosystem.
 
 Primary documentation: [OSV-Scanner usage and licenses](https://google.github.io/osv-scanner/usage/),
 [OSV image](https://google.github.io/osv-scanner/usage/scan-image),
