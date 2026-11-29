@@ -99,10 +99,18 @@ test("invalid --fail-on hard-fails instead of disabling the gate", () => {
 	assert.match(res.stderr, /invalid --fail-on/i);
 });
 
+// HERMETIC: an empty temp HOME, so no advisory source can assess anything offline and the
+// scan is cancelled (code 2) on every machine. Read from this machine's real ~/.vigie-vuln,
+// the outcome followed whatever the cache held that day (0 once it was warm).
+const emptyHome = () => { const home = fs.mkdtempSync(path.join(os.tmpdir(), "fad-home-")); return { home, env: { ...process.env, HOME: home, USERPROFILE: home, FORCE_COLOR: "0" } }; };
+
 test("a valid --fail-on level is accepted", () => {
 	const src = path.join(__dirname, "fixtures", "simple");
-	const res = run(["scan", src, "--offline", "--no-report", "--fail-on", "none"]);
-	assert.equal(res.status, 2);
+	const { home, env } = emptyHome();
+	const res = run(["scan", src, "--offline", "--no-report", "--fail-on", "none"], { env });
+	assert.doesNotMatch(res.stderr, /invalid --fail-on/i);
+	assert.equal(res.status, 2, "no cached advisory source: the scan is cancelled, not refused for its option");
+	fs.rmSync(home, { recursive: true, force: true });
 });
 
 // --no-report writes NO files, but the scan + CI gate still run.
@@ -139,10 +147,12 @@ test("--no-report still runs the gate (and fails on a high finding)", () => {
 test("--no-report writes no files at all", () => {
 	const src = path.join(__dirname, "fixtures", "polyglot");
 	const out = fs.mkdtempSync(path.join(os.tmpdir(), "fad-noreport-"));
-	const res = run(["scan", src, "--offline", "--no-report", "--report-output", out], { env: { ...process.env, FORCE_COLOR: "0" } });
+	const { home, env } = emptyHome();
+	const res = run(["scan", src, "--offline", "--no-report", "--report-output", out], { env });
 	assert.equal(res.status, 2);
 	assert.ok(!fs.existsSync(out) || fs.readdirSync(out).length === 0, "no output files written");
 	fs.rmSync(out, { recursive: true, force: true });
+	fs.rmSync(home, { recursive: true, force: true });
 });
 
 // Selecting any --report-* flag overrides the default HTML+JSON set: only the
