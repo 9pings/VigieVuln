@@ -1190,8 +1190,9 @@ let preparedSource;
 			const filled = backfillVersions(resolved, mgmt);
 			if (filled) ui.ok(`backfilled ${chalk.bold(filled)} version(s) from ${externalParents.length} parent(s) + ${importBoms.length} BOM(s) in the descriptor`);
 		}
-		// Warm retire signatures (online) so --export-cache carries them for offline JS scanning.
-		if (runNpm && !options.offline && options.retire !== false) {
+		// Warm retire signatures (online) so the archive carries them: the offline scan looks
+		// for vendored JavaScript in any tree, with or without an npm manifest in the descriptor.
+		if (!options.offline && options.retire !== false) {
 			const { warmRetireSignatures } = require("./lib/providers/retire/scan");
 			await warmRetireSignatures({ verbose });
 		}
@@ -1242,12 +1243,11 @@ let preparedSource;
 			: [];
 		const warmedReport = await runReportFlow(resolved, { activeIds, runMaven, runNpm, privateLibIds, mavenRepos, regMap, collectWarnings: [], walkOpts, mavenStore: reactor?.store, mavenPropsByPom: reactor?.propsByPom, imageReferences });
 		if (options.prepareOffline && !process.exitCode) {
-			const scope=require('./lib/cache/airgap-project').buildProjectScope(resolved,{applications,cves:warmedReport?.cveIds || [],imageReferences:warmedReport?.imageReferences || [],images:options.images});
+			const scope=require('./lib/cache/airgap-project').buildProjectScope(resolved,{cves:warmedReport?.cveIds || [],imageReferences:warmedReport?.imageReferences || [],images:options.images});
 			const cacheDir=require('./lib/cache/directory').getCacheDir();
 			const proxyOrigin=options.sourceProfile==='proxy' ? require('./lib/cache/proxy-scope').proxyOrigin(options.proxyCache) : null;
-			if(!scope.packages.length && !scope.imageReferences?.length) ui.warn('no package scope available; exporting the complete local cache');
 			try {
-				const result=await require('./lib/cache/archive').exportCache(options.output,{sourceDir:cacheDir,proxyOrigin,project:(scope.packages.length || scope.imageReferences?.length)?scope:null});
+				const result=await require('./lib/cache/archive').exportCache(options.output,{sourceDir:cacheDir,proxyOrigin,project:scope});
 				ui.ok(`offline archive prepared: ${result.path} (${(result.size/1048576).toFixed(2)} MiB; ${scope.packages.length} packages)`);
 			} catch(error) {console.error(chalk.red(`❌  could not prepare offline archive: ${error.message}`));process.exitCode=2;}
 		}
