@@ -1,6 +1,6 @@
 # Release notes — VigieVuln
 
-## Unreleased
+## [1.4.2] — 2026-12-02
 
 - Export in a prepared archive (`cache prepare <descriptor|inventory>`) only what the preparation read or wrote: the advisories and CVE records of the packages it looked up, their NVD records, the Maven POMs, publisher advisories and registry answers it used. The archive carried the generic cache of every scan made on the machine (POMs, CMS plugin advisories, Composer package names, system trackers and registry lookups of other projects), the complete CVEProject corpus as soon as the descriptor held a CMS instance, a binary or an image, and the complete local cache for a system inventory or a descriptor without package coordinates. On a machine with a 2.9 GB cache, the archive of a 23-dependency project goes from 60 MB to 9 MB, that of a WordPress instance from 640 MB to 7 MB and that of an Alpine image inventory to 9 MB, with the same offline findings.
 - Carry the retire.js signatures in every prepared project archive: a descriptor without an npm manifest left them out unless an earlier scan had cached them, while the offline scan looks for vendored JavaScript in any tree.
