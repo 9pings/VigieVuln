@@ -6,6 +6,7 @@
 - Carry the retire.js signatures in every prepared project archive: a descriptor without an npm manifest left them out unless an earlier scan had cached them, while the offline scan looks for vendored JavaScript in any tree.
 - Carry in the archive the CVE records named by the publisher advisories warmed for a CMS instance, with the NVD, EPSS, KEV, EUVD and CERT-FR data the cache holds for them.
 - Stop consulting the advisory store for packages the scan does not hold while matching CVEProject records (5 767 lookups for a one-package project).
+- Put the vulnerabilities of a host's interpreters, applications and services under their own collapsible heading, with their count of distinct advisories: the findings table followed the inventory table without a separation.
 
 ## [1.4.1] — 2026-11-29
 
