@@ -20,7 +20,7 @@ test('image-only scoped cache archive keeps only reviewed canonical/legacy inven
   repo.put('image-inventory',good,snapshot);repo.put('image-inventory',legacy,snapshot);repo.put('image-inventory',other,{schema:'test',value:'private-other'});
   const registryKey=x=>'image-tags-'+crypto.createHash('sha256').update(x).digest('hex'),selectedTag=registryKey('private.example/team/app'),otherTag=registryKey('private.example/other/secret');
   repo.put('catalogue',selectedTag,{registry:'private.example',repository:'team/app',tags:['1.2']});repo.put('catalogue',otherTag,{registry:'private.example',repository:'other/secret',tags:['1']});
-  const scope=buildProjectScope(new Map(),{imageReferences:[chosen]});assert.equal(scope.packages.length,0);assert.equal(scope.imageReferences.length,1);assert.equal(scope.retainAllNvd,true);
+  const scope=buildProjectScope(new Map(),{imageReferences:[chosen]});assert.equal(scope.packages.length,0);assert.equal(scope.imageReferences.length,1);
   await exportCache(path.join(root,'cache.tar.gz'),{sourceDir:source,project:scope});await importCache(path.join(root,'cache.tar.gz'),{targetDir:target});
   const imported=createCacheRepository(target);assert.deepEqual(imported.get('image-inventory',good).value,snapshot);assert.deepEqual(imported.get('image-inventory',legacy).value,snapshot);assert.equal(imported.get('image-inventory',other),null);
   assert.equal(imported.get('catalogue',selectedTag).value.repository,'team/app');assert.equal(imported.get('catalogue',otherTag),null);

@@ -41,12 +41,12 @@ test('project snapshot keeps all versions of selected packages without claiming 
  assert.equal(warnings.filter(w=>w.type==='osv-coverage').length,1);
 });
 
-test('native binaries retain NVD and do not become Maven package identities',t=>{
+test('native binaries do not become Maven package identities',t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-project-native-'));t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true})});
  const dep=makeDepRecord({ecosystem:'maven',namespace:'example',name:'kept',version:'1.0'});
  const binary=makeDepRecord({ecosystem:'binary',name:'example.dll',provenance:'binary'});
  const project=buildProjectScope(new Map([['dep',dep],['binary',binary]]));
- assert.equal(project.retainAllNvd,true);assert.equal(project.packages.length,1);
+ assert.equal(project.packages.length,1);
  const descriptor=require('../lib/inventory/deps-descriptor').serializeDeps(new Map([['dep',dep],['binary',binary]]));
  assert.equal([...require('../lib/inventory/deps-descriptor').deserializeDeps(descriptor).resolved.values()].find(d=>d.ecosystem==='binary').provenance,'binary');
 });
@@ -159,6 +159,8 @@ test('a project archive built from the complete CVEProject archive records each 
   const source=path.join(root,name,'online'),target=path.join(root,name,'offline'),store=openAdvisoryStore({cacheDir:source});
   store.commit({records:[cveEnvelope(raw('CVE-2026-10001','kept'),{fetchedAt:at})],
    coverages:[{source:'cveproject',ecosystem:'*',fetchedAt:at,complete:false,provenance:{transport:'direct',releaseTag:'cve_fixture'}}]});
+  // A system package the preparation consulted without the descriptor listing it.
+  assert.deepEqual(store.getPackageRecords('system:apk:alpine:3.19','busybox',{source:'cveproject'}),[]);
   store.close();
   const db=openCacheDb({cacheDir:source});
   db.prepare("INSERT INTO cache_snapshots VALUES('cve_lookup',?,1,0,1,?)").run(at,JSON.stringify({releaseTag:'cve_fixture',fullArchive}));db.close();
@@ -170,6 +172,7 @@ test('a project archive built from the complete CVEProject archive records each 
   const kept=offline.getQuery({source:'cveproject',ecosystem:'npm',name:'kept',version:'*'},{ttlMs:1e12});
   assert.deepEqual(kept.ids,['CVE-2026-10001']);assert.equal(kept.provenance.transport,'project-archive');
   assert.deepEqual(offline.getQuery({source:'cveproject',ecosystem:'npm',name:'clean',version:'*'},{ttlMs:1e12}).ids,[]);
+  assert.deepEqual(offline.getQuery({source:'cveproject',ecosystem:'system:apk:alpine:3.19',name:'busybox',version:'*'},{ttlMs:1e12}).ids,[]);
   assert.equal(offline.getSourceCoverage('cveproject','*').complete,false,'the project archive never claims the global corpus');
   const coverage=createDiscoveryCoverage();
   for(const dep of resolved.values())coverage.consulted(dep,'osv');
@@ -182,4 +185,87 @@ test('a project archive built from the complete CVEProject archive records each 
   for(const dep of resolved.values())coverage.consulted(dep,'osv');
   assert.equal(coverage.assess(resolved,{store:partial,options:{offline:true},nativeSources:['cveproject']})?.count,2);
  }finally{partial.close()}
+});
+
+test('project export leaves out the generic cache of other scans and keeps what this preparation read',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-project-generic-')),source=path.join(root,'online'),target=path.join(root,'offline');
+ t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true})});
+ const at=Date.now(),dep=makeDepRecord({ecosystem:'maven',namespace:'example',name:'kept',version:'1.0'});
+ // Left by other scans of the machine: written outside this process's access log.
+ const other=openCacheDb({cacheDir:source});
+ const entry=other.prepare("INSERT INTO cache_entries VALUES(?,?,?,NULL,0,'text',?,'{}')"),snapshot=other.prepare("INSERT INTO cache_snapshots VALUES(?,?,1,0,2,'{}')");
+ entry.run('maven-pom','org.other__client-lib__1.0.pom',at,Buffer.from('<project/>'));
+ entry.run('application-snapshot','wpvulnerability-v1-plugin-other-site.json',at,Buffer.from('{}'));
+ entry.run('system-osv:Other:9','pkg',at,Buffer.from('[]'));snapshot.run('system-osv:Other:9',at);
+ entry.run('system-osv:Test:1','unread',at,Buffer.from('[]'));other.close();
+ const repo=require('../lib/cache/repository').createCacheRepository(source);
+ repo.put('maven-pom','example__kept__1.0.pom','<project/>');
+ repo.putSnapshot('system-osv:Test:1',{complete:true,recordCount:2});repo.put('system-osv:Test:1','read','[]');
+ buildProjectSnapshot(source,target,buildProjectScope(new Map([[dep.coordKey,dep]])));
+ const db=openCacheDb({cacheDir:target});
+ try{
+  assert.deepEqual(db.prepare("SELECT namespace,key FROM cache_entries WHERE namespace<>'airgap-cve-index' ORDER BY namespace,key").all().map(row=>`${row.namespace}/${row.key}`),
+   ['maven-pom/example__kept__1.0.pom','system-osv:Test:1/read','system-osv:Test:1/unread']);
+  // A namespace described by a snapshot travels whole; another system's does not travel at all.
+  assert.deepEqual(db.prepare('SELECT namespace FROM cache_snapshots ORDER BY namespace').all().map(row=>row.namespace),['system-osv:Test:1']);
+ }finally{db.close()}
+});
+
+test('project export carries the CVE records a warmed publisher advisory names and those the preparation looked up',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-project-lookups-')),source=path.join(root,'online'),target=path.join(root,'offline');
+ t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true})});
+ const {cveEnvelope}=require('../lib/advisories/native'),at=Date.now();
+ const raw=(id,product)=>({cveMetadata:{cveId:id,state:'PUBLISHED',dateUpdated:'2026-01-01T00:00:00Z'},containers:{cna:{affected:[{vendor:'example',product,defaultStatus:'affected'}]}}});
+ const ids=['CVE-2026-20001','CVE-2026-20002','CVE-2026-20003','CVE-2026-20009'],store=openAdvisoryStore({cacheDir:source});
+ store.commit({records:[cveEnvelope(raw(ids[0],'cms'),{fetchedAt:at}),cveEnvelope(raw(ids[1],'tool'),{fetchedAt:at}),cveEnvelope({cveMetadata:{cveId:ids[2],state:'PUBLISHED',dateUpdated:'2026-01-01T00:00:00Z'},containers:{cna:{affected:[{packageURL:'pkg:npm/identified',defaultStatus:'affected'}]}}},{fetchedAt:at}),cveEnvelope(raw(ids[3],'elsewhere'),{fetchedAt:at})]});
+ assert.ok(store.getRecord('cveproject',ids[1]));
+ // A binary identified during the preparation is looked up as a package the descriptor does not list.
+ assert.equal(store.getPackageRecords('npm','identified',{source:'cveproject'}).length,1);store.close();
+ const db=openCacheDb({cacheDir:source}),insert=db.prepare("INSERT INTO nvd_records VALUES(?,'live',?,NULL,?,1,'{}')");
+ for(const id of ids)insert.run(id,at,Buffer.from([1]));db.close();
+ require('../lib/cache/repository').createCacheRepository(source).put('application-snapshot','wpvulnerability-v1-core-6.6.2.json',{vulnerabilities:[{source:[{id:ids[0]}]}]});
+ // No package coordinate at all: a CMS instance and binaries only.
+ assert.deepEqual(buildProjectSnapshot(source,target,buildProjectScope(new Map())),{packages:0,images:0});
+ const offline=openAdvisoryStore({cacheDir:target});
+ try{
+  for(const id of ids.slice(0,3))assert.ok(offline.getRecord('cveproject',id),id);
+  assert.equal(offline.getRecord('cveproject',ids[3]),null);
+  assert.deepEqual(offline.db.prepare('SELECT cve FROM nvd_records ORDER BY cve').all().map(row=>row.cve),ids.slice(0,3));
+ }finally{offline.close()}
+});
+
+test('a project export without packages, images or any consulted data is refused',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-project-empty-'));
+ t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true})});
+ openCacheDb({cacheDir:path.join(root,'online')}).close();
+ assert.throws(()=>buildProjectSnapshot(path.join(root,'online'),path.join(root,'offline'),buildProjectScope(new Map())),/empty prepared project scope/);
+});
+
+test('project export keeps, inside a shared registry map, only the keys this preparation used',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-project-maps-')),source=path.join(root,'online'),target=path.join(root,'offline');
+ t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true})});
+ const at=Date.now(),json=require('../lib/cache/json'),dep=makeDepRecord({ecosystem:'maven',namespace:'example',name:'kept',version:'1.0'});
+ // Filled by other scans of the machine, outside this process's access log.
+ const other=openCacheDb({cacheDir:source}),entry=other.prepare("INSERT INTO cache_entries VALUES('auxiliary',?,?,NULL,0,?,?,'{}')");
+ entry.run('maven-exists-cache.json',at,'json',Buffer.from(JSON.stringify({meta:{fetchedAt:at},entries:{'example:kept':true,'com.client.private:billing':false}})));
+ entry.run('eol-cache.json',at,'json',Buffer.from(JSON.stringify({meta:{fetchedAt:at},entries:{spring:[{cycle:'6'}],drupal:[{cycle:'10'}]},fetchedAt:{spring:at,drupal:at}})));
+ entry.run('npm-registry',at,'json',Buffer.from(JSON.stringify({meta:{fetchedAt:at},entries:{'other-client-lib@1.0.0':{latest:'2.0.0'}}})));
+ entry.run('retire-signatures',at,'text',Buffer.from('{"jquery":{}}'));other.close();
+ const exists=json.load(source,'maven-exists-cache.json',{entries:{}}),eol=json.load(source,'eol-cache.json',{entries:{}}),npm=json.load(source,'npm-registry',{entries:{}});
+ assert.equal(exists.entries['example:kept'],true);assert.ok(eol.entries.spring);
+ // A pass over the whole map uses none of its entries; a new lookup is written and saved.
+ assert.equal(Object.keys(json.allEntries(npm.entries)).length,1);
+ // A stale map is emptied, refilled by the scan, then completed with its previous entries.
+ const previous={entries:exists.entries,fetchedAt:at};exists.entries={};
+ exists.entries['example:kept']=true;exists.entries['example:parent']=true;
+ require('../lib/cache/policy').preserveEntries(exists,previous);json.save(source,'maven-exists-cache.json',exists);
+ assert.equal(typeof require('../lib/cache/repository').createCacheRepository(source).get('auxiliary','retire-signatures').value,'string');
+ buildProjectSnapshot(source,target,buildProjectScope(new Map([[dep.coordKey,dep]])));
+ const repo=require('../lib/cache/repository').createCacheRepository(target);
+ assert.deepEqual(Object.keys(repo.get('auxiliary','maven-exists-cache.json').value.entries).sort(),['example:kept','example:parent']);
+ assert.deepEqual(repo.get('auxiliary','eol-cache.json').value,{meta:{fetchedAt:at},entries:{spring:[{cycle:'6'}]},fetchedAt:{spring:at}});
+ assert.deepEqual(repo.get('auxiliary','npm-registry').value.entries,{});
+ assert.equal(repo.get('auxiliary','retire-signatures').value,'{"jquery":{}}');
+ // The local map is saved whole: the machine keeps what its other scans cached.
+ assert.equal(require('../lib/cache/repository').createCacheRepository(source).get('auxiliary','maven-exists-cache.json').value.entries['com.client.private:billing'],false);
 });

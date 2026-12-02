@@ -329,7 +329,8 @@ An inventory collected offline can also be used to prepare the cache online:
 vigievuln cache prepare alpine.inventory.json --output image-cache.tar.gz
 ```
 
-Preparation exports available data and reports any incomplete coverage. Add
+Preparation exports the data this assessment consulted, not the rest of the local cache, and
+reports any incomplete coverage. Add
 `--fail-on-incomplete advisories,sources` to enforce a stricter result; the archive
 still retains the successfully prepared data.
 

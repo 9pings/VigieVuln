@@ -800,7 +800,10 @@ vigievuln scan ./proj --offline               # re-collect locally + cache hits 
 ```
 
 Why it works: vigievuln's caches are keyed by *coordinate* / *vuln id*, never by path,
-so warming them online and replaying offline yields cache hits. The descriptor keeps
+so warming them online and replaying offline yields cache hits. The archive holds what the
+preparation consulted for this descriptor (advisories, CVE and NVD records, POMs, registry
+answers, publisher advisories) and nothing that other scans left in the cache of the
+preparing machine. The descriptor keeps
 `ecosystem`/`ecosystemType`/`namespace`/`name`/`version`/`versions`/`scope`/`isDev` and
 drops manifest paths, package download URLs, integrity hashes and parent chains. Eligible
 image references and requested platforms are retained for online image preparation;
