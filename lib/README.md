@@ -39,6 +39,7 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 | `applications/` | CMS and framework instances: inventory, layout, exports; `applications/plugins/` has one plugin per application type. |
 | `maintenance/` | End of life, obsolete and outdated components, commercial support. |
 | `certs/` | Certificates and keys found in a tree. |
+| `hidden-text/` | Runs of invisible Unicode characters in the text files of a tree: the detection (`detect.js`) and the walk (`scan.js`). |
 | `service/` | Client of the hosted account and project service. |
 
 ## Rules

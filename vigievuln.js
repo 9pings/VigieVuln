@@ -617,6 +617,7 @@ program
 	.option("--image-platform <os/arch[/variant]>", "image platform when no platform is declared", "linux/amd64")
 	.option("--no-jars", "skip scanning embedded .jar/.war/.ear binaries for Maven coordinates")
 	.option("--no-certs", "skip scanning committed certificates, private/public keys (PEM/SSH/PuTTY/PGP) and keystores")
+	.option("--no-hidden-text", "skip the search for runs of invisible Unicode characters in text files")
 	.option("--cert-expiry-days <n>", "warn on certificates expiring within N days", "90")
 	.option("--lang <code>", "report language: en (default) or fr. Chrome + CWE titles only, never the advisory text", "en")
 	.option("--eol-support", "also report frameworks/runtimes whose active (bug-fix) support has ended but still receive security fixes (status: unsupported)")
@@ -634,7 +635,7 @@ program
 program.addHelpText("after", `
   -d  eol nvd nvd-mirror osv packagist-audit ruby-advisories epss kev euvd gcve certfr retire transitive all-libs checksums
       osv-db report vendored-js-inventory default-excludes
-      maven gradle npm yarn nuget composer pypi go ruby js jars binaries certs images
+      maven gradle npm yarn nuget composer pypi go ruby js jars binaries certs hidden-text images
   -a  images licenses eol-support typosquat snyk osv-db nvd-cpe-match cve-refresh
       cve-offline gcve-offline osv-db-refresh retire-refresh
   e.g.  vigievuln scan . -d nvd,epss,certs -a licenses,typosquat -o ./audit
@@ -801,6 +802,7 @@ if (options.imagesOnly) {
 	if (options.importAnonymized || options.prepareOffline || options.exportAnonymized || options.prepareProject) { console.error(chalk.red('❌  --images-only applies to a source tree scan: vigievuln scan <path> --images-only.')); process.exit(2); }
 	options.images = true;
 	options.certs = false;
+	options.hiddenText = false;
 	if (program.getOptionValueSource('reportOutput') !== 'cli') options.reportOutput = "./vigievuln-report-images";
 }
 options.advisoryQueryTtlMs = options.advisoryQueryTtl === undefined ? 4 * 3600 * 1000 : Number(options.advisoryQueryTtl) * 3600 * 1000;
@@ -1757,13 +1759,15 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// Committed crypto material (certs / keys / keystores) — local file scan, no network.
 	const willCerts = options.certs !== false && !!options.src;
 	const certExpiryDays = parseInt(options.certExpiryDays, 10) || 90;
+	// Runs of invisible characters in text files — local file scan, no network.
+	const willHiddenText = options.hiddenText !== false && !!options.src;
 	// Identify committed native binaries by checksum (deps.dev + CIRCL) when present.
 	const willBinaryId = !options.disableBinaryId && [...resolved.values()].some(d => !d.artifactTargetId && d.provenance === "binary");
 	// License detection piggybacks on the registry passes (same fetched metadata),
 	// so it adds no progress step of its own.
 	const totalSteps = [willBom, willReactor, willTransitive, willCve, willEol, willEol && composerPlatforms.length > 0,
 		willOutdated, /*npm reg*/ true, ...otherRegistryIds.map(() => true), willOsv, willPackagistAudit,
-		willPrepareNativeCve, willNvd, willEpss, willKev, willGcvePackages, willEuvd, willCertFr, willRetire, willCerts, willBinaryId].filter(Boolean).length;
+		willPrepareNativeCve, willNvd, willEpss, willKev, willGcvePackages, willEuvd, willCertFr, willRetire, willCerts, willHiddenText, willBinaryId].filter(Boolean).length;
 	const progress = new ui.Progress(totalSteps);
 	// Keep confirmed repository absence separate from unavailable structural
 	// data. The former is an alert; the latter cancels report publication.
@@ -2392,6 +2396,17 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		} catch (err) { st.fail(err.message); }
 	}
 
+	// 5c. Hidden text — runs of invisible Unicode characters in the text files of the
+	// tree (lib/hidden-text). Pure local file walk, the same online or offline.
+	let hiddenText = null;
+	if (willHiddenText) {
+		const st = progress.start("Hidden text");
+		try {
+			hiddenText = require("./lib/hidden-text/scan").scanHiddenText(options.src, { srcRoot: options.src, excludePath, defaultExcludes });
+			st.done(`${hiddenText.examined} file(s) examined · ${hiddenText.findings.length} with invisible characters${hiddenText.notExamined.length ? ` · ${hiddenText.notExamined.length} not examined` : ""}`);
+		} catch (err) { st.fail(err.message); }
+	}
+
 	// 6. Snyk (optional)
 	let snykMatches = [];
 	if (options.snyk) {
@@ -2845,7 +2860,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	heading("CVE · production", prodActive.length, fmtStats(stats) + (kevCount ? "  " + chalk.bgRed.white(` ${kevCount} KEV `) : ""));
 	for (const m of prodActive.slice(0, 12)) {
 		const epss = m.cve?.epssPercentile != null ? chalk.dim(` epss ${Math.round(m.cve.epssPercentile * 100)}%`) : "";
-		const kev = m.cve?.kev ? " " + chalk.bgRed.white(" KEV ") : "";
+		const kevProduct = m.cve?.kev ? require("./lib/providers/kev/enrich").kevProductLabel(m.cve) : "";
+		const kev = m.cve?.kev ? " " + chalk.bgRed.white(" KEV ") + (kevProduct ? chalk.dim(` ${kevProduct}`) : "") : "";
 		console.log("    " + sev(m.cve.severity)((m.cve.severity || "UNKNOWN").padEnd(8)) + " " + chalk.white(m.cve.id) + "  " + chalk.dim(`${depLabel(m.dep)}:${m.dep.version}`) + epss + kev);
 	}
 	if (prodActive.length > 12) console.log(chalk.dim(`    …and ${prodActive.length - 12} more (see report)`));
@@ -2866,10 +2882,11 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const { buildInventory } = require("./lib/inventory/unmanaged");
 		const inv = buildInventory(new Map([...resolved].filter(([, dep]) => !dep.artifactTargetId)));
 		if (inv.length) {
-			heading("Unmanaged binaries", inv.length);
+			const mismatched = inv.filter(e => e.contentMismatch).length;
+			heading("Unmanaged binaries", inv.length, mismatched ? chalk.red(`${mismatched} extension≠content`) : "");
 			for (const e of inv.slice(0, 10)) {
 				const id = e.identity ? `${e.identity.ecosystem ? e.identity.ecosystem + ":" : ""}${e.identity.name || ""}${e.identity.version ? "@" + e.identity.version : ""}` : chalk.dim("unknown");
-				const flags = [e.knownMalicious ? chalk.bgRed.white(" malicious ") : null, e.nameMismatch ? chalk.yellow("name≠checksum") : null, e.shouldBeManaged ? chalk.cyan("should-be-managed") : null, (e.noOnlineInfo ? chalk.dim("unknown") : null)].filter(Boolean).join(" ");
+				const flags = [e.knownMalicious ? chalk.bgRed.white(" malicious ") : null, e.contentMismatch ? chalk.red(`extension≠content (.${e.contentMismatch.extension} → ${e.contentMismatch.actual})`) : null, e.nameMismatch ? chalk.yellow("name≠checksum") : null, e.shouldBeManaged ? chalk.cyan("should-be-managed") : null, (e.noOnlineInfo ? chalk.dim("unknown") : null)].filter(Boolean).join(" ");
 				console.log("    " + chalk.white(path.basename(String(e.path))) + "  " + chalk.dim(id) + (flags ? "  " + flags : ""));
 			}
 			if (inv.length > 10) console.log(chalk.dim(`    …and ${inv.length - 10} more (see report ch.1C)`));
@@ -2886,6 +2903,15 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			console.log("    " + sev(c.severity.toUpperCase())((c.severity || "?").padEnd(8)) + " " + chalk.white(path.basename(String(c.path))) + " " + vis + " " + chalk.dim(label));
 		}
 		if (certFindings.length > 10) console.log(chalk.dim(`    …and ${certFindings.length - 10} more (see report ch.2.4)`));
+	}
+
+	if (hiddenText?.findings.length) {
+		heading("Hidden text", hiddenText.findings.length, chalk.red("invisible characters"));
+		for (const f of hiddenText.findings.slice(0, 10)) {
+			const run = f.longest;
+			console.log("    " + chalk.white(path.relative(options.src, String(f.path)) || path.basename(String(f.path))) + chalk.dim(`:${run.line}:${run.column}`) + "  " + chalk.red(`${run.length} ${run.kind}`) + (f.runs > 1 ? chalk.dim(`  (${f.runs} runs)`) : ""));
+		}
+		if (hiddenText.findings.length > 10) console.log(chalk.dim(`    …and ${hiddenText.findings.length - 10} more (see the report)`));
 	}
 
 	const eolDirectN = eolResults.filter(e => e.dep?.scope !== "transitive").length;
@@ -2915,7 +2941,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			// Write formats independently: a failed destination must not prevent
 			// the remaining requested artifacts or the gate summary from running.
 			await writeReports({
-				cveMatches: prodMatches, devCveMatches: devMatches, embeddedMatches, retireMatches, vendoredJsInventory, certFindings,
+				cveMatches: prodMatches, devCveMatches: devMatches, embeddedMatches, retireMatches, vendoredJsInventory, certFindings, hiddenText,
 				eolResults, obsoleteResults, outdatedResults, licenseResults, excludedDirs,
 				resolvedDeps: resolved, projectInfo, warnings: reportWarnings, parsedManifests, diff, locale: options.lang,
 				applications: appState.applications, applicationInventory: appState.inventory, applicationRelations, coverage: appState.coverage,
@@ -2950,7 +2976,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		try {
 			const { writeFindings } = require("./lib/reports/json-export");
 			await ensureDir(out.json);
-			writeFindings({ cveMatches, retireMatches, vendoredJsInventory, certFindings, eolResults, obsoleteResults,
+			writeFindings({ cveMatches, retireMatches, vendoredJsInventory, certFindings, hiddenText, eolResults, obsoleteResults,
 				outdatedResults, licenseResults, excludedDirs, resolvedDeps: resolved, projectInfo, toolVersion: pkg.version,
 				typosquats, diff: jsonDiff, applications: appState.applications, applicationInventory: appState.inventory,
 				applicationRelations, coverage: appState.coverage, warnings: reportWarnings }, out.json);
@@ -2961,7 +2987,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		try {
 			const { writeXlsx } = require("./lib/reports/xlsx-export");
 			await ensureDir(out.xlsx);
-			writeXlsx({ cveMatches, retireMatches, vendoredJsInventory, certFindings, eolResults, obsoleteResults,
+			writeXlsx({ cveMatches, retireMatches, vendoredJsInventory, certFindings, hiddenText, eolResults, obsoleteResults,
 				outdatedResults, licenseResults, excludedDirs, resolvedDeps: resolved, projectInfo, toolVersion: pkg.version,
 				typosquats, diff: jsonDiff, applications: appState.applications, applicationInventory: appState.inventory,
 				applicationRelations, coverage: appState.coverage, warnings: reportWarnings }, out.xlsx);
@@ -2972,7 +2998,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		try {
 			const { writeSarif } = require("./lib/reports/sarif-export");
 			await ensureDir(out.sarif);
-			writeSarif(cveMatches.filter(m => !m.suppressed), out.sarif, { projectInfo, toolVersion: pkg.version, certFindings });
+			writeSarif(cveMatches.filter(m => !m.suppressed), out.sarif, { projectInfo, toolVersion: pkg.version, certFindings, hiddenText,
+				unmanaged: require("./lib/inventory/unmanaged").buildInventory(new Map([...resolved].filter(([, dep]) => !dep.artifactTargetId))) });
 			wrote.push(["SARIF", out.sarif]);
 		} catch (err) { exportFailed = true; ui.warn(`SARIF export failed: ${err.message}`); }
 	}
