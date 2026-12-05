@@ -10,7 +10,7 @@
 [![CI](https://github.com/9pings/VigieVuln/actions/workflows/ci.yml/badge.svg)](https://github.com/9pings/VigieVuln/actions/workflows/ci.yml)
 
 
-**VigieVuln** is a fully autonomous polyglot CVE scanner built for professional audits: audit them all, no build, backed by evidence.
+**VigieVuln** is a fully autonomous polyglot CVE scanner built for professional audits: audit them all, one shot, the pro way.
 
 It scans dependencies of **10 ecosystems + 11 CMS/frameworks + systems/dockers images** in one pass without build tools, supports **air-gapped** workflows, detects private packages, binaries and certificates, and produces HTML, JSON and other reports.
 
