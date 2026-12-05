@@ -21,7 +21,7 @@ starts, what each folder holds, where a new module goes.
 | Findings | `lib/findings/` | Merge sources, rate, prioritise, enrich, attribute, suppress, gate and compare findings. |
 | Applications | `lib/applications/`, `lib/applications/plugins/` | Recognise CMS and framework instances; relate findings to instances and proven owners. |
 | Images and systems | `lib/cli-image.js`, `lib/cli-collect.js`, `lib/artifacts/`, `lib/images/`, `lib/system-inventory/` | Acquire artifacts, collect installed components, evaluate advisories and retain coverage. |
-| Other evidence | `lib/certs/`, `lib/providers/retire/`, `lib/codecs/binary/`, `lib/providers/hashid/`, `lib/maintenance/`, `lib/inventory/license-policy.js` | Certificates and keys, vendored JavaScript, binaries, end of life, licenses. |
+| Other evidence | `lib/certs/`, `lib/hidden-text/`, `lib/providers/retire/`, `lib/codecs/binary/`, `lib/providers/hashid/`, `lib/maintenance/`, `lib/inventory/license-policy.js` | Certificates and keys, runs of invisible characters in text files, vendored JavaScript, binaries (including executables under a name that announces other content), end of life, licenses. |
 | Reports | `lib/reports/` | Render HTML, Word-compatible HTML, JSON, CycloneDX, CSAF, SARIF and Excel. |
 | Scan context | `lib/scan/` | Coverage, reliability and publication policy, diagnostics, source health, provenance. |
 | Cache | `lib/cache/` | SQLite storage, resource cache, proxy cache and portable cache archives. |

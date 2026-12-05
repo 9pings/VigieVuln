@@ -34,6 +34,7 @@ _fad_check() {
 		'--no-jars[skip embedded .jar/.war/.ear scanning]'
 		'--no-binaries[skip committed native-binary scanning]'
 		'--no-certs[skip certificate / key-material scanning]'
+		'--no-hidden-text[skip the search for runs of invisible characters in text files]'
 		'--cert-expiry-days[warn on certs expiring within N days (default 90)]:days:'
 		'--retries[retries before an unreachable data source stops the run (default 5)]:count:'
 		'--no-nvd-mirror[NVD only, no fkie-cad mirror fallback]'

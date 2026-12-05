@@ -20,6 +20,10 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
 - The binary codec uses hash lookups and also extracts bounded PE/ELF metadata and Go
   build information where available, including extensionless ELF executables. Metadata
   is evidence, not a guarantee of package identity.
+- Two concealment facts are reported in source scans, never as a malware verdict and never
+  in the `--fail-on` gate: a native executable under a name that announces other content
+  (`contentMismatch`, `lib/codecs/binary/`), and runs of at least 8 invisible Unicode
+  characters in text files (`lib/hidden-text/`). There is no antivirus or signature lane.
 - Gradle lockfiles record resolved versions for the configurations actually locked; the
   inventory can combine compile, runtime, test and tool configurations. Without a lock,
   the static POM walk is not Gradle resolution and may pick wrong versions or miss
