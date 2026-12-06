@@ -82,8 +82,10 @@ test('the walk reports each file once, honours the shared exclusions and lists w
 	write('data/big.bin', Buffer.alloc(4096));
 	fs.writeFileSync(path.join(root, 'empty.txt'), '');
 
+	// The walk returns native absolute paths; the reports turn them into '/'-separated relative ones.
+	const rel = file => path.relative(root, file).split(path.sep).join('/');
 	const result = scanHiddenText(root, { excludePath: ['custom'], maxFileBytes: 2048 });
-	assert.deepEqual(result.findings.map(f => path.relative(root, f.path)), ['src/index.js', 'AGENTS.md'], 'longest run first');
+	assert.deepEqual(result.findings.map(f => rel(f.path)), ['src/index.js', 'AGENTS.md'], 'longest run first');
 	const [index] = result.findings;
 	assert.equal(index.runs, 2);
 	assert.equal(index.characters, 13 + 27);
@@ -92,7 +94,7 @@ test('the walk reports each file once, honours the shared exclusions and lists w
 	assert.equal(index.occurrences.length, 2);
 	assert.match(index.sha256, /^[0-9a-f]{64}$/);
 	assert.equal(result.examined, 3, 'index.js, AGENTS.md, clean.js');
-	assert.deepEqual(result.notExamined.map(u => [path.relative(root, u.path), u.reason]), [['data/big.txt', 'larger than 2048 bytes']], 'an oversized text file is listed; an oversized binary is not text');
+	assert.deepEqual(result.notExamined.map(u => [rel(u.path), u.reason]), [['data/big.txt', 'larger than 2048 bytes']], 'an oversized text file is listed; an oversized binary is not text');
 
 	const everything = scanHiddenText(root, { defaultExcludes: false });
 	assert.ok(everything.findings.some(f => f.path.includes('node_modules')), 'package stores are walked when the default exclusions are lifted');
