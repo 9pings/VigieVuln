@@ -1,6 +1,6 @@
 # Release notes — VigieVuln
 
-## Unreleased
+## [1.4.3] — 2026-12-08
 
 - Report a native executable committed under a name that announces other content (`logo.png`, `notes.txt`, `backup.zip`…): the file is kept in the unmanaged binaries, marked **extension≠content**, with the announced type and the format read from its header (ELF, PE, Mach-O). A PE or Mach-O image under such a name was ignored; an ELF one was listed without a remark. Executables under a neutral or unknown extension are unchanged.
 - Report text files holding a run of at least 8 consecutive invisible Unicode characters (variation selectors, tag characters, zero-width characters), the way payloads were hidden in packages and repositories in 2025: file, line and column, the characters, and the text they carry when it decodes. In the HTML and Word report, `findings.json` (`hiddenText`), the workbook and SARIF (`FAD-HIDDEN-TEXT`); `-d hidden-text` turns it off. Source scans only.
