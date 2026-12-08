@@ -1,6 +1,6 @@
 {
   "name": "vigievuln",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Fully autonomous polyglot CVE scanner for professional audits, no build needed: Maven, Gradle, JavaScript, Composer, PyPI, NuGet, Go, Ruby, 11 CMS/frameworks, system and container images; offline scans and audit reports.",
   "keywords": [
     "vigievuln",
