@@ -164,7 +164,9 @@ for (const mode of ["osv-503", "osv-truncated", "unreachable"]) {
 		const offline = s.scan("offline", ["--fail-on", "high"], osvFlags);
 		const { doc } = require("./helpers/incomplete-scan")(offline, s.report, { status: 1 });
 		assert.deepEqual(doc.cve.map(c => c.id), [id]);
-		assert.ok(doc.warnings.some(w => w.type === "source-stale" && /OSV: package\/version consultation for org\.slf4j:slf4j-api@2\.0\.18/.test(w.message)), JSON.stringify(doc.warnings));
+		// Without --max-advisory-age, the age of a saved consultation is context, not an alert.
+		assert.ok(!doc.warnings.some(w => w.type === "source-stale"), JSON.stringify(doc.warnings));
+		assert.ok(doc.provenance.notices.some(w => w.type === "cache-freshness" && w.source === "osv" && w.oldestFetchedAt === new Date(stamp).toISOString()), JSON.stringify(doc.provenance));
 		assert.ok(doc.warnings.some(w => w.code === "package-advisory-coverage" && w.fatal === false && w.items.some(i => i.id === "org.slf4j:slf4j-api@2.0.18" && i.detail === "a second advisory source")), JSON.stringify(doc.warnings));
 	});
 }
