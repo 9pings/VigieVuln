@@ -9,6 +9,7 @@
 - Say who rated a finding when the advisory that matched the package carried no rating of its own (Go and RustSec advisories, PyPA and Packagist records): "Severity source: NVD record · CVE-… — the advisory GO-… gives no severity of its own", or "Score source" when the advisory gave the severity and NVD only the number. Source scans now record `severitySource`, `scoreSource` and `riskEvidence` as image scans did.
 - Show the summary of the advisory that matched the package under the description, when that description is the text of the CVE record (`descriptionSource` in `findings.json`): the Go advisory "Excessive memory allocation…" was replaced by the CVE text on remote code execution and appeared nowhere in the report.
 - None of the three changes a severity, a priority or the `--fail-on` result.
+- Stop turning every saved advisory consultation into a warning when no `--max-advisory-age` is given: the unset option counted as a maximum age of zero, so an offline or air-gapped scan raised one "source-stale" warning per package for the VigieVuln reviewed advisories ("reviewed advisory consultation for globals is from …"), and the stale OSV consultations counted against the scan's completeness. The age of saved data is now one informational line per source with the oldest collection date; with `--max-advisory-age`, an expired consultation remains a warning, one per source with the number of packages.
 
 ## [1.4.2] — 2026-12-02
 

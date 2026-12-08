@@ -168,3 +168,28 @@ test('an explicit maximum advisory age keeps an expired or unknown consultation 
  await queryBatch([d],{cacheDir:f.cacheDir,offline:true,maxAdvisoryAgeMs:3600000,onWarning:w=>warnings.push(w)});
  assert.ok(warnings.some(w=>w.type==='source-stale'&&w.severity!=='info'));
 });
+test('saved reviewed-advisory consultations are summarised once, also with the CLI default age policy of 0', async t => {
+	const f=fixture(t), deps=Array.from({length:8},(_,i)=>dep(`reviewed${i}`)), fetchedAt=Date.now()-30*24*3600e3;
+	for(const d of deps){f.seed(d,`FAD-${d.name}`);f.store.commit({queries:[{...f.tuple(d),source:'vigievuln',version:'*',ids:[],fetchedAt,complete:true}]});}
+	const warnings=[];
+	await queryBatch(deps,{cacheDir:f.cacheDir,offline:true,maxAdvisoryAgeMs:0,onWarning:w=>warnings.push(w),fetcher:()=>assert.fail('network')});
+	assert.equal(warnings.filter(w=>w.type==='source-stale').length,0);
+	const reviewed=warnings.filter(w=>w.source==='vigievuln');
+	assert.equal(reviewed.length,1);
+	assert.equal(reviewed[0].type,'cache-freshness');
+	assert.equal(reviewed[0].severity,'info');
+	assert.equal(reviewed[0].count,8);
+	const direct=[];
+	require('../lib/providers/osv/query').queryReviewedForDeps(new Map(deps.map(d=>[d.name,d])),{store:f.store,offline:true,maxAdvisoryAgeMs:0,onWarning:w=>direct.push(w)});
+	assert.deepEqual(direct.map(w=>[w.type,w.severity,w.count]),[['cache-freshness','info',8]]);
+});
+test('an exceeded --max-advisory-age keeps one warning for many reviewed consultations', async t => {
+	const f=fixture(t), deps=Array.from({length:5},(_,i)=>dep(`old${i}`)), fetchedAt=Date.now()-30*24*3600e3;
+	for(const d of deps)f.store.commit({queries:[{...f.tuple(d),source:'vigievuln',version:'*',ids:[],fetchedAt,complete:true}]});
+	const warnings=[];
+	require('../lib/providers/osv/query').queryReviewedForDeps(new Map(deps.map(d=>[d.name,d])),{store:f.store,offline:true,maxAdvisoryAgeMs:24*3600e3,onWarning:w=>warnings.push(w)});
+	assert.equal(warnings.length,1);
+	assert.equal(warnings[0].type,'source-stale');
+	assert.notEqual(warnings[0].severity,'info');
+	assert.equal(warnings[0].count,5);
+});
