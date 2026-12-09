@@ -1,5 +1,11 @@
 # Release notes — VigieVuln
 
+## Unreleased
+
+- Update `stream-json` to 3.9 and `stream-chain` to 4.4, used to read the Freexian ELTS tracker: `stream-json` 1.9 carried a prototype pollution in its object assembler (GHSA-mjw6-4jj6-33hc) and two denial-of-service issues.
+- Update `minimatch` to 11.0.12 (quadratic pattern compilation and unbounded pattern cache, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75, GHSA-c859-jr93-m5j4), `glob` to 14.0.9 through `rimraf`, `retire` to 6.1.2 and `tar-stream` to 3.3.0. `npm audit` reports no vulnerability in the runtime dependencies.
+- An image archive whose pax header puts a NUL byte in a path is now refused by `tar-stream` itself ("pax path contains a null byte"), before VigieVuln's own path check; it was and remains rejected.
+
 ## [1.4.3] — 2026-12-08
 
 - Report a native executable committed under a name that announces other content (`logo.png`, `notes.txt`, `backup.zip`…): the file is kept in the unmanaged binaries, marked **extension≠content**, with the announced type and the format read from its header (ELF, PE, Mach-O). A PE or Mach-O image under such a name was ignored; an ELF one was listed without a remark. Executables under a neutral or unknown extension are unchanged.

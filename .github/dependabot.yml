@@ -7,6 +7,11 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # 4.x and later are ESM-only and require Node >= 24.10; the CLI supports Node 22.13+.
+      # This library decides PyPI version ranges: a major change needs a measured upgrade.
+      - dependency-name: "@renovatebot/pep440"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
