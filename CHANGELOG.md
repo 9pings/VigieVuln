@@ -1,6 +1,6 @@
 # Release notes — VigieVuln
 
-## Unreleased
+## [1.4.4] — 2026-12-09
 
 - Update `stream-json` to 3.9 and `stream-chain` to 4.4, used to read the Freexian ELTS tracker: `stream-json` 1.9 carried a prototype pollution in its object assembler (GHSA-mjw6-4jj6-33hc) and two denial-of-service issues.
 - Update `minimatch` to 11.0.12 (quadratic pattern compilation and unbounded pattern cache, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75, GHSA-c859-jr93-m5j4), `glob` to 14.0.9 through `rimraf`, `retire` to 6.1.2 and `tar-stream` to 3.3.0. `npm audit` reports no vulnerability in the runtime dependencies.
