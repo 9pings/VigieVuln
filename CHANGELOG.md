@@ -1,16 +1,13 @@
 # Release notes — VigieVuln
 
-## Unreleased
-
-- Update `htmlparser2` to 12 and `domutils` to 4.1.2, used to read Debian Security Tracker, Freexian ELTS tracker and MIT Kerberos pages: `domutils` before 4.1.0 has six denial-of-service issues, among them unbounded recursion in `textContent()` and `findOne()` and quadratic time in `findAll()` (CVE-2026-145158, CVE-2026-145164 to CVE-2026-145168). Found by scanning VigieVuln with itself; `npm audit` did not report them.
-- Update `fflate` to 0.8.4 (denial of service in `unzip`/`unzipSync`, CVE-2026-142183) and `resedit` to 3.1.1.
-- `xml2js` 0.6.2 remains: CVE-2026-142213 (XML injection through CDATA sections in the builder) has no fixed release.
-
 ## [1.4.4] — 2026-12-09
 
 - Update `stream-json` to 3.9 and `stream-chain` to 4.4, used to read the Freexian ELTS tracker: `stream-json` 1.9 carried a prototype pollution in its object assembler (GHSA-mjw6-4jj6-33hc) and two denial-of-service issues.
 - Update `minimatch` to 11.0.12 (quadratic pattern compilation and unbounded pattern cache, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75, GHSA-c859-jr93-m5j4), `glob` to 14.0.9 through `rimraf`, `retire` to 6.1.2 and `tar-stream` to 3.3.0. `npm audit` reports no vulnerability in the runtime dependencies.
 - An image archive whose pax header puts a NUL byte in a path is now refused by `tar-stream` itself ("pax path contains a null byte"), before VigieVuln's own path check; it was and remains rejected.
+- Update `htmlparser2` to 12 and `domutils` to 4.1.2, used to read Debian Security Tracker, Freexian ELTS tracker and MIT Kerberos pages: `domutils` before 4.1.0 has six denial-of-service issues, among them unbounded recursion in `textContent()` and `findOne()` and quadratic time in `findAll()` (CVE-2026-145158, CVE-2026-145164 to CVE-2026-145168). Found by scanning VigieVuln with itself; `npm audit` did not report them.
+- Update `fflate` to 0.8.4 (denial of service in `unzip`/`unzipSync`, CVE-2026-142183) and `resedit` to 3.1.1.
+- `xml2js` 0.6.2 remains: CVE-2026-142213 (XML injection through CDATA sections in the builder) has no fixed release.
 
 ## [1.4.3] — 2026-12-08
 
