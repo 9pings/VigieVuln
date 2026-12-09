@@ -130,10 +130,11 @@ test('POSIX backslash and drive-like names are ordinary file names; Windows skip
 });
 test('NUL, absolute names, dot-dot components and depth overflow are still rejected',async t=>{
  const d=await fixture(t),file=path.join(d,'root.tar');
+ // tar-stream 3.3 refuses a NUL in a pax path itself, before VigieVuln's path check.
  // On Windows a name containing a backslash is skipped with a warning before any path check (see the test above).
  const backslashes=process.platform==='win32' ? [] : [[['a\\..\\..\\b/../x','x']]];
  for(const entries of [[['a','x','file',undefined,{path:'a\0b'}]],[['/etc/x','x']],[['a/../../x','x']],...backslashes,[['h','','link','../outside']],[['h','','link','a/../../outside']]]){
-  await fsp.writeFile(file,await archive(entries));await assert.rejects(openArtifact(file),/Unsafe archive path/,JSON.stringify(entries));
+  await fsp.writeFile(file,await archive(entries));await assert.rejects(openArtifact(file),/Unsafe archive path|pax path contains a null byte/,JSON.stringify(entries));
  }
  await fsp.writeFile(file,await archive([['a/b/c','x']]));await assert.rejects(openArtifact(file,{limits:{maxDepth:2}}),/Unsafe archive path/);
 });
