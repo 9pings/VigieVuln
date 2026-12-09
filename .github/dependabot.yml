@@ -7,11 +7,17 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    groups:
+      # Packages that only work together: one pull request, never half an upgrade.
+      htmlparser2:
+        patterns: ["htmlparser2", "domutils", "domhandler", "dom-serializer", "domelementtype"]
+      stream-json:
+        patterns: ["stream-json", "stream-chain"]
     ignore:
-      # 4.x and later are ESM-only and require Node >= 24.10; the CLI supports Node 22.13+.
-      # This library decides PyPI version ranges: a major change needs a measured upgrade.
+      # Even its minor releases narrow the supported Node versions (3.1.0 drops Node 23
+      # and 24, 4.x requires Node >= 24.10) while the CLI supports Node 22.13+.
+      # Upgrades are done by hand, with the PyPI fix-version comparisons measured.
       - dependency-name: "@renovatebot/pep440"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
