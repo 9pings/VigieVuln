@@ -2,12 +2,14 @@
 
 ## Unreleased
 
+- Missing direct/transitive relation or dependency-chain evidence for Go, NuGet, Ruby, PyPI, Composer and Gradle stays visible as informational notices without making an assessed inventory incomplete or failing `--fail-on-incomplete`; existing inventory and version warning policies are unchanged.
+
 - Go dependency reports now include bounded transitive chains proven by local module manifests or vendored imports, and coverage notices when relationship evidence is missing.
 - NuGet records bounded direct-dependency chains from package locks and available assets or published dependency graphs, and reports missing relationship evidence without changing the package inventory.
 - Ruby (Bundler) dependencies now carry proven direct/transitive scope and bounded root chains from `Gemfile.lock`, with coverage notices when relation evidence is missing or ambiguous.
 - PyPI dependencies now retain direct/transitive relationships and bounded root chains from lockfile, manifest and pip-tools evidence, with coverage notices when those relationships cannot be established.
 
-- Composer collection records proven transitive chains and production version scopes from local manifests and lockfiles while preserving development evidence; missing graph evidence marks scans incomplete and fails `--fail-on-incomplete`, while downstream occurrence expansion and update advice still need consumer fixes.
+- Composer source-scan findings retain proven transitive classification and the matched version's chains through attribution and occurrence expansion, including development installations; missing graph evidence remains informational. Update advice still needs report-side fixes for multiple roots and root release lookup. System/image scans and collected inventories still lose Composer chains during collection and relation/chain evidence when constructing occurrences, so transitive findings can remain under direct dependencies to update.
 - Classify undeclared Gradle lockfile entries as transitive while preserving locked versions and development flags, and report missing manifest or dependency-chain evidence.
 - Add the Rust (Cargo) codec for workspace manifests and Cargo.lock versions 1–4, with per-version dependency chains, scopes and source-aware advisory matching. Crates.io sparse-index metadata supplies latest and yanked versions through the cache and relay; unresolved requirements and unsupported sources produce coverage notices.
 - Add a deliberately limited `cpp` codec: **C/C++: Conan lockfiles and text manifests, Meson wraps, git submodules**. Conan schema 0.4/0.5 locks preserve contexts and revisions; Python recipe presence is reported without reading or executing it. Meson archives/patches and unresolved declarations remain inventory gaps. A bounded Git index/loose-tree reader records submodule commits without running Git; archives without Git metadata remain unknown.

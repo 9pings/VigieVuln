@@ -99,8 +99,8 @@ test("missing graph/roots and invalid lock evidence leave scope unchanged with c
 		assert.ok(deps.every(d => d.scope === "compile" && !d.via));
 		assert.equal(warnings[0].type, "dependency-coverage");
 		assert.equal(warnings[0].reason, "bundler-relations-unknown");
-		assert.equal(publication(warnings, { inventoryCount: deps.length }).incomplete, true);
-		assert.equal(publication(warnings, { inventoryCount: deps.length, strict: ["inventory"] }).cancel, true);
+		assert.equal(publication(warnings, { inventoryCount: deps.length }).incomplete, false);
+		assert.equal(publication(warnings, { inventoryCount: deps.length, strict: ["inventory"] }).cancel, false);
 	}
 });
 

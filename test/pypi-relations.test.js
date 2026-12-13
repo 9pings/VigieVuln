@@ -249,7 +249,10 @@ version="2"
 	const { deps, warnings } = await codec.collect(dir);
 	assert.equal(deps.size, 1);
 	assert.deepEqual(deps.get("pypi:shared").versions, ["1", "2"]);
-	assert.ok(warnings.some(w => /unversioned package/.test(w.message)));
+	const unversioned = warnings.find(w => /unversioned package/.test(w.message));
+	assert.ok(unversioned);
+	assert.equal(unversioned.severity, undefined);
+	assert.equal(unversioned.affectsCompleteness, false);
 	assert.ok(warnings.every(w => !isBlocking(w)));
 });
 
@@ -267,7 +270,7 @@ test("relation-only gaps remain visible without failing scan reliability or stri
 	assert.equal(policy.incomplete, false);
 	const report = require("../lib/reports/json-export").buildFindings({ resolvedDeps: deps, warnings });
 	assert.equal(report.summary.scanReliable, true);
-	assert.equal(report.warnings.length, 1);
+	assert.equal(report.provenance.notices.length, 1);
 });
 
 test("Pipfile with only direct dependencies needs no missing-chain notice", async t => {

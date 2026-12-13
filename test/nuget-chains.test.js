@@ -260,7 +260,7 @@ test("NuGet chain-only notices do not block inventory publication or mark report
 			const json = buildFindings(input);
 			assert.equal(json.summary.scanReliable, true);
 			assert.equal(json.summary.coverageWarnings, 0);
-			assert.ok(json.warnings.some(w => w.reason === reason));
+			assert.ok(json.provenance.notices.some(w => w.reason === reason));
 			for (const report of [generateHtmlReport(input), generateWordReport(input)]) {
 				assert.doesNotMatch(report, /class="fp-intro incomplete-banner"/);
 				assert.match(report, reason === "nuget-graph-parse" ? /NuGet dependency graph could not be read/ : /NuGet:/);

@@ -117,7 +117,8 @@ test("Composer matches are attributed to the site and scope holding each version
 	assert.deepStrictEqual(new Set(matches[0].dep.occurrences.map(o => o.scope)), new Set(["prod", "dev"]));
 	assert.deepStrictEqual(matches[1].dep.manifestPaths, [path.join(root, "site-c", "composer.lock")]);
 	assert.strictEqual(matches[1].dep.isDev, true);
-	assert.strictEqual(matches[1].dep.scope, "dev");
+	assert.strictEqual(matches[1].dep.scope, "transitive");
+	assert.deepStrictEqual(matches[1].dep.via, ["composer:symfony/framework-bundle"]);
 	assert.deepStrictEqual(matches[1].dep.occurrences.map(o => o.version), ["6.2.10"]);
 	assert.strictEqual(matches[1].dep.pomPaths, matches[1].dep.manifestPaths);
 });

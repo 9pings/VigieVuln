@@ -130,15 +130,13 @@ test("Composer attribution retains proven production transitive scopes and devel
 	const matches = dep.versions.map(version => ({ dep: { ...dep, version } }));
 	require("../lib/findings/attribution").attributeMatchOrigins(matches);
 	assert.deepEqual(matches.map(m => [m.dep.version, m.dep.scope, m.dep.isDev]),
-		[["1.0.0", "transitive", false], ["2.0.0", "transitive", false], ["3.0.0", "dev", true]]);
+		[["1.0.0", "transitive", false], ["2.0.0", "transitive", false], ["3.0.0", "transitive", true]]);
 	assert.deepEqual(matches.map(m => m.dep.manifestPaths),
 		["a", "b", "c"].map(name => [path.join(dir, name, "composer.lock")]));
 	assert.deepEqual(dep.occurrences.map(o => o.scope), ["prod", "prod", "dev"]);
 });
 
-test("Composer attribution selects the chains belonging to the matched version", {
-	todo: "Review 2: attribution.js must select occurrence chains; outside the allowed files",
-}, async t => {
+test("Composer attribution selects the chains belonging to the matched version", async t => {
 	const dir = project(t, {
 		"a/composer.json": { require: { "acme/one": "*" } },
 		"a/composer.lock": { packages: [pkg("one", ["leaf"]), pkg("leaf")] },
@@ -164,7 +162,7 @@ test("Composer keeps legacy scopes and raises coverage for locks without graph o
 		assert.ok([...deps.values()].every(d => !d.via && !d.viaPaths));
 		assert.equal(warnings.length, 1);
 		assert.equal(warnings[0].type, "dependency-coverage");
-		assert.equal(require("../lib/scan/reliability").isBlocking(warnings[0]), true);
+		assert.equal(require("../lib/scan/reliability").isBlocking(warnings[0]), false);
 		assert.match(warnings[0].message, /existing scopes are retained, not evidence of direct dependencies/);
 	}
 });
@@ -207,8 +205,7 @@ test("Composer unknown installations prevent a coordinate-wide transitive verdic
 
 for (const scenario of [
 	{ name: "codec output", expand: false },
-	{ name: "source pipeline", expand: true,
-		todo: "Review 1: inventory.js overwrites transitive scope; outside the allowed files" },
+	{ name: "source pipeline", expand: true },
 	{ name: "root registry update", expand: false, latest: "9.9.9",
 		todo: "Review 4: cve-report.js uses incompatible root update keys; outside the allowed files" },
 ]) test(`Composer offline update advice: ${scenario.name}`, { todo: scenario.todo }, async t => {
@@ -250,5 +247,45 @@ for (const scenario of [
 		assert.ok(rootRow);
 		assert.ok(rootRow.includes(`Release to review: ${scenario.latest}`));
 		assert.doesNotMatch(rootRow, /no update available/);
+	}
+});
+
+test("Composer attribution and expansion retain development transitives and select each physical root", async t => {
+	const dir = project(t, {
+		"a/composer.json": { "require-dev": { "acme/tests": "*" } },
+		"a/composer.lock": { "packages-dev": [pkg("tests", ["leaf"]), pkg("leaf")] },
+		"b/composer.json": { require: { "acme/site": "*" } },
+		"b/composer.lock": { packages: [pkg("site", ["leaf"]), pkg("leaf")] },
+	});
+	const dep = (await composer.collect(dir)).deps.get(key("leaf"));
+	const snapshot = structuredClone(dep);
+	const matches = [{ dep: { ...dep, version: "1.0.0" }, cve: { id: "CVE-2099-0001" } }];
+	require("../lib/findings/attribution").attributeMatchOrigins(matches);
+	assert.equal(matches[0].dep.scope, "transitive");
+	assert.equal(matches[0].dep.isDev, false);
+	assert.deepEqual(matches[0].dep.viaPaths, [[key("site")], [key("tests")]]);
+	const expanded = require("../lib/applications/inventory").expandComposerFindings(matches, dir);
+	assert.deepEqual(expanded.map(m => [m.dep.scope, m.dep.isDev, m.dep.via, m.dep.depth]),
+		[["transitive", true, [key("tests")], 1], ["transitive", false, [key("site")], 1]]);
+	assert.notEqual(expanded[0].findingId, expanded[1].findingId);
+	assert.deepEqual(dep, snapshot);
+});
+
+test("Composer mixed direct or unknown installations never inherit another occurrence's chain", async t => {
+	for (const relation of ["direct", "unknown", "unreachable"]) {
+		const dir = project(t, {
+			"a/composer.json": { require: { "acme/site": "*" } },
+			"a/composer.lock": { packages: [pkg("site", ["leaf"]), pkg("leaf")] },
+			...(relation === "unknown" ? {} : { "b/composer.json": { require: { [`acme/${relation === "direct" ? "leaf" : "elsewhere"}`]: "*" } } }),
+			"b/composer.lock": { packages: [pkg("leaf")] },
+		});
+		const dep = (await composer.collect(dir)).deps.get(key("leaf"));
+		const matches = [{ dep: { ...dep, version: "1.0.0" } }];
+		require("../lib/findings/attribution").attributeMatchOrigins(matches);
+		assert.equal(matches[0].dep.scope, "prod", relation);
+		assert.equal(matches[0].dep.via, undefined, relation);
+		const expanded = require("../lib/applications/inventory").expandComposerFindings(matches, dir);
+		assert.deepEqual(expanded.map(m => [m.dep.scope, m.dep.via, m.dep.viaPaths, m.dep.depth]),
+			[["transitive", [key("site")], [[key("site")]], 1], ["prod", undefined, undefined, undefined]], relation);
 	}
 });
