@@ -84,6 +84,7 @@ function render(run, results, aliases, adjudication, runDir, options = {}) {
   write(path.join(runDir, 'baseline.json'), baseline);
   write(path.join(runDir, 'verdict.json'), outcome);
   write(path.join(runDir, 'comparison.json'), comparison);
+  require('./summary').write(comparison, runDir);
   const intro = 'Observed disagreements are not correctness verdicts. A finding is a component, its version and a vulnerability identifier, after reconciling aliases. "Common" is reported by VigieVuln and by at least one reference; "Absent from VigieVuln" by at least one reference and not by VigieVuln; "by all references" by every reference that completed. A VigieVuln report marked incomplete takes part and is flagged (†). Failed, timed-out, empty-inventory and unsupported scans are excluded, never converted to zero. Errata and tracker entries (DLA, USN, RHSA, TEMP…) are counted apart: one tool reports the erratum where another reports its CVE.';
   const limits = 'This bench does not measure exploitability, report usefulness, false-positive rates or true recall. Human adjudication is required. Native parsers, development scopes and default advisory sources differ. The offline lane blocks networking with a Linux user/network namespace; when unavailable it is marked blocked.';
   const notes = run.notes || [];

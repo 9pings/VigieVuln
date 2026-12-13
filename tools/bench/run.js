@@ -106,7 +106,7 @@ async function main() {
     list: { type: 'boolean' }, validate: { type: 'boolean' }, help: { type: 'boolean' },
     'timeout-seconds': { type: 'string', default: '600' }, 'alias-limit': { type: 'string', default: '200' },
     repin: { type: 'boolean' }, 'as-of': { type: 'string' }, 'dry-run': { type: 'boolean' },
-    baseline: { type: 'string' }, resume: { type: 'string' }, ephemeral: { type: 'boolean' }, 'prune-runs': { type: 'string' },
+    baseline: { type: 'string' }, 'summary-out': { type: 'string' }, resume: { type: 'string' }, ephemeral: { type: 'boolean' }, 'prune-runs': { type: 'string' },
     report: { type: 'string' }, renormalize: { type: 'boolean', default: false },
   } });
   if (values.help) {
@@ -147,6 +147,7 @@ async function main() {
     const report = render(savedRun, saved, json(path.join(dir, 'aliases.json')),
       loadAdjudication(), dir, { ...(values.baseline ? { baseline: values.baseline } : {}), renormalize: values.renormalize });
     process.exitCode = report.verdict.exitCode;
+    if (values['summary-out']) fs.copyFileSync(path.join(dir, 'summary.md'), path.resolve(values['summary-out']));
     if (prune !== null) pruneRuns(prune);
     console.log(path.join(dir, 'report.html')); return;
   }
@@ -285,6 +286,7 @@ async function main() {
     run.aliasCoverage = aliases.coverage; run.finishedAt = new Date().toISOString(); run.storageAfterBytes = bytes();
     write(path.join(runDir, 'aliases.json'), aliases.records); checkpoint();
     const report = render(run, records, aliases.records, loadAdjudication(adjudicationFile), runDir);
+    if (values['summary-out']) fs.copyFileSync(path.join(runDir, 'summary.md'), path.resolve(values['summary-out']));
     console.log(JSON.stringify({ runDir, totals: report.totals }, null, 2));
     process.exitCode = report.verdict.exitCode;
     console.log(`Verdict: ${report.verdict.exitCode} (${report.verdict.reasons.length} reasons); ${path.join(runDir, 'verdict.json')}`);

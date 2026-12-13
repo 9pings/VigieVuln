@@ -63,6 +63,14 @@ status files, including failed/blocked scans, are terminal checkpoints. Use a ne
 to retry them. Interrupted triples and budget stops before scanner launch have no
 status file and are scanned on resume.
 
+## Summary
+
+Every run writes `summary.md` beside its report: one line per row of the perimeter (proven
+or not, inputs scanned, components, findings, common / VigieVuln only / absent against the
+reference tools, and what changed since the previous run at the same pins). `--summary-out
+docs/BENCH.md` also writes it to a file kept in the repository, so that a diff of that file
+shows what a change of the scanner broke or gained.
+
 ## Pins
 
 `corpus.json` plus `corpus.d/*.json` describe input provenance, purpose, `covers`, and
