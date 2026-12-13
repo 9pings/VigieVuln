@@ -987,6 +987,17 @@ vigievuln -v, --version    # print the running version (-V also works)
 
 > `--verbose` is long-form only. `-v` prints the version and exits without scanning.
 
+## Third-party notices
+
+```bash
+vigievuln --third-party-notices
+```
+
+Prints the licenses and notices of the libraries VigieVuln is distributed with, at the
+versions of its release lockfile, and exits. Nothing is scanned and no cache or
+configuration is read. A standalone executable contains these libraries in one file;
+its archive holds the same text as `licenses/THIRD-PARTY-NOTICES.txt`.
+
 ## Shell completion
 
 ```bash

@@ -9,6 +9,10 @@ npm run pack:release
 npm pack --dry-run
 ```
 
+After a dependency change, run `npm run notices`: it rewrites `data/third-party-notices.json`, the text
+`vigievuln --third-party-notices` prints and the release archives carry. `npm test` fails while that file is
+out of step with `package-lock.json`.
+
 Review `dist/vigievuln-1.4.4.tgz`, `dist/SHA256SUMS`, release notes and the staged Git diff. Check an installed-package offline scan. Record any live official-proxy check separately; it requires a test account or proxy key. The server is maintained separately in `../server-main`.
 
 After approval, publish the archive with the intended npm account:

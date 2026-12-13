@@ -1,5 +1,9 @@
 # Release notes — VigieVuln
 
+## Unreleased
+
+- `vigievuln --third-party-notices` prints the licenses and notices of every package VigieVuln runs with (61 at this date). The standalone executables contain these libraries in one file, and their archives carried the license files of two of them only (7z-wasm and pep440). The same text is now also in the archives, as `licenses/THIRD-PARTY-NOTICES.txt`. An npm installation is unchanged: each dependency is installed as its own package, with its license files.
+
 ## [1.4.4] — 2026-12-09
 
 - Stop warning about the VigieVuln reviewed advisories for every version they do not name: such a record establishes which versions are affected (Keycloak CVE-2026-18569: 26.7.0 to 26.7.2, and 26.8.1 not affected), and a version outside it, such as 26.8.2, raised a "Source data unavailable" warning per advisory and marked the report incomplete. Those versions are left to the other sources, without a notice. Online and air-gapped scans behave the same.

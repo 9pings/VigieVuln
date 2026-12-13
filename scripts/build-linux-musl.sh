@@ -30,8 +30,10 @@ docker run --rm --platform linux/amd64 -v "$stage/vigievuln:/input:ro" -v "$PWD/
   echo "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74  licenses/COPYING.RUNTIME" | sha256sum -c - >&2
   apk info -v -e libstdc++ libgcc > licenses/alpine-packages.txt
   test "$(./vigievuln --version)" = "$1"
+  ./vigievuln --third-party-notices > licenses/THIRD-PARTY-NOTICES.txt
+  grep -q "third-party notices" licenses/THIRD-PARTY-NOTICES.txt
   touch -t 197001010000.00 vigievuln lib/* licenses/*
-  tar -czf - vigievuln lib/libstdc++.so.6 lib/libgcc_s.so.1 licenses/COPYING3 licenses/COPYING.RUNTIME licenses/alpine-packages.txt licenses/7z-wasm licenses/pep440
+  tar -czf - vigievuln lib/libstdc++.so.6 lib/libgcc_s.so.1 licenses/COPYING3 licenses/COPYING.RUNTIME licenses/alpine-packages.txt licenses/THIRD-PARTY-NOTICES.txt licenses/7z-wasm licenses/pep440
 ' sh "$version" > "$stage/$archive"
 
 mkdir "$stage/bundle" "$stage/output"

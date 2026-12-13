@@ -27,6 +27,13 @@ if (process.argv[2] === "system" && process.argv[3] === "collect" && !process.en
 	});
 	return;
 }
+// Third-party notices: nothing is scanned, no cache or configuration is read or created.
+if (process.argv.includes("--third-party-notices") && !process.env.__FAD_RETIRE__) {
+	// No process.exit(): a text of this size must drain when the output is a pipe.
+	process.stdout.on("error", error => { if (error.code !== "EPIPE") throw error; });
+	process.stdout.write(require("./lib/reports/third-party-notices").renderThirdPartyNotices(require("./package.json").version) + "\n");
+	return;
+}
 if (!process.env.__FAD_RETIRE__) require('./lib/cache/startup').prepareDirectCache();
 const { rimraf } = require("rimraf");
 const chalk = require("chalk");
@@ -628,7 +635,8 @@ program
 	.option("--list-repos", "list configured registries (grouped by ecosystem) and exit")
 	.option("--auth <user:pass>", "Basic auth for --add-repo")
 	.option("--token <token>", "Bearer token for --add-repo")
-	.option("--completion <shell>", "print shell completion script (bash|zsh)");
+	.option("--completion <shell>", "print shell completion script (bash|zsh)")
+	.option("--third-party-notices", "print the licenses and notices of the libraries VigieVuln is distributed with, and exit");
 
 // The -d / -a vocabularies, laid out once under the options instead of wrapped inside two
 // option descriptions where they cost fifteen lines.

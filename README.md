@@ -217,4 +217,4 @@ itself → [`SECURITY.md`](SECURITY.md) (please report privately).
 
 ## License
 
-Apache-2.0; see [`LICENSE`](LICENSE).
+Apache-2.0; see [`LICENSE`](LICENSE). `vigievuln --third-party-notices` prints the licenses of the libraries it is distributed with.

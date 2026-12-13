@@ -67,9 +67,13 @@ jobs:
       - name: archive and checksum
         run: |
           set -eu
+          # The notices of every library inside the executables, as the executable prints them.
+          build/linux-x64/vigievuln --third-party-notices > "$RUNNER_TEMP/THIRD-PARTY-NOTICES.txt"
+          grep -q 'third-party notices' "$RUNNER_TEMP/THIRD-PARTY-NOTICES.txt"
           for t in linux-x64 linux-arm64 macos-x64 macos-arm64; do
             mkdir -p "build/$t/licenses/7z-wasm"
             mkdir -p "build/$t/licenses/pep440"
+            cp "$RUNNER_TEMP/THIRD-PARTY-NOTICES.txt" "build/$t/licenses/"
             cp node_modules/@renovatebot/pep440/LICENSE* "build/$t/licenses/pep440/"
             cp node_modules/7z-wasm/{License.txt,unRarLicense.txt} licenses/7z-wasm/LGPL-2.1.txt "build/$t/licenses/7z-wasm/"
             tar -czf "dist/vigievuln-$t-v${VERSION}.tar.gz" -C "build/$t" vigievuln licenses

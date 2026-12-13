@@ -31,7 +31,7 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 | `advisories/` | The advisory store and the matching of native CVE records against packages. |
 | `findings/` | What happens to a match once found: merging sources, severity, priority, enrichment, evidence, attribution, suppression, CI gate, differential audit. |
 | `scan/` | Facts about a run: coverage, reliability and the publication policy, diagnostics, source health, provenance. |
-| `reports/` | HTML and Word report, JSON, CycloneDX, SARIF, CSAF and Excel exports, charts, localisation. |
+| `reports/` | HTML and Word report, JSON, CycloneDX, SARIF, CSAF and Excel exports, charts, localisation, the tool's own third-party notices (`--third-party-notices`). |
 | `cache/` | SQLite cache, cache archives for air-gapped use, the proxy cache, the pull-through resource cache (`cache/resource/`). |
 | `images/` | Image references in source trees, registry client, local Docker engine, extraction roots. |
 | `artifacts/` | Acquisition and assessment of system targets: layers, disks, installed applications, binaries, SBOM input. |

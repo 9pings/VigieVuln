@@ -68,6 +68,7 @@ _fad_check() {
 		'--no-retire[skip retire.js vendored-JS scan]'
 		'--licenses[run license detection + copyleft policy (off by default)]'
 		'--completion[print shell completion]:shell:(bash zsh)'
+		'--third-party-notices[print the licenses of the libraries VigieVuln is distributed with]'
 	)
 	_arguments $opts
 }
