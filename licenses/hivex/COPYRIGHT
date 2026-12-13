@@ -1,0 +1,22 @@
+hivex 1.3.26 - Windows Registry "hive" extraction library
+https://libguestfs.org/hivex.3.html - source: https://download.libguestfs.org/hivex/hivex-1.3.26.tar.gz
+Compiled, unmodified, to WebAssembly (scripts/build-hivex-wasm.sh in the VigieVuln repository).
+
+Copyright (C) 1993-1994, 1997-2006, 2009-2021 Free Software Foundation, Inc.
+Copyright (C) 1993-1994, 1998, 2002-2006, 2009-2021 Free Software Foundation, Inc.
+Copyright (C) 1995-1998, 2000-2002, 2004-2006 Free Software Foundation, Inc.
+Copyright (C) 2002, 2006, 2009-2021 Free Software Foundation, Inc.
+Copyright (C) 2002, 2009-2021 Free Software Foundation, Inc.
+Copyright (C) 2002-2003, 2009-2021 Free Software Foundation, Inc.
+Copyright (C) 2009-2010 Red Hat Inc.
+Copyright (C) 2009-2011 Red Hat Inc.
+Copyright (C) 2009-2026 Red Hat Inc.
+Copyright (C) 2011 by Daniel Gillen <gillen (dot) dan (at) pinguin (dot) lu>
+Copyright (C) 2013 Red Hat Inc.
+Copyright (c) 1997-2007 Petter Nordahl-Hagen.
+Copyright (c) 2000-2004, Markus Stephany.
+
+hivex is distributed under the GNU Lesser General Public License, version 2.1 of the
+License ("LGPL v2.1, but not later versions", README.md); the gnulib files it uses
+(full-read, full-write, safe-read, safe-write) under version 2 or later. See LICENSE.
+The module also contains parts of Emscripten and of musl: EMSCRIPTEN-LICENSE, MUSL-COPYRIGHT.

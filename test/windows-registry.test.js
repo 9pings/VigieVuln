@@ -8,7 +8,7 @@ const { openRegistry } = require('../lib/system-inventory/windows/registry');
 // Hives written by test/fixtures/windows-registry/make-fixtures.py: a base hive and two
 // differencing hives carrying every layered-key mark.
 const fixture = name => path.join(__dirname, 'fixtures', 'windows-registry', name);
-const BASE = fixture('base.hive'), DELTA1 = fixture('delta1.hive'), DELTA2 = fixture('delta2.hive');
+const BASE = fixture('base.hive'), DELTA1 = fixture('delta1.hive'), DELTA2 = fixture('delta2.hive'), DELTA3 = fixture('delta3.hive');
 const hivexDir = path.join(__dirname, '..', 'lib', 'system-inventory', 'windows', 'hivex');
 const values = key => Object.fromEntries([...key.values.values()].map(v => [v.name, v.value]));
 async function registry(t, files, options) { const r = await openRegistry(files, options); t.after(() => r.close()); return r; }
@@ -95,6 +95,22 @@ test('supersede-local hides older values and keeps older subkeys; supersede-tree
 	assert.deepEqual(r.key('Tree').subkeys(), ['New']);
 	assert.equal(r.key('Tree\\Old2'), null);
 	assert.deepEqual(values(r.key('Tree\\New')), { n: 1 });
+});
+
+test('a supersede-local node hides older values even across an older plain node, tombstone or supersede-tree', async t => {
+	// Reborn: values {first} in the base, tombstone in delta1, plain {again} in delta2, supersede-local {local} in delta3.
+	const stacked = await registry(t, [BASE, DELTA1, DELTA2, DELTA3]);
+	assert.deepEqual(values(stacked.key('Reborn')), { local: 1 }, 'the plain node between the tombstone and the supersede-local node gives no value');
+	assert.deepEqual(stacked.key('Reborn').subkeys(), [], 'the tombstone still hides the subkeys of the base');
+	// Tree: {a} and Old1, Old2 in the base, supersede-tree {x} with New in delta1, supersede-local {local} in delta3.
+	const tree = await registry(t, [BASE, DELTA1, DELTA3]);
+	assert.deepEqual(values(tree.key('Tree')), { local: 1 }, 'the values of the supersede-tree node are hidden too');
+	assert.deepEqual(tree.key('Tree').subkeys(), ['New'], 'its subtree remains, the base stays hidden');
+	// Without the tombstone below, the supersede-local node hides the base values and keeps its subkeys.
+	const direct = await registry(t, [BASE, DELTA3]);
+	assert.deepEqual(values(direct.key('Reborn')), { local: 1 });
+	assert.deepEqual(direct.key('Reborn').subkeys(), ['OldChild']);
+	assert.deepEqual(direct.key('Tree').subkeys(), ['Old1', 'Old2']);
 });
 
 test('subkeys merge across layers under either spelling', async t => {

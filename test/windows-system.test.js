@@ -116,6 +116,12 @@ test('one blocking Windows advisory gap survives inventory replay and every sour
   const identity=[distribution.name,distribution.versionId].filter(Boolean).join(' ');
   gap(await assessInventories([{...target,distribution}],f.options),`Windows security updates are not assessed: this report does not say which Microsoft fixes ${identity||'this system'} lacks.`);
  }
+ // An inventory taken from a publisher SBOM has no system identity: the platform of the image says it is Windows.
+ const fromSbom={...target,evidence:'sbom',distribution:null,metadata:{...target.metadata,platform:{os:'windows',architecture:'amd64','os.version':'10.0.17763.9625'}}};
+ gap(await assessInventories([fromSbom],f.options),'Windows security updates are not assessed: this report does not say which Microsoft fixes 10.0.17763.9625 lacks.');
+ const {applyComponentScope}=require('../lib/artifacts/inventory-scope');
+ assert.ok(!applyComponentScope({...fromSbom,metadata:{platform:fromSbom.metadata.platform},deps:[],warnings:[],coverage:[]}).warnings.some(w=>/predates system directory/.test(w.message)),'an SBOM inventory never walked the system');
+ assert.ok(applyComponentScope({...fromSbom,evidence:'content-inventory',metadata:{platform:fromSbom.metadata.platform},deps:[],warnings:[],coverage:[]}).warnings.some(w=>/predates system directory/.test(w.message)));
 });
 
 test('system collect exports directory attribution; system scan publishes incomplete and strict replay exits 2',async t=>{

@@ -110,6 +110,25 @@ test('an image declared as Windows without a readable registry keeps the configu
 	assert.match(noKey.warnings[0], /does not give the Windows (build number|version)|has no /);
 });
 
+test('a registry with changes left in its log, or without an update revision, is an incomplete identity', async t => {
+	// Pending transaction log: the hive is read, and the identity says it may be behind.
+	const dirty = drive(t), file = path.join(dirty, 'Windows', 'System32', 'config', 'SOFTWARE'), bytes = fs.readFileSync(file);
+	bytes.writeUInt32LE(bytes.readUInt32LE(4) + 1, 4);
+	let sum = 0; for (let i = 0; i < 508; i += 4) sum ^= bytes.readUInt32LE(i);
+	bytes.writeUInt32LE(sum >>> 0, 508); fs.writeFileSync(file, bytes);
+	const pending = await collectSystemInventory(dirty);
+	assert.equal(pending.distribution.versionId, '10.0.17763.100');
+	assert.deepEqual(pending.coverage, [{ collector: 'windows-registry', status: 'incomplete', layers: 1 }]);
+	assert.match(pending.warnings[0], /^Windows identity: .*transaction log/);
+	// A Windows older than 10: version from the CurrentVersion string, no update revision in the registry.
+	const old = await collectSystemInventory(drive(t, undefined, 'delta3.hive'));
+	assert.deepEqual(old.distribution, { id: 'windows', versionId: '6.3.9600', codename: null, idLike: null, name: 'Windows Server 2012 R2 Standard', versionSource: 'registry',
+		productName: 'Windows Server 2012 R2 Standard', installationType: 'Server' });
+	assert.equal(old.coverage[0].status, 'incomplete');
+	assert.match(old.coverage[0].reason, /update revision/);
+	assert.match(old.warnings[0], /does not give the update revision/);
+});
+
 test('a system that is not Windows is collected as before', async t => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-linux-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 	fs.mkdirSync(path.join(root, 'etc')); fs.writeFileSync(path.join(root, 'etc', 'os-release'), 'ID=debian\nVERSION_ID="12"\nVERSION_CODENAME=bookworm\n');

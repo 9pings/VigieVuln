@@ -287,3 +287,12 @@ test('an index descriptor naming Windows over a Linux configuration does not mak
   assert.equal(inventory.distribution.id, 'debian');
   assert.deepEqual(inventory.packages.map(p => p.name), ['apt']);
 });
+
+test('a hard link into a part of the layer that is not extracted is left out with a warning, whatever that part', async t => {
+  const { input } = await image(t, 'docker-save', [[['Bogus/x', 'x'], ['Files/hard', '', 'link', 'Bogus/x'], ['Files/kept.txt', 'kept']]]);
+  const opened = await openArtifact(input); t.after(opened.cleanup);
+  const [target] = opened.targets;
+  assert.deepEqual(fs.readdirSync(target.root), ['kept.txt']);
+  assert.equal(target.metadata.warnings.filter(w => /Skipped Windows hardlink Files\/hard to excluded target: Bogus\/x/.test(w)).length, 1);
+  assert.equal(target.metadata.warnings.filter(w => /Skipped 1 unrecognized Windows layer entries/.test(w)).length, 1);
+});

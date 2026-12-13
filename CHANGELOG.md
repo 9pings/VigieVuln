@@ -7,7 +7,7 @@
 - Windows security updates are not assessed yet: the report of a Windows system says so and is marked incomplete. Programs recorded in the registry are not listed yet.
 - `--platform` accepts an operating-system version, in containerd's spelling: `--platform 'windows(10.0.17763)/amd64'`. One tag can hold several Windows versions (`dotnet/framework/aspnet:4.8` holds two); they are now told apart in labels (`windows(10.0.17763.9625)/amd64`) and in image update suggestions, which compare images of the same build family.
 - The registry is read with hivex (Red Hat, LGPL-2.1), compiled to WebAssembly and shipped in the package; `scripts/build-hivex-wasm.sh` rebuilds it from pinned sources, and its notices are in `--third-party-notices`.
-- `vigievuln --third-party-notices` prints the licenses and notices of every package VigieVuln runs with (61 at this date). The standalone executables contain these libraries in one file, and their archives carried the license files of two of them only (7z-wasm and pep440). The same text is now also in the archives, as `licenses/THIRD-PARTY-NOTICES.txt`. An npm installation is unchanged: each dependency is installed as its own package, with its license files.
+- `vigievuln --third-party-notices` prints the licenses and notices of every library VigieVuln is distributed with. The standalone executables contain these libraries in one file, and their archives carried the license files of two of them only (7z-wasm and pep440). The same text is now also in the archives, as `licenses/THIRD-PARTY-NOTICES.txt`. An npm installation is unchanged: each dependency is installed as its own package, with its license files.
 
 ## [1.4.4] — 2026-12-09
 

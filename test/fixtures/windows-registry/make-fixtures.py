@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the registry hives of this directory (base.hive, delta1.hive, delta2.hive).
+"""Regenerate the registry hives of this directory (base.hive, delta1.hive, delta2.hive, delta3.hive).
 
 DEV-TIME ONLY. Needs python3-hivex and the empty hive `images/minimal` of the hivex
 source archive (the one scripts/build-hivex-wasm.sh pins):
@@ -72,4 +72,13 @@ build('delta2.hive', {'keys': {
     'Reborn': {'values': {'again': (DWORD, dword(1))}},
     'Values': {'tombstones': ['v4']},
     'Keep': {'keys': {'Sub1': {'layer': 1}}},
+}}, minimal)
+# A third layer: supersede-local nodes above an older tombstone and above an older supersede-tree. Read
+# alone, it is the registry of a Windows older than 10: no version numbers, no update revision.
+build('delta3.hive', {'keys': {
+    'Microsoft': {'keys': {'Windows NT': {'keys': {'CurrentVersion': {'values': {
+        'ProductName': (SZ, sz('Windows Server 2012 R2 Standard')), 'InstallationType': (SZ, sz('Server')),
+        'CurrentVersion': (SZ, sz('6.3')), 'CurrentBuild': (SZ, sz('9600'))}}}}}},
+    'Reborn': {'layer': 2, 'values': {'local': (DWORD, dword(1))}},
+    'Tree': {'layer': 2, 'values': {'local': (DWORD, dword(1))}},
 }}, minimal)

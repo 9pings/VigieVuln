@@ -6,7 +6,7 @@
 # upstream release archive with a pinned Emscripten image, inside the container and
 # from a fresh extraction, so that the same inputs give the same two files. The output
 # is committed; BUILD.json records the inputs and the SHA-256 of both files, and
-# test/windows-hive.test.js fails when the committed files differ from that record.
+# test/windows-registry.test.js fails when the committed files differ from that record.
 #
 # To update hivex: change `version` and `source_sha256` below, run this script,
 # run `npm run notices`, and commit the result.
@@ -38,14 +38,28 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$stage:/out" "$image" sh
   PKG_CONFIG=/bin/true emconfigure ./configure --host=wasm32-unknown-emscripten --disable-ocaml --disable-perl --disable-python --disable-ruby --disable-nls --disable-shared --enable-static >/tmp/configure.log 2>&1 || { tail -30 /tmp/configure.log >&2; exit 1; }
   emmake make -C gnulib/lib >/tmp/make.log 2>&1 || { tail -30 /tmp/make.log >&2; exit 1; }
   emmake make -C lib libhivex.la >>/tmp/make.log 2>&1 || { tail -30 /tmp/make.log >&2; exit 1; }
-  emcc $4 lib/.libs/libhivex.a gnulib/lib/.libs/libgnu.a -o /out/hivex.js
+  # Of gnulib, only what the library calls, all under the LGPL; its xstrto* files are GPL and serve the tools.
+  emar rcsD /tmp/libgnu-lgpl.a gnulib/lib/libgnu_la-full-read.o gnulib/lib/libgnu_la-full-write.o gnulib/lib/libgnu_la-safe-read.o gnulib/lib/libgnu_la-safe-write.o
+  emcc $4 lib/.libs/libhivex.a /tmp/libgnu-lgpl.a -o /out/hivex.js
+  {
+    echo "hivex $3 - Windows Registry \"hive\" extraction library"
+    echo "https://libguestfs.org/hivex.3.html - source: $1"
+    echo "Compiled, unmodified, to WebAssembly (scripts/build-hivex-wasm.sh in the VigieVuln repository)."
+    echo
+    grep -h "Copyright" lib/*.c lib/*.h include/hivex.h gnulib/lib/full-*.[ch] gnulib/lib/safe-*.[ch] | sed -e "s/^[ *]*//" -e "s/(c)2000/(c) 2000/" -e "s/Free Software\$/Free Software Foundation, Inc./" | LC_ALL=C sort -u
+    echo
+    echo "hivex is distributed under the GNU Lesser General Public License, version 2.1 of the"
+    echo "License (\"LGPL v2.1, but not later versions\", README.md); the gnulib files it uses"
+    echo "(full-read, full-write, safe-read, safe-write) under version 2 or later. See LICENSE."
+    echo "The module also contains parts of Emscripten and of musl: EMSCRIPTEN-LICENSE, MUSL-COPYRIGHT."
+  } > /out/COPYRIGHT
   cp LICENSE /out/LICENSE
   cp /emsdk/upstream/emscripten/LICENSE /out/EMSCRIPTEN-LICENSE
   cp /emsdk/upstream/emscripten/system/lib/libc/musl/COPYRIGHT /out/MUSL-COPYRIGHT
 ' sh "$source_url" "$source_sha256" "$version" "$flags"
 
 cp "$stage/hivex.js" "$stage/hivex.wasm" "$target/"
-cp "$stage/LICENSE" "$stage/EMSCRIPTEN-LICENSE" "$stage/MUSL-COPYRIGHT" "$notices/"
+cp "$stage/COPYRIGHT" "$stage/LICENSE" "$stage/EMSCRIPTEN-LICENSE" "$stage/MUSL-COPYRIGHT" "$notices/"
 chmod 644 "$target/hivex.js" "$target/hivex.wasm" "$notices"/*
 node - "$target" "$version" "$source_url" "$source_sha256" "$image" "$flags" <<'JS'
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
@@ -53,7 +67,7 @@ const [dir, version, source, sourceSha256, image, flags] = process.argv.slice(2)
 const sha256 = name => crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, name))).digest('hex');
 fs.writeFileSync(path.join(dir, 'BUILD.json'), JSON.stringify({
 	_comment: 'Written by scripts/build-hivex-wasm.sh; do not edit.',
-	name: 'hivex', version, license: 'LGPL-2.1-only', homepage: 'https://libguestfs.org/hivex.3.html',
+	name: 'hivex', version, license: 'LGPL-2.1-only', homepage: 'https://libguestfs.org/hivex.3.html', repository: 'https://github.com/libguestfs/hivex',
 	source, sourceSha256, image, flags,
 	files: { 'hivex.js': sha256('hivex.js'), 'hivex.wasm': sha256('hivex.wasm') },
 }, null, '\t') + '\n');
