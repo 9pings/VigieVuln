@@ -22,13 +22,13 @@ function previousRuns(run, { root = path.join(ROOT, 'runs'), baseline, renormali
     .sort((a, b) => b.run.startedAt.localeCompare(a.run.startedAt) || b.run.id.localeCompare(a.run.id))
     .map(candidate => {
       const file = path.join(candidate.dir, 'results.json');
-      const results = fs.existsSync(file) ? json(file) : [];
+      const results = fs.existsSync(file) ? require('./core').attachDocuments(candidate.dir, json(file)) : [];
       if (renormalize) for (const record of results.filter(hasReport)) {
         const input = candidate.run.inputs.find(i => i.id === record.input);
         const dir = recordOutput(candidate.dir, record);
         const raw = path.join(dir, 'raw.json'), inventory = path.join(dir, 'inventory.cdx.json');
         if (!input) throw Error('Saved scan input missing from baseline');
-        record.normalized = normalize(record.tool, json(raw), optionalJson(inventory), input);
+        record.normalized = normalize(record.tool, require('./container').readJson(raw, require('./container').SCANNER_OUTPUT), optionalJson(inventory, require('./container').SCANNER_OUTPUT), input);
       }
       const aliases = path.join(candidate.dir, 'aliases.json');
       return { ...candidate, results, aliases: fs.existsSync(aliases) ? json(aliases) : [] };

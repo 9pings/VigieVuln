@@ -127,7 +127,21 @@ async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000,
   return record;
 }
 
-module.exports = { ROOT, REPO, LIMIT, mkdir, write, json, digest, hashFile, bytes, budget, environment, execute, setDeadline };
+// results.json lists the scans; each scan's normalised document stays in its own normalized.json. Keeping the
+// documents out of the list keeps it small whatever the number of inputs (it once reached 150 MB for 26 inputs).
+const REPORTED = ['completed', 'partial', 'empty-inventory'];
+const withoutDocuments = records => records.map(({ normalized, ...record }) => record);
+function attachDocuments(runDir, records) {
+  const { optionalJson } = require('./container');
+  for (const record of records) {
+    if (record.normalized || !REPORTED.includes(record.status)) continue;
+    if (!/^[a-z0-9-]+$/.test(record.input) || !/^[a-z-]+$/.test(record.mode) || !/^[a-z-]+$/.test(record.tool)) throw Error('Invalid saved scan identity');
+    const document = optionalJson(path.join(runDir, record.input, record.mode, record.tool, 'normalized.json'));
+    if (document) record.normalized = document;
+  }
+  return records;
+}
+module.exports = { withoutDocuments, attachDocuments, ROOT, REPO, LIMIT, mkdir, write, json, digest, hashFile, bytes, budget, environment, execute, setDeadline };
 
 // Preserve acquisition evidence before removing only this run's bench-owned inputs and scratch directories.
 async function ephemeralCleanup(run, runDir, root = ROOT) {

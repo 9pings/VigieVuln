@@ -120,9 +120,12 @@ function parseJson(text) {
   }
   return checkData(JSON.parse(text));
 }
-const readJson = file => parseJson(new TextDecoder('utf-8', { fatal: true }).decode(readRegular(file, 64 * 1024 * 1024, null)));
+// A scanner's report on a large image reaches tens of megabytes: the ceiling bounds a runaway output, and parseJson
+// bounds its structure.
+const SCANNER_OUTPUT = 256 * 1024 * 1024;
+const readJson = (file, maximum = 64 * 1024 * 1024) => parseJson(new TextDecoder('utf-8', { fatal: true }).decode(readRegular(file, maximum, null)));
 // Only ENOENT is optional: a planted link or device must fail the scan, never become missing evidence.
-function optionalJson(file) { try { return readJson(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } }
+function optionalJson(file, maximum) { try { return readJson(file, maximum); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } }
 const outputDir = dir => path.join(dir, 'output');
 function recordOutput(runDir, record) {
   if (!/^[a-z0-9-]+$/.test(record.input) || !['recommended', 'offline'].includes(record.mode) ||
@@ -320,4 +323,4 @@ function describe() {
     persistence: 'Per-tool database caches only; home/configuration read-only; outputs are untrusted',
     egress: TOOLS.map(tool => ({ tool, network: NETWORK(tool), log: `egress-${tool}.jsonl` })) };
 }
-module.exports = { parseJson, directoryEntries, finish, egressOffset, egressStatus, mkdirSafe, writeRegular, openRegular, readRegular, readJson, optionalJson, checkData, outputDir, recordOutput, hardened, enabled, ensureImage, startNetwork, stopNetwork, wrap, kill, describe };
+module.exports = { SCANNER_OUTPUT, parseJson, directoryEntries, finish, egressOffset, egressStatus, mkdirSafe, writeRegular, openRegular, readRegular, readJson, optionalJson, checkData, outputDir, recordOutput, hardened, enabled, ensureImage, startNetwork, stopNetwork, wrap, kill, describe };

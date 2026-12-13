@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
-const { ROOT, REPO, mkdir, write, json, digest, execute, bytes, ephemeralCleanup, pruneRuns, setDeadline } = require('./core');
+const { ROOT, REPO, mkdir, write, json, digest, execute, bytes, ephemeralCleanup, pruneRuns, setDeadline, withoutDocuments, attachDocuments } = require('./core');
 const acquisition = require('./acquire');
 const runners = require('./runners');
 const { normalize } = require('./normalize');
@@ -134,7 +134,7 @@ async function main() {
     const dir = runDirectory(values.report);
     activeRunDir = dir;
     const savedRun = json(path.join(dir, 'run.json'));
-    const saved = json(path.join(dir, 'results.json'));
+    const saved = attachDocuments(dir, json(path.join(dir, 'results.json')));
     // The raw outputs are kept: the comparison can be recomputed with the current normaliser without scanning again.
     if (values.renormalize) {
       for (const record of saved) {
@@ -143,9 +143,10 @@ async function main() {
         const input = savedRun.inputs.find(i => i.id === record.input);
         if (!record.normalized) continue;
         if (!input) throw Error('Saved scan input missing from run');
-        record.normalized = normalize(record.tool, json(raw), optionalJson(inventory), input);
+        record.normalized = normalize(record.tool, require('./container').readJson(raw, require('./container').SCANNER_OUTPUT), optionalJson(inventory, require('./container').SCANNER_OUTPUT), input);
+        write(path.join(dir, record.input, record.mode, record.tool, 'normalized.json'), record.normalized);
       }
-      write(path.join(dir, 'results.json'), saved);
+      write(path.join(dir, 'results.json'), withoutDocuments(saved));
     }
     const report = render(savedRun, saved, json(path.join(dir, 'aliases.json')),
       loadAdjudication(), dir, { ...(values.baseline ? { baseline: values.baseline } : {}), renormalize: values.renormalize });
@@ -236,7 +237,7 @@ async function main() {
       catch (error) { installed[tool] = { error: error.message }; }
     }
     run.versions = { ...run.versions, ...installed };
-    const checkpoint = () => { write(path.join(runDir, 'run.json'), run); write(path.join(runDir, 'results.json'), records); };
+    const checkpoint = () => { write(path.join(runDir, 'run.json'), run); write(path.join(runDir, 'results.json'), withoutDocuments(records)); };
     for (const input of inputs) {
       if (modes.every(mode => tools.every(tool => done(input, mode, tool)))) continue;
       let target;
@@ -278,7 +279,7 @@ async function main() {
             if (!nothing && (record.execution.failure || !accepted.includes(record.execution.exitCode))) {
               throw Error(record.execution.failure || `Exit code ${record.execution.exitCode}; see stderr.log`);
             }
-            const raw = json(cmd.raw), inventory = optionalJson(cmd.inventory);
+            const raw = require('./container').readJson(cmd.raw, require('./container').SCANNER_OUTPUT), inventory = optionalJson(cmd.inventory, require('./container').SCANNER_OUTPUT);
             record.normalized = normalize(tool, raw, inventory, input);
             record.status = record.normalized.scanReliable === false ? 'partial' : 'completed';
             if (!record.normalized.components.length) {

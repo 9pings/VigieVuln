@@ -128,7 +128,8 @@ test('OSV no-package exit remains empty inventory; linked evidence and egress fa
       require(${JSON.stringify(require.resolve('./run'))}).main().catch(e=>{console.error(e);process.exitCode=2});
     `, root);
     assert.equal(result.status, 1, result.stderr);
-    const record = json(path.join(dir, 'results.json'))[0];
+    // results.json lists the scan; its document is in the scan's own normalized.json.
+    const record = require('./core').attachDocuments(dir, json(path.join(dir, 'results.json')))[0];
     assert.equal(record.status, attack === 'none' ? 'empty-inventory' : 'failed');
     if (attack === 'none') assert.equal(record.normalized.components.length, 0);
     else assert.equal(record.normalized, undefined);
