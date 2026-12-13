@@ -195,7 +195,11 @@ async function main() {
             timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: cmd.env, offline: mode === 'offline' });
           record.databasesAfter = runners.databaseMetadata(tool);
           const accepted = tool === 'osv-scanner' || tool === 'vigievuln' ? [0, 1] : [0];
-          if (record.execution.failure || !accepted.includes(record.execution.exitCode)) {
+          // OSV-Scanner exits with an error when it finds nothing it can read: that is an empty inventory, not a failure.
+          const nothing = tool === 'osv-scanner' && record.execution.exitCode === 128 && !record.execution.failure &&
+            /No package sources found/.test(fs.readFileSync(path.join(dir, 'stderr.log'), 'utf8').slice(-2000));
+          if (nothing) fs.writeFileSync(cmd.raw, JSON.stringify({ results: [] }));
+          if (!nothing && (record.execution.failure || !accepted.includes(record.execution.exitCode))) {
             throw Error(record.execution.failure || `Exit code ${record.execution.exitCode}; see stderr.log`);
           }
           const raw = json(cmd.raw), inventory = fs.existsSync(cmd.inventory) ? json(cmd.inventory) : null;

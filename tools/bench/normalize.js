@@ -31,6 +31,8 @@ function identity(pkg, input) {
   // Go and Composer versions are written with or without their leading "v"; an RPM epoch of zero is no epoch.
   if (['go', 'composer'].includes(eco) && typeof version === 'string') version = version.replace(/^v(?=\d)/, '');
   if (eco === 'rpm' && typeof version === 'string') version = version.replace(/^0:/, '');
+  // A precompiled gem is the same release as its source gem: "1.18.10-x86_64-linux-gnu" is 1.18.10.
+  if (eco === 'rubygems' && typeof version === 'string') version = version.replace(/-(?:x86_64|x86|aarch64|arm64|arm|universal|java|x64)[\w.-]*$/, '').replace(/-(?:java|mswin\d*|mingw\d*)$/, '');
   // Maven and Go coordinates and all other versions remain case-sensitive and exact.
   return { input: input.id, target: input.kind === 'image' ? `${input.system}/${input.platform}` : 'source-tree',
     ecosystem: eco, component: name, version,
