@@ -1,0 +1,824 @@
+{
+  "inputs": [
+    {
+      "digest": "sha256:72ceb30c8c49e50d4bf87aa6eb5390c3bcf091c13f41e6382e79953ea44c11c8",
+      "sizeBytes": 28228902,
+      "id": "debian-old",
+      "registry": "registry-1.docker.io",
+      "repository": "library/debian",
+      "tag": "bookworm-20251117-slim",
+      "kind": "image",
+      "originUrl": "https://registry-1.docker.io/v2/library/debian/manifests/sha256:72ceb30c8c49e50d4bf87aa6eb5390c3bcf091c13f41e6382e79953ea44c11c8",
+      "licence": "Per-package DFSG free-software licences",
+      "licenceUrl": "https://www.debian.org/legal/licenses/",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 29228902,
+      "expandedCeilingBytes": 225831216,
+      "system": "debian",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "debian"
+      ],
+      "why": "Frozen November 2025 slim baseline, intentionally predating a year of Debian security updates; pairs with the existing bookworm-slim image. Installed versions and findings remain to be verified in the container.",
+      "pinDate": "2025-11-17",
+      "quick": true,
+      "covers": [
+        "image-debian"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "OCI platform manifest: linux/amd64 and compressed layer sizes.",
+        "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/dist-amd64/bookworm/slim/rootfs.manifest (current package inventory confirms dpkg/base-files/libc6; not the historical layer inventory).",
+        "Expected layer paths: etc/os-release; var/lib/dpkg/status."
+      ],
+      "pin": "fixed",
+      "tagPattern": "^bookworm-(\\d{8})-slim$"
+    },
+    {
+      "digest": "sha256:4fdf0125919d24aec972544669dcd7d6a26a8ad7e6561c73d5549bd6db258ac2",
+      "sizeBytes": 29726983,
+      "id": "ubuntu-old",
+      "registry": "registry-1.docker.io",
+      "repository": "library/ubuntu",
+      "tag": "noble-20251013",
+      "kind": "image",
+      "originUrl": "https://registry-1.docker.io/v2/library/ubuntu/manifests/sha256:4fdf0125919d24aec972544669dcd7d6a26a8ad7e6561c73d5549bd6db258ac2",
+      "licence": "Per-package free-software licences",
+      "licenceUrl": "https://ubuntu.com/legal/intellectual-property-policy",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 30726983,
+      "expandedCeilingBytes": 237815864,
+      "system": "ubuntu",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "ubuntu"
+      ],
+      "why": "Frozen October 2025 Noble OCI baseline for Ubuntu dpkg/advisory assessment; intentionally old. No exact package-version finding minimum is asserted without the layer inventory.",
+      "pinDate": "2025-10-13",
+      "quick": true,
+      "covers": [
+        "image-ubuntu"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/docker-library/official-images/9c2501ea4e01d9e127dca9e68430045524b8fd07/library/ubuntu (publisher provenance and architecture).",
+        "OCI platform manifest; expected etc/os-release and var/lib/dpkg/status."
+      ],
+      "pin": "fixed",
+      "tagPattern": "^noble-(\\d{8})(?:\\.\\d+)?$"
+    },
+    {
+      "digest": "sha256:3fa1eb28800d916a9ddb9a49696a9c380b27ef8418398b3055fc94ccc04c5337",
+      "sizeBytes": 35045466,
+      "id": "alma-old",
+      "registry": "registry-1.docker.io",
+      "repository": "library/almalinux",
+      "tag": "9.6-minimal",
+      "kind": "image",
+      "originUrl": "https://registry-1.docker.io/v2/library/almalinux/manifests/sha256:3fa1eb28800d916a9ddb9a49696a9c380b27ef8418398b3055fc94ccc04c5337",
+      "licence": "Per-package free-software licences",
+      "licenceUrl": "https://wiki.almalinux.org/Comparison.html",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 36045466,
+      "expandedCeilingBytes": 280363728,
+      "system": "almalinux",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "almalinux"
+      ],
+      "why": "AlmaLinux 9.6 minimal release baseline (May 2025), intentionally old RPM inventory; complements the larger Rocky image. Mutable release tag resolved by digest; exact image build date was not published in the manifest.",
+      "pinDate": "2025-05 (distribution release; image build date unverified)",
+      "quick": true,
+      "covers": [
+        "image-alma-rocky"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/docker-library/docs/master/almalinux/README.md (minimal variants, official publisher and licence guidance).",
+        "OCI 9.6-minimal platform manifest; expected etc/os-release and RPM database under var/lib/rpm or usr/lib/sysimage/rpm."
+      ],
+      "pin": "fixed"
+    },
+    {
+      "digest": "sha256:3f8f354df146a8e8fab1224b03a1062a3cf35c297410afab31f88dd1e83b0821",
+      "sizeBytes": 50210764,
+      "id": "rocky-current",
+      "registry": "registry-1.docker.io",
+      "repository": "library/rockylinux",
+      "tag": "9.9.20261112-minimal",
+      "kind": "image",
+      "originUrl": "https://registry-1.docker.io/v2/library/rockylinux/manifests/sha256:3f8f354df146a8e8fab1224b03a1062a3cf35c297410afab31f88dd1e83b0821",
+      "licence": "Per-package free-software licences",
+      "licenceUrl": "https://rockylinux.org/legal/licensing",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 51210764,
+      "expandedCeilingBytes": 401686112,
+      "system": "rocky",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "rocky"
+      ],
+      "why": "Dated Rocky 9.9 minimal image, larger RPM inventory than Alma minimal; November 12 tag is within the requested date window.",
+      "pinDate": "2026-11-12",
+      "quick": false,
+      "covers": [
+        "image-alma-rocky"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/docker-library/docs/master/rockylinux/README.md (official image provenance). Branch Rocky-9.9.20261112-Minimal-x86_64 resolves to 7c4576898bc0addd63f98e887d5899df984ceb17; its Dockerfile was unavailable as raw text, so exact package contents remain unverified.",
+        "OCI platform manifest; expected etc/os-release and RPM database."
+      ],
+      "tagPattern": "^9\\.\\d+\\.(\\d{8})-minimal$"
+    },
+    {
+      "digest": "sha256:84bb350a205a892350d995177f51c81180397d63f1028634623a0c487837f90c",
+      "sizeBytes": 7243434,
+      "id": "ubi-micro-old",
+      "registry": "registry.access.redhat.com",
+      "repository": "ubi9/ubi-micro",
+      "tag": "9.5",
+      "kind": "image",
+      "originUrl": "https://registry.access.redhat.com/v2/ubi9/ubi-micro/manifests/sha256:84bb350a205a892350d995177f51c81180397d63f1028634623a0c487837f90c",
+      "licence": "Red Hat UBI EULA and included open-source package licences",
+      "licenceUrl": "https://www.redhat.com/en/about/red-hat-end-user-license-agreements",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 8243434,
+      "expandedCeilingBytes": 57947472,
+      "system": "redhat",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "redhat"
+      ],
+      "why": "UBI 9.5 micro, intentionally old release baseline; tiny RPM inventory without a package-manager executable complements existing UBI minimal. Distribution release is November 2024; exact build date is unverified.",
+      "pinDate": "2024-11 (distribution release; image build date unverified)",
+      "quick": true,
+      "covers": [
+        "image-rhel"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/building_running_and_managing_containers/assembly_types-of-container-images_building-running-and-managing-containers (micro image inventory contract).",
+        "OCI platform manifest; expected etc/os-release and RPM database, despite no rpm executable."
+      ],
+      "pin": "fixed"
+    },
+    {
+      "digest": "sha256:ab407380a1b20d2694060cf64c256edc6b41f7b688c007c57b2f005d8b7752aa",
+      "sizeBytes": 42410077,
+      "id": "suse-current",
+      "registry": "registry.opensuse.org",
+      "repository": "opensuse/leap",
+      "tag": "16.0.6.463",
+      "kind": "image",
+      "originUrl": "https://registry.opensuse.org/v2/opensuse/leap/manifests/sha256:ab407380a1b20d2694060cf64c256edc6b41f7b688c007c57b2f005d8b7752aa",
+      "licence": "Per-package open-source licences",
+      "licenceUrl": "https://en.opensuse.org/openSUSE:License",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 43410077,
+      "expandedCeilingBytes": 339280616,
+      "system": "opensuse-leap",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "opensuse-leap"
+      ],
+      "why": "Official Leap 16.0 build from November 6, 2026, the latest retained 16.0 build before the November 13 cutoff; complements the fixed Leap 15.5 baseline with current SUSE RPM inventory.",
+      "pinDate": "2026-11-06",
+      "quick": true,
+      "covers": [
+        "image-suse"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://registry.opensuse.org/v2/opensuse/leap/blobs/sha256:745c65e1a39fb647a12fd9efe06fabb200d3c313d967e51f93b39edaf35fde2a (publisher build date, version and source revision).",
+        "https://api.opensuse.org/public/source/openSUSE:Leap:16.0:Images/opensuse-leap-image/config.kiwi?rev=256975f9234c30e18c490ab7d766fcbc (Leap-release, Leap-release-appliance-docker and zypper packages).",
+        "Expected etc/os-release and RPM database; lib/system-inventory/collect.js and rpm-storage.js read SUSE identities and RPM SQLite/NDB."
+      ],
+      "pinBasis": "Publisher config org.opencontainers.image.created=2026-11-06T15:34:09.967300389Z; version tag 16.0.6.463, pinned to its linux/amd64 manifest."
+    },
+    {
+      "digest": "sha256:645dd57d9ff91a0d8defe5d9de7561c4d874c35e05d16fca423437dc7b813a67",
+      "sizeBytes": 44329739,
+      "id": "suse-fixed",
+      "registry": "registry-1.docker.io",
+      "repository": "opensuse/leap",
+      "tag": "15.5",
+      "kind": "image",
+      "originUrl": "https://registry-1.docker.io/v2/opensuse/leap/manifests/sha256:645dd57d9ff91a0d8defe5d9de7561c4d874c35e05d16fca423437dc7b813a67",
+      "licence": "Per-package open-source licences",
+      "licenceUrl": "https://en.opensuse.org/openSUSE:License",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 45329739,
+      "expandedCeilingBytes": 354637912,
+      "system": "opensuse-leap",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "opensuse-leap"
+      ],
+      "why": "Retired Leap 15.5 baseline paired with the November 2026 Leap 16.0 build: two RPM/SUSE generations. Fixed to retain old packages and advisory gaps; no mutable current-tag build date is claimed.",
+      "pinDate": "2023-06 (distribution release; retired image build date unverified)",
+      "quick": false,
+      "covers": [
+        "image-suse"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://api.opensuse.org/public/source/openSUSE:Leap:15.5/opensuse-leap-image/config.kiwi (release and rpm-ndb package selection).",
+        "Expected etc/os-release and RPM database; OCI amd64 manifest."
+      ],
+      "pin": "fixed"
+    },
+    {
+      "digest": "sha256:3e49d0063ea8b649d135b4678dd0a57e39edba8cf7d871545f964e3acdf45170",
+      "sizeBytes": 33049046,
+      "id": "azure-current",
+      "registry": "mcr.microsoft.com",
+      "repository": "azurelinux/base/core",
+      "tag": "3.0.20261105",
+      "kind": "image",
+      "originUrl": "https://mcr.microsoft.com/v2/azurelinux/base/core/manifests/sha256:3e49d0063ea8b649d135b4678dd0a57e39edba8cf7d871545f964e3acdf45170",
+      "licence": "Per-package open-source licences; MIT build recipes",
+      "licenceUrl": "https://raw.githubusercontent.com/microsoft/azurelinux/48c3ab88b23938d62412b2077f9ce31264eca863/LICENSE",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 34049046,
+      "expandedCeilingBytes": 264392368,
+      "system": "azurelinux",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "azurelinux"
+      ],
+      "why": "Azure Linux 3 core image dated November 5, 2026; RPM database and renamed distribution identity.",
+      "pinDate": "2026-11-05",
+      "quick": false,
+      "covers": [
+        "image-azure-linux"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/microsoft/azurelinux/48c3ab88b23938d62412b2077f9ce31264eca863/toolkit/imageconfigs/core-container.json",
+        "https://raw.githubusercontent.com/microsoft/azurelinux/48c3ab88b23938d62412b2077f9ce31264eca863/SPECS/core-packages/core-packages.spec (azurelinux-release, rpm, openssl).",
+        "Expected etc/os-release and var/lib/rpm database."
+      ],
+      "tagPattern": "^3\\.0\\.(\\d{8})$"
+    },
+    {
+      "digest": "sha256:f0c35fa5a3a381926a3e2636f455b2cca858310056fd5662fe57d605df2d8a4d",
+      "sizeBytes": 28681368,
+      "id": "mariner-old",
+      "registry": "mcr.microsoft.com",
+      "repository": "cbl-mariner/base/core",
+      "tag": "2.0.20251106",
+      "kind": "image",
+      "originUrl": "https://mcr.microsoft.com/v2/cbl-mariner/base/core/manifests/sha256:f0c35fa5a3a381926a3e2636f455b2cca858310056fd5662fe57d605df2d8a4d",
+      "licence": "Per-package open-source licences; MIT build recipes",
+      "licenceUrl": "https://raw.githubusercontent.com/microsoft/azurelinux/d29f9550217a0dd8192090224b726bdf704ba943/LICENSE",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 29681368,
+      "expandedCeilingBytes": 229450944,
+      "system": "mariner",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "mariner"
+      ],
+      "why": "CBL-Mariner 2 core, fixed November 2025 security-regression baseline; old distribution name and RPM packages complement Azure Linux 3.",
+      "pinDate": "2025-11-06",
+      "quick": true,
+      "covers": [
+        "image-azure-linux"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/microsoft/azurelinux/d29f9550217a0dd8192090224b726bdf704ba943/toolkit/imageconfigs/core-container.json",
+        "https://raw.githubusercontent.com/microsoft/azurelinux/d29f9550217a0dd8192090224b726bdf704ba943/SPECS/core-packages/core-packages.spec (mariner-release, rpm, openssl).",
+        "Expected etc/os-release and RPM database."
+      ],
+      "pin": "fixed",
+      "tagPattern": "^2\\.0\\.(\\d{8})$"
+    },
+    {
+      "digest": "sha256:543e5fb8e4e34189e1519f416889b90f69cc811b2e20c297d62c92cf55deb590",
+      "sizeBytes": 6960020,
+      "id": "wolfi-fixed",
+      "registry": "cgr.dev",
+      "repository": "chainguard/wolfi-base",
+      "tag": "latest",
+      "kind": "image",
+      "originUrl": "https://cgr.dev/v2/chainguard/wolfi-base/manifests/sha256:543e5fb8e4e34189e1519f416889b90f69cc811b2e20c297d62c92cf55deb590",
+      "licence": "Per-package open-source licences",
+      "licenceUrl": "https://github.com/wolfi-dev/os/blob/main/LICENSE",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 7960020,
+      "expandedCeilingBytes": 55680160,
+      "system": "wolfi",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "wolfi"
+      ],
+      "why": "Fixed December 2025 Wolfi base digest recorded by Talos extensions v1.12.0-beta.1; retains an older APK inventory before later security rebuilds. Exact installed package versions must be verified by the container run.",
+      "pinDate": "2025-12-01 (digest recorded in upstream release)",
+      "quick": true,
+      "covers": [
+        "image-wolfi"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://github.com/siderolabs/extensions/releases/tag/v1.12.0-beta.1 (wolfi-base index sha256:42012fa027adc864efbb7cf68d9fc575ea45fe1b9fb0d16602e00438ce3901b1).",
+        "https://images.chainguard.dev/directory/image/wolfi-base/overview (APK inventory contract).",
+        "OCI amd64 platform manifest; expected etc/os-release and lib/apk/db/installed."
+      ],
+      "pin": "fixed",
+      "pinBasis": "Historical multi-platform digest from Talos extensions v1.12.0-beta.1; tag is descriptive and is never used for acquisition."
+    },
+    {
+      "digest": "sha256:b2263385f8ed41865929eb215339cb5671babc4a2517d27230a08a7031f9742f",
+      "sizeBytes": 8185868,
+      "id": "wolfi-current",
+      "registry": "cgr.dev",
+      "repository": "chainguard/wolfi-base",
+      "tag": "latest",
+      "kind": "image",
+      "originUrl": "https://cgr.dev/v2/chainguard/wolfi-base/manifests/sha256:b2263385f8ed41865929eb215339cb5671babc4a2517d27230a08a7031f9742f",
+      "licence": "Per-package open-source licences",
+      "licenceUrl": "https://github.com/wolfi-dev/os/blob/main/LICENSE",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 9185868,
+      "expandedCeilingBytes": 65486944,
+      "system": "wolfi",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "wolfi"
+      ],
+      "why": "Current official Wolfi base complements the fixed December 2025 APK inventory. Public latest digest verified from publisher metadata; no November snapshot tag was available, so this is a documented date exception, not a claimed November pin.",
+      "pinDate": "2026-12-11",
+      "quick": false,
+      "covers": [
+        "image-wolfi"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://cgr.dev/v2/chainguard/wolfi-base/manifests/sha256:b2263385f8ed41865929eb215339cb5671babc4a2517d27230a08a7031f9742f (official Wolfi base, publisher creation date and compressed descriptors).",
+        "https://images.chainguard.dev/directory/image/wolfi-base/overview (base packages and APK package manager).",
+        "https://raw.githubusercontent.com/wolfi-dev/os/main/wolfi-baselayout.yaml (etc/os-release identity; recipe evidence, not proof of installed versions).",
+        "Expected etc/os-release and lib/apk/db/installed; APK records are read by lib/system-inventory/collect.js."
+      ],
+      "pinBasis": "Publisher manifest org.opencontainers.image.created=2026-12-11T18:36:40Z. Public tags offer latest only; the manifest digest fixes these bytes."
+    },
+    {
+      "digest": "sha256:544a3716c208ad84b46cd3ee80044cdf2d25f071d2763786feb08b7000cdae58",
+      "sizeBytes": 9884258,
+      "id": "distroless-old",
+      "registry": "gcr.io",
+      "repository": "distroless/base-debian11",
+      "tag": "nonroot",
+      "kind": "image",
+      "originUrl": "https://gcr.io/v2/distroless/base-debian11/manifests/sha256:544a3716c208ad84b46cd3ee80044cdf2d25f071d2763786feb08b7000cdae58",
+      "licence": "Per-package DFSG free-software licences; Apache-2.0 build recipes",
+      "licenceUrl": "https://github.com/GoogleContainerTools/distroless/blob/main/LICENSE",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 10884258,
+      "expandedCeilingBytes": 79074064,
+      "system": "debian",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "debian"
+      ],
+      "why": "Legacy Debian 11 distroless base retained fixed as a security-regression candidate; glibc/OpenSSL packages with split dpkg status files. No historical image build date or guaranteed CVE count is claimed.",
+      "pinDate": "2026-12-13 (resolution date; legacy Debian 11)",
+      "quick": false,
+      "covers": [
+        "image-distroless"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/GoogleContainerTools/distroless/main/base/base.bzl (Debian package layers; current recipe, not historical package versions).",
+        "Expected etc/os-release and var/lib/dpkg/status.d; OCI amd64 manifest."
+      ],
+      "pin": "fixed"
+    },
+    {
+      "digest": "sha256:336e53e9941facdb69b755e6fd2c63f5400abd3b1ba47bb17ebafc2b1547cebd",
+      "sizeBytes": 863380,
+      "id": "distroless-november",
+      "registry": "gcr.io",
+      "repository": "distroless/static-debian13",
+      "tag": "nonroot",
+      "kind": "image",
+      "originUrl": "https://gcr.io/v2/distroless/static-debian13/manifests/sha256:336e53e9941facdb69b755e6fd2c63f5400abd3b1ba47bb17ebafc2b1547cebd",
+      "licence": "Per-package DFSG free-software licences; Apache-2.0 build recipes",
+      "licenceUrl": "https://github.com/GoogleContainerTools/distroless/blob/main/LICENSE",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 1863380,
+      "expandedCeilingBytes": 20000000,
+      "system": "debian",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "debian"
+      ],
+      "why": "Tiny static Debian 13 distroless image, pinned by a Dockerfile committed November 12. Complements existing Debian 12 base and legacy Debian 11; platform digest resolved from the historical index without layers.",
+      "pinDate": "2026-11-12 (digest present in upstream Dockerfile)",
+      "quick": true,
+      "covers": [
+        "image-distroless"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/grafana/crossplane-function-grafana-data/b2c0e420e25c23f8e2d00998b97303169ad7f645/Dockerfile (static-debian13:nonroot index sha256:25ac8f0c3b2334a9eb05452266bd4697864a8c8ef0ef71e5e6480d7f92868329).",
+        "https://raw.githubusercontent.com/GoogleContainerTools/distroless/main/static/BUILD (static image construction).",
+        "OCI amd64 manifest; expected etc/os-release and var/lib/dpkg/status.d."
+      ]
+    },
+    {
+      "digest": "sha256:01393fe5a51489b63da0ab51aa8e0a7ff9990132917cf20cfc3d46f5e36c0e48",
+      "sizeBytes": 55251745,
+      "id": "node-old",
+      "registry": "registry-1.docker.io",
+      "repository": "library/node",
+      "tag": "22.14.0-alpine3.21",
+      "kind": "image",
+      "originUrl": "https://registry-1.docker.io/v2/library/node/manifests/sha256:01393fe5a51489b63da0ab51aa8e0a7ff9990132917cf20cfc3d46f5e36c0e48",
+      "licence": "MIT Node.js and included third-party/package licences",
+      "licenceUrl": "https://raw.githubusercontent.com/nodejs/node/v22.14.0/LICENSE",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 56251745,
+      "expandedCeilingBytes": 442013960,
+      "system": "alpine",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "alpine"
+      ],
+      "why": "Official Node 22.14.0 on Alpine 3.21, fixed February 2025 baseline before later Node security fixes. Node is unpacked under /usr/local, not installed as an APK; exercises ELF/runtime evidence.",
+      "pinDate": "2025-02-26 (recipe commit)",
+      "quick": false,
+      "covers": [
+        "image-runtimes"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/nodejs/docker-node/7c659dfc7bd632725695aa2112eb0cf0e5357cfd/22/alpine3.21/Dockerfile (NODE_VERSION 22.14.0 and tar extraction into /usr/local).",
+        "Expected usr/local/bin/node and lib/apk/db/installed; OCI amd64 manifest."
+      ],
+      "pin": "fixed"
+    },
+    {
+      "digest": "sha256:59f6892d5620527923071f2ae8c374f90a9208728b70ff6e72e80d75ae2dc8ff",
+      "sizeBytes": 44688887,
+      "id": "python-current",
+      "registry": "registry-1.docker.io",
+      "repository": "library/python",
+      "tag": "3.14.10-slim-bookworm",
+      "kind": "image",
+      "originUrl": "https://registry-1.docker.io/v2/library/python/manifests/sha256:59f6892d5620527923071f2ae8c374f90a9208728b70ff6e72e80d75ae2dc8ff",
+      "licence": "PSF-2.0 and included third-party/package licences",
+      "licenceUrl": "https://raw.githubusercontent.com/python/cpython/v3.14.10/LICENSE",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 45688887,
+      "expandedCeilingBytes": 357511096,
+      "system": "debian",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "debian"
+      ],
+      "why": "Official Python 3.14.10 slim Bookworm, November 10 recipe commit; compiled with make install into /usr/local, independent of dpkg Python packages.",
+      "pinDate": "2026-11-10 (recipe commit)",
+      "quick": false,
+      "covers": [
+        "image-runtimes"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/docker-library/python/3a144d79062aa1f59d2e4e99fc96aec3b5871e72/3.14/slim-bookworm/Dockerfile (PYTHON_VERSION 3.14.10, make install and /usr/local).",
+        "Expected usr/local/bin/python3.14, libpython and var/lib/dpkg/status; OCI amd64 manifest."
+      ]
+    },
+    {
+      "digest": "sha256:015185fd658093359cc83aa8396e06c1f39ba36df3c93f79528ec23ab409e73f",
+      "sizeBytes": 16781281,
+      "id": "redis-old",
+      "registry": "registry-1.docker.io",
+      "repository": "library/redis",
+      "tag": "7.2.5-alpine",
+      "kind": "image",
+      "originUrl": "https://registry-1.docker.io/v2/library/redis/manifests/sha256:015185fd658093359cc83aa8396e06c1f39ba36df3c93f79528ec23ab409e73f",
+      "licence": "BSD-3-Clause Redis and included third-party/package licences",
+      "licenceUrl": "https://raw.githubusercontent.com/redis/redis/7.2.5/COPYING",
+      "redistribution": "Subject to the licences and source/notice obligations of the included packages; fetch from the publisher, do not bundle layers.",
+      "sizeBasis": "Sum of compressed layer and config descriptor sizes in the verified linux/amd64 platform manifest; expanded ceiling is a conservative 8x allowance, not a measured extraction.",
+      "downloadCeilingBytes": 17781281,
+      "expandedCeilingBytes": 134250248,
+      "system": "alpine",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "alpine"
+      ],
+      "why": "Official BSD-licensed Redis 7.2.5 Alpine image, fixed May 2024 baseline before CVE-2025-49844 and subsequent Lua fixes; compiled into /usr/local, not an APK Redis package.",
+      "pinDate": "2024-05-23 (recipe commit)",
+      "quick": true,
+      "covers": [
+        "image-runtimes"
+      ],
+      "expect": {
+        "components": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/docker-library/redis/7487c7847c77730da6eea7cd5cfbd235eb2b6628/7.2/alpine/Dockerfile (REDIS_VERSION 7.2.5, source build and /usr/local/bin/redis-server).",
+        "Expected usr/local/bin/redis-server and lib/apk/db/installed; OCI amd64 manifest."
+      ],
+      "pin": "fixed"
+    },
+    {
+      "id": "compose-unlocked",
+      "kind": "source",
+      "repository": "docker/awesome-compose",
+      "originUrl": "https://github.com/docker/awesome-compose",
+      "commit": "30f4b7f6a6c3b0c0ecf4d4efb0de203c48d11562",
+      "pinDate": "2026-06-15 (last commit at 2026-11-13 cutoff)",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://raw.githubusercontent.com/docker/awesome-compose/30f4b7f6a6c3b0c0ecf4d4efb0de203c48d11562/LICENSE",
+      "ecosystems": [
+        "pypi"
+      ],
+      "why": "Small subtree of a multi-example monorepo at the November 13 cutoff: two Dockerfiles declare nginx:1.19.7-alpine and python:3.9.2-alpine. requirements.txt pins Flask 1.1.1 and gunicorn 20.0.4 but has no transitive lock; retain incomplete coverage. --images enables acquisition of both declared images.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive: conservative hard download ceiling and 10x expanded allowance. Image declarations cause additional scanner-managed registry downloads; these are not source archive bytes.",
+      "downloadCeilingBytes": 20000000,
+      "expandedCeilingBytes": 200000000,
+      "quick": true,
+      "covers": [
+        "project-images"
+      ],
+      "vigievulnArgs": [
+        "--images"
+      ],
+      "expect": {
+        "incomplete": true
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/docker/awesome-compose/30f4b7f6a6c3b0c0ecf4d4efb0de203c48d11562/nginx-wsgi-flask/compose.yaml",
+        "https://raw.githubusercontent.com/docker/awesome-compose/30f4b7f6a6c3b0c0ecf4d4efb0de203c48d11562/nginx-wsgi-flask/nginx/Dockerfile",
+        "https://raw.githubusercontent.com/docker/awesome-compose/30f4b7f6a6c3b0c0ecf4d4efb0de203c48d11562/nginx-wsgi-flask/flask/Dockerfile",
+        "https://raw.githubusercontent.com/docker/awesome-compose/30f4b7f6a6c3b0c0ecf4d4efb0de203c48d11562/nginx-wsgi-flask/flask/requirements.txt"
+      ],
+      "subdir": "nginx-wsgi-flask",
+      "declaredImages": [
+        {
+          "registry": "registry-1.docker.io",
+          "repository": "library/nginx",
+          "tag": "1.19.7-alpine",
+          "digest": "sha256:9a39c77d9ea3a9ddc41535f875b7610a0f121df3c2496c16f2a3a5fcb0e43e4f",
+          "sizeBytes": 9811442,
+          "platform": "linux/amd64"
+        },
+        {
+          "registry": "registry-1.docker.io",
+          "repository": "library/python",
+          "tag": "3.9.2-alpine",
+          "digest": "sha256:9e3134576c748f1deb56c001bc31926cb02b7bb26c2e240023990150ff366a78",
+          "sizeBytes": 17050467,
+          "platform": "linux/amd64"
+        }
+      ],
+      "declaredImageSizeBasis": "Manifest-only observation on 2026-12-13, linux/amd64. These declarations are upstream mutable tags, so the source scanner re-resolves them; this records observed bytes and is not an enforced nested-download ceiling.",
+      "pinBasis": "One GitHub history request with until=2026-11-14T00:00:00Z; latest preceding commit is June 15, 2026."
+    },
+    {
+      "id": "nodegoat-project-images",
+      "kind": "source",
+      "repository": "OWASP/NodeGoat",
+      "originUrl": "https://github.com/OWASP/NodeGoat",
+      "commit": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "pinDate": "2023-06-21",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/OWASP/NodeGoat/blob/c5cb68a7084e4ae7dcc60e6a98768720a81841e8/LICENSE",
+      "ecosystems": [
+        "npm"
+      ],
+      "why": "Fixed deliberately vulnerable application: package-lock.json v2 includes marked 0.3.5 and 1,480 package entries. Dockerfile declares node:12-alpine and Compose declares mongo:4.4. Reuses the existing NodeGoat commit with image discovery enabled; the original npm-only corpus input is unchanged.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive: conservative hard download ceiling and 10x expanded allowance. Image declarations cause additional scanner-managed registry downloads; these are not source archive bytes.",
+      "downloadCeilingBytes": 30000000,
+      "expandedCeilingBytes": 300000000,
+      "quick": false,
+      "covers": [
+        "project-images"
+      ],
+      "vigievulnArgs": [
+        "--images"
+      ],
+      "expect": {
+        "components": 100,
+        "findings": 1
+      },
+      "evidence": [
+        "https://raw.githubusercontent.com/OWASP/NodeGoat/c5cb68a7084e4ae7dcc60e6a98768720a81841e8/package.json",
+        "https://raw.githubusercontent.com/OWASP/NodeGoat/c5cb68a7084e4ae7dcc60e6a98768720a81841e8/package-lock.json",
+        "https://raw.githubusercontent.com/OWASP/NodeGoat/c5cb68a7084e4ae7dcc60e6a98768720a81841e8/Dockerfile",
+        "https://raw.githubusercontent.com/OWASP/NodeGoat/c5cb68a7084e4ae7dcc60e6a98768720a81841e8/docker-compose.yml"
+      ],
+      "pin": "fixed",
+      "declaredImages": [
+        {
+          "registry": "registry-1.docker.io",
+          "repository": "library/node",
+          "tag": "12-alpine",
+          "digest": "sha256:4517380049fc3c9aacceae7764fcf3500354b0ac8a47e4afb35b5bbeb75b9498",
+          "sizeBytes": 30090552,
+          "platform": "linux/amd64"
+        },
+        {
+          "registry": "registry-1.docker.io",
+          "repository": "library/mongo",
+          "tag": "4.4",
+          "digest": "sha256:7250955b2354cc6ad3548b428628e441e34625caa39dd64906e85adf369e1942",
+          "sizeBytes": 166157447,
+          "platform": "linux/amd64"
+        }
+      ],
+      "declaredImageSizeBasis": "Manifest-only observation on 2026-12-13, linux/amd64. These declarations are upstream mutable tags, so the source scanner re-resolves them; this records observed bytes and is not an enforced nested-download ceiling."
+    },
+    {
+      "id": "ubuntu-minimal-qcow2",
+      "kind": "file",
+      "fileType": "disk",
+      "diskFormat": "qcow2",
+      "url": "https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261105/ubuntu-24.04-minimal-cloudimg-amd64.img",
+      "sha256": "406630c08b5e545fcc7209854b129d47e3af822db128c9f19336593b5a2d3fe0",
+      "checksumUrl": "https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261105/SHA256SUMS",
+      "originUrl": "https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261105/",
+      "pinDate": "2026-11-05",
+      "licence": "Per-package Ubuntu free-software licences",
+      "licenceUrl": "https://ubuntu.com/legal/intellectual-property-policy",
+      "system": "ubuntu",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "ubuntu"
+      ],
+      "why": "Small current minimal cloud disk: QCOW2 GPT/UEFI with Ubuntu dpkg inventory, dated November 5. Debian/Alpine candidates only published SHA-512, so Ubuntu supplies the required SHA-256.",
+      "sizeBytes": null,
+      "sizeBasis": "Publisher directory lists 248 MiB; 280 MB hard ceiling. Expanded ceiling is a conservative 3 GB logical filesystem allowance; no disk was downloaded.",
+      "downloadCeilingBytes": 280000000,
+      "expandedCeilingBytes": 3000000000,
+      "quick": true,
+      "covers": [
+        "vm-disk"
+      ],
+      "expect": {
+        "components": 100
+      },
+      "evidence": [
+        "https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261105/ubuntu-24.04-minimal-cloudimg-amd64.manifest (dpkg, base-files, libc6, OpenSSL and linux-image versions).",
+        "https://cloud-images.ubuntu.com/minimal/releases/noble/release-20261105/SHA256SUMS",
+        "Expected etc/os-release and var/lib/dpkg/status within the disk."
+      ]
+    },
+    {
+      "id": "ubuntu-server-qcow2-old",
+      "kind": "file",
+      "fileType": "disk",
+      "diskFormat": "qcow2",
+      "url": "https://cloud-images.ubuntu.com/releases/noble/release-20251001/ubuntu-24.04-server-cloudimg-amd64.img",
+      "sha256": "02dc186dc491514254df58df29a5877c93ca90ac790cc91a164ea90ed3a0bb05",
+      "checksumUrl": "https://cloud-images.ubuntu.com/releases/noble/release-20251001/SHA256SUMS",
+      "originUrl": "https://cloud-images.ubuntu.com/releases/noble/release-20251001/",
+      "pinDate": "2025-10-02",
+      "licence": "Per-package Ubuntu free-software licences",
+      "licenceUrl": "https://ubuntu.com/legal/intellectual-property-policy",
+      "system": "ubuntu",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "ubuntu"
+      ],
+      "why": "Larger fixed October 2025 cloud disk: manifest lists OpenSSL 3.0.13-0ubuntu3.6, below USN-7980-1 fixed 3.0.13-0ubuntu3.7. Kernel and server inventory complement minimal.",
+      "sizeBytes": null,
+      "sizeBasis": "Publisher directory lists 592 MiB; 650 MB hard ceiling. Expanded ceiling is a conservative 3 GB logical filesystem allowance; no disk was downloaded.",
+      "downloadCeilingBytes": 650000000,
+      "expandedCeilingBytes": 3000000000,
+      "quick": false,
+      "covers": [
+        "vm-disk"
+      ],
+      "expect": {
+        "components": 200,
+        "findings": 1
+      },
+      "evidence": [
+        "https://cloud-images.ubuntu.com/releases/noble/release-20251001/ubuntu-24.04-server-cloudimg-amd64.manifest (dpkg, base-files, libc6, OpenSSL and linux-image versions).",
+        "https://cloud-images.ubuntu.com/releases/noble/release-20251001/SHA256SUMS",
+        "Expected etc/os-release and var/lib/dpkg/status within the disk."
+      ],
+      "pin": "fixed"
+    },
+    {
+      "id": "caddy-sbom-old",
+      "kind": "file",
+      "fileType": "sbom",
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.sbom",
+      "filename": "caddy-2.10.2.cdx.json",
+      "sha256": "66bfdeab5f59e13af7e4c2c0d008e5d26192d5fb9264780b5e4da237927fa73a",
+      "checksumUrl": "https://github.com/caddyserver/caddy/releases/expanded_assets/v2.10.2",
+      "originUrl": "https://github.com/caddyserver/caddy/releases/tag/v2.10.2",
+      "pinDate": "2025-08-23",
+      "licence": "Apache-2.0; component licences in publisher SBOM",
+      "licenceUrl": "https://raw.githubusercontent.com/caddyserver/caddy/v2.10.2/LICENSE",
+      "ecosystems": [
+        "go"
+      ],
+      "why": "Fixed August 2025 Caddy CycloneDX 1.6 SBOM, 131 components including stdlib go1.25.0 before the September net/http security fixes.",
+      "sizeBytes": 125464,
+      "sizeBasis": "Exact publisher JSON bytes read as text; GitHub release asset SHA-256 verified against those bytes. 1 MB ceiling for both download and plain file.",
+      "downloadCeilingBytes": 1000000,
+      "expandedCeilingBytes": 1000000,
+      "quick": true,
+      "covers": [
+        "sbom"
+      ],
+      "expect": {
+        "components": 100,
+        "incomplete": true,
+        "findings": 1
+      },
+      "evidence": [
+        "https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.sbom (bomFormat=CycloneDX, specVersion=1.6, 131 components; exact versioned pkg:golang purls).",
+        "Publisher SHA-256 displayed in release asset metadata; original bytes preserved under a .cdx.json filename for OSV-Scanner."
+      ],
+      "pin": "fixed"
+    },
+    {
+      "id": "caddy-sbom-current",
+      "kind": "file",
+      "fileType": "sbom",
+      "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.sbom",
+      "filename": "caddy-2.11.9.cdx.json",
+      "sha256": "80129d57b23ede33df0e797a78a56c872ab7d91e8021f6c83ca5b4c8de9f27f1",
+      "checksumUrl": "https://github.com/caddyserver/caddy/releases/expanded_assets/v2.11.9",
+      "originUrl": "https://github.com/caddyserver/caddy/releases/tag/v2.11.9",
+      "pinDate": "2026-11-05",
+      "licence": "Apache-2.0; component licences in publisher SBOM",
+      "licenceUrl": "https://raw.githubusercontent.com/caddyserver/caddy/v2.11.9/LICENSE",
+      "ecosystems": [
+        "go"
+      ],
+      "why": "November 2026 Caddy CycloneDX 1.7 SBOM with 150 components and exact Go purls; larger inventory and newer format than the fixed 1.6 document. Format interoperability remains to be tested in the container.",
+      "sizeBytes": 144778,
+      "sizeBasis": "Exact publisher JSON bytes read as text; GitHub release asset SHA-256 verified against those bytes. 1 MB ceiling for both download and plain file.",
+      "downloadCeilingBytes": 1000000,
+      "expandedCeilingBytes": 1000000,
+      "quick": false,
+      "covers": [
+        "sbom"
+      ],
+      "expect": {
+        "components": 100,
+        "incomplete": true
+      },
+      "evidence": [
+        "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.sbom (bomFormat=CycloneDX, specVersion=1.7, 150 components; exact versioned pkg:golang purls).",
+        "Publisher SHA-256 displayed in release asset metadata; original bytes preserved under a .cdx.json filename for OSV-Scanner."
+      ]
+    }
+  ]
+}

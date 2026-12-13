@@ -56,6 +56,8 @@ async function setup(tool, options) {
 
 function command(tool, input, target, dir, mode, executable) {
   const offline = mode === 'offline';
+  if (input.vigievulnArgs !== undefined && (!Array.isArray(input.vigievulnArgs) ||
+      input.vigievulnArgs.some(arg => typeof arg !== 'string' || !arg || arg.includes('\0')))) throw Error('Invalid VigieVuln arguments');
   if (input.kind === 'image') {
     if (tool === 'trivy') target = path.join(path.dirname(target), 'oci');
     if (tool === 'osv-scanner') target = path.join(path.dirname(target), 'docker.tar');
@@ -63,28 +65,32 @@ function command(tool, input, target, dir, mode, executable) {
   const raw = path.join(dir, 'raw.json'), inventory = path.join(dir, 'inventory.cdx.json');
   let args, env = {};
   if (tool === 'vigievuln') {
-    args = [path.join(REPO, 'vigievuln.js'), ...(input.kind === 'image' ? ['system', 'scan'] : ['scan']), target,
+    args = [path.join(REPO, 'vigievuln.js'), ...(input.kind === 'image' || input.kind === 'file' ? ['system', 'scan'] : ['scan']), target,
       '--report-json', raw, '--report-sbom', inventory, '--report-output', dir,
-      ...(offline ? ['--offline'] : [])];
+      ...(offline ? ['--offline'] : []), ...(input.kind === 'file' && input.fileType === 'sbom' ? ['--sbom'] : []), ...(input.vigievulnArgs || [])];
     // Both commands use the dedicated HOME. Source scan has no --cache-dir option.
   } else if (tool === 'trivy') {
-    args = [input.kind === 'image' ? 'image' : 'fs', '--scanners', 'vuln', '--format', 'json', '--output', raw,
+    args = [input.kind === 'file' ? (input.fileType === 'sbom' ? 'sbom' : 'vm') : input.kind === 'image' ? 'image' : 'fs', '--scanners', 'vuln', '--format', 'json', '--output', raw,
       '--list-all-pkgs', '--skip-version-check', ...(input.kind === 'image' ? ['--input'] : []), target];
     if (offline) args.splice(1, 0, '--offline-scan', '--skip-db-update', '--skip-java-db-update');
   } else if (tool === 'grype') {
-    args = [`${input.kind === 'image' ? 'oci-archive' : 'dir'}:${target}`, '-o', `json=${raw}`, '-o', `cyclonedx-json=${inventory}`];
+    args = [`${input.kind === 'file' ? 'sbom' : input.kind === 'image' ? 'oci-archive' : 'dir'}:${target}`, '-o', `json=${raw}`, '-o', `cyclonedx-json=${inventory}`];
     if (offline) env.GRYPE_DB_AUTO_UPDATE = 'false';
   } else if (tool === 'osv-scanner') {
     args = ['scan', input.kind === 'image' ? 'image' : 'source', '--format', 'json', '--output-file', raw,
       '--all-packages', '--no-call-analysis=go', '--no-call-analysis=rust',
-      ...(input.kind === 'image' ? ['--archive'] : ['--recursive']),
+      ...(input.kind === 'file' ? [] : input.kind === 'image' ? ['--archive'] : ['--recursive']),
       ...(mode === 'prepare' ? ['--offline', '--download-offline-databases'] : []),
-      ...(offline ? ['--offline', '--offline-vulnerabilities'] : []), target];
+      ...(offline ? ['--offline', '--offline-vulnerabilities'] : []), ...(input.kind === 'file' ? ['--lockfile', target] : [target])];
   }
   return { executable, args, env, raw, inventory };
 }
 
 function unsupported(tool, input) {
+  if (input.kind === 'file' && tool !== 'vigievuln') {
+    if (input.fileType === 'android') return 'Android raw/sparse ext4 system images and security-patch-level assessment are not supported by this reference runner.';
+    if (input.fileType === 'disk' && (tool !== 'trivy' || input.diskFormat !== 'vmdk-stream-optimized')) return 'VM disk format is not supported by this reference runner; Trivy supports streamOptimized VMDK, not QCOW2/RAW, and Grype/OSV do not acquire VM disks.';
+  }
   if (input.system === 'windows' && tool !== 'vigievuln') return 'Windows OS/MSRC cumulative-update assessment is not supported. Application-package scanning is outside this target.';
   if (input.id === 'traccar-unlocked' && ['trivy', 'grype', 'osv-scanner'].includes(tool)) {
     return 'No native resolution of an unlocked Gradle dependency graph; an empty scan is not evidence of no vulnerabilities.';

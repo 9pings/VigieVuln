@@ -13,7 +13,7 @@ function safePath(value) {
   return value;
 }
 
-async function download(url, file, { expected, maxBytes, deadline = Infinity, reuse = false } = {}) {
+async function download(url, file, { expected, maxBytes, deadline = Infinity, reuse = false, httpsOnly = false } = {}) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw Error('Missing download size limit');
   const receipt = async () => ({ url, bytes: fs.statSync(file).size, sha256: await hashFile(file) });
   if (reuse && expected && fs.existsSync(file)) {
@@ -27,7 +27,19 @@ async function download(url, file, { expected, maxBytes, deadline = Infinity, re
   const partial = file + '.partial';
   let fd;
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(Math.ceil(timeoutMs)) });
+    const signal = AbortSignal.timeout(Math.ceil(timeoutMs));
+    let current = url, response;
+    for (let redirects = 0; ; redirects++) {
+      if (httpsOnly) {
+        const next = new URL(current);
+        if (next.protocol !== 'https:' || next.username || next.password) throw Error('File URL must use HTTPS without credentials');
+      }
+      response = await fetch(current, { signal, ...(httpsOnly ? { redirect: 'manual' } : {}) });
+      if (!httpsOnly || ![301, 302, 303, 307, 308].includes(response.status)) break;
+      await response.body?.cancel();
+      if (redirects >= 10 || !response.headers.get('location')) throw Error('Invalid file redirect');
+      current = new URL(response.headers.get('location'), current).href;
+    }
     if (!response.ok) throw Error(`HTTP ${response.status}: ${url}`);
     let bytes = 0;
     fd = fs.openSync(partial, 'w');
@@ -46,9 +58,10 @@ async function download(url, file, { expected, maxBytes, deadline = Infinity, re
   }
 }
 
-async function extract(archive, destination, { maxBytes, strip = 0, deadline = Infinity } = {}) {
+async function extract(archive, destination, { maxBytes, strip = 0, member, deadline = Infinity } = {}) {
   budget(maxBytes);
-  const result = await execute('python3', [path.join(__dirname, 'extract.py'), archive, destination, String(maxBytes), String(strip)],
+  const result = await execute('python3', [path.join(__dirname, 'extract.py'), archive, destination, String(maxBytes), String(strip),
+    ...(member === undefined ? [] : ['--member', safePath(member)])],
     { dir: destination + '-extraction', timeoutMs: Math.min(180000, deadline - Date.now()) });
   if (result.exitCode !== 0 || result.failure) throw Error(`Archive extraction failed: ${destination}-extraction/stderr.log`);
 }
@@ -95,12 +108,26 @@ async function packImage(input, base, options) {
   return target;
 }
 
+function validateFile(input) {
+  const url = new URL(input.url);
+  if (url.protocol !== 'https:' || url.username || url.password) throw Error('File URL must use HTTPS without credentials');
+  if (!/^[a-f0-9]{64}$/.test(input.sha256)) throw Error('Missing file SHA-256');
+  for (const limit of [input.downloadCeilingBytes, input.expandedCeilingBytes]) {
+    if (!Number.isSafeInteger(limit) || limit <= 0) throw Error('Missing file size limit');
+  }
+  if (!['sbom', 'disk', 'android'].includes(input.fileType)) throw Error('Unknown file type');
+  safePath(path.posix.basename(url.pathname));
+  if (input.member !== undefined) safePath(input.member);
+  if (input.filename !== undefined && safePath(input.filename).includes('/')) throw Error('File name must be a basename');
+}
+
 async function acquire(input, options = {}) {
   safePath(input.id);
+  if (input.kind === 'file') validateFile(input);
   const base = path.join(ROOT, 'inputs', input.id), receiptFile = path.join(base, 'receipt.json');
   // What decides the bytes acquired, and nothing of the input's description: a new pin is acquired again, a changed
-  // comment is not.
-  const fingerprint = digest(JSON.stringify(['kind', 'repository', 'commit', 'subdir', 'overlay', 'archiveSha256', 'registry', 'digest', 'platform', 'url', 'sha256', 'member']
+  // comment is not. The file name also decides where a file input lands.
+  const fingerprint = digest(JSON.stringify(['kind', 'repository', 'commit', 'subdir', 'overlay', 'archiveSha256', 'registry', 'digest', 'platform', 'url', 'sha256', 'member', 'filename']
     .map(key => [key, input[key] ?? null])));
   if (options.reuse && fs.existsSync(receiptFile) && json(receiptFile).fingerprint !== fingerprint) fs.rmSync(base, { recursive: true });
   if (options.reuse && fs.existsSync(receiptFile)) {
@@ -136,6 +163,20 @@ async function acquire(input, options = {}) {
       mkdir(path.dirname(file)); fs.writeFileSync(file, content);
       provenance.overlays.push({ file: name, beforeSha256, afterSha256: await hashFile(file) });
     }
+  } else if (input.kind === 'file') {
+    budget(input.downloadCeilingBytes + input.expandedCeilingBytes);
+    const archive = path.join(base, 'download', input.filename || path.posix.basename(new URL(input.url).pathname));
+    provenance = await download(input.url, archive,
+      { ...options, expected: input.sha256, maxBytes: input.downloadCeilingBytes, httpsOnly: true });
+    if (input.member !== undefined) {
+      const tree = path.join(base, 'tree');
+      await extract(archive, tree, { maxBytes: input.expandedCeilingBytes, member: input.member, deadline: options.deadline });
+      target = path.join(tree, input.member);
+      if (!fs.lstatSync(target).isFile()) throw Error('Selected member is not a regular file');
+    } else {
+      if (provenance.bytes > input.expandedCeilingBytes) throw Error('File size limit exceeded');
+      target = archive;
+    }
   } else {
     // Reserve the layout and the archive representations needed by the runners.
     const maxBytes = input.sizeBytes + 16_000_000;
@@ -151,11 +192,11 @@ async function acquire(input, options = {}) {
     provenance = result.metadata;
     target = await packImage(input, base, options);
   }
-  const receipt = { fingerprint, identity: input.commit || input.digest, path: target, provenance,
+  const receipt = { fingerprint, identity: input.commit || input.digest || input.sha256, path: target, provenance,
     hashes: await hashes(base), acquiredAt: new Date().toISOString(),
     ...(input.kind === 'image' ? { imageFormatVersion: 2 } : {}) };
   write(receiptFile, receipt);
   return receipt;
 }
 
-module.exports = { safePath, download, extract, source: acquire, image: acquire };
+module.exports = { safePath, validateFile, download, extract, source: acquire, image: acquire, file: acquire };

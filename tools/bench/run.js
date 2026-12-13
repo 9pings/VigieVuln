@@ -40,6 +40,9 @@ function validate(corpus) {
     } else if (input.kind === 'image') {
       if (!/^sha256:[a-f0-9]{64}$/.test(input.digest)) throw Error(`Unpinned image: ${input.id}`);
       ceiling += input.sizeBytes;
+    } else if (input.kind === 'file') {
+      acquisition.validateFile(input);
+      ceiling += input.downloadCeilingBytes;
     } else throw Error('Unknown input kind');
   }
   if (!(ceiling > 0 && ceiling < 40_000_000_000)) throw Error('Corpus acquisition ceiling exceeds 40 GB');

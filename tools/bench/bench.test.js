@@ -95,6 +95,23 @@ for (const id of ['jffi-committed-jars', 'cassandra-jars-fixed']) {
   });
 }
 
+test('systems corpus: Wolfi meets its minimum with distinct pinned images', () => {
+  const { loadCorpus } = require('./run');
+  const inputs = loadCorpus().inputs.filter(input => input.covers.includes('image-wolfi'));
+  const row = core.json(path.join(__dirname, 'perimeter.json')).rows.find(row => row.id === 'image-wolfi');
+  assert.ok(inputs.length >= row.minimum && inputs.length <= 4);
+  assert.equal(new Set(inputs.map(input => input.digest)).size, inputs.length);
+  assert.ok(inputs.every(input => input.platform === 'linux/amd64' && /^sha256:[a-f0-9]{64}$/.test(input.digest)));
+  const systems = core.json(path.join(__dirname, 'corpus.d/systems.json')).inputs;
+  assert.ok(systems.reduce((sum, input) => sum + input.downloadCeilingBytes, 0) < 2_000_000_000);
+});
+
+test('systems corpus: SUSE pairs a November 2026 build with a fixed old baseline', () => {
+  const inputs = core.json(path.join(__dirname, 'corpus.d/systems.json')).inputs.filter(input => input.covers.includes('image-suse'));
+  assert.ok(inputs.some(input => input.pin === 'fixed'));
+  assert.ok(inputs.some(input => input.pin !== 'fixed' && /^2026-11-\d\d/.test(input.pinDate)));
+});
+
 test('review 3: storage guard and all scanner writable paths use the required root', () => {
   assert.equal(core.ROOT, DATA);
   const env = core.environment('bench-test');
