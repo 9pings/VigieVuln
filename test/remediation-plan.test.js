@@ -303,3 +303,12 @@ test('Windows partial or approximate evidence cannot claim a verified target',()
  a.windowsUpdates.coverage=[{execution:'completed'}];a.windowsUpdates.product={approximation:'nano-server'};
  assert.equal(buildRemediationPlan({cveMatches:[m],projectInfo:{artifacts:[a]}}).owners[0].changes[0].targetStatus,'latest-known');
 });
+
+test('a Windows update advice does not repeat every CVE with its own fixed build',()=>{
+ const a={id:'win',kind:'rootfs',metadata:{source:'Windows'},windowsUpdates:{missingUpdates:[{kb:'123',fixedBuild:'10.0.17763.9'}],coverage:[{execution:'completed'}]}};
+ const d=dep('windows','10.0.17763.1','Windows',{ecosystem:'system',manager:'windows',artifactTargetId:'win'});
+ const matches=Array.from({length:40},(_,i)=>match(d,'CVE-2099-'+(2000+i),{fixVersion:'10.0.17763.'+(2+i%7)}));
+ const html=require('../lib/artifacts/remediation-report').renderRemediationPlan(buildRemediationPlan({cveMatches:matches,projectInfo:{artifacts:[a]}}),'en');
+ assert.match(html,/KB123/);assert.match(html,/listed by update in the CVE chapter/);
+ assert.doesNotMatch(html,/CVE-2099-2017/);assert.doesNotMatch(html,/Advisory-specific candidates/);
+});
