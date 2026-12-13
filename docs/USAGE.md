@@ -177,19 +177,49 @@ with `-d cpp` / `--no-cpp`. It reads only:
 
 An exact repository/tag or declared commit can yield an OSV finding labelled
 **declared**. This assesses the declared upstream component, not build selection,
-patch effectiveness, runtime reachability or an installed binary. No remote tag
-proof or registry mapping is fetched by default. Conan references alone do not
-establish upstream provenance: **this first step inventories Conan packages but
-cannot assess them from their names/versions alone**. Recipe revisions are not
-upstream commits. Package names never select a CPE. There is no candidate lane.
+patch effectiveness, runtime reachability or an installed binary.
+
+For exact Conan requirements without a user/channel or an explicit foreign remote,
+the registry pass reads one bounded ConanCenter
+`recipes/<name>/all/conandata.yml` text file per package. A version entry with a
+SHA-256 and a GitHub release/tag archive URL establishes the declared upstream
+repository and selector. The source URLs, checksum, metadata digest, observation
+date and patches are retained in `packageMetadata.cpp.conancenter`. Versions
+share the cached file; no repository, source archive or Python recipe is fetched.
+The provider uses the normal resource route; the bundled relay supports
+`conancenter/recipe`. An older relay that rejects the operation must be updated (see the
+[provider notes and measurement](../lib/providers/conancenter/README.md)).
+Lock remote names are resolved against the recorded remote table; a single remote
+can identify entries without an explicit remote. Multiple remotes without an
+entry selection, conflicting records and non-ConanCenter URLs remain gaps.
+Local collection and `watch --export` print pending identity diagnostics without
+fetching recipes. These notices do not override the subsequent registry assessment.
+
+Missing recipes/versions, other archive hosts without repository bindings,
+user/channel packages, foreign or unresolved remotes, conflicting selectors,
+different upstream release numbering and **all listed patches** remain
+unassessed with specific reasons. A patch described as a build fix is not assumed
+security-neutral. Recipe revisions are never upstream commits; current
+ConanCenter metadata does not verify a historical recipe revision. Package names
+never select a CPE. The existing binary/image product catalogue supplies no
+proven CPE binding for the measured libraries, so no NVD product verdict is added.
+There is no candidate lane.
 
 Weak identities, failed reads and missing consultations are reported as
-**not matchable/unknown**, never clean. Complete exact OSV consultations and
-advisory details replay offline; arbitrary Git ancestry is not evaluated locally.
+**not matchable/unknown**, never clean. Cached ConanCenter metadata, complete exact
+OSV consultations and advisory details replay offline; arbitrary Git ancestry is
+not evaluated locally. A dated offline recipe remains usable with an age notice;
+a failed online refresh leaves identity assessment incomplete.
 An empty response does not prove safety or resolve an earlier finding. OSV is the
 only new advisory lane, so the existing requirement for a second assessing source
 still marks C/C++ coverage incomplete. If no component has any assessing source,
-the existing publication policy cancels the report and prints the gaps.
+the existing publication policy intentionally cancels the report and prints the
+components, gaps and next actions. Retry online to warm both the recipe evidence
+and OSV consultations, then transfer/reuse the cache offline. If the recipe is
+missing, custom or patched, review the actual upstream source and patches; an
+exact unmodified repository/tag declaration is needed for assessment. Merely
+retrying cannot repair unsupported provenance. If at least one source assessed
+a component, remaining gaps publish an incomplete report as usual.
 
 JSON findings retain the typed evidence in `dep.packageMetadata.cpp`; inventory
 gaps retain it in warnings. CycloneDX lists generic, occurrence-qualified

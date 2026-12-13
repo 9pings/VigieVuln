@@ -1,0 +1,11 @@
+{
+  "version": "0.5",
+  "remotes": [{ "name": "conancenter", "url": "https://center2.conan.io" }],
+  "requires": [
+    "expat/2.4.8#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%1670000000.1",
+    "expat/2.11.0#bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb%1670000001.1",
+    "hiredis/1.0.0#cccccccccccccccccccccccccccccccccccccccc%1670000002.1"
+  ],
+  "build_requires": ["brotli/1.2.1#dddddddddddddddddddddddddddddddddddddddd%1670000003.1"],
+  "python_requires": []
+}

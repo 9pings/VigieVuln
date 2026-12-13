@@ -32,3 +32,47 @@ test('offline CLI publishes declared findings with inventory gaps', async () => 
 	assert.ok(!stdout.includes('unexpected network'));
 	assert.ok(json.warnings.some(w => w.type === 'dependency-coverage'));
 });
+
+test('Conan CLI uses cached source evidence; a cold inventory still cancels with an actionable reason', async () => {
+	const source = path.join(__dirname, 'fixtures/conancenter/text');
+	const codec = require('../lib/codecs/cpp.codec');
+	const cacheDir = path.join(root, 'conan-home/.vigie-vuln');
+	const { deps } = await codec.collect(source);
+	const ids = ['CVE-2022-40674', 'CVE-2022-43680'];
+	const fetcher = async (url, init) => {
+		if (url.startsWith('https://raw.githubusercontent.com/conan-io/conan-center-index/'))
+			return new Response(fs.readFileSync(path.join(__dirname, 'fixtures/conancenter/recipes', url.split('/').at(-3) + '.yml')));
+		if (url.endsWith('/query')) return Response.json(JSON.parse(init.body).version === 'R_2_4_8' ? { vulns: ids.map(id => ({ id })) } : {});
+		return Response.json(require('./fixtures/conancenter/advisories/' + url.split('/').at(-1) + '.json'));
+	};
+	await codec.checkRegistry(deps, { cacheDir, fetcher });
+	await require('../lib/providers/osv/query').queryOsvForDeps(deps, { cacheDir, fetcher });
+	require('../lib/cache/db').closeCacheDbs();
+	for (const warm of [true, false]) {
+		const home = path.join(root, warm ? 'conan-home' : 'conan-cold');
+		fs.mkdirSync(home, { recursive: true });
+		const trap = path.join(home, 'offline.cjs'), output = path.join(home, 'report');
+		fs.writeFileSync(trap, `require("node:os").homedir = () => ${JSON.stringify(home)};\nglobalThis.fetch = () => { throw Error("unexpected Conan offline request"); };\n`);
+		const run = require('node:child_process').spawnSync(process.execPath, ['--require', trap,
+			path.join(__dirname, '../vigievuln.js'), 'scan', source, '--ecosystem', 'cpp', '--offline',
+			'-d', 'eol,nvd,nvd-mirror,epss,kev,euvd,gcve,certfr,retire,packagist-audit,ruby-advisories,binaries,certs,hidden-text,jars,transitive,osv-db',
+			'-r', 'json', '-o', output], { encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '0' }, timeout: 30000 });
+		assert.ifError(run.error);
+		const log = run.stdout + run.stderr;
+		assert.ok(!log.includes('unexpected Conan offline request'), log);
+		assert.equal(run.status, warm ? 0 : 2, log);
+		if (warm) {
+			const report = JSON.parse(fs.readFileSync(path.join(output, 'findings.json')));
+			assert.equal(report.summary.dependencies, 8);
+			assert.equal(report.summary.cve.total, 2);
+			assert.equal(report.summary.scanReliable, false);
+			assert.ok(report.cve.every(c => c.dep.packageMetadata.cpp.conancenter.metadataSha256));
+			assert.ok(report.warnings.some(w => w.reason === 'conancenter-patched-source-applicability-unknown'));
+		} else {
+			assert.ok(!fs.existsSync(path.join(output, 'findings.json')));
+			assert.match(log, /Scan cancelled/);
+			assert.match(log, /conancenter-cached-evidence-unavailable/);
+			assert.match(log, /Retry online to cache ConanCenter/);
+		}
+	}
+});

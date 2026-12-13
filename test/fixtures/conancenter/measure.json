@@ -1,0 +1,424 @@
+{
+  "observed": "2026-12-13",
+  "base": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/",
+  "rows": [
+    {
+      "name": "zlib",
+      "version": "1.2.11",
+      "outcome": "version-missing",
+      "cve": "CVE-2022-37434",
+      "sample": "old"
+    },
+    {
+      "name": "openssl",
+      "version": "1.1.1q",
+      "outcome": "recipe-missing",
+      "cve": "CVE-2023-0286",
+      "sample": "old"
+    },
+    {
+      "name": "openssl",
+      "version": "3.0.5",
+      "outcome": "recipe-missing",
+      "cve": "CVE-2022-3602",
+      "sample": "old"
+    },
+    {
+      "name": "sqlite3",
+      "version": "3.44.2",
+      "outcome": "repository-unmapped",
+      "cve": "CVE-2025-6965",
+      "sample": "old"
+    },
+    {
+      "name": "libcurl",
+      "version": "8.3.0",
+      "outcome": "version-missing",
+      "cve": "CVE-2023-38545",
+      "sample": "old"
+    },
+    {
+      "name": "libxml2",
+      "version": "2.9.10",
+      "outcome": "version-missing",
+      "cve": "CVE-2022-40303",
+      "sample": "old"
+    },
+    {
+      "name": "expat",
+      "version": "2.4.8",
+      "outcome": "matchable",
+      "cve": "CVE-2022-43680",
+      "sample": "old"
+    },
+    {
+      "name": "libpng",
+      "version": "1.6.36",
+      "outcome": "version-missing",
+      "cve": "CVE-2019-7317",
+      "sample": "old"
+    },
+    {
+      "name": "brotli",
+      "version": "1.0.7",
+      "outcome": "version-missing",
+      "cve": "CVE-2020-8927",
+      "sample": "old"
+    },
+    {
+      "name": "hiredis",
+      "version": "1.0.0",
+      "outcome": "patched",
+      "cve": "CVE-2021-32765",
+      "sample": "old"
+    },
+    {
+      "name": "protobuf",
+      "version": "3.19.1",
+      "outcome": "version-missing",
+      "cve": "CVE-2021-22570",
+      "sample": "old"
+    },
+    {
+      "name": "boost",
+      "version": "1.52.0",
+      "outcome": "version-missing",
+      "cve": "CVE-2013-0252",
+      "sample": "old"
+    },
+    {
+      "name": "zlib",
+      "version": "1.4",
+      "outcome": "patched",
+      "sample": "current-recipe"
+    },
+    {
+      "name": "sqlite3",
+      "version": "3.55.0",
+      "outcome": "repository-unmapped",
+      "sample": "current-recipe"
+    },
+    {
+      "name": "libcurl",
+      "version": "8.23.0",
+      "outcome": "patched",
+      "sample": "current-recipe"
+    },
+    {
+      "name": "expat",
+      "version": "2.11.0",
+      "outcome": "matchable",
+      "sample": "current-recipe"
+    },
+    {
+      "name": "libpng",
+      "version": "1.6.59",
+      "outcome": "repository-unmapped",
+      "sample": "current-recipe"
+    },
+    {
+      "name": "brotli",
+      "version": "1.2.1",
+      "outcome": "matchable",
+      "sample": "current-recipe"
+    },
+    {
+      "name": "hiredis",
+      "version": "1.3.1",
+      "outcome": "matchable",
+      "sample": "current-recipe"
+    },
+    {
+      "name": "protobuf",
+      "version": "7.36.2",
+      "outcome": "version-alias-unverified",
+      "sample": "current-recipe"
+    }
+  ],
+  "files": [
+    {
+      "file": "recipes/boost.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/boost/all/conandata.yml",
+      "status": 200,
+      "sha256": "2b4ca0adaa80f6d1c8274e0c4b9eaae85af3ebf2c85c20e53a0fa2deada1ba7f"
+    },
+    {
+      "file": "recipes/brotli.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/brotli/all/conandata.yml",
+      "status": 200,
+      "sha256": "1667532395963ad14317c83bbad0dd9d28c592b8255f436b6388f754ff30e64f"
+    },
+    {
+      "file": "recipes/expat.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/expat/all/conandata.yml",
+      "status": 200,
+      "sha256": "585f8374227ee86c63d5bfc60617ac22124de48eadd52106bd755a70f6a5e2ac"
+    },
+    {
+      "file": "recipes/hiredis.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/hiredis/all/conandata.yml",
+      "status": 200,
+      "sha256": "375ad8d5925eae2bd406c81b9a593cc43b15859629eae9fe166f65536ab026ba"
+    },
+    {
+      "file": "recipes/libcurl.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libcurl/all/conandata.yml",
+      "status": 200,
+      "sha256": "28470079f827c7a1c6834fb4afdbf80827da52e71804364cb25d00fd8196d48b"
+    },
+    {
+      "file": "recipes/libpng.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libpng/all/conandata.yml",
+      "status": 200,
+      "sha256": "e1300b7fc397a13bf743311b31a4b0519770a9f00488f65027674ac2e9fcd269"
+    },
+    {
+      "file": "recipes/libxml2.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libxml2/all/conandata.yml",
+      "status": 200,
+      "sha256": "e891cb1692b7297fb4b4358950b362a3b1f02dbe55667a4167e6b22df18dcdd2"
+    },
+    {
+      "file": "recipes/protobuf.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/protobuf/all/conandata.yml",
+      "status": 200,
+      "sha256": "2853fe09f608e2b3bf5603711d57266c472c968cfcb5f206d26a1c331f925aba"
+    },
+    {
+      "file": "recipes/sqlite3.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/sqlite3/all/conandata.yml",
+      "status": 200,
+      "sha256": "642185f164ba4897fb807773a59d0d6f8f91c2972a79d352e75736e18d7603ab"
+    },
+    {
+      "file": "recipes/zlib.yml",
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/zlib/all/conandata.yml",
+      "status": 200,
+      "sha256": "3d7915b544fe54279f49cfb8b17a32a77aab05891304b4702e46124fc3061fb5"
+    },
+    {
+      "file": "advisories/CVE-2013-0252.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2013-0252",
+      "status": 404,
+      "sha256": "eff9d6063693b72bd0cbba8a64cbc29e0d38b4fb05e86450909fe741c83f9253"
+    },
+    {
+      "file": "advisories/CVE-2019-7317.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2019-7317",
+      "status": 200,
+      "sha256": "a3a0b5187de29d799917ec6ce6a6f8beae7a5c39fda7fe743caba4124ef577d4"
+    },
+    {
+      "file": "advisories/CVE-2020-8927.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2020-8927",
+      "status": 200,
+      "sha256": "ce894acd1260d119f5194a1e23edb37d4d3d21e87d58578f7a08e9fda9d5313e"
+    },
+    {
+      "file": "advisories/CVE-2021-22570.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2021-22570",
+      "status": 200,
+      "sha256": "7232fd1a601aecbd2b997b3835e55f9b7541314e844fc44456eb4d757ea26ab9"
+    },
+    {
+      "file": "advisories/CVE-2021-32765.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2021-32765",
+      "status": 200,
+      "sha256": "89dff6541b62972fc002adc21e09d9b932382e8b86584b240d5195d7308069d4"
+    },
+    {
+      "file": "advisories/CVE-2022-0778.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-0778",
+      "status": 200,
+      "sha256": "297bfb4812d97e6b7e3338c36213684347d29a356ba02bf766e80c8a8a0da324"
+    },
+    {
+      "file": "advisories/CVE-2022-3171.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-3171",
+      "status": 200,
+      "sha256": "9d26972da4e70965ca5b5a931d12084cd792d05cd08987d4af0e79afcc32fc9f"
+    },
+    {
+      "file": "advisories/CVE-2022-3602.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-3602",
+      "status": 200,
+      "sha256": "1f1757ea352985790a9bb5c48cbe34d1569c2fa23f01bb460cde4cc7dae91a26"
+    },
+    {
+      "file": "advisories/CVE-2022-37434.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-37434",
+      "status": 200,
+      "sha256": "6e8223ba38dd39d6feb4dddfb7e476da262e765a5deaaad465f08ba3e844bc43"
+    },
+    {
+      "file": "advisories/CVE-2022-3857.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-3857",
+      "status": 404,
+      "sha256": "eff9d6063693b72bd0cbba8a64cbc29e0d38b4fb05e86450909fe741c83f9253"
+    },
+    {
+      "file": "advisories/CVE-2022-40303.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-40303",
+      "status": 200,
+      "sha256": "eb13bf4e7a037f8991a2f1a58ba45689ce540b9102cdceab9c2dd19f5353e8cc"
+    },
+    {
+      "file": "advisories/CVE-2022-40674.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-40674",
+      "status": 200,
+      "sha256": "d57dd992d9ac0ca3a47d166a3f3fb1c819cf419e9009b728aa41302bfe50b4a2"
+    },
+    {
+      "file": "advisories/CVE-2022-41409.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-41409",
+      "status": 200,
+      "sha256": "f0521ccd0696e15c867139c25c30197d9ac3332f24baba6a8ee7c1039aaf2d4c"
+    },
+    {
+      "file": "advisories/CVE-2022-43680.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2022-43680",
+      "status": 200,
+      "sha256": "2d4c58dfe7671e13eeaa09f55dc567e939c1afc48330ff21b031333507a4d62f"
+    },
+    {
+      "file": "advisories/CVE-2023-0286.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2023-0286",
+      "status": 200,
+      "sha256": "44cc7b50a854c6e2d558c95369a4f1f01ce9f28b2bed94d25ac54b92fc3fb35a"
+    },
+    {
+      "file": "advisories/CVE-2023-38545.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2023-38545",
+      "status": 200,
+      "sha256": "8e6e5fede1ffce99d3d2a87c464d710a22bb59ff70b9cf84cd8303576dc4503c"
+    },
+    {
+      "file": "advisories/CVE-2025-6965.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2025-6965",
+      "status": 200,
+      "sha256": "6181dc331b1523ad43277117cc3e15751029c4c7e2960426c603e01a3950009a"
+    },
+    {
+      "file": "advisories/CVE-2026-137951.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2026-137951",
+      "status": 200,
+      "sha256": "6b5415e729ea30e7dccd77bf130557c9b033ea9663833605ff4fd767a4c8b8e4"
+    },
+    {
+      "file": "advisories/CVE-2026-137992.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2026-137992",
+      "status": 200,
+      "sha256": "996d29ceae195779892814119fb6bf3bb7cc86c4edd06f0c7a5e63ffb1cb7a75"
+    },
+    {
+      "file": "advisories/CVE-2026-139881.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2026-139881",
+      "status": 200,
+      "sha256": "2626269217fe43cc5f812b12ad8d4e3b779f40f07c7a6751013fc3bfdec48d12"
+    },
+    {
+      "file": "advisories/CVE-2026-141595.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2026-141595",
+      "status": 200,
+      "sha256": "ad602fdea0310a1b94eb4376eb72f51c324accd98198880be2fe017fe3ce196b"
+    },
+    {
+      "file": "advisories/CVE-2026-141596.json",
+      "url": "https://api.osv.dev/v1/vulns/CVE-2026-141596",
+      "status": 200,
+      "sha256": "4e0d1dd7f475c0bf116ceeef2be33814bc8ad98dacd650031d69857709402080"
+    },
+    {
+      "file": "advisories/cveproject-CVE-2013-0252.json",
+      "url": "https://cveawg.mitre.org/api/cve/CVE-2013-0252",
+      "status": 200,
+      "sha256": "f75291a421951c19f1a4009b5ef367b77a96483eb990058ef62e10b72f8a9dbf"
+    },
+    {
+      "file": "advisories/query-brotli-1.2.1.json",
+      "url": "https://api.osv.dev/v1/query",
+      "status": 200,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "file": "advisories/query-expat-2.11.0.json",
+      "url": "https://api.osv.dev/v1/query",
+      "status": 200,
+      "sha256": "fa2352cc0b8232a4ba1e218f31fc17a7ac3b6ba813a784a14457dd0d6c4a07b7"
+    },
+    {
+      "file": "advisories/query-expat-2.4.8.json",
+      "url": "https://api.osv.dev/v1/query",
+      "status": 200,
+      "sha256": "fd9e28cf9acf76f7e06fda85625e86a0e84507ee31776b1300c5097987c70ba0"
+    },
+    {
+      "file": "advisories/query-hiredis-1.3.1.json",
+      "url": "https://api.osv.dev/v1/query",
+      "status": 200,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "file": "advisories/query-protobuf-7.36.2.json",
+      "url": "https://api.osv.dev/v1/query",
+      "status": 200,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/openssl/all/conandata.yml",
+      "status": 404
+    }
+  ],
+  "queries": [
+    {
+      "file": "advisories/query-expat-2.4.8.json",
+      "body": {
+        "package": {
+          "ecosystem": "GIT",
+          "name": "https://github.com/libexpat/libexpat"
+        },
+        "version": "R_2_4_8"
+      }
+    },
+    {
+      "file": "advisories/query-expat-2.11.0.json",
+      "body": {
+        "package": {
+          "ecosystem": "GIT",
+          "name": "https://github.com/libexpat/libexpat"
+        },
+        "version": "R_2_11_0"
+      }
+    },
+    {
+      "file": "advisories/query-brotli-1.2.1.json",
+      "body": {
+        "package": {
+          "ecosystem": "GIT",
+          "name": "https://github.com/google/brotli"
+        },
+        "version": "v1.2.1"
+      }
+    },
+    {
+      "file": "advisories/query-hiredis-1.3.1.json",
+      "body": {
+        "package": {
+          "ecosystem": "GIT",
+          "name": "https://github.com/redis/hiredis"
+        },
+        "version": "v1.3.1"
+      }
+    },
+    {
+      "file": "advisories/query-protobuf-7.36.2.json",
+      "body": {
+        "package": {
+          "ecosystem": "GIT",
+          "name": "https://github.com/protocolbuffers/protobuf"
+        },
+        "version": "v36.2"
+      }
+    }
+  ]
+}
