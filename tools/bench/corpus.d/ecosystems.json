@@ -1,0 +1,342 @@
+{
+  "inputs": [
+    {
+      "id": "svelte-pnpm-fixed",
+      "kind": "source",
+      "repository": "sveltejs/vite-plugin-svelte",
+      "originUrl": "https://github.com/sveltejs/vite-plugin-svelte",
+      "commit": "cf1ef58ff0fd21bd5de1216eed2e1d378e88fc35",
+      "pin": "fixed",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/sveltejs/vite-plugin-svelte/blob/cf1ef58ff0fd21bd5de1216eed2e1d378e88fc35/LICENSE",
+      "ecosystems": [
+        "npm"
+      ],
+      "why": "Small pnpm workspace contrasting with the existing Vite tree. Fixed at the peeled @sveltejs/vite-plugin-svelte@3.0.0 tag (release 2023-11-16; git ls-remote): pnpm-lock.yaml v6 records Vite 5.0.0, affected by GHSA-x574-m823-4x7w (https://github.com/vitejs/vite/security/advisories/GHSA-x574-m823-4x7w). Text-checked package.json, pnpm-workspace.yaml and pnpm-lock.yaml show multiple importers, workspace links, peer variants and development dependencies. The lock has over 700 package keys; the deliberately lower component minimum allows merging peer variants. Keep the workspace root so its shared lock remains in scope.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; 10 MB download and 100 MB expanded hard ceilings for the small plugin workspace, based on its text manifests and repository layout. No archive fetched; acquisition must fail rather than exceed these ceilings.",
+      "downloadCeilingBytes": 10000000,
+      "expandedCeilingBytes": 100000000,
+      "quick": true,
+      "covers": [
+        "pnpm"
+      ],
+      "expect": {
+        "components": 100,
+        "findings": 1
+      }
+    },
+    {
+      "id": "sharex-nuget-fixed",
+      "kind": "source",
+      "repository": "ShareX/ShareX",
+      "originUrl": "https://github.com/ShareX/ShareX",
+      "commit": "2f22ca018deb9660df18662ddf1fb56487f015c2",
+      "pin": "fixed",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/ShareX/ShareX/blob/2f22ca018deb9660df18662ddf1fb56487f015c2/LICENSE.txt",
+      "ecosystems": [
+        "nuget"
+      ],
+      "subdir": "ShareX.UploadersLib",
+      "why": "Small unlocked NuGet library from a well-known desktop application. Fixed at peeled v13.7.0 (release 2021-12-29; git ls-remote) to retain child-element PackageReference versions and vulnerable SSH.NET 2020.0.1: GHSA-q939-rpr3-3284 / CVE-2026-48798 affects versions through 2025.1.0 (https://github.com/advisories/GHSA-q939-rpr3-3284). Text-checked ShareX.UploadersLib/ShareX.UploadersLib.csproj explicitly versions FluentFTP, MegaApiClient, Newtonsoft.Json and SSH.NET; the sibling packages.lock.json is absent. Four declared components, unresolved transitive graph. No findings minimum: this checkout's generic NuGet ECOSYSTEM-range matcher can leave advisory applicability indeterminate; that is not a clean result.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; conservative 25 MB download and 150 MB expanded hard ceilings based on the desktop source/resource layout. subdir limits scanning, not the full-repository download. No release executable or archive fetched.",
+      "downloadCeilingBytes": 25000000,
+      "expandedCeilingBytes": 150000000,
+      "quick": true,
+      "covers": [
+        "nuget"
+      ],
+      "expect": {
+        "components": 4,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "ilspy-nuget-locked",
+      "kind": "source",
+      "repository": "icsharpcode/ILSpy",
+      "originUrl": "https://github.com/icsharpcode/ILSpy",
+      "commit": "cc0abfc2bc21682ae66148ef64958bb1e1a4f509",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/icsharpcode/ILSpy/blob/cc0abfc2bc21682ae66148ef64958bb1e1a4f509/doc/ILSpyAboutPage.txt",
+      "ecosystems": [
+        "nuget"
+      ],
+      "subdir": "ICSharpCode.Decompiler",
+      "why": "Locked .NET library contrasting with unlocked ShareX and the existing larger Jellyfin solution. Last default-branch commit at the 2026-11-13 UTC cutoff, committed 2026-11-13; established with one GitHub commits API request. Text-checked ICSharpCode.Decompiler/ICSharpCode.Decompiler.csproj and packages.lock.json: 15 resolved packages, seven Direct and eight Transitive, with netstandard2.0 and empty RID-specific sections. The authoritative sibling lock retains versions even though the subtree omits repository-wide build properties. No clean or finding-count prediction for this recent pin.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; conservative 40 MB download and 300 MB expanded hard ceilings for the decompiler repository and its tests. The selected library is much smaller than the full tree, but acquisition still downloads that full tree.",
+      "downloadCeilingBytes": 40000000,
+      "expandedCeilingBytes": 300000000,
+      "quick": false,
+      "covers": [
+        "nuget"
+      ],
+      "expect": {
+        "components": 15
+      }
+    },
+    {
+      "id": "gin-go-fixed",
+      "kind": "source",
+      "repository": "gin-gonic/gin",
+      "originUrl": "https://github.com/gin-gonic/gin",
+      "commit": "ea03e10384502e1baf6f560a2b0ea32c342ede5b",
+      "pin": "fixed",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/gin-gonic/gin/blob/ea03e10384502e1baf6f560a2b0ea32c342ede5b/LICENSE",
+      "ecosystems": [
+        "go"
+      ],
+      "why": "Small single Go module contrasting with Prometheus and the etcd workspace. Fixed at v1.9.0 (release 2023-02-21; git ls-remote). Text-checked go.mod and go.sum: 27 selected require entries, direct and indirect, including golang.org/x/net v0.7.0, affected by GO-2023-2102 / CVE-2023-39325 (https://pkg.go.dev/vuln/GO-2023-2102). go.mod is authoritative; historical go.sum checksums must not inflate selected versions. Findings concern declared package versions, not a proof of reachable vulnerable symbols.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; 5 MB download and 50 MB expanded hard ceilings based on the compact single-module framework layout and small manifest/sum. No archive fetched.",
+      "downloadCeilingBytes": 5000000,
+      "expandedCeilingBytes": 50000000,
+      "quick": true,
+      "covers": [
+        "go"
+      ],
+      "expect": {
+        "components": 27,
+        "findings": 1
+      }
+    },
+    {
+      "id": "etcd-go-workspace",
+      "kind": "source",
+      "repository": "etcd-io/etcd",
+      "originUrl": "https://github.com/etcd-io/etcd",
+      "commit": "df0962b32bcf394aff5966d1364fa8de818b538c",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/etcd-io/etcd/blob/df0962b32bcf394aff5966d1364fa8de818b538c/LICENSE",
+      "ecosystems": [
+        "go"
+      ],
+      "why": "Go multi-module workspace and local replacements. Last default-branch commit at the 2026-11-13 UTC cutoff, committed 2026-11-13; one GitHub commits API request. Text-checked go.work lists 14 members; root go.mod replaces first-party modules with local directories, while server/go.mod, server/go.sum and api/go.mod establish public versions and indirect dependencies. Retain the root to preserve workspace membership and replacement context; a server-only subdir would lose that evidence. The component minimum is below the public requirements read in server/go.mod; no finding-count or complete-build-graph claim.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; conservative 40 MB download and 300 MB expanded hard ceilings for the multi-module Go repository, based on its workspace/source layout. Keeping the root is necessary to exercise go.work; no archive fetched.",
+      "downloadCeilingBytes": 40000000,
+      "expandedCeilingBytes": 300000000,
+      "quick": false,
+      "covers": [
+        "go"
+      ],
+      "expect": {
+        "components": 20
+      }
+    },
+    {
+      "id": "huginn-ruby-fixed",
+      "kind": "source",
+      "repository": "huginn/huginn",
+      "originUrl": "https://github.com/huginn/huginn",
+      "commit": "e95438fe02e9fc5be85101029b2e4441d0822328",
+      "pin": "fixed",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/huginn/huginn/blob/e95438fe02e9fc5be85101029b2e4441d0822328/LICENSE",
+      "ecosystems": [
+        "rubygems"
+      ],
+      "why": "Automation application selected for a smaller source footprint than the existing Mastodon input. Fixed at the 2025-11-02 commit selected by one history API request with a 2025-11-13 cutoff, deliberately about a year old. Text-checked Gemfile and Gemfile.lock: 303 distinct normalized gem/version declarations across GEM, GIT and PATH sections, platform variants and DEPENDENCIES roots; rack 2.2.20 is affected by CVE-2026-22860 / GHSA-mxw3-3hh2-x2mh (https://github.com/rack/rack/security/advisories/GHSA-mxw3-3hh2-x2mh). Gemfile is evidence only and must not be evaluated. Ruby's codec reads the lock, not an unlocked Gemfile; Git/path gems and development groups must not gain invented registry identity or scope.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; conservative 25 MB download and 200 MB expanded hard ceilings for this Rails application, based on the repository layout and 24 KB Bundler lock. No gems, assets or archive fetched.",
+      "downloadCeilingBytes": 25000000,
+      "expandedCeilingBytes": 200000000,
+      "quick": true,
+      "covers": [
+        "ruby"
+      ],
+      "expect": {
+        "components": 100,
+        "findings": 1
+      }
+    },
+    {
+      "id": "fd-cargo-fixed",
+      "kind": "source",
+      "repository": "sharkdp/fd",
+      "originUrl": "https://github.com/sharkdp/fd",
+      "commit": "b19136871310b01500b4f09eadd7387b8476be47",
+      "pin": "fixed",
+      "licence": "MIT OR Apache-2.0",
+      "licenceUrl": "https://github.com/sharkdp/fd/blob/b19136871310b01500b4f09eadd7387b8476be47/LICENSE-MIT",
+      "ecosystems": [
+        "cargo"
+      ],
+      "why": "Small locked Rust CLI with target-specific and development dependencies. Fixed at v10.2.0 (release 2024-08-23; git ls-remote). Text-checked Cargo.toml and Cargo.lock v3 contain 113 registry package records including crossbeam-channel 0.5.13, inside the affected 0.5.12 through 0.5.14 interval of RUSTSEC-2025-0024 / CVE-2025-4574 (https://rustsec.org/advisories/RUSTSEC-2025-0024.html). The minimum allows merging versions and retains a vulnerability regression case; optional/target activation is not inferred.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; 5 MB download and 30 MB expanded hard ceilings for a compact Rust CLI, based on its source layout and 27 KB lockfile. No release binaries or source archive fetched.",
+      "downloadCeilingBytes": 5000000,
+      "expandedCeilingBytes": 30000000,
+      "quick": true,
+      "covers": [
+        "cargo"
+      ],
+      "expect": {
+        "components": 50,
+        "findings": 1
+      }
+    },
+    {
+      "id": "regex-cargo-unlocked",
+      "kind": "source",
+      "repository": "rust-lang/regex",
+      "originUrl": "https://github.com/rust-lang/regex",
+      "commit": "3d79fe92666a9f191d7677ebc123ac165eac200c",
+      "licence": "MIT OR Apache-2.0",
+      "licenceUrl": "https://github.com/rust-lang/regex/blob/3d79fe92666a9f191d7677ebc123ac165eac200c/LICENSE-MIT",
+      "ecosystems": [
+        "cargo"
+      ],
+      "why": "Unlocked Rust library workspace contrasting with fd's lock. Last default-branch commit at the 2026-11-13 UTC cutoff, committed 2026-11-07; one GitHub commits API request. Text-checked Cargo.toml, regex-automata/Cargo.toml and .gitignore: workspace members, in-tree path dependencies, optional aho-corasick/memchr requirements, development dependencies and Cargo.lock explicitly ignored; the root lock URL returns 404. Ranges must remain unresolved and workspace crates must remain first-party. Omit component/finding minima because unresolved versions need not appear in every scanner's normalized inventory; require incomplete coverage.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; conservative 15 MB download and 100 MB expanded hard ceilings for the Rust library workspace and test data, based on its manifests/layout. Keep the root to retain workspace evidence; no archive fetched.",
+      "downloadCeilingBytes": 15000000,
+      "expandedCeilingBytes": 100000000,
+      "quick": false,
+      "covers": [
+        "cargo"
+      ],
+      "expect": {
+        "incomplete": true
+      }
+    },
+    {
+      "id": "drogon-conan-unlocked",
+      "kind": "source",
+      "repository": "drogonframework/drogon",
+      "originUrl": "https://github.com/drogonframework/drogon",
+      "commit": "3b258b4c6769dc71063002c89d0c12e75698abfb",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/drogonframework/drogon/blob/3b258b4c6769dc71063002c89d0c12e75698abfb/LICENSE",
+      "ecosystems": [
+        "cpp"
+      ],
+      "why": "Small C++ HTTP framework with a literal Conan text manifest and its own submodule declaration. Last default-branch commit at the 2026-11-13 UTC cutoff, committed 2026-11-12; one GitHub commits API request. Text-checked conanfile.txt declares seven non-commented requirements (jsoncpp, zlib, gtest, sqlite3, openssl, hiredis, brotli); conan.lock is absent. .gitmodules names trantor and its GitHub URL. The source archive has no .git index/tree or gitlinks: this exercises missing-git-metadata coverage, NOT pinned submodule assessment. Conan versions have no established upstream binding; no findings minimum and no clean verdict.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; conservative 15 MB download and 100 MB expanded hard ceilings based on the framework source layout. Git submodule contents are not downloaded by the source-archive acquisition. No archive fetched.",
+      "downloadCeilingBytes": 15000000,
+      "expandedCeilingBytes": 100000000,
+      "quick": true,
+      "covers": [
+        "cpp"
+      ],
+      "expect": {
+        "components": 7,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "conan-tflite-locked",
+      "kind": "source",
+      "repository": "conan-io/examples2",
+      "originUrl": "https://github.com/conan-io/examples2",
+      "commit": "1cdfab6954590bc489502c0646a1d373f39de9b5",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/conan-io/examples2/blob/1cdfab6954590bc489502c0646a1d373f39de9b5/LICENSE",
+      "ecosystems": [
+        "cpp"
+      ],
+      "subdir": "examples/libraries/tensorflow-lite/pose-estimation",
+      "why": "Conan's official TensorFlow Lite/OpenCV application example provides a real committed Conan 2 lock, contrasting with Drogon's text-only declaration. Pinned to the last commit shown by the repository history before 2026-11-14, dated 2026-11-12 (https://github.com/conan-io/examples2/commits/main/?until=2026-11-14). Text-checked this subtree's conan.lock: schema 0.5, 67 requires and 33 build_requires, recipe revisions and timestamps. Its README and tree identify the application and conanfile.py. Python declaration presence is an explicit unsupported case; it is not interpreted or executed. At least 50 versioned declarations are justified by the lock; Conan identity gaps must keep assessment incomplete.",
+      "sizeBytes": null,
+      "sizeBasis": "30 MB download and 100 MB expanded hard ceilings. Basis: Git tree metadata for the nearby default head lists about 21.1 MB of file blobs for the whole examples repository; allow archive/header and revision headroom. The selected example is only a subtree; no archive or model asset fetched.",
+      "downloadCeilingBytes": 30000000,
+      "expandedCeilingBytes": 100000000,
+      "quick": false,
+      "covers": [
+        "cpp"
+      ],
+      "expect": {
+        "components": 50,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "glib-wraps-fixed",
+      "kind": "source",
+      "repository": "GNOME/glib",
+      "originUrl": "https://github.com/GNOME/glib",
+      "commit": "763cc3b238398614c20069fd67642730e3a6519b",
+      "pin": "fixed",
+      "licence": "LGPL-2.1-or-later",
+      "licenceUrl": "https://github.com/GNOME/glib/blob/763cc3b238398614c20069fd67642730e3a6519b/LICENSES/LGPL-2.1-or-later.txt",
+      "ecosystems": [
+        "cpp"
+      ],
+      "subdir": "subprojects",
+      "why": "Meson wraps from a large established C library, scanning only its subprojects directory. Fixed at peeled 2.80.0 (tag dated 2024-03-07; git ls-remote). Text-checked subprojects/zlib.wrap declares zlib 1.2.11 with source URL/hash and a separate WrapDB patch URL/hash. That upstream version has published CVE-2022-37434 (fixed in zlib 1.2.13; https://zlib.net/ChangeLog.txt). This is a deliberately vulnerable upstream declaration, NOT proof about patched or installed bytes: neither referenced archive nor patch is fetched. The codec cannot bind wrap-file archives to an assessable upstream identity, so inventory and incomplete coverage are expected, not a positive-finding minimum or a clean verdict.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; conservative 50 MB download and 400 MB expanded hard ceilings for GLib's full source/test/translation tree. subdir dramatically reduces scanning but does not reduce acquisition; referenced wrap archives are not part of this download budget and must not be fetched.",
+      "downloadCeilingBytes": 50000000,
+      "expandedCeilingBytes": 400000000,
+      "quick": false,
+      "covers": [
+        "cpp"
+      ],
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "jffi-committed-jars",
+      "kind": "source",
+      "repository": "jnr/jffi",
+      "originUrl": "https://github.com/jnr/jffi",
+      "commit": "9d665fe28fa571fb7ef58d55d662a407c1ecfeaa",
+      "licence": "Apache-2.0 OR LGPL-3.0; bundled JUnit EPL-1.0 and Hamcrest BSD-3-Clause",
+      "licenceUrl": "https://github.com/jnr/jffi/blob/9d665fe28fa571fb7ef58d55d662a407c1ecfeaa/LICENSE",
+      "redistribution": "Retain jffi and bundled JUnit/Hamcrest licence notices; source and dependency licences apply separately.",
+      "ecosystems": [
+        "maven"
+      ],
+      "why": "Small binding project with committed test-library JARs. Scan the repository root: its pom.xml activates the Maven codec in auto mode, which then walks embedded JARs under lib and archive. POM dependencies are inventoried separately; selecting lib alone would detect no codec. Last default-branch commit at the 2026-11-13 UTC cutoff, committed 2026-11-02; one GitHub commits API request. The pinned lib/junit_4 web tree lists junit-4.11.jar and hamcrest-core-1.3.jar; text-checked build.xml names those same files in classpath.test, and pom.xml states jffi's licences. At least one embedded coordinate is expected from the named archives, subject to container validation of their contents. No JAR downloaded or opened, and no findings minimum inferred from unread archive metadata. This input exercises JAR discovery; native payloads inside platform JARs are not a native-executable metadata test.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured source archive; conservative 20 MB download and 100 MB expanded hard ceilings based on the small binding repository and its committed platform JAR tree. The repository root is scanned, including lib/ test JARs and archive/ platform bundles. No JAR bytes or archive fetched.",
+      "downloadCeilingBytes": 20000000,
+      "expandedCeilingBytes": 100000000,
+      "quick": true,
+      "covers": [
+        "binaries"
+      ],
+      "expect": {
+        "components": 1
+      }
+    },
+    {
+      "id": "cassandra-jars-fixed",
+      "kind": "source",
+      "repository": "apache/cassandra",
+      "originUrl": "https://github.com/apache/cassandra",
+      "commit": "c4de752758c3cf7f5de5a92e4ede30e430a36255",
+      "pin": "fixed",
+      "licence": "Apache-2.0 and redistributable bundled third-party licences",
+      "licenceUrl": "https://github.com/apache/cassandra/blob/c4de752758c3cf7f5de5a92e4ede30e430a36255/LICENSE.txt",
+      "redistribution": "Retain LICENSE.txt, NOTICE.txt and bundled dependency notices; the Apache licence does not replace third-party licences.",
+      "ecosystems": [
+        "maven"
+      ],
+      "subdir": "lib",
+      "why": "Larger committed dependency-JAR tree from a well-known application. Fixed at peeled cassandra-2.0.17 (tag dated 2015-09-21; git ls-remote): deliberately historical because this source tree actually commits its library JARs. One Git tree metadata request confirms 29 lib/*.jar blobs, including log4j-1.2.16.jar, jackson-mapper-asl-1.9.2.jar and snakeyaml-1.11.jar. Text-checked build.xml declares those exact coordinates/versions; LICENSE.txt and NOTICE.txt record redistribution notices. Log4j 1.2.16 is affected by CVE-2019-17571 (https://github.com/advisories/GHSA-2qrg-x229-3v8q). This Ant/Ivy tree has no pom.xml, so its JARs alone cannot activate a codec in auto mode. The bench overlay adds a synthetic, dependency-free pom.xml inside the selected lib directory solely to activate Maven embedded-JAR discovery. It declares no dependencies or parent and supplies no component identities or findings: those must come from the committed JARs. This is an overlaid JAR inventory fixture, not evidence that an unmodified JAR-only source tree is automatically detected. JAR internals remain unverified until the hardened bench runs; missing identities must remain visible.",
+      "sizeBytes": null,
+      "sizeBasis": "60 MB download and 120 MB expanded hard ceilings. Basis: the pinned recursive Git tree metadata totals 54,216,902 file bytes, with individual JARs under 3 MB; ceilings allow tar headers and extraction headroom. subdir selects lib for scanning but acquisition still fetches the full tree. No source archive or JAR fetched.",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 120000000,
+      "quick": false,
+      "covers": [
+        "binaries"
+      ],
+      "expect": {
+        "components": 10,
+        "findings": 1
+      },
+      "overlay": {
+        "pom.xml": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion><groupId>bench.fixture</groupId><artifactId>embedded-jar-activation</artifactId><version>1</version><packaging>pom</packaging></project>\n"
+      }
+    }
+  ]
+}

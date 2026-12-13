@@ -27,12 +27,52 @@ with tarfile.open(sys.argv[1], 'w:gz') as out:
 }
 
 test('review 1/9: validate and list run without acquisition or network', () => {
+  const dir = path.join(__dirname, 'corpus.d');
+  const files = [path.join(__dirname, 'corpus.json'),
+    ...(fs.existsSync(dir) ? fs.readdirSync(dir).filter(file => file.endsWith('.json')).map(file => path.join(dir, file)) : [])];
+  const count = files.reduce((total, file) => total + core.json(file).inputs.length, 0);
   for (const option of ['--validate', '--list']) {
     const result = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), option], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, option === '--validate' ? /"inputs":26/ : /gradle-locked/);
+    if (option === '--validate') assert.equal(JSON.parse(result.stdout).inputs, count);
+    else assert.match(result.stdout, /gradle-locked/);
   }
 });
+
+for (const id of ['jffi-committed-jars', 'cassandra-jars-fixed']) {
+  test(`binary corpus: ${id} activates embedded JAR inventory in auto mode`, async t => {
+    const { detectCodecs } = require('../../lib/codecs');
+    const { zipSync, strToU8 } = require('fflate');
+    const input = core.json(path.join(__dirname, 'corpus.d/ecosystems.json')).inputs.find(i => i.id === id);
+    assert.ok(input, id);
+    t.mock.method(globalThis, 'fetch', async () => { throw Error('Fixture must stay offline'); });
+    const tree = core.mkdir(path.join(scratch, id));
+    // Synthetic layouts mirror the verified upstream paths; no upstream binaries are read.
+    if (id === 'jffi-committed-jars') {
+      fs.writeFileSync(path.join(tree, 'pom.xml'), '<project><modelVersion>4.0.0</modelVersion><groupId>bench.fixture</groupId><artifactId>root</artifactId><version>1</version></project>');
+    }
+    const jar = path.join(tree, 'lib', id === 'jffi-committed-jars' ? 'junit_4/junit-4.11.jar' : 'log4j-1.2.16.jar');
+    core.mkdir(path.dirname(jar));
+    const [group, name, version] = id === 'jffi-committed-jars' ? ['junit', 'junit', '4.11'] : ['log4j', 'log4j', '1.2.16'];
+    fs.writeFileSync(jar, zipSync({ [`META-INF/maven/${group}/${name}/pom.properties`]:
+      strToU8(`groupId=${group}\nartifactId=${name}\nversion=${version}\n`) }));
+    const target = input.subdir ? path.join(tree, input.subdir) : tree;
+    for (const [file, body] of Object.entries(input.overlay || {})) {
+      core.mkdir(path.dirname(path.join(target, file)));
+      fs.writeFileSync(path.join(target, file), body);
+    }
+    const codecs = await detectCodecs(target);
+    assert.ok(codecs.some(codec => codec.id === 'maven'), 'Selected subtree must activate the Maven JAR collector');
+    const records = [];
+    for (const codec of codecs) records.push(...(await codec.collect(target, { srcRoot: target })).deps.values());
+    assert.equal(records.length, 1, 'The activation POM must not supply dependency records');
+    assert.equal(records[0].provenance, 'embedded');
+    assert.equal(records[0].namespace, group);
+    assert.equal(records[0].name, name);
+    assert.equal(records[0].version, version);
+    assert.deepEqual(records[0].manifestPaths, [path.relative(target, jar)]);
+  });
+}
 
 test('review 3: storage guard and all scanner writable paths use the required root', () => {
   assert.equal(core.ROOT, DATA);
