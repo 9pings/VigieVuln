@@ -1,0 +1,108 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+const { zipSync } = require("fflate");
+const cve = require("../lib/providers/cveproject/download");
+const providers = require("../lib/providers");
+const { getCacheDb, closeCacheDbs } = require("../lib/cache/db");
+const { openAdvisoryStore } = require("../lib/advisories/store");
+const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/cve-samples/cve-2021-44228-real.json")));
+const recordName = `cves/2021/44xxx/${raw.cveMetadata.cveId}.json`;
+const zip = zipSync({ "all.zip": zipSync({ [recordName]: Buffer.from(JSON.stringify(raw)) }) });
+const packageName = "org.apache.logging.log4j:log4j-core";
+
+async function setup(t) {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "vv-cve-refresh-"));
+	t.after(() => { closeCacheDbs(); fs.rmSync(root, { recursive: true, force: true }); });
+	const records = path.join(root, "seed"); fs.mkdirSync(records);
+	fs.writeFileSync(path.join(records, `${raw.cveMetadata.cveId}.json`), JSON.stringify(raw));
+	await cve.buildCveIndex(records, { cacheDir: root, releaseTag: "previous" });
+	// Legacy files must also survive: no extraction or cleanup targets cve-data.
+	fs.mkdirSync(path.join(root, "cve-data/extracted"), { recursive: true });
+	fs.writeFileSync(path.join(root, "cve-data/extracted/previous.json"), "previous data");
+	return root;
+}
+function mockRelease(t, body = zip, failure) {
+	t.mock.method(providers, "getResource", async (_provider, type) => {
+		if (failure === type) throw Error(`fixture ${type} failure`);
+		if (type === "cve-release") return Response.json({ tag_name: "new-release", assets: [{ name: "all.zip.zip", browser_download_url: "https://github.com/CVEProject/cvelistV5/releases/download/new-release/all.zip.zip" }] });
+		assert.equal(type, "cve-archive"); return new Response(body);
+	});
+}
+function snapshot(root) {
+	const db = getCacheDb(root), result = {};
+	for (const table of ["advisory_records", "advisory_packages", "advisory_observations", "advisory_coverage", "cve_lookup", "cache_snapshots"]) {
+		result[table] = db.prepare(`SELECT * FROM ${table}`).all();
+	}
+	return result;
+}
+function assertPrevious(root, before) {
+	assert.deepEqual(snapshot(root), before);
+	assert.equal(cve.loadCveIndex(root).meta.releaseTag, "previous");
+	assert.equal(fs.readFileSync(path.join(root, "cve-data/extracted/previous.json"), "utf8"), "previous data");
+	assert.ok(!fs.readdirSync(root).some(n => n.startsWith(".cve-refresh-")));
+}
+
+test("refresh without any PATH tools preserves the real fixture projections and native record", async t => {
+	const root = await setup(t), previous = cve.loadCveIndex(root);
+	const before = previous.byPackageName[packageName];
+	assert.equal(before.length, 1);
+	assert.equal(previous.meta.cveCount, 1);
+	mockRelease(t);
+	const oldPath = process.env.PATH; process.env.PATH = "";
+	try {
+		const result = await cve.downloadCveData({ cacheDir: root, force: true });
+		assert.equal(result.meta.releaseTag, "new-release");
+		assert.equal(result.meta.cveCount, previous.meta.cveCount);
+		assert.deepEqual(cve.loadCveIndex(root).byPackageName[packageName], before);
+		const store = openAdvisoryStore({ cacheDir: root });
+		try { assert.deepEqual(store.getRecord("cveproject", raw.cveMetadata.cveId).document, raw); }
+		finally { store.close(); }
+		assert.ok(!fs.readdirSync(root).some(n => n.startsWith(".cve-refresh-")));
+	} finally { process.env.PATH = oldPath; }
+});
+
+for (const [label, body, failure, expected] of [
+	["metadata", zip, "cve-release", /fixture cve-release/],
+	["download", zip, "cve-archive", /fixture cve-archive/],
+	["truncated archive", zip.subarray(0, zip.length - 10), null, /Truncated ZIP/],
+	["traversal", zipSync({ "../escape": Buffer.from("bad") }), null, /Unsafe ZIP path/],
+	["oversized entry", zipSync({ "big.json": Buffer.alloc(16 * 1024 ** 2 + 1) }), null, /entry size/],
+	["malformed native record", zipSync({ "CVE-2021-44228.json": Buffer.from("{") }), null, /JSON/],
+	["missing native records", zipSync({ "README": Buffer.from("no CVEs") }), null, /contains no CVE records/],
+]) {
+	test(`${label} failure keeps previous data and removes staging`, async t => {
+		const root = await setup(t), before = snapshot(root); mockRelease(t, body, failure);
+		await assert.rejects(cve.downloadCveData({ cacheDir: root, force: true }), expected);
+		assertPrevious(root, before);
+		assert.equal((await cve.ensureCveIndex({ cacheDir: root, offline: true })).meta.releaseTag, "previous");
+	});
+}
+
+test("failed lookup publication rolls back already imported native records and freshness", async t => {
+	const root = await setup(t), before = snapshot(root);
+	const changed = structuredClone(raw); changed.cveMetadata.dateUpdated = new Date().toISOString();
+	changed.containers.cna.descriptions = [{ lang: "en", value: "new content must roll back" }];
+	const entries = { [recordName]: Buffer.from(JSON.stringify(changed)) };
+	// Exceed the importer's 250-record batch so native writes precede the failure.
+	for (let i = 0; i < 250; i++) {
+		const record = structuredClone(changed); record.cveMetadata.cveId = `CVE-2026-${900000 + i}`;
+		entries[`cves/2021/44xxx/${record.cveMetadata.cveId}.json`] = Buffer.from(JSON.stringify(record));
+	}
+	mockRelease(t, zipSync(entries));
+	// A persistent trigger also runs on the importer's separate connection.
+	getCacheDb(root).exec("CREATE TRIGGER fail_lookup BEFORE INSERT ON cve_lookup BEGIN SELECT RAISE(ABORT, 'fixture save failure'); END;");
+	await assert.rejects(cve.downloadCveData({ cacheDir: root, force: true }), /fixture save failure/);
+	assertPrevious(root, before);
+});
+
+test("refresh failures remain explicit source warnings with previous advisories usable", async t => {
+	const root = await setup(t), before = snapshot(root); mockRelease(t, zip, "cve-archive");
+	t.mock.method(providers, "hasProxyRoute", () => false);
+	const deps = new Map([["log4j", { ecosystem: "maven", groupId: "org.apache.logging.log4j", artifactId: "log4j-core", version: "2.14.1", coordKey: packageName }]]);
+	const result = await require("../lib/advisories/native-source-prepare").prepareNativeSources(deps, { cacheDir: root, nativeSources: ["cveproject"], forceUpdate: true });
+	assert.equal(result.coverage[0].issue, "refresh-failed");
+	assert.match(result.warnings[0].message, /cveproject refresh failed: fixture cve-archive failure/);
+	assertPrevious(root, before);
+});

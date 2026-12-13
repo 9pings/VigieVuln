@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh CVEProject data with the bundled streaming ZIP decoder, without external `unzip` or PowerShell. Bound entry counts and extracted sizes, reject unsafe paths and links, and verify ZIP/ZIP64 structure and CRCs. Extract aside and publish native CVEs, lookup projections and freshness in one SQLite transaction; failed refreshes remain explicit and preserve previous data.
+
 - Identify embedded archives lacking `pom.properties` coordinates by their exact SHA-1 through Maven Central, the provider cache and relay. A unique answer supplies the group/artifact/version and retains manifest/file-name disagreements; ambiguous or absent matches keep the existing fallback. Failed lookups, including offline cache misses, remain explicit identity-coverage gaps. Nested archives reuse already-read bytes; metadata-group exclusions prevent the new lookup.
 
 - Detect committed JAR/WAR/EAR archives in automatic source scans even without a `pom.xml`, using the existing embedded-archive inventory, exclusions and `--no-jars` option. Archives remain separate from dependency descriptors; unidentified archives stay visible in chapter 0. Archive read failures in trees without a POM now mark the inventory incomplete, cancelling publication when no inventory could be collected.
