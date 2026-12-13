@@ -74,7 +74,11 @@ function wrap(command, args, { tool, dir, env, network, root, repo }) {
   const inputs = path.join(root, 'inputs'), downloads = path.join(root, 'downloads'), pinned = path.join(root, 'tools');
   for (const d of [inputs, downloads, pinned]) fs.mkdirSync(d, { recursive: true });
   // Acquisition unpacks downloads into the inputs (and the pinned reference executables); a scanner only reads them.
-  const mounts = [[repo, 'ro'], [own('homes'), 'rw'], [own('tmp'), 'rw'],
+  // A checkout whose dependencies are a link to another directory (a second working copy of the repository) needs
+  // that directory too.
+  let modules = null;
+  try { const real = fs.realpathSync(path.join(repo, 'node_modules')); if (!real.startsWith(repo + path.sep)) modules = real; } catch { /* no dependencies installed */ }
+  const mounts = [[repo, 'ro'], ...(modules ? [[modules, 'ro']] : []), [own('homes'), 'rw'], [own('tmp'), 'rw'],
     ...(tool === 'bench' ? [[downloads, 'ro'], [inputs, 'rw'], [pinned, 'rw']] : [[inputs, 'ro'], [own('caches'), 'rw'], [pinned, 'ro']]),
     [dir, 'rw']];
   const online = network && tool !== 'bench';
