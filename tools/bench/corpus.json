@@ -4,11 +4,10 @@
   "downloadCeilingBytes": 15000000000,
   "totalStorageCeilingBytes": 30000000000,
   "notes": [
-    "26 inputs. Cold databases are additional downloads under the total storage guard.",
     "Source size ceilings are estimates, not measured downloads.",
     "Windows images are public proprietary inputs, an explicit exception to preference for redistributable projects. Fetch from Microsoft, do not bundle.",
     "Mixed repositories cover several ecosystems, not literally all ecosystems in a single artificial monorepo.",
-    "CMS coverage initially WordPress, Matomo and Laravel; the remaining claimed recognizers need corpus extensions."
+    "Each input names in `covers` the perimeter rows (perimeter.json) it exercises. Further inputs live in corpus.d/*.json, one file per family, with the same fields."
   ],
   "inputs": [
     {
@@ -27,7 +26,10 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 80000000,
       "expandedCeilingBytes": 800000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "maven"
+      ]
     },
     {
       "id": "maven-private-parent",
@@ -49,7 +51,10 @@
       "overlay": {
         "pom.xml": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion><parent><groupId>invalid.bench.private</groupId><artifactId>unavailable-parent</artifactId><version>1.0.0</version><relativePath/></parent><groupId>bench.public</groupId><artifactId>unavailable-parent-control</artifactId><version>1.0.0</version><dependencies><dependency><groupId>commons-collections</groupId><artifactId>commons-collections</artifactId><version>3.2.1</version></dependency><dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId><version>${inherited.version}</version></dependency></dependencies></project>\n"
       },
-      "synthetic": true
+      "synthetic": true,
+      "covers": [
+        "maven"
+      ]
     },
     {
       "id": "traccar-unlocked",
@@ -67,7 +72,10 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 30000000,
       "expandedCeilingBytes": 300000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "gradle"
+      ]
     },
     {
       "id": "gradle-locked",
@@ -86,7 +94,10 @@
       "downloadCeilingBytes": 100000000,
       "expandedCeilingBytes": 1000000000,
       "quick": false,
-      "subdir": "platforms/documentation/docs/src/snippets/dependencyManagement/dependencyLocking-lockingSingleFilePerProject/groovy"
+      "subdir": "platforms/documentation/docs/src/snippets/dependencyManagement/dependencyLocking-lockingSingleFilePerProject/groovy",
+      "covers": [
+        "gradle"
+      ]
     },
     {
       "id": "nodegoat",
@@ -104,7 +115,10 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 30000000,
       "expandedCeilingBytes": 300000000,
-      "quick": true
+      "quick": true,
+      "covers": [
+        "npm"
+      ]
     },
     {
       "id": "vite",
@@ -122,7 +136,10 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 40000000,
       "expandedCeilingBytes": 400000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "pnpm"
+      ]
     },
     {
       "id": "mastodon",
@@ -141,7 +158,11 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 60000000,
       "expandedCeilingBytes": 600000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "yarn",
+        "ruby"
+      ]
     },
     {
       "id": "matomo",
@@ -160,7 +181,11 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 60000000,
       "expandedCeilingBytes": 600000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "composer",
+        "npm"
+      ]
     },
     {
       "id": "poetry",
@@ -178,7 +203,10 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 20000000,
       "expandedCeilingBytes": 200000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "pypi"
+      ]
     },
     {
       "id": "pipenv",
@@ -196,7 +224,10 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 40000000,
       "expandedCeilingBytes": 400000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "pypi"
+      ]
     },
     {
       "id": "uv",
@@ -215,7 +246,10 @@
       "downloadCeilingBytes": 60000000,
       "expandedCeilingBytes": 600000000,
       "quick": false,
-      "subdir": "scripts/benchmark"
+      "subdir": "scripts/benchmark",
+      "covers": [
+        "pypi"
+      ]
     },
     {
       "id": "defectdojo",
@@ -234,7 +268,11 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 100000000,
       "expandedCeilingBytes": 1000000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "pypi",
+        "yarn"
+      ]
     },
     {
       "id": "jellyfin",
@@ -252,7 +290,10 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 60000000,
       "expandedCeilingBytes": 600000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "nuget"
+      ]
     },
     {
       "id": "prometheus",
@@ -271,7 +312,11 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 60000000,
       "expandedCeilingBytes": 600000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "go",
+        "npm"
+      ]
     },
     {
       "id": "wordpress",
@@ -289,7 +334,10 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 40000000,
       "expandedCeilingBytes": 400000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "wordpress"
+      ]
     },
     {
       "id": "laravel",
@@ -308,7 +356,11 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 10000000,
       "expandedCeilingBytes": 100000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "laravel",
+        "composer"
+      ]
     },
     {
       "id": "nacos",
@@ -327,7 +379,11 @@
       "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
       "downloadCeilingBytes": 80000000,
       "expandedCeilingBytes": 800000000,
-      "quick": false
+      "quick": false,
+      "covers": [
+        "maven",
+        "npm"
+      ]
     },
     {
       "id": "debian",
@@ -348,7 +404,10 @@
         "debian"
       ],
       "why": "Debian binary/source package identities",
-      "quick": false
+      "quick": false,
+      "covers": [
+        "image-debian"
+      ]
     },
     {
       "id": "ubuntu",
@@ -369,7 +428,10 @@
         "ubuntu"
       ],
       "why": "Ubuntu distribution advisories",
-      "quick": false
+      "quick": false,
+      "covers": [
+        "image-ubuntu"
+      ]
     },
     {
       "id": "alpine",
@@ -390,7 +452,10 @@
         "alpine"
       ],
       "why": "Small maintained APK image",
-      "quick": true
+      "quick": true,
+      "covers": [
+        "image-alpine"
+      ]
     },
     {
       "id": "alpine-eol",
@@ -411,7 +476,10 @@
         "alpine"
       ],
       "why": "Frozen end-of-life distribution; no clean-coverage inference",
-      "quick": false
+      "quick": false,
+      "covers": [
+        "image-alpine"
+      ]
     },
     {
       "id": "ubi",
@@ -432,7 +500,10 @@
         "redhat"
       ],
       "why": "Redistributable Red Hat UBI; RPM and advisory coverage gaps",
-      "quick": false
+      "quick": false,
+      "covers": [
+        "image-rhel"
+      ]
     },
     {
       "id": "distroless",
@@ -453,7 +524,10 @@
         "debian"
       ],
       "why": "Distroless dpkg status.d inventory",
-      "quick": false
+      "quick": false,
+      "covers": [
+        "image-distroless"
+      ]
     },
     {
       "id": "nano-current",
@@ -474,7 +548,10 @@
         "windows"
       ],
       "why": "Current Nano Server tag resolved 2026-12-13; build 10.0.26100.34034",
-      "quick": false
+      "quick": false,
+      "covers": [
+        "windows-image"
+      ]
     },
     {
       "id": "nano-old",
@@ -495,7 +572,10 @@
         "windows"
       ],
       "why": "Older January 2024 Nano Server patch, build 10.0.17763.5329",
-      "quick": false
+      "quick": false,
+      "covers": [
+        "windows-image"
+      ]
     },
     {
       "id": "servercore",
@@ -516,7 +596,10 @@
         "windows"
       ],
       "why": "Server Core base, build 10.0.20348.6019; system-update comparison unsupported by references",
-      "quick": false
+      "quick": false,
+      "covers": [
+        "windows-image"
+      ]
     }
   ]
 }

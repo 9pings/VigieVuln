@@ -1,0 +1,215 @@
+{
+  "schema": "vigievuln-bench-perimeter/1",
+  "notes": [
+    "One row per kind of input the scanner claims to read (see docs/COVERAGE.md). Every corpus input names the rows it exercises in `covers`; a row needs `minimum` inputs whose VigieVuln scan completes.",
+    "Not benched, because they need a machine rather than a public input: a live Linux host and a live Windows host (`system collect`)."
+  ],
+  "rows": [
+    {
+      "id": "maven",
+      "label": "Java · Maven",
+      "minimum": 2
+    },
+    {
+      "id": "gradle",
+      "label": "Java/JVM · Gradle (locked and unlocked)",
+      "minimum": 2
+    },
+    {
+      "id": "npm",
+      "label": "JavaScript · npm (package-lock)",
+      "minimum": 2
+    },
+    {
+      "id": "yarn",
+      "label": "JavaScript · Yarn",
+      "minimum": 2
+    },
+    {
+      "id": "pnpm",
+      "label": "JavaScript · pnpm",
+      "minimum": 2
+    },
+    {
+      "id": "composer",
+      "label": "PHP · Composer",
+      "minimum": 2
+    },
+    {
+      "id": "pypi",
+      "label": "Python · PyPI (Poetry, Pipenv, uv, requirements)",
+      "minimum": 3
+    },
+    {
+      "id": "nuget",
+      "label": "C# / F# / VB · NuGet",
+      "minimum": 2
+    },
+    {
+      "id": "go",
+      "label": "Go modules",
+      "minimum": 2
+    },
+    {
+      "id": "ruby",
+      "label": "Ruby · Bundler",
+      "minimum": 2
+    },
+    {
+      "id": "cargo",
+      "label": "Rust · Cargo",
+      "minimum": 2
+    },
+    {
+      "id": "cpp",
+      "label": "C/C++ · Conan / Meson wraps / git submodules",
+      "minimum": 2
+    },
+    {
+      "id": "binaries",
+      "label": "Native binaries / embedded Java archives in a tree or image",
+      "minimum": 2
+    },
+    {
+      "id": "wordpress",
+      "label": "WordPress",
+      "minimum": 2
+    },
+    {
+      "id": "drupal",
+      "label": "Drupal (including 7)",
+      "minimum": 2
+    },
+    {
+      "id": "symfony",
+      "label": "Symfony",
+      "minimum": 2
+    },
+    {
+      "id": "laravel",
+      "label": "Laravel",
+      "minimum": 2
+    },
+    {
+      "id": "prestashop",
+      "label": "PrestaShop",
+      "minimum": 2
+    },
+    {
+      "id": "typo3",
+      "label": "TYPO3",
+      "minimum": 2
+    },
+    {
+      "id": "spip",
+      "label": "SPIP",
+      "minimum": 2
+    },
+    {
+      "id": "joomla",
+      "label": "Joomla",
+      "minimum": 2
+    },
+    {
+      "id": "magento",
+      "label": "Magento (Adobe Commerce)",
+      "minimum": 2
+    },
+    {
+      "id": "ghost",
+      "label": "Ghost",
+      "minimum": 2
+    },
+    {
+      "id": "redmine",
+      "label": "Redmine",
+      "minimum": 2
+    },
+    {
+      "id": "image-debian",
+      "label": "Debian images",
+      "minimum": 2
+    },
+    {
+      "id": "image-ubuntu",
+      "label": "Ubuntu images",
+      "minimum": 2
+    },
+    {
+      "id": "image-alpine",
+      "label": "Alpine images (maintained and end-of-life)",
+      "minimum": 2
+    },
+    {
+      "id": "image-alma-rocky",
+      "label": "AlmaLinux / Rocky Linux images",
+      "minimum": 2
+    },
+    {
+      "id": "image-rhel",
+      "label": "RHEL family images (UBI, CentOS Linux, Oracle Linux)",
+      "minimum": 2
+    },
+    {
+      "id": "image-suse",
+      "label": "SUSE / openSUSE / Mageia / openEuler images",
+      "minimum": 2
+    },
+    {
+      "id": "image-azure-linux",
+      "label": "Azure Linux / CBL-Mariner images",
+      "minimum": 2
+    },
+    {
+      "id": "image-wolfi",
+      "label": "Wolfi / Chainguard OS images",
+      "minimum": 2
+    },
+    {
+      "id": "image-distroless",
+      "label": "Distroless images",
+      "minimum": 2
+    },
+    {
+      "id": "image-runtimes",
+      "label": "Images carrying interpreters, servers and databases outside the package manager (official language and service images)",
+      "minimum": 3
+    },
+    {
+      "id": "project-images",
+      "label": "Images declared in a project (Dockerfile, Compose, Kubernetes manifests)",
+      "minimum": 2
+    },
+    {
+      "id": "vm-disk",
+      "label": "VM disks (RAW, QCOW2, VHD/VHDX, VMDK, VDI)",
+      "minimum": 2
+    },
+    {
+      "id": "windows-image",
+      "label": "Windows images: identity, installed software, security updates",
+      "minimum": 3,
+      "note": "Server Core needs some 14 GB of temporary space: one such image is enough."
+    },
+    {
+      "id": "android",
+      "label": "Android system images",
+      "minimum": 2
+    },
+    {
+      "id": "sbom",
+      "label": "Publisher SBOMs and collected inventories",
+      "minimum": 2
+    }
+  ],
+  "notBenched": [
+    {
+      "id": "live-linux-host",
+      "reason": "needs a running host"
+    },
+    {
+      "id": "live-windows-host",
+      "reason": "needs a running, elevated Windows host"
+    }
+  ]
+}

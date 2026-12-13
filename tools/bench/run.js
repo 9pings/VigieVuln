@@ -42,8 +42,25 @@ function validate(corpus) {
       ceiling += input.sizeBytes;
     } else throw Error('Unknown input kind');
   }
-  if (!(ceiling > 0 && ceiling < 15_000_000_000)) throw Error('Corpus acquisition ceiling exceeds 15 GB');
-  return { inputs: ids.size, downloadCeilingBytes: ceiling };
+  if (!(ceiling > 0 && ceiling < 40_000_000_000)) throw Error('Corpus acquisition ceiling exceeds 40 GB');
+  // The perimeter: every input names rows that exist, and the result says which rows lack inputs.
+  const perimeter = json(path.join(__dirname, 'perimeter.json')), known = new Set(perimeter.rows.map(r => r.id));
+  for (const input of corpus.inputs) {
+    if (!Array.isArray(input.covers) || !input.covers.length || input.covers.some(id => !known.has(id))) throw Error(`Unknown or missing perimeter rows: ${input.id}`);
+  }
+  const rows = perimeter.rows.map(row => ({ id: row.id, minimum: row.minimum, inputs: corpus.inputs.filter(i => i.covers.includes(row.id)).map(i => i.id) }));
+  return { inputs: ids.size, downloadCeilingBytes: ceiling, perimeterRows: rows.length,
+    belowMinimum: rows.filter(r => r.inputs.length < r.minimum).map(r => `${r.id} ${r.inputs.length}/${r.minimum}`) };
+}
+// The corpus is corpus.json plus one file per family under corpus.d/, so that families are maintained separately.
+function loadCorpus() {
+  const corpus = json(path.join(__dirname, 'corpus.json')), dir = path.join(__dirname, 'corpus.d');
+  for (const file of fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort() : []) {
+    const extra = json(path.join(dir, file));
+    if (!Array.isArray(extra.inputs)) throw Error(`corpus.d/${file}: inputs must be a list`);
+    corpus.inputs.push(...extra.inputs);
+  }
+  return corpus;
 }
 
 async function aliasRecords(results, { reuse, deadline, limit, online }) {
@@ -80,7 +97,7 @@ async function main() {
     console.log('node tools/bench/run.js [--inputs id,id] [--tools vigievuln,trivy,grype,osv-scanner] [--modes recommended,offline] [--reuse] [--quick] [--timeout-seconds 600] [--alias-limit 200] [--list] [--validate] [--report RUN_DIRECTORY [--renormalize]]\nAll writable state: ' + ROOT);
     return;
   }
-  const corpus = json(path.join(__dirname, 'corpus.json'));
+  const corpus = loadCorpus();
   const validation = validate(corpus);
   if (values.validate) { console.log(JSON.stringify(validation)); return; }
   if (values.list) { console.log(corpus.inputs.map(i => `${i.id}\t${i.kind}\t${i.quick ? 'quick' : ''}\t${i.why}`).join('\n')); return; }
@@ -196,4 +213,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(error => { console.error(`Bench failed: ${error.message}`); process.exitCode = 2; });
-module.exports = { main, selection, validate, aliasRecords, loadAdjudication };
+module.exports = { main, selection, validate, loadCorpus, aliasRecords, loadAdjudication };
