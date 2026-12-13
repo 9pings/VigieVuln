@@ -367,12 +367,95 @@ disk can produce a partial inventory (exit 2). If no readable partition is
 found, collection fails and preserves any existing output.
 
 Decoding uses the system temporary directory. Set `TMPDIR` to a writable
-filesystem with sufficient space. The reader accesses raw partitions by offset, stages partitions from wrapped
-disks when necessary, extracts regular files, skips links and special files, and limits expansion to 20 GiB cumulatively
-or 80% of the initially available space, whichever is smaller. It limits the
-reader process to 15 minutes per disk and omits files over 512 MiB with a coverage
-warning. A directly readable filesystem root avoids disk extraction.
+filesystem with sufficient space. Compressed QCOW disks are decoded once into a temporary
+RAW disk before filesystem traversal when twice the virtual size fits the remaining expansion
+budget; otherwise they use the streaming reader. This avoids repeated cluster decompression
+on random reads when staging space permits, without requiring a full decoded copy for thin disks.
+The reader accesses raw partitions by offset, stages partitions from other wrapped disks when
+necessary, extracts regular files and skips links and special files. Approved subtrees use
+compact extraction selectors, while every output file still has its own path and size check.
+Expansion is limited to 20 GiB or 80% of the initially available space, whichever is smaller.
+Extracted files and staged partitions consume this budget cumulatively. A temporary decoded
+QCOW disk also consumes it while present; its charge is released after deletion. It limits the
+reader process to 15 minutes per disk by default. For `system scan`, set
+`artifactLimits.maxDiskReadMs` in the `--limits` JSON resource policy to change this
+timeout, in milliseconds, up to a hard ceiling of 7,200,000 ms (two hours).
+`system collect` has no `--limits` option and retains the fixed 15-minute disk timeout;
+collect from an extracted filesystem root if disk decoding exceeds that limit.
+A timeout names the last stage and reports
+cumulative bytes read/written, entries listed and files created. These counters include
+staging IO and repeated reads, and update at stage boundaries and at most every five
+seconds during IO; they are not unique input bytes or an estimate of completeness.
+Files over 512 MiB are omitted with a coverage warning. A directly readable filesystem root avoids disk extraction.
 The distribution includes the reader's notices. [7z-wasm source](https://github.com/use-strict/7z-wasm)
+
+#### Synthetic disk measurements (2026-12-13)
+
+Generated ext4 partitions contain 300 dpkg packages, os-release, npm/Python
+metadata, two deliberate inventory warnings, 20,000/40,000 small files in
+indexed directories and four/eight 256 MiB data files. Extracted content is
+1.44/2.87 GB; virtual sizes are 1.5/3 GiB. The compressed QCOW2 files are
+341/681 MiB (64 KiB clusters). No downloaded disk was used.
+
+Linux, Node 24.22.2, 7z-wasm 1.2.0; sequential warm-cache runs with IO timing and
+V8 CPU sampling. The table shows one full-collector comparison, not a cold-disk
+or statistical throughput guarantee. Earlier runs varied materially with host load.
+Seconds below include WASM initialization in each operation. “Write IO” is the
+measured host write time **within** decode/extract, not an additional stage.
+The old nested decoder opens the container and lists ext4 in the same call;
+its decompression is interleaved with extraction and has no separate wall timer.
+The new QCOW decode stage includes writing the temporary RAW disk.
+
+| Virtual disk / format | Revision | Container open | Ext4 list | QCOW decode | File extraction | Write IO (subset) | Full inventory | Reader total |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1536 MiB RAW | before | in list | 0.380 | — | 3.692 | 0.458 | 0.293 | 4.076 |
+| 1536 MiB RAW | after | in list | 0.307 | — | 1.980 | 0.375 | 0.230 | 2.289 |
+| 1536 MiB QCOW2 | before | in list | 0.402 | inline | 9.734 | 0.559 | 0.294 | 10.139 |
+| 1536 MiB QCOW2 | after | 0.021 | 0.330 | 3.158 | 2.290 | 0.817 | 0.249 | 5.975 |
+| 3072 MiB RAW | before | in list | 0.706 | — | 10.188 | 0.920 | 0.532 | 10.898 |
+| 3072 MiB RAW | after | in list | 0.569 | — | 4.221 | 0.751 | 0.471 | 4.794 |
+| 3072 MiB QCOW2 | before | in list | 0.776 | inline | 20.879 | 1.004 | 0.426 | 21.663 |
+| 3072 MiB QCOW2 | after | 0.021 | 0.709 | 6.439 | 4.452 | 1.638 | 0.451 | 11.995 |
+
+| Virtual disk / format | Reader seconds, before → after | Virtual MB/s, before → after | Files/s, before → after |
+| --- | ---: | ---: | ---: |
+| 1536 MiB RAW | 4.08 → 2.29 | 395 → 704 | 4910 → 8742 |
+| 1536 MiB QCOW2 | 10.14 → 5.98 | 159 → 270 | 1974 → 3349 |
+| 3072 MiB RAW | 10.90 → 4.79 | 296 → 672 | 3672 → 8348 |
+| 3072 MiB QCOW2 | 21.66 → 12.00 | 149 → 269 | 1847 → 3336 |
+
+Throughput divides virtual bytes (decimal MB) or extracted file count by reader
+time, excluding inventory and parent startup/cleanup. Sampled decoder CPU time
+fell from about 5.23/10.16 s to 2.58/5.27 s. Compressed source reads during
+extraction fell from 681/1,362 MB to 357/713 MB. The file-selector hot function
+fell from about 1.1/4.6 s to below 0.002 s after subtree compaction. These isolate
+repeated decompression and selector matching; they do not justify dropping file
+contents, which application, binary and optional collectors can inspect throughout
+the tree. Package collection needs os-release, dpkg status/status.d and ownership
+lists, or APK/RPM databases. Application and binary collectors walk from the root
+with default source exclusions disabled. System collection additionally excludes
+proc/sys/dev/run and container-storage roots; it is not restricted to /usr or /etc.
+
+All four before/after full inventories compare equal: 300 packages, 303 components,
+two application records and two warnings, including their evidence and coverage.
+The small regression fixture also includes an ELF component (304 components).
+The 901-second failure on the Ubuntu cloud image was **not reproduced or measured**.
+Separate generated single-/multi-partition GPT probes worked; the table uses raw
+ext4 partitions with deliberately indexed directories to exercise random reads.
+
+Decoding once adds temporary IO and space and can cost more on a filesystem whose
+reads are already sequential. The streaming fallback preserves the content budget when
+the decoded copy would leave insufficient room. Bun standalone builds and real cloud disks remain
+unmeasured here. A maintainer's hardened-container comparison is still needed.
+
+Reproduce in an empty scratch directory using
+`node test/helpers/disk-benchmark.cjs generate <work-dir>`, then
+`node test/helpers/disk-benchmark.cjs measure <work-dir> <tag> <image> [reader-source]`.
+The optional source is a saved earlier `lib/artifacts/disk.js`; only that module is
+loaded with instrumentation. Use an isolated `HOME`, set `TMPDIR` inside the scratch
+area, and add `--cpu-prof --cpu-prof-dir=<work-dir>` before the script for CPU samples.
+The helper saves stage counters and complete comparable inventories; it performs no
+advisory lookup. Generated media require mke2fs/e2fsck and qemu-img.
 
 ### Auditor-side report
 
@@ -1031,7 +1114,8 @@ Resource policies are configurable through `--limits policy.json`, for example:
     "maxFileBytes": 8589934592,
     "maxEntries": 1000000,
     "maxMetadataBytes": 16777216,
-    "maxDepth": 256
+    "maxDepth": 256,
+    "maxDiskReadMs": 900000
   },
   "registryLimits": {
     "maxTagPages": 100,

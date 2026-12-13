@@ -15,7 +15,9 @@ const path = require("path");
 const originalArgv=process.argv.slice();
 let routedCommand;
 if (process.argv[2] === '__read-system-disk') {
-	require('./lib/artifacts/disk').readDisk(process.argv[3], process.argv[4]).catch(error => {
+	require('./lib/artifacts/disk').readDisk(process.argv[3], process.argv[4], {
+		onProgress: progress => fs.writeSync(2,'VIGIEVULN_DISK_PROGRESS '+JSON.stringify(progress)+'\n'),
+	}).catch(error => {
 		console.error(error.message); process.exitCode = 2;
 	});
 	return;

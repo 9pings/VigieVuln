@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Decode compressed QCOW disks once before filesystem traversal when staging space permits, avoiding repeated cluster decompression on indexed ext4 trees; otherwise retain streaming for thin disks. Compact approved extraction selectors to avoid repeated matching of large sibling lists. Preserve the extracted regular files, inventory warnings and path/size protections; temporary decoded disks count toward the existing expansion budget until deleted. Disk timeouts now name the last stage and read/write progress. `system scan` accepts `artifactLimits.maxDiskReadMs` through `--limits`, up to two hours; `system collect` retains its fixed 15-minute disk timeout.
+
 - Include every inventoried CMS/framework component in CycloneDX, even without findings. Retain application identity and local evidence, omit unproven package URLs, mark unknown versions explicitly, and reuse matching dependency and advisory components without merging distinct Composer installations.
 
 - Inventory Drupal 7 `.info` extensions when the installation is the scan root, including contributed modules under `sites/all/modules`; a lockless `composer.json` does not change the Drupal 7 layout. Include the `.info` basename in component IDs so modules sharing a directory retain distinct CycloneDX and advisory references. Unsupported-branch advisory coverage is unchanged.
