@@ -46,18 +46,23 @@ function bytes(measure = execFileSync) {
   if (!output.trim() || !Number.isSafeInteger(size) || size < 0) throw Error('Invalid storage measurement');
   return size;
 }
+// Several scans run at once and each checks the storage every second: one measurement serves them all for a moment.
+let measured = { at: 0, size: 0 };
 function budget(reserve = 0) {
-  if (bytes() + reserve >= STOP) throw Error(`Storage guard: ${CEILING_GB - 2} GB stopping threshold (${CEILING_GB} GB ceiling)`);
+  if (Date.now() - measured.at > 4000) measured = { at: Date.now(), size: bytes() };
+  if (measured.size + reserve >= STOP) throw Error(`Storage guard: ${CEILING_GB - 2} GB stopping threshold (${CEILING_GB} GB ceiling)`);
 }
 async function hashFile(file) {
   const hash = crypto.createHash('sha256');
   for await (const chunk of fs.createReadStream(file, { fd: require('./container').openRegular(file) })) hash.update(chunk);
   return hash.digest('hex');
 }
-function environment(tool) {
+// Scans of one tool that run at the same time each get their own home and temporary directory.
+const slotName = (tool, slot) => slot ? `${tool}.${slot}` : tool;
+function environment(tool, slot = 0) {
   // Do not inherit credentials, proxy settings, scanner configuration or developer caches.
-  const home = path.join(ROOT, 'homes', tool);
-  const tmp = path.join(ROOT, 'tmp', tool);
+  const home = path.join(ROOT, 'homes', slotName(tool, slot));
+  const tmp = path.join(ROOT, 'tmp', slotName(tool, slot));
   [home, tmp, path.join(home, '.cache'), path.join(home, '.config')].forEach(mkdir);
   return { PATH: `${path.dirname(process.execPath)}:/usr/local/bin:/usr/bin:/bin`,
     HOME: home, TMPDIR: tmp, TMP: tmp, TEMP: tmp, XDG_CACHE_HOME: path.join(home, '.cache'),
@@ -66,7 +71,7 @@ function environment(tool) {
     GRYPE_CHECK_FOR_APP_UPDATE: 'false' };
 }
 
-async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000, env = {}, offline = false, writable = [], readable = [] } = {}) {
+async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000, env = {}, offline = false, writable = [], readable = [], slot = 0 } = {}) {
   timeoutMs = Math.min(timeoutMs, runDeadline - Date.now());
   if (timeoutMs <= 0) throw Object.assign(Error('Ten-minute quick deadline reached'), { code: 'BENCH_DEADLINE' });
   mkdir(dir); budget();
@@ -76,7 +81,7 @@ async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000,
   const container = require('./container');
   if (!container.enabled()) throw Error('Refusing to execute outside containers');
   const contained = container.wrap(command, args, { tool, dir, network: !offline, root: ROOT, repo: REPO, writable, readable,
-    env: { ...environment(tool), PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', ...env } });
+    env: { ...environment(tool, slot), PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', ...env }, slot });
   const actual = contained.launcher;
   const record = { command: [command, ...args], launcher: actual, cwd: dir, container: contained ? contained.name : null,
     startedAt: new Date(started).toISOString(), offlineNetworkNamespace: offline };
@@ -86,7 +91,7 @@ async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000,
   await new Promise(resolve => {
     // The container engine's client gets what it needs to reach the engine, and nothing of the scanner's environment.
     const engine = Object.fromEntries(['PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONFIG', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
-    const child = spawn(actual[0], actual[1], { cwd: dir, env: contained ? engine : { ...environment(tool), ...env },
+    const child = spawn(actual[0], actual[1], { cwd: dir, env: contained ? engine : { ...environment(tool, slot), ...env },
       detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let killed;
     const kill = reason => {
@@ -130,7 +135,10 @@ async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000,
 // results.json lists the scans; each scan's normalised document stays in its own normalized.json. Keeping the
 // documents out of the list keeps it small whatever the number of inputs (it once reached 150 MB for 26 inputs).
 const REPORTED = ['completed', 'partial', 'empty-inventory'];
-const withoutDocuments = records => records.map(({ normalized, ...record }) => record);
+// The list also leaves out the per-file checksums of an input (they are in the input's own receipt): one line per
+// scan, whatever the size of what was scanned.
+const withoutDocuments = records => records.map(({ normalized, acquisition, ...record }) => ({ ...record,
+  acquisition: acquisition && typeof acquisition === 'object' ? { ...acquisition, hashes: undefined, files: acquisition.hashes ? Object.keys(acquisition.hashes).length : undefined } : acquisition }));
 function attachDocuments(runDir, records) {
   const { optionalJson } = require('./container');
   for (const record of records) {

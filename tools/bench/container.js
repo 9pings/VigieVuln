@@ -11,6 +11,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const DOCKER = process.env.VIGIEVULN_BENCH_DOCKER || 'docker';
 const MEMORY = process.env.VIGIEVULN_BENCH_MEMORY || '8g';
+const CPUS = /^\d+(\.\d+)?$/.test(process.env.VIGIEVULN_BENCH_CPUS || '') ? process.env.VIGIEVULN_BENCH_CPUS : '4';
 const PREFIX = 'vigievuln-bench-', OWN = `${PREFIX}${process.pid}`;
 const SESSION = `${OWN}-${crypto.randomBytes(6).toString('hex')}`;
 const EXIT = SESSION + '-exit';
@@ -149,7 +150,7 @@ function hardened(name, mounts, network, proxy = false) {
   if (!uid) throw Error('Run the bench as an unprivileged user');
   return ['run', '--rm', '--init', '--name', name, '--network', network, '--user', `${uid}:${gid}`, '--read-only',
     '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--ipc', 'private', '--cgroupns', 'private',
-    '--pids-limit', proxy ? '64' : '2048', '--memory', proxy ? '256m' : MEMORY, '--memory-swap', proxy ? '256m' : MEMORY, '--cpus', proxy ? '0.5' : '2',
+    '--pids-limit', proxy ? '64' : '2048', '--memory', proxy ? '256m' : MEMORY, '--memory-swap', proxy ? '256m' : MEMORY, '--cpus', proxy ? '0.5' : CPUS,
     '--ulimit', 'nofile=4096:4096', '--ulimit', 'core=0:0', '--ulimit', 'fsize=17179869184:17179869184',
     '--stop-timeout', '5', '--log-driver', 'none',
     ...(proxy ? [] : ['--sysctl', 'net.ipv6.conf.all.disable_ipv6=1']),
@@ -249,12 +250,14 @@ function egressStatus(tool, offset) {
   return { log, requests: entries.length, refused, pending, running, failure: !running ? 'egress-proxy-stopped' : refused ? 'egress-refused' : pending ? 'egress-incomplete' : null };
 }
 /** Translate known host paths without exposing their parent directory names inside the container. */
-function wrap(command, args, { tool, dir, env, network, root, repo, writable = [], readable = [] }) {
+function wrap(command, args, { tool, dir, env, network, root, repo, writable = [], readable = [], slot = 0 }) {
   if (lifecycleFailure) throw Error(lifecycleFailure);
   const name = `${SESSION}-${++counter}`;
   const output = mkdirSafe(outputDir(dir));
-  const own = sub => mkdirSafe(path.join(root, sub, tool));
-  const home = own('homes'), cache = own('caches'), tmp = own('tmp');
+  const own = (sub, name = tool) => mkdirSafe(path.join(root, sub, name));
+  // The cache belongs to the tool; home and temporary directory to this one of its scans running now.
+  const mine = slot ? `${tool}.${slot}` : tool;
+  const home = own('homes', mine), cache = own('caches'), tmp = own('tmp', mine);
   // Temporary plugins/configuration do not survive into the next invocation. The parent is host-owned.
   fs.rmSync(tmp, { recursive: true, force: true }); mkdirSafe(tmp);
   fs.rmSync(home, { recursive: true, force: true }); mkdirSafe(home);
@@ -317,7 +320,7 @@ function finish(name) {
 /** What the run records about its isolation: the engine, the image and its base. */
 function describe() {
   return { engine: docker(['version', '--format', '{{.Server.Version}}']).trim(), image: ensureImage(),
-    imageId: docker(['image', 'inspect', '--format', '{{.Id}}', ensureImage()]).trim(), memory: MEMORY, cpus: 2, userNamespace: 'Engine default (rootless or daemon userns-remap recommended; never host)',
+    imageId: docker(['image', 'inspect', '--format', '{{.Id}}', ensureImage()]).trim(), memory: MEMORY, cpus: Number(CPUS), userNamespace: 'Engine default (rootless or daemon userns-remap recommended; never host)',
     securityOptions: docker(['info', '--format', '{{json .SecurityOptions}}']).trim(),
     bridgeGateway: 'isolated (Docker 28+); scanner IPv6 and external DNS disabled',
     persistence: 'Per-tool database caches only; home/configuration read-only; outputs are untrusted',

@@ -108,7 +108,7 @@ function databaseMetadata(tool) {
   // What a scanner's cache held before and after a scan. A cache can be one database file or half a million small
   // records (VigieVuln's unpacked CVE list): the top of the tree is listed file by file, the rest is counted, and
   // every entry is still checked (regular files and directories only, no hard link).
-  const LISTED = 2000, LISTED_DEPTH = 3, SAFETY = 5_000_000;
+  const LISTED = 200, LISTED_DEPTH = 3, SAFETY = 5_000_000;
   const roots = [path.join(ROOT, 'caches', tool), path.join(ROOT, 'homes', tool)];
   const files = [], totals = { files: 0, bytes: 0, newest: null }; let visited = 0, truncated = false;
   function walk(dir, depth = 0) {

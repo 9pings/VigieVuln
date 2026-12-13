@@ -107,7 +107,7 @@ async function main() {
     list: { type: 'boolean' }, validate: { type: 'boolean' }, help: { type: 'boolean' },
     'timeout-seconds': { type: 'string', default: '600' }, 'alias-limit': { type: 'string', default: '200' },
     repin: { type: 'boolean' }, 'as-of': { type: 'string' }, 'dry-run': { type: 'boolean' },
-    baseline: { type: 'string' }, 'summary-out': { type: 'string' }, resume: { type: 'string' }, ephemeral: { type: 'boolean' }, 'prune-runs': { type: 'string' },
+    baseline: { type: 'string' }, 'summary-out': { type: 'string' }, jobs: { type: 'string' }, 'vigievuln-jobs': { type: 'string' }, resume: { type: 'string' }, ephemeral: { type: 'boolean' }, 'prune-runs': { type: 'string' },
     report: { type: 'string' }, renormalize: { type: 'boolean', default: false },
   } });
   if (values.help) {
@@ -238,16 +238,21 @@ async function main() {
     }
     run.versions = { ...run.versions, ...installed };
     const checkpoint = () => { write(path.join(runDir, 'run.json'), run); write(path.join(runDir, 'results.json'), withoutDocuments(records)); };
-    for (const input of inputs) {
-      if (modes.every(mode => tools.every(tool => done(input, mode, tool)))) continue;
-      let target;
-      console.log(`[${input.id}] acquiring pinned ${input.kind}`);
-      try {
-        if (Date.now() >= deadline) throw Error('Ten-minute quick deadline reached');
-        target = await acquisition[input.kind](input, options);
-      } catch (error) { target = { error: error.message }; }
-      for (const mode of modes) for (const tool of tools) {
-        if (done(input, mode, tool)) continue;
+    // Several inputs are scanned at once. A reference tool never runs twice at the same time (its cache and database
+    // are its own), VigieVuln runs several scans at once, each with its own home and temporary directory, and inputs
+    // are acquired one at a time. For one input and one tool, the offline lane always follows the recommended one.
+    const limiter = capacity => { const free = Array.from({ length: capacity }, (_, i) => i), waiting = [];
+      return async task => { const slot = free.length ? free.shift() : await new Promise(resolve => waiting.push(resolve));
+        try { return await task(slot); } finally { const next = waiting.shift(); if (next) next(slot); else free.push(slot); } }; };
+    const positive = (value, fallback) => { const n = Number(value); return Number.isInteger(n) && n > 0 ? n : fallback; };
+    const cores = require('node:os').availableParallelism();
+    const jobs = positive(values.jobs, Math.max(1, Math.min(8, Math.floor(cores / 6))));
+    const own = positive(values['vigievuln-jobs'], Math.max(1, Math.min(jobs, 4)));
+    const lanes = Object.fromEntries(tools.map(tool => [tool, limiter(tool === 'vigievuln' ? own : 1)]));
+    const acquiring = limiter(1), inFlight = limiter(jobs);
+    run.parallelism = { inputs: jobs, vigievuln: own, referenceTools: 1 };
+    async function scan(input, mode, tool, target, slot) {
+        if (done(input, mode, tool)) return;
         const dir = mkdir(path.join(runDir, input.id, mode, tool));
         const record = { input: input.id, tool, mode, dir, acquisition: target, status: 'pending' };
         records.push(record);
@@ -263,13 +268,13 @@ async function main() {
             if (tool === 'osv-scanner' && mode === 'offline' && modes.includes('recommended')) {
               const prep = runners.command(tool, input, target.path, path.join(dir, 'fetch'), 'prepare', installed[tool].executable);
               const fetched = await execute(prep.executable, prep.args, { dir: path.join(dir, 'fetch'), tool,
-                timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: prep.env });
+                timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: prep.env, slot });
               run.preparation.push({ input: input.id, tool, ...fetched });
               if (fetched.failure || ![0, 1].includes(fetched.exitCode)) throw Error(fetched.failure || 'Offline database preparation failed');
             }
             record.databasesBefore = runners.databaseMetadata(tool);
             record.execution = await execute(cmd.executable, cmd.args, { dir, tool,
-              timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: cmd.env, offline: mode === 'offline' });
+              timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: cmd.env, offline: mode === 'offline', slot });
             record.databasesAfter = runners.databaseMetadata(tool);
             const accepted = tool === 'osv-scanner' || tool === 'vigievuln' ? [0, 1] : [0];
             // OSV-Scanner exits with an error when it finds nothing it can read: an empty inventory, not a failure.
@@ -289,10 +294,23 @@ async function main() {
           } catch (error) { record.status = error.code === 'BENCH_DEADLINE' ? 'not-run' : 'failed'; record.reason = error.message; }
         }
         // A budget stop has no terminal checkpoint: resume must still launch this triple.
-        if (record.status !== 'not-run') write(path.join(dir, 'status.json'), { ...record, normalized: undefined });
+        if (record.status !== 'not-run') write(path.join(dir, 'status.json'), withoutDocuments([record])[0]);
         checkpoint();
-      }
     }
+    await Promise.all(inputs.map(input => inFlight(async () => {
+      if (modes.every(mode => tools.every(tool => done(input, mode, tool)))) return;
+      let target;
+      try {
+        target = await acquiring(async () => {
+          console.log(`[${input.id}] acquiring pinned ${input.kind}`);
+          if (Date.now() >= deadline) throw Error('Ten-minute quick deadline reached');
+          return acquisition[input.kind](input, options);
+        });
+      } catch (error) { target = { error: error.message }; }
+      await Promise.all(tools.map(async tool => {
+        for (const mode of modes) await lanes[tool](slot => scan(input, mode, tool, target, slot));
+      }));
+    })));
     const aliases = await aliasRecords(records, { reuse: values.reuse || !!resumed, deadline,
       limit: aliasLimit, online: modes.includes('recommended') });
     run.aliasCoverage = aliases.coverage; run.finishedAt = new Date().toISOString(); run.storageAfterBytes = bytes();

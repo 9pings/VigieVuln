@@ -350,7 +350,7 @@ c.stopNetwork(); console.log(JSON.stringify({run,extraction,off}));`;
   assert.equal(result.status, 0, result.stderr);
   const { run, extraction, off } = JSON.parse(result.stdout);
   const args = run.launcher[1], value = flag => args[args.indexOf(flag) + 1];
-  for (const [flag, expected] of [['--ipc', 'private'], ['--cgroupns', 'private'], ['--cpus', '2'], ['--cap-drop', 'ALL'],
+  for (const [flag, expected] of [['--ipc', 'private'], ['--cgroupns', 'private'], ['--cpus', '4'], ['--cap-drop', 'ALL'],
     ['--security-opt', 'no-new-privileges'], ['--pids-limit', '2048'], ['--memory', '8g'], ['--memory-swap', '8g'],
     ['--log-driver', 'none'], ['--dns', '127.0.0.1'], ['--dns-search', '.'], ['--add-host', 'proxy:172.30.0.2'], ['--sysctl', 'net.ipv6.conf.all.disable_ipv6=1'], ['--workdir', '/bench/output']]) assert.equal(value(flag), expected, flag);
   assert.ok(args.includes('--read-only')); assert.ok(args.includes('--init'));
