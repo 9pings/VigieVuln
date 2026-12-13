@@ -319,3 +319,34 @@ test('a Windows update advice does not repeat every CVE with its own fixed build
  assert.match(html,/KB123/);assert.match(html,/listed by update in the CVE chapter/);
  assert.doesNotMatch(html,/CVE-2099-2017/);assert.doesNotMatch(html,/Advisory-specific candidates/);
 });
+
+test('Android updates use one owner action, declared installed level and the newest fixing level',()=>{
+ const a={id:'android',kind:'rootfs',metadata:{source:'Android'},androidUpdates:{declared:{securityPatch:'2025-05-05'},
+  missingUpdates:[{fixingLevel:'2025-07-01'},{fixingLevel:'2025-06-01'}],coverage:[{collector:'android-security-updates',execution:'completed'},{collector:'android-vendor',execution:'partial'}],indeterminate:[]}};
+ const d=dep('Android','14','system/build.prop',{ecosystem:'system',manager:'android-os',artifactTargetId:a.id});
+ const matches=['2025-06-01','2025-07-01'].map((fixVersion,i)=>match(d,'CVE-2099-'+(3000+i),{fixVersion}));
+ const build=()=>buildRemediationPlan({cveMatches:matches,projectInfo:{artifacts:[a]}});
+ let plan=build(),action=plan.owners[0].changes[0];
+ assert.equal(plan.summary.directChanges,1);assert.equal(plan.summary.exceptions,0);assert.equal(action.kind,'android-update');
+ assert.equal(action.installed,'2025-05-05');assert.equal(action.target,'2025-07-01');assert.equal(action.targetStatus,'verified');
+ assert.equal(action.cveCount,2);assert.ok(action.components.every(c=>c.relation==='direct'));
+ for(const locale of ['en','fr']){
+  const html=require('../lib/artifacts/remediation-report').renderRemediationPlan(plan,locale);
+  assert.match(html,locale==='en'?/security patch level to <code>2025-07-01<\/code> \(or later\)/:/niveau de correctif de sécurité à <code>2025-07-01<\/code> \(ou ultérieur\)/);
+  assert.doesNotMatch(html,/CVE-2099-|Advisory-specific candidates|Cibles propres à chaque avis/);
+ }
+ for(const patch of [{coverage:[{collector:'android-security-updates',execution:'partial'}]},{coverage:[{collector:'android-security-updates',execution:'failed'}]},
+  {coverage:[{collector:'android-vendor',execution:'completed'}]},{coverage:[]},{indeterminate:[{cve:'CVE-2099-4000'}]}]){
+  const original=a.androidUpdates;a.androidUpdates={...original,...patch};plan=build();
+  assert.equal(plan.owners[0].changes[0].targetStatus,'latest-known');assert.equal(plan.owners[0].changes[0].assessmentIncomplete,true);
+  a.androidUpdates=original;
+ }
+});
+test('Android actions stay scoped to each system and respect suppressed findings',()=>{
+ const artifacts=['one','two'].map((id,i)=>({id,kind:'rootfs',metadata:{source:id},androidUpdates:{declared:{securityPatch:'2025-05-05'},
+  missingUpdates:[{fixingLevel:`2025-0${6+i}-01`}],coverage:[{execution:'completed'}],indeterminate:[]}}));
+ const matches=artifacts.map(a=>match(dep('Android','14','system/build.prop',{ecosystem:'system',manager:'android-os',artifactTargetId:a.id}),'CVE-2099-3000',{fixVersion:a.androidUpdates.missingUpdates[0].fixingLevel}));
+ const plan=buildRemediationPlan({cveMatches:matches,projectInfo:{artifacts}});
+ assert.equal(plan.summary.directChanges,2);assert.deepEqual(plan.owners.map(o=>o.changes[0].target),['2025-06-01','2025-07-01']);
+ for(const flag of ['suppressed','cpeFiltered'])assert.equal(buildRemediationPlan({cveMatches:matches.map(m=>({...m,[flag]:true})),projectInfo:{artifacts}}).summary.directChanges,0);
+});

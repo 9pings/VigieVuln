@@ -47,13 +47,29 @@ with coherent release, `REL` codename and valid system patch evidence. Other SDK
 conflicting/missing evidence and source failures remain indeterminate. Fixes newer
 than the declared system patch level are exposed as missing security-update
 coverage with their CVEs, not confirmed exploitable vulnerabilities. Equality covers
-the fixing level by declaration only. `androidUpdates` in the JSON report and the
-Android update notice distinguish these gaps from generic CVE finding counts;
-zero confirmed findings does not mean zero missing updates. The result retains the
-feed's retrieval time, hash, observed horizon and coverage gaps; cached projections
-replay offline. Bulletin completeness is not established, so this assessment never
-certifies that a device is up to date. Vendor/SoC, kernel and active Mainline fixes
-are unassessed, including vendor/kernel groups also tagged `system` by the feed.
+the fixing level by declaration only. As with Windows missing updates, these CVEs
+are findings of one direct OS component, with bulletin severity. They count in the
+summary and `--fail-on`; HTML and Word use the normal 100-advisory detail limit.
+The host/system part of the CVE chapter includes an **Android security updates**
+block in English and French: declared patch level, newest level in the feed read,
+observed bulletin interval, and one table row per missing fixing level with its
+distinct CVE count, worst severity and bulletin link.
+
+One system-update action targets the newest missing fixing level (or later), with
+the declared level as installed. The ownership tree, JSON `remediation` collection
+and XLSX sheet share that action; its detail refers to the CVE chapter instead of
+repeating each CVE. Partial evidence keeps the target's correction unverified.
+The existing `androidUpdates` evidence remains in JSON, including retrieval time,
+hash, observed horizon and coverage gaps; cached projections replay offline.
+
+Unavailable feeds, unsupported SDKs and indeterminate evidence are stated in the
+block. An absence of missing system fixes is qualified by the feed interval read
+and is only stated when the feed comparison completed without indeterminate CVEs.
+Bulletin completeness is not established, so this assessment never certifies that
+a device is up to date. Vendor/SoC, kernel and active Mainline fixes are unassessed,
+including vendor/kernel groups also tagged `system` by the feed. The block states
+these limits and explains that missing coverage proves neither exploitability nor
+the absence of individual backports.
 
 Factory/update ZIP, XZ-compressed images, super/logical partitions, OTA
 `payload.bin`, EROFS and F2FS are **unsupported**, with format-specific refusals.

@@ -66,7 +66,10 @@ test('fragmented smart sockets collect typed device evidence and replay identica
  const before=await assessAndroidUpdates(target.distribution,{cacheDir,fetcher}),after=await assessAndroidUpdates(replay.distribution,{cacheDir,offline:true});
  assert.equal(before.missingUpdates.reduce((n,g)=>n+g.cves.length,0),14);assert.deepEqual(after.missingUpdates,before.missingUpdates);
  const result=await assessInventories([replay],{cacheDir,offline:true,eol:false,enrich:[],osv:false,distroAdvisories:false,publisherAdvisories:false,disableCveProject:true,disableGcve:true});
- assert.equal(result.artifacts[0].componentCount,3);assert.equal(result.cveMatches.length,0);
+ assert.equal(result.artifacts[0].componentCount,3);assert.equal(result.cveMatches.length,14);
+ assert.deepEqual(result.cveMatches.map(m=>m.cve.id).sort(),before.missingUpdates.flatMap(g=>g.cves).sort());
+ assert.equal(new Set(result.cveMatches.map(m=>m.dep.coordKey)).size,1);
+ for(const m of result.cveMatches){assert.equal(m.dep.manager,'android-os');assert.equal(m.dep.imageRole,'direct');assert.equal(m.dep.systemSection,'host');}
  for(const mutate of [a=>a.origin='raw-getprop',a=>a.deviceEvidence=null,a=>a.evidence[0]=null,a=>a.evidence[0].sha256='0'.repeat(64),a=>a.deviceEvidence.observations[0].exit=1,a=>a.deviceEvidence.consistency='unknown']){
   const d=structuredClone(target.distribution);mutate(d.android);assert.equal((await assessAndroidUpdates(d,{cacheDir,offline:true})).status,'indeterminate');
  }
