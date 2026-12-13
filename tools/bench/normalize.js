@@ -20,8 +20,8 @@ function identity(pkg, input) {
     eco = purl[1]; name = decodeURIComponent(purl[2]);
     if (eco === 'maven') name = name.replace('/', ':');
   }
-  eco = ECOS[eco.split(':')[0]] || eco || 'unknown';
-  if (eco === 'system' && input.system) eco = ECOS[input.system] || input.system;
+  eco = (Object.hasOwn(ECOS, eco.split(':')[0]) ? ECOS[eco.split(':')[0]] : null) || eco || 'unknown';
+  if (eco === 'system' && input.system) eco = (Object.hasOwn(ECOS, input.system) ? ECOS[input.system] : null) || input.system;
   if (eco === 'pypi') name = name.toLowerCase().replace(/[-_.]+/g, '-');
   if (['npm', 'nuget', 'composer'].includes(eco)) name = name.toLowerCase();
   // A distribution package is named within its image: the namespace a tool puts before the name (alpine/, rhel/ or
@@ -43,8 +43,12 @@ const componentKey = row => JSON.stringify([row.input, row.target, row.ecosystem
 const findingKey = row => JSON.stringify([row.input, row.target, row.ecosystem, row.component, row.version, row.identifier]);
 
 function normalize(tool, raw, inventory, input) {
+  require('./container').checkData(raw); require('./container').checkData(inventory);
   const findings = [], components = [], notes = [];
-  const component = pkg => { const row = identity(pkg, input); components.push(row); return row; };
+  const component = pkg => {
+    if (components.length >= 100000) throw Error('Normalized component limit');
+    const row = identity(pkg, input); components.push(row); return row;
+  };
   const add = (pkg, vulnerability, aliases, detail = {}) => {
     if (!vulnerability) throw Error(`${tool}: missing vulnerability identifier`);
     const row = component(pkg);
@@ -126,19 +130,30 @@ function canonicalize(documents, osvRecords = []) {
   // Two findings on the same component and version are the same finding when their identifiers or aliases meet:
   // one tool names the CVE, another the GHSA, a third a newer CVE with both as aliases.
   // An erratum whose record lists the CVE it covers states one finding per CVE, as the tools that report CVE do.
-  documents = documents.map(doc => ({ ...doc, statedCount: doc.findings.length, findings: doc.findings.flatMap(f =>
-    !links(f).length && (f.covers || []).some(id => /^CVE-\d{4}-\d+$/.test(id))
-      ? f.covers.filter(id => /^CVE-\d{4}-\d+$/.test(id)).map(id => ({ ...f, identifier: id, aliases: [], viaErratum: f.identifier })) : [f]) }));
+  let expanded = 0;
+  documents = documents.map(doc => ({ ...doc, statedCount: doc.findings.length, findings: doc.findings.flatMap(f => {
+    const ids = !links(f).length ? (f.covers || []).filter(id => /^CVE-\d{4}-\d+$/.test(id)) : [];
+    expanded += ids.length || 1;
+    if (expanded > 100000) throw Error('Canonical finding limit');
+    return ids.length ? ids.map(id => ({ ...f, identifier: id, aliases: [], viaErratum: f.identifier })) : [f];
+  }) }));
   const groups = new Map();
   for (const doc of documents) for (const f of doc.findings) {
     const key = componentKey(f);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(f);
   }
+  if (groups.size * recordGroups.length > 20000000) throw Error('Alias comparison work limit');
   const canonical = new Map(), unresolved = [];
   for (const [key, findings] of groups) {
     const parent = new Map();
-    const find = id => { if (!parent.has(id)) parent.set(id, id); if (parent.get(id) !== id) parent.set(id, find(parent.get(id))); return parent.get(id); };
+    const find = id => {
+      if (!parent.has(id)) parent.set(id, id);
+      let root = id;
+      while (parent.get(root) !== root) root = parent.get(root);
+      while (parent.get(id) !== id) { const next = parent.get(id); parent.set(id, root); id = next; }
+      return root;
+    };
     const union = ids => { for (const id of ids.slice(1)) parent.set(find(id), find(ids[0])); };
     for (const f of findings) { const ids = links(f); ids.forEach(find); union(ids); }
     for (const ids of recordGroups) { const present = ids.filter(id => parent.has(id)); if (present.length > 1) union(present); }
@@ -175,7 +190,9 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
   const errata = Object.fromEntries(eligible.map(d => [d.tool, d.findings.filter(f => f.erratum).length]));
   const sets = new Map(eligible.map(d => [d.tool, new Map(d.findings.filter(f => !f.erratum).map(f => [findingKey(f), f]))]));
   const union = new Map(refs.flatMap(d => [...sets.get(d.tool)]));
-  const own = sets.get('vigievuln'), differences = [], byEcosystem = {};
+  const inventories = new Map(eligible.map(d => [d.tool, { exact: new Set(d.components.map(componentKey)),
+    names: new Set(d.components.map(c => JSON.stringify([c.ecosystem, c.component]))) }]));
+  const own = sets.get('vigievuln'), differences = [], byEcosystem = Object.create(null);
   const count = (eco, key) => { byEcosystem[eco] ||= { common: 0, commonAll: 0, onlyVigieVuln: 0, missedByVigieVuln: 0, missedByAllReferences: 0 }; byEcosystem[eco][key]++; };
   let commonAll = 0, common = 0, missedByAllReferences = 0;
   for (const [key, row] of new Map([...own, ...union])) {
@@ -189,8 +206,8 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
     const absent = eligible.filter(d => !present.includes(d.tool));
     const causes = [];
     for (const d of absent) {
-      const inventoried = d.components.some(c => componentKey(c) === componentKey(row));
-      const otherVersion = !inventoried && d.components.some(c => c.ecosystem === row.ecosystem && c.component === row.component);
+      const inventoried = inventories.get(d.tool).exact.has(componentKey(row));
+      const otherVersion = !inventoried && inventories.get(d.tool).names.has(JSON.stringify([row.ecosystem, row.component]));
       if (!inventoried) causes.push({ cause: otherVersion ? 'component inventoried at another version' : 'component not inventoried', tool: d.tool,
         evidence: d.inventoryComplete ? 'exact component/version absent from full export' : 'absent from partial inventory; not conclusive' });
       else causes.push({ cause: 'inventoried, advisory not reported', tool: d.tool,

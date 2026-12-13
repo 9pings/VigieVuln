@@ -3,11 +3,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { json, write, digest } = require('./core');
+const { readRegular, parseJson, directoryEntries } = require('./container');
 
 function corpusFiles(dir = __dirname) {
   const extra = path.join(dir, 'corpus.d');
   return [path.join(dir, 'corpus.json'), ...(fs.existsSync(extra)
-    ? fs.readdirSync(extra).filter(f => f.endsWith('.json')).sort().map(f => path.join(extra, f)) : [])];
+    ? directoryEntries(extra).map(e => e.name).filter(f => f.endsWith('.json')).sort().map(f => path.join(extra, f)) : [])];
 }
 function dateOnly(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) ||
@@ -26,17 +27,36 @@ function selectTag(tags, pattern, asOf) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.tag.localeCompare(a.tag, 'en', { numeric: true }))[0]?.tag;
 }
 async function request(fetcher, url, headers = {}) {
-  const response = await fetcher(url, { headers, signal: AbortSignal.timeout(30000) });
+  const signal = AbortSignal.timeout(30000);
+  let response;
+  for (let redirects = 0; ; redirects++) {
+    const target = new URL(url);
+    if (target.protocol !== 'https:' || target.username || target.password) throw Error('Public HTTPS required');
+    response = await fetcher(url, { headers, signal, redirect: 'manual' });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    await response.body?.cancel();
+    if (redirects >= 5 || !response.headers.get('location')) throw Error('Metadata redirect limit');
+    const next = new URL(response.headers.get('location'), url);
+    if (next.origin !== target.origin) headers = {};
+    url = next.href;
+  }
   if (response.status === 429 || (response.status === 403 &&
       (response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after')))) {
+    await response.body?.cancel();
     throw Object.assign(Error('Rate limit; stopped without retry'), { rateLimit: true });
   }
+  const chunks = []; let size = 0;
+  for await (const chunk of response.body || []) {
+    size += chunk.length;
+    if (size > 10_000_000) throw Error('Metadata size limit');
+    chunks.push(chunk);
+  }
+  const body = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
   if (!response.ok) {
-    const body = await response.text();
     if (response.status === 403 && /rate limit/i.test(body)) throw Object.assign(Error('Rate limit; stopped without retry'), { rateLimit: true });
     throw Error(`HTTP ${response.status}: ${url}`);
   }
-  return response;
+  return { headers: response.headers, text: async () => body, json: async () => parseJson(body) };
 }
 async function imagePin(input, asOf, fetcher) {
   if (!input.tagPattern || input.registry !== 'registry-1.docker.io' || !/^library\/[a-z0-9-]+$/.test(input.repository)) return null;
@@ -51,7 +71,7 @@ async function imagePin(input, asOf, fetcher) {
   const manifestHeaders = { ...headers,
     Accept: 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' };
   const response = await request(fetcher, `${base}/manifests/${encodeURIComponent(tag)}`, manifestHeaders);
-  const body = await response.text(), manifest = JSON.parse(body);
+  const body = await response.text(), manifest = parseJson(body);
   const [os, architecture, variant] = input.platform.split('/');
   const matches = manifest.manifests?.filter(m => m.platform?.os === os && m.platform?.architecture === architecture && (!variant || m.platform.variant === variant));
   if (matches && matches.length !== 1) throw Error(`No unique platform manifest for ${input.platform}`);
@@ -62,7 +82,7 @@ async function imagePin(input, asOf, fetcher) {
   if (matches) {
     const body = await (await request(fetcher, originUrl, manifestHeaders)).text();
     if ('sha256:' + digest(body) !== pin) throw Error('Platform manifest digest mismatch');
-    platformManifest = JSON.parse(body);
+    platformManifest = parseJson(body);
   }
   if (!platformManifest.config || !Array.isArray(platformManifest.layers)) throw Error('Missing platform manifest sizes');
   const sizes = [platformManifest.config, ...platformManifest.layers].map(d => d.size);
@@ -70,9 +90,9 @@ async function imagePin(input, asOf, fetcher) {
   if (sizes.some(size => !Number.isSafeInteger(size) || size < 0) || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) throw Error('Invalid platform manifest sizes');
   return { digest: pin, tag, sizeBytes, sizeBasis: 'Compressed config and layer descriptor sizes from platform manifest', originUrl };
 }
-async function repin({ dir = __dirname, inputs, asOf, dryRun = false, fetcher = fetch, now = new Date(), token = process.env.GITHUB_TOKEN } = {}) {
+async function repin({ dir = __dirname, inputs, asOf, dryRun = false, fetcher = (...args) => require('./egress-proxy').publicFetch(...args), now = new Date(), token = process.env.GITHUB_TOKEN } = {}) {
   asOf = dateOnly(asOf || new Date(now.getTime() - 30 * 86400000).toISOString().slice(0, 10));
-  const files = corpusFiles(dir).map(file => ({ file, original: fs.readFileSync(file, 'utf8'), corpus: json(file), changed: false }));
+  const files = corpusFiles(dir).map(file => ({ file, original: readRegular(file), corpus: json(file), changed: false }));
   const entries = files.flatMap(owner => owner.corpus.inputs.map(input => ({ owner, input })));
   if (inputs?.some(id => !entries.some(e => e.input.id === id))) throw Error('Unknown repin input');
   const selected = entries.filter(e => !inputs || inputs.includes(e.input.id));
@@ -102,7 +122,7 @@ async function repin({ dir = __dirname, inputs, asOf, dryRun = false, fetcher = 
     }
   }
   if (!dryRun) for (const owner of files.filter(f => f.changed)) {
-    if (fs.readFileSync(owner.file, 'utf8') !== owner.original) throw Error(`Corpus changed during repin: ${owner.file}`);
+    if (readRegular(owner.file) !== owner.original) throw Error(`Corpus changed during repin: ${owner.file}`);
     write(owner.file, owner.corpus);
   }
   return { asOf, rows, remaining, failed: remaining > 0 || rows.some(r => r.error) };

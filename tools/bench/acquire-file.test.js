@@ -1,6 +1,6 @@
 'use strict';
 
-// These tests download from a local fixture server and unpack archives they build themselves: no container needed.
+// Only generated fixture bytes use the injected transport and launcher; production never falls back to the host.
 process.env.VIGIEVULN_BENCH_CONTAINER = 'off';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,6 +12,9 @@ const core = require('./core');
 const acquisition = require('./acquire');
 const runners = require('./runners');
 const { validate } = require('./run');
+const container = require('./container');
+test.mock.method(container, 'enabled', () => true);
+test.mock.method(container, 'wrap', (command, args) => ({ name: null, launcher: [command, args] }));
 
 const scratch = fs.mkdtempSync(core.mkdir(path.join(core.ROOT, 'tests')) + '/file-');
 test.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
@@ -34,7 +37,7 @@ async function server(t, body) {
   t.after(() => new Promise(resolve => { fixture.closeAllConnections(); fixture.close(resolve); }));
   const fetch = globalThis.fetch;
   // Only generated fixture bytes travel over loopback HTTP; production URLs remain HTTPS-only.
-  t.mock.method(globalThis, 'fetch', (url, options) => {
+  t.mock.method(require('./egress-proxy'), 'publicFetch', (url, options) => {
     assert.equal(new URL(url).hostname, 'fixture.invalid');
     return fetch(`http://127.0.0.1:${fixture.address().port}/`, options);
   });
@@ -81,7 +84,7 @@ test('file: verified download, named SBOM, receipt, reuse and tamper refusal', a
   assert.equal(receipt.identity, spec.sha256);
   assert.equal(receipt.provenance.sha256, spec.sha256);
   assert.equal(receipt.provenance.checksumPinned, true);
-  assert.deepEqual(await acquisition.file(spec, { reuse: true }), receipt);
+  assert.deepEqual(await acquisition.file(spec, { reuse: true }), JSON.parse(JSON.stringify(receipt)));
   assert.equal(requests(), 1);
   fs.appendFileSync(receipt.path, 'tampered');
   await assert.rejects(acquisition.file(spec, { reuse: true }), /hash inventory mismatch/);
@@ -105,7 +108,7 @@ test('file: reuse ignores descriptive edits and fetches again when the acquisiti
   const spec = input(t, body);
   const receipt = await acquisition.file(spec);
   assert.deepEqual(await acquisition.file({ ...spec, why: 'Updated explanation',
-    evidence: ['Updated evidence'], expect: { components: 2 }, quick: true }, { reuse: true }), receipt);
+    evidence: ['Updated evidence'], expect: { components: 2 }, quick: true }, { reuse: true }), JSON.parse(JSON.stringify(receipt)));
   assert.equal(requests(), 1);
   // A change of what is acquired never reuses the old copy: the input is fetched again (and here refused, the new
   // checksum not being that of the bytes served).
@@ -116,7 +119,7 @@ test('file: reuse ignores descriptive edits and fetches again when the acquisiti
 test('file: HTTPS redirects cannot downgrade to HTTP', async t => {
   const spec = input(t, Buffer.from('fixture'));
   let calls = 0;
-  t.mock.method(globalThis, 'fetch', async () => {
+  t.mock.method(require('./egress-proxy'), 'publicFetch', async () => {
     calls++;
     return new Response(null, { status: 302, headers: { location: 'http://fixture.invalid/plain' } });
   });
@@ -132,7 +135,7 @@ test('file: ZIP extracts only the named regular member', async t => {
   assert.equal(fs.readFileSync(receipt.path, 'utf8'), 'generated ext4 placeholder');
   assert.equal(fs.existsSync(path.join(path.dirname(path.dirname(receipt.path)), 'unselected')), false);
   assert.equal(receipt.provenance.sha256, spec.sha256);
-  assert.deepEqual(await acquisition.file(spec, { reuse: true }), receipt);
+  assert.deepEqual(await acquisition.file(spec, { reuse: true }), JSON.parse(JSON.stringify(receipt)));
   fs.appendFileSync(receipt.path, 'tampered');
   await assert.rejects(acquisition.file(spec, { reuse: true }), /hash inventory mismatch/);
 });
@@ -142,7 +145,7 @@ for (const format of ['xz', 'gz']) test(`file: bounded ${format.toUpperCase()} s
   await server(t, body);
   const receipt = await acquisition.file(input(t, body, { member: 'disk.raw' }));
   assert.equal(fs.readFileSync(receipt.path, 'utf8'), 'generated raw disk placeholder');
-  await assert.rejects(acquisition.file(input(t, body, { member: 'disk.raw', expandedCeilingBytes: 4 })), /extraction failed/);
+  await assert.rejects(acquisition.file(input(t, body, { member: 'disk.raw', expandedCeilingBytes: 4 })), /extraction failed|ENOTDIR|ELOOP/);
 });
 
 test('file: missing, duplicate, linked, oversized and unsafe ZIP members fail closed', async t => {
@@ -160,7 +163,7 @@ test('file: missing, duplicate, linked, oversized and unsafe ZIP members fail cl
     t.mock.restoreAll();
     await server(t, body);
     const spec = input(t, body, { member: 'system.img', expandedCeilingBytes: 100 });
-    await assert.rejects(acquisition.file(spec), /extraction failed/);
+    await assert.rejects(acquisition.file(spec), /extraction failed|ENOTDIR|ELOOP/);
     assert.equal(fs.existsSync(path.join(core.ROOT, 'inputs', spec.id, 'receipt.json')), false);
   }
 });
@@ -184,7 +187,7 @@ test('file: member extraction refuses existing symlink destinations and overwrit
         else fs.writeFileSync(target, 'unchanged');
       }
     }
-    await assert.rejects(acquisition.extract(packed, root, { maxBytes: 100, member: 'part/system.img' }), /extraction failed/);
+    await assert.rejects(acquisition.extract(packed, root, { maxBytes: 100, member: 'part/system.img' }), /extraction failed|ENOTDIR|ELOOP/);
     assert.equal(fs.readFileSync(sentinel, 'utf8'), 'unchanged');
     assert.deepEqual(fs.readdirSync(outside), ['sentinel']);
     if (kind === 'existing') assert.equal(fs.readFileSync(path.join(root, 'part/system.img'), 'utf8'), 'unchanged');

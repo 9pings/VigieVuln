@@ -13,7 +13,8 @@ const { identity, canonicalize, compare } = require('./normalize');
 const scratch = fs.mkdtempSync(mkdir(path.join(ROOT, 'tests')) + '/regression-');
 test.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 const a = 'a'.repeat(40), b = 'b'.repeat(40);
-const source = id => ({ id, kind: 'source', repository: 'public/example', commit: a });
+const source = id => ({ id, kind: 'source', repository: 'public/example', commit: a, originUrl: 'https://fixture.invalid',
+  licence: 'CC0', why: 'Synthetic fixture', downloadCeilingBytes: 1000 });
 const input = { ...source('project'), covers: ['npm'], expect: { components: 1, findings: 1, incomplete: false } };
 const component = identity({ name: 'example', ecosystem: 'npm', version: '1' }, input);
 const finding = id => ({ ...component, identifier: id, aliases: [] });
@@ -139,7 +140,7 @@ test('resume: status checkpoints survive interruption without rescanning; missin
     const runners = require(${JSON.stringify(require.resolve('./runners'))});
     // The scanners are fakes here: no container engine is involved.
     const container = require(${JSON.stringify(require.resolve('./container'))});
-    container.enabled = () => true; container.describe = () => ({ engine: 'none (test)' }); container.startNetwork = () => () => {}; container.wrap = () => null;
+    container.enabled = () => true; container.describe = () => ({ engine: 'none (test)' }); container.startNetwork = () => () => {}; container.wrap = (command, args) => ({ name: null, launcher: [command, args] });
     runners.setup = async tool => { log('setup ' + tool); return { executable: process.execPath }; };
     runners.databaseMetadata = () => ({});
     runners.command = (tool, input, target, dir) => {

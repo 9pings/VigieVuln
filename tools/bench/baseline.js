@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, json, digest } = require('./core');
+const { recordOutput, optionalJson, directoryEntries } = require('./container');
 const { canonicalize, componentKey, findingKey, normalize } = require('./normalize');
 
 const pin = input => input?.commit || input?.digest;
@@ -14,7 +15,7 @@ function runDirectory(id, root = path.join(ROOT, 'runs')) {
   return dir;
 }
 function previousRuns(run, { root = path.join(ROOT, 'runs'), baseline, renormalize = false } = {}) {
-  const dirs = baseline ? [runDirectory(baseline, root)] : (fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true })
+  const dirs = baseline ? [runDirectory(baseline, root)] : (fs.existsSync(root) ? directoryEntries(root)
     .filter(e => e.isDirectory()).map(e => path.join(root, e.name)).filter(d => fs.existsSync(path.join(d, 'run.json'))) : []);
   return dirs.map(dir => ({ dir, run: json(path.join(dir, 'run.json')) }))
     .filter(candidate => candidate.run.id !== run.id && candidate.run.startedAt < run.startedAt)
@@ -24,9 +25,10 @@ function previousRuns(run, { root = path.join(ROOT, 'runs'), baseline, renormali
       const results = fs.existsSync(file) ? json(file) : [];
       if (renormalize) for (const record of results.filter(hasReport)) {
         const input = candidate.run.inputs.find(i => i.id === record.input);
-        const dir = path.join(candidate.dir, record.input, record.mode, record.tool);
+        const dir = recordOutput(candidate.dir, record);
         const raw = path.join(dir, 'raw.json'), inventory = path.join(dir, 'inventory.cdx.json');
-        if (input && fs.existsSync(raw)) record.normalized = normalize(record.tool, json(raw), fs.existsSync(inventory) ? json(inventory) : null, input);
+        if (!input) throw Error('Saved scan input missing from baseline');
+        record.normalized = normalize(record.tool, json(raw), optionalJson(inventory), input);
       }
       const aliases = path.join(candidate.dir, 'aliases.json');
       return { ...candidate, results, aliases: fs.existsSync(aliases) ? json(aliases) : [] };

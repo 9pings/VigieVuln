@@ -12,6 +12,10 @@ const acquisition = require('./acquire');
 const runners = require('./runners');
 const { normalize, canonicalize, compare } = require('./normalize');
 
+// Fixture execution is injected explicitly; the production off switch never executes code.
+const container = require('./container');
+test.mock.method(container, 'enabled', () => true);
+test.mock.method(container, 'wrap', (command, args) => ({ name: null, launcher: [command, args] }));
 const DATA = core.ROOT;
 const scratch = fs.mkdtempSync(core.mkdir(path.join(DATA, 'tests')) + '/review-');
 test.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
@@ -110,6 +114,48 @@ test('systems corpus: SUSE pairs a November 2026 build with a fixed old baseline
   assert.ok(inputs.some(input => input.pin !== 'fixed' && /^2026-11-\d\d/.test(input.pinDate)));
 });
 
+test('file inputs validate, acquire pinned plain files and selected streams, and verify reuse', async t => {
+  const { gzipSync } = require('node:zlib');
+  const { validate } = require('./run');
+  for (const packed of [false, true]) {
+    const body = Buffer.from('{"bomFormat":"CycloneDX","components":[]}');
+    const download = packed ? gzipSync(body) : body;
+    const input = { id: 'review-file-' + process.pid + (packed ? '-gz' : '-plain'), kind: 'file', fileType: 'sbom',
+      url: 'https://fixture.example/published.sbom', sha256: core.digest(download), filename: 'published.cdx.json',
+      ...(packed ? { member: 'nested/published.cdx.json' } : {}), downloadCeilingBytes: 10000, expandedCeilingBytes: 10000,
+      originUrl: 'https://fixture.example', licence: 'fixture', why: 'synthetic SBOM', covers: ['sbom'] };
+    t.mock.method(require('./egress-proxy'), 'publicFetch', async () => new Response(download));
+    const base = path.join(DATA, 'inputs', input.id);
+    t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+    assert.equal(validate({ inputs: [input] }).inputs, 1);
+    const receipt = await acquisition.file(input);
+    assert.equal(receipt.identity, input.sha256);
+    assert.equal(fs.readFileSync(receipt.path, 'utf8'), body.toString());
+    assert.equal((await acquisition.file(input, { reuse: true })).path, receipt.path);
+    fs.writeFileSync(receipt.path, 'tampered');
+    await assert.rejects(acquisition.file(input, { reuse: true }), /hash inventory mismatch/);
+    for (const change of [{ url: 'http://fixture.example/file' }, { sha256: 'unverified' }, { member: '../escape' },
+      { filename: '../escape' }, { expandedCeilingBytes: 0 }]) assert.throws(() => acquisition.validateFile({ ...input, ...change }));
+  }
+});
+
+test('file runners preserve SBOM routing and explicitly unsupported disk formats', () => {
+  const input = { kind: 'file', fileType: 'sbom' }, target = path.join(scratch, 'published.cdx.json');
+  const vv = runners.command('vigievuln', input, target, scratch, 'offline', process.execPath);
+  assert.deepEqual(vv.args.slice(1, 4), ['system', 'scan', target]);
+  assert.ok(vv.args.includes('--sbom')); assert.ok(vv.args.includes('--offline'));
+  assert.equal(vv.raw, path.join(scratch, 'output/raw.json'));
+  assert.equal(runners.command('trivy', input, target, scratch, 'recommended', 'trivy').args[0], 'sbom');
+  assert.equal(runners.command('grype', input, target, scratch, 'recommended', 'grype').args[0], 'sbom:' + target);
+  const osv = runners.command('osv-scanner', input, target, scratch, 'offline', 'osv-scanner');
+  assert.deepEqual(osv.args.slice(-2), ['--lockfile', target]); assert.ok(!osv.args.includes('--recursive'));
+  for (const tool of ['trivy', 'grype', 'osv-scanner']) {
+    assert.equal(runners.unsupported(tool, input), null);
+    assert.match(runners.unsupported(tool, { kind: 'file', fileType: 'disk', diskFormat: 'qcow2' }), /not supported/);
+  }
+  assert.equal(runners.unsupported('trivy', { kind: 'file', fileType: 'disk', diskFormat: 'vmdk-stream-optimized' }), null);
+});
+
 test('review 3: storage guard and all scanner writable paths use the required root', () => {
   assert.equal(core.ROOT, DATA);
   const env = core.environment('bench-test');
@@ -149,7 +195,7 @@ test('review 3: mass cache cleanup cannot overflow the storage measurement buffe
 test('review 1/6: acquisition honours subtree and overlay, verifies reuse and checksums', async t => {
   const body = archive({ 'upstream/selected/gradle.lockfile': 'org.example:library:1.0=runtimeClasspath\n',
     'upstream/pom.xml': 'original', 'upstream/outside/package.json': '{}' });
-  t.mock.method(globalThis, 'fetch', async () => new Response(body));
+  t.mock.method(require('./egress-proxy'), 'publicFetch', async () => new Response(body));
   const id = 'review-fixture-' + process.pid;
   const base = path.join(DATA, 'inputs', id);
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -185,7 +231,7 @@ test('review 7: official-release fallback installs and verifies an extracted exe
     fs.rmSync(path.join(DATA, 'downloads', `review-fixture-${process.pid}.tgz`), { force: true });
   });
   let url;
-  t.mock.method(globalThis, 'fetch', async value => { url = value; return new Response(packed); });
+  t.mock.method(require('./egress-proxy'), 'publicFetch', async value => { url = value; return new Response(packed); });
   const result = await runners.setup('trivy', { runDir: scratch, legacyDir: path.join(scratch, 'no-legacy') });
   assert.match(url, /^https:\/\/github.com\/aquasecurity\/trivy\/releases\/download\//);
   assert.equal(await core.hashFile(result.executable), core.digest(body));
@@ -199,7 +245,7 @@ test('review 1/4: image acquisition fetches the digest and emits a verifiable OC
     config: { mediaType: 'application/vnd.oci.image.config.v1+json', digest: configDigest, size: config.length }, layers: [] }));
   const manifestDigest = 'sha256:' + core.digest(manifest);
   const requests = [];
-  t.mock.method(globalThis, 'fetch', async url => {
+  t.mock.method(require('./egress-proxy'), 'publicFetch', async url => {
     requests.push(url);
     return new Response(url.includes('/blobs/') ? config : manifest);
   });
@@ -235,13 +281,34 @@ test('review 2: OSV database preparation satisfies its offline-mode requirement'
   assert.ok(cmd.args.includes('--offline'));
 });
 
-test('review 2: the source lane uses options accepted by this worktree', () => {
+test('review 2: the source lane uses the real CLI option parser and isolated outputs', () => {
   const target = core.mkdir(path.join(scratch, 'empty-source'));
   const dir = core.mkdir(path.join(scratch, 'source-probe'));
   const cmd = runners.command('vigievuln', { kind: 'source' }, target, dir, 'offline', process.execPath);
-  const result = spawnSync(cmd.executable, cmd.args, { cwd: dir, env: core.environment('bench-test'), encoding: 'utf8', timeout: 30000 });
-  assert.ifError(result.error);
-  assert.doesNotMatch(result.stderr, /unknown option/);
+  assert.equal(cmd.args[1], 'scan');
+  assert.ok(cmd.args.includes(target));
+  assert.ok(cmd.args.includes('--offline'));
+  assert.equal(cmd.raw, path.join(dir, 'output/raw.json'));
+  assert.equal(cmd.args[cmd.args.indexOf('--report-output') + 1], path.join(dir, 'output'));
+  // Evaluate only the trusted CLI's option declarations, never its scan/startup body.
+  const cli = path.join(core.REPO, 'vigievuln.js'), source = fs.readFileSync(cli, 'utf8');
+  const start = source.indexOf('\nprogram\n'), end = source.indexOf('\n// The -d / -a vocabularies', start);
+  assert.ok(start >= 0 && end > start, 'CLI option declaration boundaries must exist');
+  const { Command } = require('commander');
+  const program = new Command().exitOverride().configureOutput({ writeOut() {}, writeErr() {} });
+  require('node:vm').runInNewContext(source.slice(start, end), {
+    program, require: require('node:module').createRequire(cli), pkg: require('../../package.json'),
+    USAGE: '', TITLE_LINE: '', chalk: { cyan: text => text }
+  });
+  const { routeArguments } = require('../../lib/cli-command-routing');
+  const parse = args => program.parse(routeArguments(args).args, { from: 'user' });
+  assert.doesNotThrow(() => parse(cmd.args.slice(1)));
+  assert.equal(program.opts().offline, true);
+  assert.equal(program.opts().src, target);
+  assert.equal(program.opts().reportJson, cmd.raw);
+  assert.equal(program.opts().reportSbom, cmd.inventory);
+  assert.throws(() => parse(cmd.args.slice(1).map(arg => arg === '--report-json' ? '--obsolete-report-json' : arg)),
+    /unknown option.*obsolete-report-json/);
 });
 
 function difference() {

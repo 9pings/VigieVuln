@@ -16,14 +16,18 @@ const LIMIT = CEILING_GB * 1e9;
 const STOP = LIMIT - 2e9;
 let runDeadline = Infinity;
 function setDeadline(value) { runDeadline = value; }
-const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const json = file => require('./container').readJson(file);
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
-function mkdir(dir) { fs.mkdirSync(dir, { recursive: true }); return dir; }
+function mkdir(dir) { return require('./container').mkdirSafe(dir); }
 function write(file, value) {
+  const { openRegular } = require('./container');
   mkdir(path.dirname(file));
-  const temporary = file + '.tmp-' + process.pid;
+  // Preserve atomic checkpoints, but reject hostile destinations before replacing them.
+  try { fs.closeSync(openRegular(file)); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const temporary = file + '.tmp-' + process.pid + '-' + crypto.randomBytes(6).toString('hex');
+  const fd = openRegular(temporary, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL);
   try {
-    fs.writeFileSync(temporary, JSON.stringify(value, null, 2) + '\n');
+    try { fs.writeFileSync(fd, JSON.stringify(value, null, 2) + '\n'); } finally { fs.closeSync(fd); }
     fs.renameSync(temporary, file);
   } finally { fs.rmSync(temporary, { force: true }); }
 }
@@ -47,7 +51,7 @@ function budget(reserve = 0) {
 }
 async function hashFile(file) {
   const hash = crypto.createHash('sha256');
-  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+  for await (const chunk of fs.createReadStream(file, { fd: require('./container').openRegular(file) })) hash.update(chunk);
   return hash.digest('hex');
 }
 function environment(tool) {
@@ -62,33 +66,45 @@ function environment(tool) {
     GRYPE_CHECK_FOR_APP_UPDATE: 'false' };
 }
 
-async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000, env = {}, offline = false } = {}) {
+async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000, env = {}, offline = false, writable = [], readable = [] } = {}) {
   timeoutMs = Math.min(timeoutMs, runDeadline - Date.now());
   if (timeoutMs <= 0) throw Object.assign(Error('Ten-minute quick deadline reached'), { code: 'BENCH_DEADLINE' });
   mkdir(dir); budget();
   const started = Date.now();
   // In a container (the rule for every corpus input): no network at all for acquisition and for the offline lane,
-  // the bench's internal network and its proxy otherwise. Without containers, only for the bench's own fixtures.
+  // the bench's internal network and its proxy otherwise. Fixtures inject their own launcher explicitly.
   const container = require('./container');
-  const contained = container.enabled() ? container.wrap(command, args, { tool, dir, network: !offline, root: ROOT, repo: REPO,
-    env: { ...environment(tool), PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', ...env } }) : null;
-  const actual = contained ? contained.launcher : offline ? ['unshare', ['-Urn', '--', command, ...args]] : [command, args];
+  if (!container.enabled()) throw Error('Refusing to execute outside containers');
+  const contained = container.wrap(command, args, { tool, dir, network: !offline, root: ROOT, repo: REPO, writable, readable,
+    env: { ...environment(tool), PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', ...env } });
+  const actual = contained.launcher;
   const record = { command: [command, ...args], launcher: actual, cwd: dir, container: contained ? contained.name : null,
     startedAt: new Date(started).toISOString(), offlineNetworkNamespace: offline };
-  const stdout = fs.openSync(path.join(dir, 'stdout.log'), 'w');
-  const stderr = fs.openSync(path.join(dir, 'stderr.log'), 'w');
+  const egressStart = offline ? 0 : container.egressOffset(tool);
+  const stdout = container.openRegular(path.join(dir, 'stdout.log'), fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC);
+  const stderr = container.openRegular(path.join(dir, 'stderr.log'), fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC);
   await new Promise(resolve => {
     // The container engine's client gets what it needs to reach the engine, and nothing of the scanner's environment.
     const engine = Object.fromEntries(['PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONFIG', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
     const child = spawn(actual[0], actual[1], { cwd: dir, env: contained ? engine : { ...environment(tool), ...env },
-      detached: true, stdio: ['ignore', stdout, stderr] });
+      detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let killed;
     const kill = reason => {
+      if (killed) return;
       killed = reason;
       // Killing the client does not stop the container.
       if (contained) container.kill(contained.name);
       try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already exited */ }
     };
+    for (const [stream, fd] of [[child.stdout, stdout], [child.stderr, stderr]]) {
+      let size = 0;
+      stream.on('data', chunk => {
+        if (killed) return;
+        size += chunk.length;
+        if (size > 64 * 1024 * 1024) { kill('log-size-limit'); return; }
+        try { fs.writeSync(fd, chunk); } catch (error) { kill(`log-write-failed: ${error.message}`); }
+      });
+    }
     const timer = setTimeout(() => kill('timeout'), Math.max(1, timeoutMs));
     const guard = setInterval(() => { try { budget(); } catch (error) {
       kill(error.message.startsWith('Storage guard:') ? 'storage-limit' : `storage-check-failed: ${error.message}`);
@@ -96,6 +112,7 @@ async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000,
     child.on('error', error => { record.error = error.message; });
     child.on('close', (code, signal) => {
       clearTimeout(timer); clearInterval(guard);
+      try { const shutdown = container.finish(contained.name); killed ||= shutdown; } catch (error) { killed = error.message; }
       // A killed scanner removes nothing: what it left in its temporary directory would count against every later scan.
       if (killed) { const tmp = path.join(ROOT, 'tmp', tool); try { fs.rmSync(tmp, { recursive: true, force: true }); mkdir(tmp); } catch { /* reported by the next storage check */ } }
       Object.assign(record, { exitCode: code, signal, failure: killed || record.error || null,
@@ -104,6 +121,8 @@ async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000,
     });
   });
   fs.closeSync(stdout); fs.closeSync(stderr);
+  try { record.egress = offline ? null : container.egressStatus(tool, egressStart); record.failure ||= record.egress?.failure || null; }
+  catch (error) { record.failure ||= `egress-check-failed: ${error.message}`; }
   write(path.join(dir, 'command.json'), record);
   return record;
 }
@@ -119,7 +138,7 @@ async function ephemeralCleanup(run, runDir, root = ROOT) {
     if (fs.existsSync(file)) receipts[input.id] = json(file);
     else if (fs.existsSync(base)) {
       const hashes = {};
-      for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+      for (const entry of require('./container').directoryEntries(base)) {
         if (entry.isFile() && /\.(?:tar|tar\.gz|zip)$/.test(entry.name)) hashes[entry.name] = await hashFile(path.join(base, entry.name));
       }
       receipts[input.id] = { incomplete: true, hashes };
@@ -133,7 +152,7 @@ async function ephemeralCleanup(run, runDir, root = ROOT) {
 function pruneRuns(keep, root = path.join(ROOT, 'runs')) {
   if (!Number.isInteger(keep) || keep < 1) throw Error('prune-runs must be a positive integer');
   if (!fs.existsSync(root)) return [];
-  const runs = fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory())
+  const runs = require('./container').directoryEntries(root).filter(e => e.isDirectory())
     .map(e => ({ dir: path.join(root, e.name), id: e.name }))
     .filter(r => fs.existsSync(path.join(r.dir, 'run.json')))
     .map(r => ({ ...r, run: json(path.join(r.dir, 'run.json')) }))

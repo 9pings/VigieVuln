@@ -80,7 +80,7 @@ test('quick deadline between loop guard and execute remains not-run and resumes'
     const runners = require(${JSON.stringify(require.resolve('./runners'))});
     // The scanners are fakes here: no container engine is involved.
     const container = require(${JSON.stringify(require.resolve('./container'))});
-    container.enabled = () => true; container.describe = () => ({ engine: 'none (test)' }); container.startNetwork = () => () => {}; container.wrap = () => null;
+    container.enabled = () => true; container.describe = () => ({ engine: 'none (test)' }); container.startNetwork = () => () => {}; container.wrap = (command, args) => ({ name: null, launcher: [command, args] });
     runners.setup = async () => ({ executable: process.execPath });
     runners.databaseMetadata = () => ({});
     runners.command = (tool, input, target, dir) => {
@@ -102,4 +102,124 @@ test('quick deadline between loop guard and execute remains not-run and resumes'
   const second = invoke(script(false), root);
   assert.equal(second.status, 1, second.stderr);
   assert.equal(json(status).status, 'completed');
+});
+
+test('OSV no-package exit remains empty inventory; linked evidence and egress failures remain failures', () => {
+  for (const attack of ['none', 'raw-link', 'stderr-link', 'egress']) {
+    const root = mkdir(path.join(scratch, 'osv-' + attack)), dir = path.join(root, 'runs/run');
+    write(path.join(dir, 'run.json'), { id: 'run', startedAt: '2026-12-01', inputs: [input], corpusInputs: [input],
+      tools: ['osv-scanner'], modes: ['recommended'], options: {}, preparation: [] });
+    const sentinel = path.join(root, 'sentinel'); fs.writeFileSync(sentinel, 'unchanged');
+    const result = invoke(`
+      const fs=require('node:fs'), path=require('node:path');
+      const core=require(${JSON.stringify(require.resolve('./core'))});
+      core.execute=async (command,args,{dir}) => {
+        core.mkdir(path.join(dir,'output'));
+        ${attack === 'stderr-link' ? `fs.symlinkSync(${JSON.stringify(sentinel)},path.join(dir,'stderr.log'));` : "fs.writeFileSync(path.join(dir,'stderr.log'),'No package sources found');"}
+        ${attack === 'raw-link' ? `fs.symlinkSync(${JSON.stringify(sentinel)},path.join(dir,'output/raw.json'));` : ''}
+        return {exitCode:128,failure:${attack === 'egress' ? "'egress-refused'" : 'null'}};
+      };
+      const c=require(${JSON.stringify(require.resolve('./container'))});
+      c.enabled=()=>true;c.describe=()=>({engine:'fixture'});c.startNetwork=()=>()=>{};
+      const r=require(${JSON.stringify(require.resolve('./runners'))});
+      r.setup=async()=>({executable:'fixture'});r.databaseMetadata=()=>({});
+      require(${JSON.stringify(require.resolve('./acquire'))}).source=async()=>({path:'fixture'});
+      process.argv=[process.execPath,'--resume','run','--alias-limit','0'];
+      require(${JSON.stringify(require.resolve('./run'))}).main().catch(e=>{console.error(e);process.exitCode=2});
+    `, root);
+    assert.equal(result.status, 1, result.stderr);
+    const record = json(path.join(dir, 'results.json'))[0];
+    assert.equal(record.status, attack === 'none' ? 'empty-inventory' : 'failed');
+    if (attack === 'none') assert.equal(record.normalized.components.length, 0);
+    else assert.equal(record.normalized, undefined);
+    assert.equal(fs.readFileSync(sentinel, 'utf8'), 'unchanged');
+    assert.ok(json(path.join(dir, 'verdict.json')).reasons.length > 0);
+  }
+});
+
+test('ephemeral never removes inputs after a lock or shutdown failure', () => {
+  for (const phase of ['start', 'stop']) {
+    const root = mkdir(path.join(scratch, 'cleanup-' + phase)), dir = path.join(root, 'runs/run');
+    write(path.join(dir, 'run.json'), { id: 'run', startedAt: '2026-12-01', inputs: [input],
+      tools: ['trivy'], modes: ['recommended'], options: {}, preparation: [] });
+    const receipt = path.join(root, 'inputs', input.id, 'receipt.json');
+    write(receipt, { hashes: { fixture: 'synthetic' } });
+    const result = invoke(`
+      const c=require(${JSON.stringify(require.resolve('./container'))});
+      c.enabled=()=>true;c.describe=()=>({engine:'fixture'});
+      c.startNetwork=()=>{${phase === 'start' ? "throw Error('fixture lock failure');" : "return ()=>{throw Error('fixture shutdown failure')};"}};
+      const r=require(${JSON.stringify(require.resolve('./runners'))});
+      r.setup=async()=>{throw Error('fixture setup failure')};
+      require(${JSON.stringify(require.resolve('./acquire'))}).source=async()=>({path:'fixture'});
+      process.argv=[process.execPath,'--resume','run','--ephemeral','--alias-limit','0'];
+      require(${JSON.stringify(require.resolve('./run'))}).main().catch(e=>{console.error(e);process.exitCode=2});
+    `, root);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /fixture (lock|shutdown) failure/);
+    assert.equal(json(receipt).hashes.fixture, 'synthetic');
+  }
+});
+
+test('signals retain their exit codes and inputs when shutdown fails', () => {
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) for (const fails of [false, true]) {
+    const root = mkdir(path.join(scratch, `signal-${signal}-${fails}`)), dir = path.join(root, 'runs/run');
+    write(path.join(dir, 'run.json'), { id: 'run', startedAt: '2026-12-01', inputs: [input],
+      tools: ['trivy'], modes: ['recommended'], options: {}, preparation: [] });
+    const receipt = path.join(root, 'inputs', input.id, 'receipt.json');
+    write(receipt, { hashes: { fixture: 'synthetic' } });
+    const result = invoke(`
+      const c=require(${JSON.stringify(require.resolve('./container'))});
+      c.enabled=()=>true;c.describe=()=>({engine:'fixture'});
+      c.startNetwork=()=>()=>{console.log('STOP');${fails ? "throw Error('fixture shutdown failure');" : ''}};
+      require(${JSON.stringify(require.resolve('./runners'))}).setup=()=>new Promise(()=>{
+        setInterval(()=>{},1000);
+        process.kill(process.pid,${JSON.stringify(signal)});
+      });
+      process.argv=[process.execPath,'--resume','run','--ephemeral','--alias-limit','0'];
+      require(${JSON.stringify(require.resolve('./run'))}).main().catch(e=>{console.error(e);process.exitCode=2});
+    `, root);
+    assert.equal(result.status, code, result.stderr);
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout.trim(), 'STOP');
+    assert.equal(result.stderr, fails ? 'Bench failed: fixture shutdown failure\n' : '');
+    assert.equal(json(receipt).hashes.fixture, 'synthetic');
+  }
+});
+
+test('run reuse retains acquisition fingerprints and replacement receipts', () => {
+  const root = mkdir(path.join(scratch, 'fingerprint')), corpus = path.join(root, 'corpus.json');
+  const body = 'synthetic file', sha = require('./core').digest(body);
+  const spec = { ...input, commit: undefined, repository: undefined, kind: 'file', fileType: 'sbom', filename: 'fixture.json', url: 'https://fixture.invalid/fixture.json',
+    sha256: sha, expandedCeilingBytes: 1000 };
+  write(corpus, { inputs: [spec] });
+  const script = `
+    const path=require('node:path'),fs=require('node:fs');
+    const core=require(${JSON.stringify(require.resolve('./core'))});
+    core.execute=async()=>({exitCode:0});
+    const c=require(${JSON.stringify(require.resolve('./container'))});
+    c.enabled=()=>true;c.describe=()=>({engine:'fixture'});c.startNetwork=()=>()=>{};
+    const r=require(${JSON.stringify(require.resolve('./runners'))});
+    r.setup=async()=>({executable:'fixture'});r.databaseMetadata=()=>({});
+    r.command=(tool,input,target,dir)=>{
+      const raw=path.join(dir,'output/raw.json');
+      core.write(raw,{SchemaVersion:2,ArtifactName:'fixture',Results:[]});
+      return {executable:'fixture',args:[],raw,inventory:path.join(dir,'output/inventory.cdx.json')};
+    };
+    require(${JSON.stringify(require.resolve('./repin'))}).corpusFiles=()=>[${JSON.stringify(corpus)}];
+    require(${JSON.stringify(require.resolve('./egress-proxy'))}).publicFetch=async()=>{
+      fs.appendFileSync(path.join(core.ROOT,'fetches'),'fetch\\n');
+      return new Response(${JSON.stringify(body)});
+    };
+    process.argv=[process.execPath,'--inputs','fixture','--tools','trivy','--modes','recommended','--reuse','--alias-limit','0'];
+    require(${JSON.stringify(require.resolve('./run'))}).main().catch(e=>{console.error(e);process.exitCode=2});
+  `;
+  for (const change of [{}, { why: 'Only the explanation changed' }, { filename: 'renamed.json' }]) {
+    write(corpus, { inputs: [{ ...spec, ...change }] });
+    const result = invoke(script, root); assert.equal(result.status, 1, result.stderr);
+  }
+  assert.equal(fs.readFileSync(path.join(root, 'fetches'), 'utf8'), 'fetch\nfetch\n');
+  const replacements = fs.readdirSync(path.join(root, 'runs')).map(id => path.join(root, 'runs', id, 'replaced-inputs/fixture.json')).filter(fs.existsSync);
+  assert.equal(replacements.length, 1);
+  assert.equal(json(replacements[0]).identity, sha);
+  assert.ok(json(path.join(root, 'inputs/fixture/receipt.json')).path.endsWith('/renamed.json'));
 });

@@ -120,3 +120,45 @@ test('repin refuses platform metadata that does not match the selected digest', 
   assert.equal(fs.readFileSync(file, 'utf8'), before);
 });
 
+
+test('repin uses checked HTTPS for redirects and does not forward credentials across origins', async t => {
+  const dir = corpus('checked-redirects', [source('first')]), calls = [];
+  t.mock.method(require('./egress-proxy'), 'publicFetch', async (url, options) => {
+    calls.push({ url, options });
+    if (calls.length === 1) return new Response(null, { status: 302, headers: { location: 'https://public.example/commits' } });
+    return response([{ sha: b }]);
+  });
+  const result = await repin({ dir, asOf: '2026-01-01', token: 'fixture-token' });
+  assert.equal(result.failed, false); assert.equal(calls.length, 2);
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer fixture-token');
+  assert.equal(calls[1].options.headers.Authorization, undefined);
+  assert.equal(calls[1].url, 'https://public.example/commits');
+  assert.equal(json(path.join(dir, 'corpus.json')).inputs[0].commit, b);
+});
+
+test('repin refuses private redirects, hostile JSON and oversized metadata without changing pins', async t => {
+  for (const [name, body, expected] of [
+    ['depth', '['.repeat(65) + '0' + ']'.repeat(65), /depth limit/],
+    ['key', '[{"sha":"' + b + '","__proto__":{}}]', /Unsafe JSON key/],
+    ['size', ' '.repeat(10_000_001), /Metadata size limit/],
+    ['utf8', Buffer.from([34, 255, 34]), /encoded data/],
+    ['private', null, /private-address/],
+    ['downgrade', null, /Public HTTPS/],
+  ]) {
+    const dir = corpus('hostile-' + name, [source('first')]), file = path.join(dir, 'corpus.json');
+    const before = fs.readFileSync(file, 'utf8'); let calls = 0;
+    const mock = t.mock.method(require('./egress-proxy'), 'publicFetch', async url => {
+      calls++;
+      if (name === 'private' || name === 'downgrade') {
+        if (url.includes('private.example')) throw Error('private-address');
+        return new Response(null, { status: 302, headers: { location: name === 'private' ? 'https://private.example/a' : 'http://public.example/a' } });
+      }
+      return new Response(body);
+    });
+    const result = await repin({ dir, asOf: '2026-01-01' });
+    mock.mock.restore();
+    assert.equal(result.failed, true, name); assert.match(result.rows[0].status, expected, name);
+    assert.equal(calls, name === 'private' ? 2 : 1);
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+  }
+});

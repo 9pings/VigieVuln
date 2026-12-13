@@ -10,6 +10,7 @@ const acquisition = require('./acquire');
 const runners = require('./runners');
 const { normalize } = require('./normalize');
 const { render } = require('./report');
+const { recordOutput, optionalJson, readRegular, writeRegular } = require('./container');
 const { repin, corpusFiles } = require('./repin');
 const { runDirectory } = require('./baseline');
 let activeRunDir;
@@ -137,23 +138,31 @@ async function main() {
     // The raw outputs are kept: the comparison can be recomputed with the current normaliser without scanning again.
     if (values.renormalize) {
       for (const record of saved) {
-        const raw = path.join(record.dir, 'raw.json'), inventory = path.join(record.dir, 'inventory.cdx.json');
+        const output = recordOutput(dir, record);
+        const raw = path.join(output, 'raw.json'), inventory = path.join(output, 'inventory.cdx.json');
         const input = savedRun.inputs.find(i => i.id === record.input);
-        if (!record.normalized || !input || !fs.existsSync(raw)) continue;
-        record.normalized = normalize(record.tool, json(raw), fs.existsSync(inventory) ? json(inventory) : null, input);
+        if (!record.normalized) continue;
+        if (!input) throw Error('Saved scan input missing from run');
+        record.normalized = normalize(record.tool, json(raw), optionalJson(inventory), input);
       }
       write(path.join(dir, 'results.json'), saved);
     }
     const report = render(savedRun, saved, json(path.join(dir, 'aliases.json')),
       loadAdjudication(), dir, { ...(values.baseline ? { baseline: values.baseline } : {}), renormalize: values.renormalize });
     process.exitCode = report.verdict.exitCode;
-    if (values['summary-out']) fs.copyFileSync(path.join(dir, 'summary.md'), path.resolve(values['summary-out']));
+    if (values['summary-out']) writeRegular(path.resolve(values['summary-out']), readRegular(path.join(dir, 'summary.md')));
     if (prune !== null) pruneRuns(prune);
     console.log(path.join(dir, 'report.html')); return;
   }
   if (values.baseline) runDirectory(values.baseline);
   const resumedDir = values.resume ? runDirectory(values.resume) : null;
   const resumed = resumedDir ? json(path.join(resumedDir, 'run.json')) : null;
+  if (resumed) {
+    validate({ inputs: resumed.inputs });
+    selection(resumed.tools.join(','), Object.keys(runners.TOOLS), 'saved tools');
+    selection(resumed.modes.join(','), ['recommended', 'offline'], 'saved modes');
+    if (resumed.id !== path.basename(resumedDir)) throw Error('Mismatched saved run identity');
+  }
   if (resumed && (values.inputs || values.tools || values.modes || values.quick)) throw Error('Resume uses saved inputs/tools/lanes; do not override the selection');
   const chosen = selection(values.inputs, corpus.inputs.map(i => i.id), 'inputs');
   const inputs = resumed?.inputs || corpus.inputs.filter(i => chosen.includes(i.id) && (!values.quick || i.quick));
@@ -190,16 +199,18 @@ async function main() {
     run.notes = missing.length ? [`Quick inputs do not cover these families: ${missing.join(', ')}. Add quick-marked inputs in their corpus files.`] : [];
   }
   write(path.join(runDir, 'run.json'), run);
-  let stopNetwork = () => {};
+  let stopNetwork;
   try {
     const records = [], installed = {};
     for (const input of inputs) for (const mode of modes) for (const tool of tools) {
       const dir = path.join(runDir, input.id, mode, tool), file = path.join(dir, 'status.json');
-      if (!fs.existsSync(file)) continue;
-      const record = json(file);
+      const record = optionalJson(file);
+      if (!record) continue;
+      recordOutput(runDir, record);
       if (record.input !== input.id || record.mode !== mode || record.tool !== tool) throw Error(`Mismatched checkpoint: ${file}`);
       const normalized = path.join(dir, 'normalized.json');
-      if (fs.existsSync(normalized)) record.normalized = json(normalized);
+      const document = optionalJson(normalized);
+      if (document) record.normalized = document;
       else if (['completed', 'partial', 'empty-inventory'].includes(record.status)) throw Error(`Checkpoint report missing: ${file}`);
       records.push(record);
     }
@@ -212,8 +223,13 @@ async function main() {
     if (!container.enabled()) throw Error('Refusing to acquire or scan corpus inputs outside containers (VIGIEVULN_BENCH_CONTAINER=off is for the unit tests only)');
     run.isolation = container.describe();
     stopNetwork = container.startNetwork(runDir, REPO);
-    process.once('SIGINT', () => { stopNetwork(); process.exit(130); });
-    process.once('SIGTERM', () => { stopNetwork(); process.exit(143); });
+    const interrupted = code => {
+      try { stopNetwork(); }
+      catch (error) { console.error(`Bench failed: ${error.message}`); }
+      finally { process.exit(code); }
+    };
+    process.once('SIGINT', () => interrupted(130));
+    process.once('SIGTERM', () => interrupted(143));
     const isolation = true;
     for (const tool of pendingTools) {
       try { installed[tool] = await runners.setup(tool, options); }
@@ -227,12 +243,6 @@ async function main() {
       console.log(`[${input.id}] acquiring pinned ${input.kind}`);
       try {
         if (Date.now() >= deadline) throw Error('Ten-minute quick deadline reached');
-        const base = path.join(ROOT, 'inputs', input.id), receiptFile = path.join(base, 'receipt.json');
-        if (options.reuse && fs.existsSync(receiptFile) && json(receiptFile).fingerprint !== digest(JSON.stringify(input))) {
-          // A re-pin or manifest edit invalidates the acquired tree; preserve its checksum receipt before replacement.
-          write(path.join(runDir, 'replaced-inputs', input.id + '.json'), json(receiptFile));
-          fs.rmSync(base, { recursive: true });
-        }
         target = await acquisition[input.kind](input, options);
       } catch (error) { target = { error: error.message }; }
       for (const mode of modes) for (const tool of tools) {
@@ -254,6 +264,7 @@ async function main() {
               const fetched = await execute(prep.executable, prep.args, { dir: path.join(dir, 'fetch'), tool,
                 timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: prep.env });
               run.preparation.push({ input: input.id, tool, ...fetched });
+              if (fetched.failure || ![0, 1].includes(fetched.exitCode)) throw Error(fetched.failure || 'Offline database preparation failed');
             }
             record.databasesBefore = runners.databaseMetadata(tool);
             record.execution = await execute(cmd.executable, cmd.args, { dir, tool,
@@ -262,12 +273,12 @@ async function main() {
             const accepted = tool === 'osv-scanner' || tool === 'vigievuln' ? [0, 1] : [0];
             // OSV-Scanner exits with an error when it finds nothing it can read: an empty inventory, not a failure.
             const nothing = tool === 'osv-scanner' && record.execution.exitCode === 128 && !record.execution.failure &&
-              /No package sources found/.test(fs.readFileSync(path.join(dir, 'stderr.log'), 'utf8').slice(-2000));
-            if (nothing) fs.writeFileSync(cmd.raw, JSON.stringify({ results: [] }));
+              /No package sources found/.test(readRegular(path.join(dir, 'stderr.log')).slice(-2000));
+            if (nothing) write(cmd.raw, { results: [] });
             if (!nothing && (record.execution.failure || !accepted.includes(record.execution.exitCode))) {
               throw Error(record.execution.failure || `Exit code ${record.execution.exitCode}; see stderr.log`);
             }
-            const raw = json(cmd.raw), inventory = fs.existsSync(cmd.inventory) ? json(cmd.inventory) : null;
+            const raw = json(cmd.raw), inventory = optionalJson(cmd.inventory);
             record.normalized = normalize(tool, raw, inventory, input);
             record.status = record.normalized.scanReliable === false ? 'partial' : 'completed';
             if (!record.normalized.components.length) {
@@ -286,13 +297,15 @@ async function main() {
     run.aliasCoverage = aliases.coverage; run.finishedAt = new Date().toISOString(); run.storageAfterBytes = bytes();
     write(path.join(runDir, 'aliases.json'), aliases.records); checkpoint();
     const report = render(run, records, aliases.records, loadAdjudication(adjudicationFile), runDir);
-    if (values['summary-out']) fs.copyFileSync(path.join(runDir, 'summary.md'), path.resolve(values['summary-out']));
+    if (values['summary-out']) writeRegular(path.resolve(values['summary-out']), readRegular(path.join(runDir, 'summary.md')));
     console.log(JSON.stringify({ runDir, totals: report.totals }, null, 2));
     process.exitCode = report.verdict.exitCode;
     console.log(`Verdict: ${report.verdict.exitCode} (${report.verdict.reasons.length} reasons); ${path.join(runDir, 'verdict.json')}`);
   } finally {
-    stopNetwork();
-    if (values.ephemeral) await ephemeralCleanup(run, runDir);
+    if (stopNetwork) {
+      stopNetwork();
+      if (values.ephemeral) await ephemeralCleanup(run, runDir);
+    }
   }
   if (prune !== null) pruneRuns(prune);
 }

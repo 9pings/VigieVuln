@@ -1,0 +1,23 @@
+{
+  "vigievuln": null,
+  "trivy": [
+    "mirror.gcr.io",
+    "googlecode.l.googleusercontent.com",
+    "ghcr.io",
+    "pkg-containers.githubusercontent.com",
+    "repo.maven.apache.org"
+  ],
+  "grype": [
+    "grype.anchore.io",
+    "toolbox-data.anchore.io"
+  ],
+  "osv-scanner": [
+    "api.osv.dev",
+    "api.deps.dev",
+    "osv-vulnerabilities.storage.googleapis.com",
+    "storage.googleapis.com",
+    "repo.maven.apache.org",
+    "registry.npmjs.org",
+    "pypi.org"
+  ]
+}

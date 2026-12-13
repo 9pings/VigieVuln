@@ -5,6 +5,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { ROOT, REPO, mkdir, write, json, hashFile, execute } = require('./core');
 const { download, extract } = require('./acquire');
+const { outputDir, readRegular } = require('./container');
 
 // A directory that already holds the pinned executables (checked by their checksum) avoids downloading them.
 const LEGACY = process.env.VIGIEVULN_BENCH_TOOLS || null;
@@ -21,6 +22,7 @@ const TOOLS = {
 };
 
 async function setup(tool, options) {
+  if (!require('./container').enabled()) throw Error('Refusing runner setup outside containers');
   const spec = TOOLS[tool]; let executable;
   if (tool === 'vigievuln') {
     if (json(path.join(REPO, 'package.json')).version !== spec.version) throw Error('VigieVuln version changed; explicitly update runner pin');
@@ -32,22 +34,23 @@ async function setup(tool, options) {
     const local = path.join(ROOT, 'tools', `${tool}-${spec.version}`, tool);
     // A local copy is taken into the data directory, the only place a scanner's container sees; it is checked
     // against the pinned checksum like a downloaded one.
-    if (!fs.existsSync(local) && legacy && fs.existsSync(legacy)) { mkdir(path.dirname(local)); fs.copyFileSync(fs.realpathSync(legacy), local); fs.chmodSync(local, 0o755); }
+    if (!fs.existsSync(local) && legacy && fs.existsSync(legacy)) { mkdir(path.dirname(local)); require('./container').writeRegular(local, readRegular(fs.realpathSync(legacy), 400_000_000, null)); }
     executable = local;
     if (!fs.existsSync(executable)) {
       const archive = path.join(ROOT, 'downloads', spec.asset);
       const url = `https://github.com/${spec.repository}/releases/download/v${spec.version}/${spec.asset}`;
       await download(url, archive, { ...options, expected: spec.archiveSha256 || spec.sha256, maxBytes: 150_000_000 });
       if (spec.archiveSha256) await extract(archive, path.dirname(local), { maxBytes: 500_000_000 });
-      else { mkdir(path.dirname(local)); fs.copyFileSync(archive, local); }
-      fs.chmodSync(local, 0o755);
+      else { require('./container').writeRegular(local, readRegular(archive, 150_000_000, null)); }
     }
     if (await hashFile(executable) !== spec.sha256) throw Error(`Pinned executable checksum mismatch: ${tool}`);
+    const fd = require('./container').openRegular(executable);
+    try { fs.fchmodSync(fd, 0o755); } finally { fs.closeSync(fd); }
   }
   const dir = path.join(options.runDir, 'versions', tool);
   const command = await execute(executable, tool === 'vigievuln' ? [path.join(REPO, 'vigievuln.js'), '--version'] : ['--version'],
     { dir, tool, timeoutMs: 30000 });
-  const versionOutput = fs.readFileSync(path.join(dir, 'stdout.log'), 'utf8');
+  const versionOutput = readRegular(path.join(dir, 'stdout.log'), 1024 * 1024);
   if (command.exitCode !== 0 || !versionOutput.includes(spec.version)) throw Error(`Version check failed: ${tool}`);
   const record = { executable, ...spec, versionOutput, verifiedAt: new Date().toISOString() };
   write(path.join(dir, 'version.json'), record);
@@ -55,6 +58,7 @@ async function setup(tool, options) {
 }
 
 function command(tool, input, target, dir, mode, executable) {
+  dir = outputDir(dir);
   const offline = mode === 'offline';
   if (input.vigievulnArgs !== undefined && (!Array.isArray(input.vigievulnArgs) ||
       input.vigievulnArgs.some(arg => typeof arg !== 'string' || !arg || arg.includes('\0')))) throw Error('Invalid VigieVuln arguments');
@@ -70,6 +74,8 @@ function command(tool, input, target, dir, mode, executable) {
       ...(offline ? ['--offline'] : []), ...(input.kind === 'file' && input.fileType === 'sbom' ? ['--sbom'] : []), ...(input.vigievulnArgs || [])];
     // Both commands use the dedicated HOME. Source scan has no --cache-dir option.
   } else if (tool === 'trivy') {
+    // Trivy's notice and telemetry endpoint is not a data source: it is switched off rather than allowed out.
+    env.TRIVY_DISABLE_TELEMETRY = 'true'; env.TRIVY_SKIP_VERSION_CHECK = 'true';
     args = [input.kind === 'file' ? (input.fileType === 'sbom' ? 'sbom' : 'vm') : input.kind === 'image' ? 'image' : 'fs', '--scanners', 'vuln', '--format', 'json', '--output', raw,
       '--list-all-pkgs', '--skip-version-check', ...(input.kind === 'image' ? ['--input'] : []), target];
     if (offline) args.splice(1, 0, '--offline-scan', '--skip-db-update', '--skip-java-db-update');
@@ -99,22 +105,33 @@ function unsupported(tool, input) {
 }
 
 function databaseMetadata(tool) {
+  // What a scanner's cache held before and after a scan. A cache can be one database file or half a million small
+  // records (VigieVuln's unpacked CVE list): the top of the tree is listed file by file, the rest is counted, and
+  // every entry is still checked (regular files and directories only, no hard link).
+  const LISTED = 2000, LISTED_DEPTH = 3, SAFETY = 5_000_000;
   const roots = [path.join(ROOT, 'caches', tool), path.join(ROOT, 'homes', tool)];
-  const files = [];
+  const files = [], totals = { files: 0, bytes: 0, newest: null }; let visited = 0, truncated = false;
   function walk(dir, depth = 0) {
-    if (!fs.existsSync(dir) || depth > 7) return;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!fs.existsSync(dir)) return;
+    if (depth > 64 || !fs.lstatSync(dir).isDirectory()) throw Error('Unsafe cache metadata tree');
+    for (const entry of require('./container').directoryEntries(dir, SAFETY - visited)) {
+      if (++visited > SAFETY) throw Error('Cache entry limit');
       const file = path.join(dir, entry.name);
+      if (!entry.isFile() && !entry.isDirectory()) throw Error('Non-regular cache entry');
       if (entry.isDirectory()) walk(file, depth + 1);
-      else if (entry.isFile() && /(?:metadata|import|manifest).*\.json$|\.(?:db|sqlite|zip)$/.test(entry.name)) {
-        const stat = fs.statSync(file);
-        files.push({ file: path.relative(ROOT, file), sizeBytes: stat.size, mtime: stat.mtime.toISOString(),
-          metadata: entry.name.endsWith('.json') && stat.size < 100000 ? (() => { try { return json(file); } catch { return null; } })() : null });
+      else {
+        const stat = fs.lstatSync(file);
+        if (stat.nlink !== 1) throw Error('Hard-linked cache entry');
+        totals.files++; totals.bytes += stat.size;
+        const mtime = stat.mtime.toISOString(); if (!totals.newest || mtime > totals.newest) totals.newest = mtime;
+        if (depth > LISTED_DEPTH || files.length >= LISTED) { truncated = true; continue; }
+        files.push({ file: path.relative(ROOT, file), sizeBytes: stat.size, mtime, mode: stat.mode & 0o7777,
+          metadata: entry.name.endsWith('.json') && stat.size < 100000 ? (() => { try { return json(file); } catch (error) { return { error: error.message }; } })() : null });
       }
     }
   }
   roots.forEach(root => walk(root));
-  return { capturedAt: new Date().toISOString(), files,
+  return { trust: 'Untrusted writable caches persist between invocations. Sizes, modes and timestamps are observations, not proof of authenticity; same-size and restored-mtime poisoning remains possible.', capturedAt: new Date().toISOString(), files, totals, truncated,
     note: 'mtime is a local cache timestamp, NOT a database publication date. Publication dates are only those explicitly present in metadata or raw report provenance; otherwise unknown.' };
 }
 

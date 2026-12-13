@@ -6,14 +6,14 @@ const { ROOT, mkdir, json, write, digest, hashFile, execute, budget } = require(
 const { fetchRegistryImage } = require('../../lib/images/registry');
 
 function safePath(value) {
-  if (typeof value !== 'string' || !value || value.includes('\\') || value.includes('\0') ||
+  if (typeof value !== 'string' || !value || value.includes('\\') || /[\p{Cc}\p{Cf}\p{Cs}:]/u.test(value) ||
       path.isAbsolute(value) || value.split('/').some(part => !part || part === '..' || part === '.')) {
     throw Error('Unsafe relative path');
   }
   return value;
 }
 
-async function download(url, file, { expected, maxBytes, deadline = Infinity, reuse = false, httpsOnly = false } = {}) {
+async function download(url, file, { expected, maxBytes, deadline = Infinity, reuse = false } = {}) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw Error('Missing download size limit');
   const receipt = async () => ({ url, bytes: fs.statSync(file).size, sha256: await hashFile(file) });
   if (reuse && expected && fs.existsSync(file)) {
@@ -28,21 +28,19 @@ async function download(url, file, { expected, maxBytes, deadline = Infinity, re
   let fd;
   try {
     const signal = AbortSignal.timeout(Math.ceil(timeoutMs));
-    let current = url, response;
+    let response, current = url;
     for (let redirects = 0; ; redirects++) {
-      if (httpsOnly) {
-        const next = new URL(current);
-        if (next.protocol !== 'https:' || next.username || next.password) throw Error('File URL must use HTTPS without credentials');
-      }
-      response = await fetch(current, { signal, ...(httpsOnly ? { redirect: 'manual' } : {}) });
-      if (!httpsOnly || ![301, 302, 303, 307, 308].includes(response.status)) break;
+      const target = new URL(current);
+      if (target.protocol !== 'https:' || target.username || target.password) throw Error('Public HTTPS required');
+      response = await require('./egress-proxy').publicFetch(current, { signal });
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
       await response.body?.cancel();
-      if (redirects >= 10 || !response.headers.get('location')) throw Error('Invalid file redirect');
+      if (redirects >= 5 || !response.headers.get('location')) throw Error('Download redirect limit');
       current = new URL(response.headers.get('location'), current).href;
     }
     if (!response.ok) throw Error(`HTTP ${response.status}: ${url}`);
     let bytes = 0;
-    fd = fs.openSync(partial, 'w');
+    fd = require('./container').openRegular(partial, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC);
     for await (const chunk of response.body) {
       bytes += chunk.length;
       if (bytes > maxBytes) throw Error('Download size limit exceeded');
@@ -59,21 +57,30 @@ async function download(url, file, { expected, maxBytes, deadline = Infinity, re
 }
 
 async function extract(archive, destination, { maxBytes, strip = 0, member, deadline = Infinity } = {}) {
-  budget(maxBytes);
+  if (!require('./container').enabled()) throw Error('Refusing extraction outside containers');
+  budget(maxBytes); mkdir(destination);
   const result = await execute('python3', [path.join(__dirname, 'extract.py'), archive, destination, String(maxBytes), String(strip),
     ...(member === undefined ? [] : ['--member', safePath(member)])],
-    { dir: destination + '-extraction', timeoutMs: Math.min(180000, deadline - Date.now()) });
+    { dir: destination + '-extraction', readable: [archive], writable: [destination], timeoutMs: Math.min(180000, deadline - Date.now()) });
   if (result.exitCode !== 0 || result.failure) throw Error(`Archive extraction failed: ${destination}-extraction/stderr.log`);
 }
 
 async function hashes(base) {
-  const result = {};
-  async function walk(dir) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  const result = Object.create(null); let count = 0, total = 0;
+  async function walk(dir, depth = 0) {
+    if (depth > 64 || !fs.lstatSync(dir).isDirectory()) throw Error('Unsafe acquired directory');
+    mkdir(dir);
+    for (const entry of require('./container').directoryEntries(dir, 200000 - count).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (++count > 200000) throw Error('Acquired file count limit');
+      safePath(entry.name);
       const file = path.join(dir, entry.name);
       if (file === path.join(base, 'receipt.json')) continue;
-      if (entry.isDirectory()) await walk(file);
-      else if (entry.isFile()) result[path.relative(base, file)] = await hashFile(file);
+      if (entry.isDirectory()) await walk(file, depth + 1);
+      else if (entry.isFile()) {
+        total += fs.lstatSync(file).size;
+        if (total > 30_000_000_000) throw Error('Acquired size limit');
+        result[path.relative(base, file)] = await hashFile(file);
+      }
       else throw Error('Unexpected non-regular acquired file');
     }
   }
@@ -85,8 +92,9 @@ async function packImage(input, base, options) {
   const layout = path.join(base, 'oci'), target = path.join(base, 'image.tar');
   const timeoutMs = Math.min(180000, (options.deadline ?? Infinity) - Date.now());
   // Syft rejects a root './' entry. Name OCI members explicitly without that wrapper.
+  require('./container').writeRegular(target, '');
   const packed = await execute('tar', ['-cf', target, '-C', layout, 'oci-layout', 'index.json', 'blobs'],
-    { dir: path.join(base, 'pack'), timeoutMs });
+    { dir: path.join(base, 'pack'), timeoutMs, readable: [layout], writable: [target] });
   if (packed.exitCode !== 0 || packed.failure) throw Error('OCI archive creation failed');
   if (input.system !== 'windows') {
     // OSV's image loader expects a Docker manifest; reuse the exact verified config
@@ -101,8 +109,9 @@ async function packImage(input, base, options) {
     const metadata = mkdir(path.join(base, 'docker'));
     write(path.join(metadata, 'manifest.json'), [{ Config: blob(manifest.config.digest), RepoTags: [],
       Layers: manifest.layers.map(layer => blob(layer.digest)) }]);
+    require('./container').writeRegular(path.join(base, 'docker.tar'), '');
     const docker = await execute('tar', ['-cf', path.join(base, 'docker.tar'), '-C', metadata, 'manifest.json', '-C', layout, 'blobs'],
-      { dir: path.join(base, 'pack-docker'), timeoutMs });
+      { dir: path.join(base, 'pack-docker'), timeoutMs, readable: [metadata, layout], writable: [path.join(base, 'docker.tar')] });
     if (docker.exitCode !== 0 || docker.failure) throw Error('Docker archive creation failed');
   }
   return target;
@@ -122,6 +131,7 @@ function validateFile(input) {
 }
 
 async function acquire(input, options = {}) {
+  if (!require('./container').enabled()) throw Error('Refusing acquisition outside containers');
   safePath(input.id);
   if (input.kind === 'file') validateFile(input);
   const base = path.join(ROOT, 'inputs', input.id), receiptFile = path.join(base, 'receipt.json');
@@ -129,7 +139,10 @@ async function acquire(input, options = {}) {
   // comment is not. The file name also decides where a file input lands.
   const fingerprint = digest(JSON.stringify(['kind', 'repository', 'commit', 'subdir', 'overlay', 'archiveSha256', 'registry', 'digest', 'platform', 'url', 'sha256', 'member', 'filename']
     .map(key => [key, input[key] ?? null])));
-  if (options.reuse && fs.existsSync(receiptFile) && json(receiptFile).fingerprint !== fingerprint) fs.rmSync(base, { recursive: true });
+  if (options.reuse && fs.existsSync(receiptFile) && json(receiptFile).fingerprint !== fingerprint) {
+    if (options.runDir) write(path.join(options.runDir, 'replaced-inputs', input.id + '.json'), json(receiptFile));
+    fs.rmSync(base, { recursive: true });
+  }
   if (options.reuse && fs.existsSync(receiptFile)) {
     const receipt = json(receiptFile);
     if (JSON.stringify(await hashes(base)) !== JSON.stringify(receipt.hashes)) throw Error('Cached input hash inventory mismatch');
@@ -155,19 +168,20 @@ async function acquire(input, options = {}) {
     const tree = path.join(base, 'tree');
     await extract(archive, tree, { maxBytes: input.expandedCeilingBytes, strip: 1, deadline: options.deadline });
     target = input.subdir ? path.join(tree, safePath(input.subdir)) : tree;
-    if (!fs.statSync(target).isDirectory()) throw Error('Source subtree is not a directory');
+    if (!fs.lstatSync(target).isDirectory()) throw Error('Source subtree is not a directory');
+    mkdir(target);
     provenance.overlays = [];
     for (const [name, content] of Object.entries(input.overlay || {})) {
       const file = path.join(target, safePath(name));
       const beforeSha256 = fs.existsSync(file) ? await hashFile(file) : null;
-      mkdir(path.dirname(file)); fs.writeFileSync(file, content);
+      require('./container').writeRegular(file, content);
       provenance.overlays.push({ file: name, beforeSha256, afterSha256: await hashFile(file) });
     }
   } else if (input.kind === 'file') {
     budget(input.downloadCeilingBytes + input.expandedCeilingBytes);
     const archive = path.join(base, 'download', input.filename || path.posix.basename(new URL(input.url).pathname));
     provenance = await download(input.url, archive,
-      { ...options, expected: input.sha256, maxBytes: input.downloadCeilingBytes, httpsOnly: true });
+      { ...options, expected: input.sha256, maxBytes: input.downloadCeilingBytes });
     if (input.member !== undefined) {
       const tree = path.join(base, 'tree');
       await extract(archive, tree, { maxBytes: input.expandedCeilingBytes, member: input.member, deadline: options.deadline });
@@ -184,6 +198,7 @@ async function acquire(input, options = {}) {
     const timeoutMs = Math.min(180000, (options.deadline ?? Infinity) - Date.now());
     if (timeoutMs <= 0) throw Error('Acquisition deadline reached');
     const result = await fetchRegistryImage(`${input.registry}/${input.repository}@${input.digest}`, {
+      fetcher: (...args) => require('./egress-proxy').publicFetch(...args),
       platform: input.platform, tmpDir: mkdir(path.join(ROOT, 'tmp')),
       limits: { totalBytes: maxBytes, blobBytes: maxBytes, timeoutMs: Math.ceil(timeoutMs) },
     });
@@ -199,4 +214,4 @@ async function acquire(input, options = {}) {
   return receipt;
 }
 
-module.exports = { safePath, validateFile, download, extract, source: acquire, image: acquire, file: acquire };
+module.exports = { hashes, packImage, safePath, validateFile, download, extract, source: acquire, image: acquire, file: acquire };
