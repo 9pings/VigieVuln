@@ -74,7 +74,8 @@ for (const [label, body, failure, expected] of [
 ]) {
 	test(`${label} failure keeps previous data and removes staging`, async t => {
 		const root = await setup(t), before = snapshot(root); mockRelease(t, body, failure);
-		await assert.rejects(cve.downloadCveData({ cacheDir: root, force: true }), expected);
+		// The oversized case states its own ceiling: the default one fits the real archive's change logs.
+		await assert.rejects(cve.downloadCveData({ cacheDir: root, force: true, ...(label === "oversized entry" ? { extractLimits: { maxFileBytes: 16 * 1024 ** 2 } } : {}) }), expected);
 		assertPrevious(root, before);
 		assert.equal((await cve.ensureCveIndex({ cacheDir: root, offline: true })).meta.releaseTag, "previous");
 	});
