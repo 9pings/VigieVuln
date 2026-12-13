@@ -355,14 +355,27 @@ test("offline Fix Recos puts a vulnerable NuGet transitive under its direct root
 	assert.equal(cveMatches[0].dep.scope, "transitive");
 	assert.deepEqual(cveMatches[0].dep.via, ["nuget:microsoft.aspnet.webapi.client"]);
 	const input = { cveMatches, devCveMatches: [], embeddedMatches: [], retireMatches: [], eolResults: [], obsoleteResults: [], outdatedResults: [], licenseResults: null, resolvedDeps: deps, projectInfo: { name: "NuGet chain fixture", provenance: { mode: "offline" } }, warnings, locale: "en" };
+	const { remediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const plan = remediationPlan(input), changes = plan.owners.flatMap(o => o.changes);
+	assert.deepEqual(changes.map(r => r.component), ["nuget:microsoft.aspnet.webapi.client"]);
+	assert.deepEqual(changes[0].findingIds, cveMatches.map(findingKey));
+	assert.deepEqual(changes[0].components.map(c => [c.component, c.installed, c.relation, c.findingIds]),
+		[["nuget:newtonsoft.json", "12.0.1", "transitive", cveMatches.map(findingKey)]]);
+	assert.ok(changes[0].dependencyPaths.some(p => p[0] === changes[0].component));
 	for (const report of [generateHtmlReport(input), generateWordReport(input)]) {
 		const start = report.indexOf('id="ch8"');
 		assert.ok(start > 0);
 		const end = report.indexOf('id="chscan"', start);
 		const chapter = report.slice(start, end > start ? end : undefined);
-		assert.doesNotMatch(chapter, /Direct deps to update/);
-		assert.match(chapter, /Brought in by/);
-		assert.match(chapter, /nuget:microsoft\.aspnet\.webapi\.client/);
-		assert.match(chapter, /Newtonsoft\.Json/);
+		const { findOne, textContent } = require("domutils");
+		const nodes = require("htmlparser2").parseDocument(chapter).children;
+		const row = findOne(n => n.attribs?.["data-remediation-id"] === changes[0].id, nodes);
+		assert.ok(row);
+		assert.match(textContent(row), /nuget:microsoft\.aspnet\.webapi\.client/);
+		assert.doesNotMatch(textContent(row), /nuget:newtonsoft\.json/);
+		assert.equal(findOne(n => n.name === "a", row.children).attribs.href, `#${changes[0].id}-evidence`);
+		const evidence = findOne(n => n.attribs?.id === `${changes[0].id}-evidence`, nodes);
+		assert.ok(evidence);
+		assert.match(textContent(evidence), /nuget:newtonsoft\.json/);
 	}
 });

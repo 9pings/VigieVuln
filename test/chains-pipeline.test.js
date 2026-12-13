@@ -6,6 +6,8 @@ const path = require("node:path");
 const { attributeMatchOrigins } = require("../lib/findings/attribution");
 const { buildApplicationRelations, expandComposerFindings } = require("../lib/applications/inventory");
 const { generateHtmlReport } = require("../lib/reports/cve-report");
+const { remediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+const { buildFindings } = require("../lib/reports/json-export");
 const { newOsvIndex, addOsvRecord, matchOsvDbDeps } = require("../lib/providers/osv/db");
 const { parseDocument } = require("htmlparser2");
 const { findOne, textContent } = require("domutils");
@@ -85,13 +87,51 @@ for (const ecosystem of ["go", "nuget", "ruby", "pypi", "composer", "gradle"]) {
 		attributeMatchOrigins(matches);
 		matches = expandComposerFindings(matches, root, buildApplicationRelations(root, [], [], deps));
 		assert.deepEqual(identity(matches), original);
-		const html = generateHtmlReport({ cveMatches: matches, resolvedDeps: deps, warnings,
+		const payload = { cveMatches: matches, resolvedDeps: deps, warnings,
 			eolResults: [], obsoleteResults: [], outdatedResults: [], locale: "en",
-			projectInfo: { name: `${ecosystem} full source pipeline`, src: root, provenance: { mode: "offline" } } });
-		const chapter = textContent(findOne(n => n.attribs?.id === "ch8", parseDocument(html).children));
+			projectInfo: { name: `${ecosystem} full source pipeline`, src: root, provenance: { mode: "offline" } } };
+		const plan = remediationPlan(payload), changes = plan.owners.flatMap(o => o.changes);
+		assert.deepEqual(buildFindings(payload).remediation, plan);
+		const expectedRoots = ecosystem === "go" ? [expectedRoot, "go:example.com/b"]
+			: ecosystem === "composer" ? [expectedRoot, "composer:acme/tests"] : [expectedRoot];
+		assert.deepEqual(changes.map(r => r.component).sort(), expectedRoots.slice().sort());
+		assert.deepEqual(plan.summary.findingIds, matches.map(findingKey).sort());
+		for (const match of matches) {
+			const coord = match.dep.coordKey || `${match.dep.ecosystem}:${match.dep.groupId}:${match.dep.artifactId}`;
+			const roots = [...new Set(match.dep.viaPaths.map(p => p[0]))].sort();
+			assert.deepEqual(changes.filter(r => r.findingIds.includes(findingKey(match))).map(r => r.component).sort(), roots);
+			assert.ok(changes.every(r => r.component !== coord));
+			for (const change of changes.filter(r => roots.includes(r.component))) {
+				const component = change.components.find(c => c.component === coord && c.installed === match.dep.version);
+				assert.ok(component);
+				assert.equal(component.relation, "transitive");
+				assert.ok(component.findingIds.includes(findingKey(match)));
+				assert.ok(component.advisoryIds.includes(match.cve.id));
+				assert.ok(change.dependencyPaths.some(p => p[0] === change.component));
+			}
+		}
+		const html = generateHtmlReport(payload);
+		const chapterNode = findOne(n => n.attribs?.id === "ch8", parseDocument(html).children);
+		const chapter = textContent(chapterNode);
+		for (const owner of plan.owners) for (const change of owner.changes) {
+			const ownerNode = findOne(n => n.attribs?.class?.includes("remediation-owner") &&
+				findOne(row => row.attribs?.["data-remediation-id"] === change.id, n.children || []), chapterNode.children);
+			assert.ok(ownerNode, owner.location);
+			const row = findOne(n => n.attribs?.["data-remediation-id"] === change.id, ownerNode.children);
+			assert.ok(textContent(row).includes(change.component));
+			const link = findOne(n => n.name === "a", row.children);
+			assert.equal(link.attribs.href, `#${change.id}-evidence`);
+			const evidence = findOne(n => n.attribs?.id === `${change.id}-evidence`, ownerNode.children);
+			assert.ok(evidence);
+			for (const component of change.components) {
+				assert.ok(textContent(evidence).includes(component.component));
+				assert.ok(!textContent(row).includes(component.component));
+				for (const id of component.cveIds.length ? component.cveIds : component.advisoryIds) assert.ok(textContent(evidence).includes(id));
+			}
+		}
 		const counts = { inventory: deps.size, findings: matches.length,
 			transitiveFindings: matches.filter(m => m.dep.scope === "transitive").length,
-			directUpdateRows: Number(/Direct deps to update \((\d+)\)/.exec(chapter)?.[1] || 0),
+			directUpdateRows: changes.length,
 			expectedRoot, rootShown: chapter.includes(expectedRoot) };
 		// Optional evidence artifacts for the task report; normal tests only use temporary files.
 		if (process.env.CHAINS_REPORT_DIR) {
@@ -101,8 +141,7 @@ for (const ecosystem of ["go", "nuget", "ruby", "pypi", "composer", "gradle"]) {
 		}
 		assert.match(chapter, /5\. Fix Recommendations/);
 		assert.equal(counts.transitiveFindings, matches.length);
-		assert.equal(counts.directUpdateRows, 0);
+		assert.equal(counts.directUpdateRows, expectedRoots.length);
 		assert.equal(counts.rootShown, true);
-		assert.match(chapter, /Brought in by/);
 	});
 }

@@ -188,14 +188,18 @@ test("offline Ruby advisory matching is unchanged and Fix Recos puts rack under 
 	const identities = rows => rows.map(m => [m.dep.name, m.dep.version, m.cve]);
 	assert.deepEqual(identities(matches), identities(oldMatches));
 	assert.equal(matches.length, 1);
-	const render = (cveMatches, resolvedDeps) => generateHtmlReport({ cveMatches, resolvedDeps, warnings,
-		projectInfo: { name: "ruby-offline-fixture" }, locale: "en" }).split('id="ch8"')[1].split('id="chscan"')[0];
-	const oldChapter = render(oldMatches, before), chapter = render(matches, deps);
-	assert.match(oldChapter, /Direct deps to update \(1\)/);
-	assert.doesNotMatch(chapter, /Direct deps to update/);
-	assert.match(chapter, /Brought in by/);
-	assert.match(chapter, /<td class="dep">ruby:rails<\/td>/);
-	assert.match(chapter, /:rack \(1\)/);
+	const payload = { cveMatches: matches, resolvedDeps: deps, warnings,
+		projectInfo: { name: "ruby-offline-fixture" }, locale: "en" };
+	const { remediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const plan = remediationPlan(payload), changes = plan.owners.flatMap(o => o.changes);
+	assert.deepEqual(changes.map(r => [r.component, r.installed]), [["ruby:rails", "6.1.4"]]);
+	assert.deepEqual(changes[0].findingIds, matches.map(findingKey));
+	assert.deepEqual(changes[0].components.map(c => [c.component, c.relation, c.findingIds]),
+		[["ruby:rack", "transitive", matches.map(findingKey)]]);
+	assert.ok(changes[0].dependencyPaths.some(p => JSON.stringify(p) === JSON.stringify(["ruby:rails", "ruby:actionpack"])));
+	const chapter = generateHtmlReport(payload).split('id="ch8"')[1].split('id="chscan"')[0];
+	assert.match(chapter, /ruby:rails/);
+	assert.match(chapter, /ruby:rack/);
 	assert.match(chapter, /6\.1\.4/);
 });
 

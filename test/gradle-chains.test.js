@@ -242,18 +242,25 @@ test("offline Fix Recos puts a vulnerable static transitive under its direct roo
 			ranges: [{ version: "2.0", lessThan: "2.15.0", status: "affected" }] }],
 	} });
 	assert.equal(cveMatches.length, 1);
-	const html = require("../lib/reports/cve-report").generateHtmlReport({
+	const payload = {
 		cveMatches, devCveMatches: [], embeddedMatches: [], retireMatches: [],
 		eolResults: [], obsoleteResults: [], outdatedResults: [], resolvedDeps: deps,
 		projectInfo: { name: "Gradle chain fixture", provenance: { mode: "offline" } }, warnings, locale: "en",
-	});
+	};
+	const { remediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const plan = remediationPlan(payload), changes = plan.owners.flatMap(o => o.changes);
+	assert.deepEqual(plan.owners.map(o => o.location), [path.join(root, "build.gradle.kts")]);
+	assert.deepEqual(changes.map(r => r.component), ["example:app"]);
+	assert.deepEqual(changes[0].findingIds, cveMatches.map(findingKey));
+	assert.deepEqual(changes[0].components.map(c => [c.component, c.relation, c.findingIds]),
+		[[`maven:${key}`, "transitive", cveMatches.map(findingKey)]]);
+	assert.ok(changes[0].dependencyPaths.some(p => p[0] === "example:app"));
+	const html = require("../lib/reports/cve-report").generateHtmlReport(payload);
 	fs.writeFileSync(path.join(root, "report.html"), html);
 	const chapter = html.slice(html.indexOf('id="ch8"'), html.indexOf('id="chscan"'));
 	assert.ok(chapter.length > 0);
-	assert.doesNotMatch(chapter, /Direct deps to update/);
 	assert.match(chapter, /example:app/);
 	assert.match(chapter, /org.apache.logging.log4j:(?:<br>)?log4j-core/);
-	assert.match(chapter, /Gradle/);
 });
 
 test("locked vulnerable transitives leave direct update advice without a fabricated dispatch root", async t => {
@@ -269,16 +276,52 @@ test("locked vulnerable transitives leave direct update advice without a fabrica
 	}] } };
 	const previous = new Map([...deps].map(([k, d]) => [k, { ...d, scope: d.isDev ? "test" : "compile" }]));
 	assert.deepEqual(findings(previous, index), findings(deps, index));
-	const chapters = [previous, deps].map(resolvedDeps => {
-		const html = require("../lib/reports/cve-report").generateHtmlReport({
-			cveMatches: matchDepsAgainstCves(resolvedDeps, index), eolResults: [], obsoleteResults: [], outdatedResults: [],
-			resolvedDeps, projectInfo: { name: "Locked Gradle fixture" }, warnings, locale: "en",
-		});
-		return html.slice(html.indexOf('id="ch8"'), html.indexOf('id="chscan"'));
-	});
-	assert.match(chapters[0], /Direct deps to update/);
-	assert.doesNotMatch(chapters[1], /Direct deps to update/);
-	assert.match(chapters[1], /org.apache.logging.log4j:(?:<br>)?log4j-core/);
-	assert.doesNotMatch(chapters[1], /example:app/);
+	const payload = { cveMatches: matchDepsAgainstCves(deps, index), eolResults: [], obsoleteResults: [], outdatedResults: [],
+		resolvedDeps: deps, projectInfo: { name: "Locked Gradle fixture" }, warnings, locale: "en" };
+	const { remediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const plan = remediationPlan(payload);
+	assert.equal(plan.owners.length, 1);
+	assert.deepEqual(plan.owners[0].changes, []);
+	const exceptions = plan.owners[0].exceptions;
+	assert.deepEqual(exceptions.map(r => [r.component, r.reason, r.findingIds]),
+		[[payload.cveMatches[0].dep.coordKey, "no-direct-root", payload.cveMatches.map(findingKey)]]);
+	assert.deepEqual(plan.summary.findingIds, payload.cveMatches.map(findingKey));
+	assert.ok(exceptions.every(r => !r.dependencyPaths?.length));
+	assert.deepEqual(require("../lib/reports/json-export").buildFindings(payload).remediation, plan);
+	const html = require("../lib/reports/cve-report").generateHtmlReport(payload);
+	const chapter = html.slice(html.indexOf('id="ch8"'), html.indexOf('id="chscan"'));
+	assert.match(chapter, /org.apache.logging.log4j:log4j-core/);
+	assert.match(chapter, /No direct root known/);
+	assert.doesNotMatch(chapter, /example:app/);
 	assert.equal(deps.get(key).via, undefined);
+});
+
+test("source transitive ownership uses only recorded root manifests and keeps missing ownership explicit", () => {
+	const { buildRemediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const roots = ["app", "alternate"].map(name => ({ ecosystem: "maven", ecosystemType: "gradle", groupId: "example",
+		artifactId: name, version: "1", scope: "compile", manifestPaths: [`${name}/build.gradle.kts`] }));
+	const match = { dep: { ecosystem: "maven", ecosystemType: "gradle", groupId: "example", artifactId: "leaf",
+		version: "1", scope: "transitive", pomPaths: [], via: ["example:app"], viaPaths: [["example:app"], ["example:alternate"]] },
+		cve: { id: "CVE-2099-1001", severity: "HIGH", fixVersion: "2" } };
+	const snapshot = structuredClone({ roots, match });
+	const build = inventory => buildRemediationPlan({ cveMatches: [match], resolvedDeps: new Map(inventory.map(r => [r.artifactId, r])) });
+	const plan = build(roots);
+	assert.deepEqual(plan.owners.map(o => [o.location, o.changes.map(r => r.component), o.exceptions]),
+		[["app/build.gradle.kts", ["example:app"], []], ["alternate/build.gradle.kts", ["example:alternate"], []]]);
+	for (const owner of plan.owners) {
+		const change = owner.changes[0];
+		assert.deepEqual(change.findingIds, [findingKey(match)]);
+		assert.ok(change.dependencyPaths.every(p => p[0] === change.component));
+		assert.deepEqual(change.components.map(c => [c.component, c.relation]), [["maven:example:leaf", "transitive"]]);
+	}
+	const partial = build([roots[0]]);
+	assert.deepEqual(partial.owners.flatMap(o => o.changes.map(r => r.component)), ["example:app"]);
+	const unresolved = partial.owners.find(o => o.location === null);
+	assert.ok(unresolved);
+	assert.deepEqual(unresolved.exceptions.map(r => [r.component, r.reason, r.findingIds]),
+		[["maven:example:leaf", "ownership-unresolved", [findingKey(match)]]]);
+	const absent = build([]);
+	assert.equal(absent.summary.directChanges, 0);
+	assert.deepEqual(absent.owners[0].exceptions.map(r => r.reason), ["ownership-unresolved"]);
+	assert.deepEqual({ roots, match }, snapshot);
 });

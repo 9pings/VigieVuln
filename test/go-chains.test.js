@@ -247,17 +247,29 @@ test("offline advisory matching and Fix Recos retain the transitive under its di
 	}));
 	const signature = findings => findings.map(m => [m.dep.name, m.dep.version, m.cve.id, m.cve.fixVersion]).sort();
 	assert.deepEqual(signature(matches), signature(matchOsvDbDeps(before, index)));
-	const html = generateHtmlReport({ cveMatches: matches, resolvedDeps: result.deps,
+	const payload = { cveMatches: matches, resolvedDeps: result.deps,
 		eolResults: [], obsoleteResults: [], outdatedResults: [], projectInfo: { name: "Go chains offline fixture" },
-		warnings: result.warnings, locale: "en" });
+		warnings: result.warnings, locale: "en" };
+	const { remediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const plan = remediationPlan(payload), changes = plan.owners.flatMap(o => o.changes);
+	assert.deepEqual(changes.map(r => r.component).sort(), ["go:example.com/a", "go:example.com/b"]);
+	assert.deepEqual(plan.summary.findingIds, matches.map(findingKey).sort());
+	for (const match of matches) {
+		assert.deepEqual(changes.filter(r => r.findingIds.includes(findingKey(match))).map(r => r.component).sort(),
+			[...new Set(match.dep.viaPaths.map(p => p[0]))].sort());
+		assert.ok(changes.every(r => r.component !== match.dep.coordKey));
+		for (const change of changes.filter(r => r.findingIds.includes(findingKey(match)))) {
+			const component = change.components.find(c => c.component === match.dep.coordKey);
+			assert.equal(component.relation, "transitive");
+			assert.ok(component.findingIds.includes(findingKey(match)));
+		}
+	}
+	const html = generateHtmlReport(payload);
 	write(temp(t), "report.html", html);
 	const chapter = html.slice(html.indexOf('id="ch8"'), html.indexOf('id="chscan"'));
-	assert.match(chapter, /Brought in by/);
 	assert.match(chapter, /go:example\.com\/a/);
-	assert.doesNotMatch(chapter, /Direct deps to update/);
 	assert.match(chapter, /example\.com\/c/);
-	// The report currently uses via[0] only, even when viaPaths has two roots.
-	assert.doesNotMatch(chapter, /go:example\.com\/b/);
+	assert.match(chapter, /go:example\.com\/b/);
 });
 
 test("alternate roots and long chains are bounded and reported as incomplete", async t => {

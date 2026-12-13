@@ -451,16 +451,21 @@ test("offline advisory matching is unchanged and Fix Recos dispatches urllib3 to
 	attributeMatchOrigins(matches);
 	assert.equal(matches[0].dep.scope, "transitive");
 	assert.deepEqual(matches[0].dep.via, ["pypi:requests"]);
-	const render = (cveMatches, resolvedDeps) => generateHtmlReport({
-		cveMatches, resolvedDeps, warnings, devCveMatches: [], embeddedMatches: [], retireMatches: [],
+	const payload = {
+		cveMatches: matches, resolvedDeps: deps, warnings, devCveMatches: [], embeddedMatches: [], retireMatches: [],
 		eolResults: [], obsoleteResults: [], outdatedResults: [], licenseResults: null,
 		projectInfo: { name: "Python relation fixture", provenance: { mode: "offline" } },
-	});
+	};
+	const { remediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const plan = remediationPlan(payload), changes = plan.owners.flatMap(o => o.changes);
+	assert.deepEqual(changes.map(r => r.component), ["pypi:requests"]);
+	assert.deepEqual(changes[0].findingIds, matches.map(findingKey));
+	assert.deepEqual(changes[0].components.map(c => [c.component, c.relation, c.findingIds]),
+		[["pypi:urllib3", "transitive", matches.map(findingKey)]]);
+	assert.deepEqual(changes[0].cveIds, ["CVE-2023-43804"]);
+	assert.ok(changes[0].dependencyPaths.some(p => p[0] === "pypi:requests"));
 	const chapter = html => textContent(findOne(n => n.attribs?.id === "ch8", parseDocument(html).children));
-	const oldChapter = chapter(render(before, previous)), newChapter = chapter(render(matches, deps));
-	assert.match(oldChapter, /Direct deps to update/);
-	assert.match(newChapter, /Brought in by/);
+	const newChapter = chapter(generateHtmlReport(payload));
 	assert.match(newChapter, /pypi:requests/);
 	assert.match(newChapter, /urllib3/);
-	assert.doesNotMatch(newChapter, /Direct deps to update/);
 });

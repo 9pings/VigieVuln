@@ -206,9 +206,8 @@ test("Composer unknown installations prevent a coordinate-wide transitive verdic
 for (const scenario of [
 	{ name: "codec output", expand: false },
 	{ name: "source pipeline", expand: true },
-	{ name: "root registry update", expand: false, latest: "9.9.9",
-		todo: "Review 4: cve-report.js uses incompatible root update keys; outside the allowed files" },
-]) test(`Composer offline update advice: ${scenario.name}`, { todo: scenario.todo }, async t => {
+	{ name: "root registry update", expand: false, latest: "9.9.9" },
+]) test(`Composer offline update advice: ${scenario.name}`, async t => {
 	t.mock.method(globalThis, "fetch", () => { throw new Error("offline report must not fetch"); });
 	const { collectPackagistMatches } = require("../lib/providers/packagist/audit");
 	const { attributeMatchOrigins } = require("../lib/findings/attribution");
@@ -224,29 +223,39 @@ for (const scenario of [
 	assert.deepEqual(identities(matches), identities(collectPackagistMatches(legacy, advisories)));
 	attributeMatchOrigins(matches);
 	if (scenario.expand) matches = require("../lib/applications/inventory").expandComposerFindings(matches, FIX, []);
-	const html = generateHtmlReport({ cveMatches: matches, resolvedDeps: deps, warnings,
+	const payload = { cveMatches: matches, resolvedDeps: deps, warnings,
 		eolResults: [], obsoleteResults: [],
 		outdatedResults: scenario.latest ? [{ dep: deps.get(key("site")), latest: scenario.latest }] : [],
-		projectInfo: { name: "Composer chains", src: FIX } });
+		projectInfo: { name: "Composer chains", src: FIX }, locale: "en" };
+	const { remediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const plan = remediationPlan(payload), changes = plan.owners.flatMap(o => o.changes);
+	assert.equal(matches[0].dep.scope, "transitive");
+	assert.deepEqual(changes.map(r => r.component).sort(), [key("site"), key("tests")]);
+	for (const change of changes) {
+		assert.deepEqual(change.findingIds, matches.map(findingKey));
+		assert.deepEqual(change.components.map(c => [c.component, c.relation, c.findingIds]),
+			[["composer:twig/twig", "transitive", matches.map(findingKey)]]);
+		const chain = change.component === key("site") ? [key("site"), key("templates")] : [key("tests")];
+		assert.ok(change.dependencyPaths.some(p => JSON.stringify(p) === JSON.stringify(chain)));
+	}
+	const site = changes.find(r => r.component === key("site"));
+	assert.equal(site.target, scenario.latest || null);
+	assert.equal(site.targetStatus, scenario.latest ? "latest-known" : "unknown");
+	assert.deepEqual(require("../lib/reports/json-export").buildFindings(payload).remediation, plan);
+	const html = generateHtmlReport(payload);
 	const start = html.indexOf('id="ch8"');
 	assert.ok(start > 0);
 	const chapter = html.slice(start, html.indexOf('<details class="report-section"', start));
-	assert.deepEqual({ scope: matches[0].dep.scope,
-		broughtInBy: chapter.includes("Brought in by"),
-		vulnerableTransitives: chapter.includes("Vulnerable transitives"),
-		directDepsToUpdate: chapter.includes("Direct deps to update") },
-	{ scope: "transitive", broughtInBy: true, vulnerableTransitives: true, directDepsToUpdate: false });
-	assert.match(chapter, /Brought in by/);
 	assert.match(chapter, /composer:acme\/site/);
-	assert.match(chapter, /Vulnerable transitives/);
-	assert.match(chapter, /twig:twig \(1\)/);
-	assert.doesNotMatch(chapter, /Direct deps to update/);
+	assert.match(chapter, /composer:twig\/twig/);
 	if (scenario.latest) {
-		const rootRow = [...chapter.matchAll(/<tr>[\s\S]*?<\/tr>/g)]
-			.find(([row]) => row.includes(`<td class="dep">${key("site")}</td>`))?.[0];
+		const { findOne, textContent } = require("domutils");
+		const rootRow = findOne(n => n.attribs?.["data-remediation-id"] === site.id,
+			require("htmlparser2").parseDocument(chapter).children);
 		assert.ok(rootRow);
-		assert.ok(rootRow.includes(`Release to review: ${scenario.latest}`));
-		assert.doesNotMatch(rootRow, /no update available/);
+		assert.ok(textContent(rootRow).includes(scenario.latest));
+		assert.match(textContent(rootRow), /Latest known; fix unverified/);
+		assert.doesNotMatch(textContent(rootRow), /no update available/);
 	}
 });
 
