@@ -118,7 +118,7 @@ function normalize(tool, raw, inventory, input) {
 
 // An erratum (DLA, USN, RHSA…) or a tracker's temporary entry groups or precedes CVE identifiers: one tool reports the
 // erratum where another reports its CVE. They are counted apart, never as a finding one tool has and another lacks.
-const ERRATUM = /^(?:DLA|DSA|DTSA|USN|LSN|RHSA|RHBA|RHEA|ALSA|ELSA|RLSA|ALAS\d*|SUSE-[A-Z]+|openSUSE-[A-Z]+|TEMP)-/i;
+const ERRATUM = /^(?:DLA|DSA|DTSA|USN|LSN|RHSA|RHBA|RHEA|ALSA|ALBA|ALEA|ELSA|RLSA|RLBA|RXSA|ALAS\d*|AZL|CGA|MGASA|MGAA|openEuler-SA|SUSE-[A-Z]+|openSUSE-[A-Z]+|TEMP)-/i;
 
 function canonicalize(documents, osvRecords = []) {
   // A distribution's own record of a CVE (DEBIAN-CVE-…, ALPINE-CVE-…, UBUNTU-CVE-…) is that CVE.
