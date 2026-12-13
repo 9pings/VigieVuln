@@ -1,0 +1,5 @@
+{
+  "schema": "vigievuln-bench-adjudication/1",
+  "instructions": "This template is copied on first run to adjudication.json in the bench data directory. Edit that data file: copy a stable difference id from comparison.json into verdicts. Record verdict (confirmed-vulnerable, not-affected, inventory-error, duplicate, indeterminate), reviewer, reviewedAt, evidence URLs or local raw-output paths, affected version/range and rationale. Automation never writes human verdicts. The next run or --report reads that file. Verdicts apply only to the exact input/target/ecosystem/component/version/canonical-id tuple.",
+  "verdicts": {}
+}

@@ -1,0 +1,213 @@
+'use strict';
+
+const { digest } = require('./core');
+
+const ECOS = {
+  maven: 'maven', gradle: 'maven', pom: 'maven', jar: 'maven', 'java-archive': 'maven',
+  npm: 'npm', yarn: 'npm', pnpm: 'npm', 'node-pkg': 'npm',
+  pypi: 'pypi', pip: 'pypi', python: 'pypi', poetry: 'pypi', pipenv: 'pypi', uv: 'pypi', 'python-pkg': 'pypi',
+  composer: 'composer', 'php-composer': 'composer', packagist: 'composer',
+  go: 'go', golang: 'go', gomod: 'go', gobinary: 'go', 'go-module': 'go',
+  nuget: 'nuget', dotnet: 'nuget', 'dotnet-core': 'nuget',
+  gem: 'rubygems', bundler: 'rubygems', rubygems: 'rubygems', ruby: 'rubygems',
+  deb: 'deb', dpkg: 'deb', debian: 'deb', ubuntu: 'deb', apk: 'apk', alpine: 'apk',
+  rpm: 'rpm', redhat: 'rpm', rhel: 'rpm', ubi: 'rpm', rocky: 'rpm', almalinux: 'rpm',
+};
+function identity(pkg, input) {
+  let name = pkg.name || pkg.coord || '', eco = String(pkg.ecosystem || pkg.type || pkg.packageType || '').toLowerCase();
+  const purl = /^pkg:([^/]+)\/([^?#]+?)(?:@([^?#]+))?(?:[?#]|$)/.exec(pkg.purl || '');
+  if (purl) {
+    eco = purl[1]; name = decodeURIComponent(purl[2]);
+    if (eco === 'maven') name = name.replace('/', ':');
+  }
+  eco = ECOS[eco.split(':')[0]] || eco || 'unknown';
+  if (eco === 'system' && input.system) eco = ECOS[input.system] || input.system;
+  if (eco === 'pypi') name = name.toLowerCase().replace(/[-_.]+/g, '-');
+  if (['npm', 'nuget', 'composer'].includes(eco)) name = name.toLowerCase();
+  // A distribution package is named within its image: the namespace a tool puts before the name (alpine/, rhel/ or
+  // redhat/ for the same package) says nothing more than the target does.
+  if (['deb', 'apk', 'rpm'].includes(eco)) name = name.split('/').pop();
+  let version = pkg.version || (purl?.[3] && decodeURIComponent(purl[3])) || null;
+  // Go and Composer versions are written with or without their leading "v"; an RPM epoch of zero is no epoch.
+  if (['go', 'composer'].includes(eco) && typeof version === 'string') version = version.replace(/^v(?=\d)/, '');
+  if (eco === 'rpm' && typeof version === 'string') version = version.replace(/^0:/, '');
+  // Maven and Go coordinates and all other versions remain case-sensitive and exact.
+  return { input: input.id, target: input.kind === 'image' ? `${input.system}/${input.platform}` : 'source-tree',
+    ecosystem: eco, component: name, version,
+    purl: pkg.purl || null, scope: pkg.scope || null, isDev: pkg.isDev ?? null,
+    locations: pkg.locations || pkg.manifestPaths || [], rawTarget: pkg.artifactTargetId || null };
+}
+const componentKey = row => JSON.stringify([row.input, row.target, row.ecosystem, row.component, row.version]);
+const findingKey = row => JSON.stringify([row.input, row.target, row.ecosystem, row.component, row.version, row.identifier]);
+
+function normalize(tool, raw, inventory, input) {
+  const findings = [], components = [], notes = [];
+  const component = pkg => { const row = identity(pkg, input); components.push(row); return row; };
+  const add = (pkg, vulnerability, aliases, detail = {}) => {
+    if (!vulnerability) throw Error(`${tool}: missing vulnerability identifier`);
+    const row = component(pkg);
+    findings.push({ ...row, tool, identifier: vulnerability, aliases: (aliases || []).filter(a => typeof a === 'string'),
+      severity: null, fix: { stated: null, versions: [], state: null }, ...detail });
+  };
+  let inventoryComplete = true;
+  if (tool === 'vigievuln') {
+    if (raw.schema !== 'fad-findings/1' || !Array.isArray(raw.cve)) throw Error('Unrecognized VigieVuln report');
+    // A distribution status without a fix is stated once per source package, with the installed packages it
+    // concerns: the other tools state it once per installed package.
+    const installed = new Map();
+    for (const c of inventory?.components || []) if (/^pkg:(?:rpm|deb|apk)\//.test(c.purl || '') && !installed.has(c.name)) installed.set(c.name, c);
+    for (const f of raw.cve) {
+      if (f.suppressed) continue;
+      const detail = { severity: f.severity, source: f.source,
+        fix: { stated: f.fixVersion ? true : null, versions: f.fixVersion ? [f.fixVersion] : [], state: f.distributionStatus?.state || null },
+        withdrawn: f.withdrawn || null, disputed: f.disputed || null, evidence: f.applicabilityEvidence || [],
+        covers: Array.isArray(f.upstream) ? f.upstream : [] };
+      add(f.dep || {}, f.id, f.aliases, detail);
+      for (const name of f.distributionStatus?.packages || []) {
+        const sibling = name !== f.dep?.coord && installed.get(name);
+        if (sibling) add({ name: sibling.name, version: sibling.version, purl: sibling.purl }, f.id, f.aliases, { ...detail, statedWith: f.dep?.coord });
+      }
+    }
+  } else if (tool === 'trivy') {
+    if (raw.SchemaVersion !== 2 || !('ArtifactName' in raw)) throw Error('Unrecognized Trivy report');
+    for (const r of raw.Results || []) {
+      if (!Array.isArray(r.Packages)) inventoryComplete = false;
+      for (const p of r.Packages || []) component({ name: p.Name, version: p.Version, ecosystem: r.Type,
+        purl: p.Identifier?.PURL, locations: [r.Target] });
+      for (const f of r.Vulnerabilities || []) add({ name: f.PkgName, version: f.InstalledVersion,
+        ecosystem: r.Type, purl: f.PkgIdentifier?.PURL, locations: [r.Target] }, f.VulnerabilityID, f.VendorIDs,
+      { severity: f.Severity, severitySource: f.SeveritySource, source: f.DataSource,
+        fix: { stated: f.FixedVersion ? true : f.Status === 'will_not_fix' ? false : null,
+          versions: f.FixedVersion ? [f.FixedVersion] : [], state: f.Status || null } });
+    }
+  } else if (tool === 'grype') {
+    if (!Array.isArray(raw.matches) || !raw.descriptor) throw Error('Unrecognized Grype report');
+    for (const m of raw.matches) add(m.artifact, m.vulnerability.id, (m.relatedVulnerabilities || []).map(v => v.id),
+      { severity: m.vulnerability.severity, source: m.vulnerability.dataSource,
+        fix: { stated: m.vulnerability.fix?.versions?.length ? true : m.vulnerability.fix?.state === 'wont-fix' ? false : null,
+          versions: m.vulnerability.fix?.versions || [], state: m.vulnerability.fix?.state || null }, evidence: m.matchDetails });
+  } else if (tool === 'osv-scanner') {
+    if (!Array.isArray(raw.results)) throw Error('Unrecognized OSV-Scanner report');
+    for (const r of raw.results) for (const p of r.packages || []) {
+      const pkg = { ...p.package, locations: [r.source?.path].filter(Boolean) }; component(pkg);
+      for (const v of p.vulnerabilities || []) {
+        const fixed = (v.affected || []).filter(a => a.package?.name === p.package.name)
+          .flatMap(a => a.ranges || []).flatMap(r => r.events || []).filter(e => e.fixed).map(e => e.fixed);
+        add(pkg, v.id, v.aliases, { severity: v.severity || v.database_specific?.severity || null,
+          source: 'OSV', withdrawn: v.withdrawn || null, disputed: v.database_specific?.disputed || null,
+          covers: Array.isArray(v.upstream) ? v.upstream : [],
+          fix: { stated: fixed.length ? true : null, versions: [...new Set(fixed)], state: null } });
+      }
+    }
+  } else throw Error(`Unknown normalizer: ${tool}`);
+  if (['vigievuln', 'grype'].includes(tool)) {
+    if (!Array.isArray(inventory?.components)) { inventoryComplete = false; notes.push('Full inventory export missing; findings are only a lower bound.'); }
+    else for (const c of inventory.components) component(c);
+  }
+  const unique = [...new Map(components.map(c => [componentKey(c), c])).values()];
+  return { tool, findings, components: unique, inventoryComplete, notes,
+    scanReliable: tool === 'vigievuln' ? raw.summary?.scanReliable ?? null : null,
+    coverage: raw.warnings || [], databaseEvidence: raw.provenance || raw.descriptor?.db || raw.Metadata?.DB || null };
+}
+
+// An erratum (DLA, USN, RHSA…) or a tracker's temporary entry groups or precedes CVE identifiers: one tool reports the
+// erratum where another reports its CVE. They are counted apart, never as a finding one tool has and another lacks.
+const ERRATUM = /^(?:DLA|DSA|DTSA|USN|LSN|RHSA|RHBA|RHEA|ALSA|ELSA|RLSA|ALAS\d*|SUSE-[A-Z]+|openSUSE-[A-Z]+|TEMP)-/i;
+
+function canonicalize(documents, osvRecords = []) {
+  // A distribution's own record of a CVE (DEBIAN-CVE-…, ALPINE-CVE-…, UBUNTU-CVE-…) is that CVE.
+  const aliasId = id => { const m = /^[A-Z]+-(CVE-\d{4}-\d+)$/i.exec(id); return m ? m[1].toUpperCase() : id; };
+  const names = f => [...new Set([f.identifier, ...(f.aliases || [])].filter(Boolean).map(aliasId))];
+  // Errata never link two findings: one erratum covers several independent CVEs.
+  const links = f => names(f).filter(id => !ERRATUM.test(id));
+  const recordGroups = osvRecords.map(v => [v.id, ...(v.aliases || [])].filter(Boolean).map(aliasId).filter(id => !ERRATUM.test(id)));
+  // Two findings on the same component and version are the same finding when their identifiers or aliases meet:
+  // one tool names the CVE, another the GHSA, a third a newer CVE with both as aliases.
+  // An erratum whose record lists the CVE it covers states one finding per CVE, as the tools that report CVE do.
+  documents = documents.map(doc => ({ ...doc, statedCount: doc.findings.length, findings: doc.findings.flatMap(f =>
+    !links(f).length && (f.covers || []).some(id => /^CVE-\d{4}-\d+$/.test(id))
+      ? f.covers.filter(id => /^CVE-\d{4}-\d+$/.test(id)).map(id => ({ ...f, identifier: id, aliases: [], viaErratum: f.identifier })) : [f]) }));
+  const groups = new Map();
+  for (const doc of documents) for (const f of doc.findings) {
+    const key = componentKey(f);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(f);
+  }
+  const canonical = new Map(), unresolved = [];
+  for (const [key, findings] of groups) {
+    const parent = new Map();
+    const find = id => { if (!parent.has(id)) parent.set(id, id); if (parent.get(id) !== id) parent.set(id, find(parent.get(id))); return parent.get(id); };
+    const union = ids => { for (const id of ids.slice(1)) parent.set(find(id), find(ids[0])); };
+    for (const f of findings) { const ids = links(f); ids.forEach(find); union(ids); }
+    for (const ids of recordGroups) { const present = ids.filter(id => parent.has(id)); if (present.length > 1) union(present); }
+    const members = new Map();
+    for (const id of parent.keys()) { const root = find(id); if (!members.has(root)) members.set(root, []); members.get(root).push(id); }
+    for (const ids of members.values()) {
+      const cves = ids.filter(id => /^CVE-\d{4}-\d+$/.test(id)).sort();
+      if (cves.length > 1) unresolved.push({ component: key, ids: ids.sort(), reason: 'several CVE identifiers joined by the tools\' own aliases; counted as one finding' });
+      for (const id of ids) canonical.set(key + '\n' + id, cves[0] || ids.slice().sort()[0]);
+    }
+  }
+  const normalized = documents.map(doc => {
+    const rows = doc.findings.map(f => { const ids = links(f), key = componentKey(f);
+      return ids.length ? { ...f, rawIdentifier: f.identifier, identifier: canonical.get(key + '\n' + ids[0]) }
+        : { ...f, rawIdentifier: f.identifier, identifier: aliasId(f.identifier), erratum: true }; });
+    const sets = new Map();
+    for (const row of rows) {
+      const key = findingKey(row);
+      if (!sets.has(key)) sets.set(key, { ...row, observations: [] });
+      sets.get(key).observations.push({ identifier: row.rawIdentifier, severity: row.severity, fix: row.fix, source: row.source });
+    }
+    return { ...doc, rawCount: doc.statedCount, findings: [...sets.values()], duplicateCount: rows.length - sets.size };
+  });
+  return { documents: normalized, unresolved };
+}
+
+function compare(documents, statuses, adjudication = { verdicts: {} }) {
+  // An incomplete VigieVuln report still states findings: it takes part, and the comparison says it was incomplete.
+  const eligible = documents.filter(d => statuses[d.tool] === 'completed' || (d.tool === 'vigievuln' && statuses[d.tool] === 'partial'));
+  const vv = eligible.find(d => d.tool === 'vigievuln');
+  const refs = eligible.filter(d => d.tool !== 'vigievuln');
+  if (!vv || !refs.length) return { comparable: false, reason: 'Requires a VigieVuln report and at least one completed reference scan',
+    common: null, commonAll: null, onlyVigieVuln: null, missedByVigieVuln: null, differences: [], byEcosystem: {}, pairwise: {}, errata: {} };
+  const errata = Object.fromEntries(eligible.map(d => [d.tool, d.findings.filter(f => f.erratum).length]));
+  const sets = new Map(eligible.map(d => [d.tool, new Map(d.findings.filter(f => !f.erratum).map(f => [findingKey(f), f]))]));
+  const union = new Map(refs.flatMap(d => [...sets.get(d.tool)]));
+  const own = sets.get('vigievuln'), differences = [], byEcosystem = {};
+  const count = (eco, key) => { byEcosystem[eco] ||= { common: 0, commonAll: 0, onlyVigieVuln: 0, missedByVigieVuln: 0, missedByAllReferences: 0 }; byEcosystem[eco][key]++; };
+  let commonAll = 0, common = 0, missedByAllReferences = 0;
+  for (const [key, row] of new Map([...own, ...union])) {
+    const present = eligible.filter(d => sets.get(d.tool).has(key)).map(d => d.tool);
+    if (present.length === eligible.length) { commonAll++; count(row.ecosystem, 'commonAll'); }
+    if (own.has(key) && union.has(key)) { common++; count(row.ecosystem, 'common'); }
+    const direction = !own.has(key) ? 'missedByVigieVuln' : !union.has(key) ? 'onlyVigieVuln' : null;
+    if (!direction) continue;
+    count(row.ecosystem, direction);
+    if (direction === 'missedByVigieVuln' && present.length === refs.length) { missedByAllReferences++; count(row.ecosystem, 'missedByAllReferences'); }
+    const absent = eligible.filter(d => !present.includes(d.tool));
+    const causes = [];
+    for (const d of absent) {
+      const inventoried = d.components.some(c => componentKey(c) === componentKey(row));
+      const otherVersion = !inventoried && d.components.some(c => c.ecosystem === row.ecosystem && c.component === row.component);
+      if (!inventoried) causes.push({ cause: otherVersion ? 'component inventoried at another version' : 'component not inventoried', tool: d.tool,
+        evidence: d.inventoryComplete ? 'exact component/version absent from full export' : 'absent from partial inventory; not conclusive' });
+      else causes.push({ cause: 'inventoried, advisory not reported', tool: d.tool,
+        evidence: 'component/version inventoried; check raw source and affected ranges before choosing either cause' });
+    }
+    if (row.isDev || /test|dev/i.test(row.scope || '')) causes.push({ cause: 'development dependency scope', evidence: { scope: row.scope, isDev: row.isDev } });
+    if (row.withdrawn || row.disputed) causes.push({ cause: 'withdrawn or disputed record', evidence: { withdrawn: row.withdrawn, disputed: row.disputed } });
+    if (row.observations?.length > 1) causes.push({ cause: 'duplicate identifiers', evidence: row.observations.map(o => o.identifier) });
+    const id = digest(key);
+    differences.push({ id, direction, ...row, present, absent: absent.map(d => d.tool), causes,
+      verdict: adjudication.verdicts?.[id] || { verdict: 'unreviewed' } });
+  }
+  // One line per reference: what both report, what only one of the two reports.
+  const pairwise = Object.fromEntries(refs.map(d => { const theirs = sets.get(d.tool);
+    const both = [...own.keys()].filter(k => theirs.has(k)).length;
+    return [d.tool, { both, onlyVigieVuln: own.size - both, onlyReference: theirs.size - both }]; }));
+  return { comparable: true, participants: eligible.map(d => d.tool), vigievulnIncomplete: statuses.vigievuln === 'partial', common, commonAll,
+    allFourCompleted: eligible.length === 4, onlyVigieVuln: differences.filter(d => d.direction === 'onlyVigieVuln').length,
+    missedByVigieVuln: differences.filter(d => d.direction === 'missedByVigieVuln').length, missedByAllReferences, differences, byEcosystem, pairwise, errata };
+}
+
+module.exports = { identity, componentKey, findingKey, normalize, canonicalize, compare };

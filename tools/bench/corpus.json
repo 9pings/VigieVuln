@@ -1,0 +1,522 @@
+{
+  "schema": "vigievuln-bench-corpus/1",
+  "pinnedAt": "2026-12-13",
+  "downloadCeilingBytes": 15000000000,
+  "totalStorageCeilingBytes": 30000000000,
+  "notes": [
+    "26 inputs. Cold databases are additional downloads under the total storage guard.",
+    "Source size ceilings are estimates, not measured downloads.",
+    "Windows images are public proprietary inputs, an explicit exception to preference for redistributable projects. Fetch from Microsoft, do not bundle.",
+    "Mixed repositories cover several ecosystems, not literally all ecosystems in a single artificial monorepo.",
+    "CMS coverage initially WordPress, Matomo and Laravel; the remaining claimed recognizers need corpus extensions."
+  ],
+  "inputs": [
+    {
+      "id": "webgoat",
+      "kind": "source",
+      "repository": "WebGoat/WebGoat",
+      "originUrl": "https://github.com/WebGoat/WebGoat",
+      "commit": "3fd66ee9d94ae2673bff0867eeda5fadfd7a8dde",
+      "licence": "GPL-2.0-only",
+      "licenceUrl": "https://github.com/WebGoat/WebGoat/tree/3fd66ee9d94ae2673bff0867eeda5fadfd7a8dde",
+      "ecosystems": [
+        "maven"
+      ],
+      "why": "Public parent and multi-module Maven application",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 80000000,
+      "expandedCeilingBytes": 800000000,
+      "quick": false
+    },
+    {
+      "id": "maven-private-parent",
+      "kind": "source",
+      "repository": "WebGoat/WebGoat",
+      "originUrl": "https://github.com/WebGoat/WebGoat",
+      "commit": "3fd66ee9d94ae2673bff0867eeda5fadfd7a8dde",
+      "licence": "GPL-2.0-only",
+      "licenceUrl": "https://github.com/WebGoat/WebGoat/tree/3fd66ee9d94ae2673bff0867eeda5fadfd7a8dde",
+      "ecosystems": [
+        "maven"
+      ],
+      "why": "Controlled synthetic unavailable private parent, public pinned base; no real private project",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 80000000,
+      "expandedCeilingBytes": 800000000,
+      "quick": false,
+      "overlay": {
+        "pom.xml": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion><parent><groupId>invalid.bench.private</groupId><artifactId>unavailable-parent</artifactId><version>1.0.0</version><relativePath/></parent><groupId>bench.public</groupId><artifactId>unavailable-parent-control</artifactId><version>1.0.0</version><dependencies><dependency><groupId>commons-collections</groupId><artifactId>commons-collections</artifactId><version>3.2.1</version></dependency><dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId><version>${inherited.version}</version></dependency></dependencies></project>\n"
+      },
+      "synthetic": true
+    },
+    {
+      "id": "traccar-unlocked",
+      "kind": "source",
+      "repository": "traccar/traccar",
+      "originUrl": "https://github.com/traccar/traccar",
+      "commit": "3ba077b0002481bf262a59ff2ad266b04a07c589",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/traccar/traccar/tree/3ba077b0002481bf262a59ff2ad266b04a07c589",
+      "ecosystems": [
+        "maven"
+      ],
+      "why": "Gradle application without a lockfile: static resolution limits",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 30000000,
+      "expandedCeilingBytes": 300000000,
+      "quick": false
+    },
+    {
+      "id": "gradle-locked",
+      "kind": "source",
+      "repository": "gradle/gradle",
+      "originUrl": "https://github.com/gradle/gradle",
+      "commit": "415adb9e06a516c44b391edff552fd42139443f7",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/gradle/gradle/tree/415adb9e06a516c44b391edff552fd42139443f7",
+      "ecosystems": [
+        "maven"
+      ],
+      "why": "Upstream Gradle documentation fixture with resolved lockfile; no Gradle execution",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 100000000,
+      "expandedCeilingBytes": 1000000000,
+      "quick": false,
+      "subdir": "platforms/documentation/docs/src/snippets/dependencyManagement/dependencyLocking-lockingSingleFilePerProject/groovy"
+    },
+    {
+      "id": "nodegoat",
+      "kind": "source",
+      "repository": "OWASP/NodeGoat",
+      "originUrl": "https://github.com/OWASP/NodeGoat",
+      "commit": "c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/OWASP/NodeGoat/tree/c5cb68a7084e4ae7dcc60e6a98768720a81841e8",
+      "ecosystems": [
+        "npm"
+      ],
+      "why": "Small deliberately vulnerable npm application and package-lock",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 30000000,
+      "expandedCeilingBytes": 300000000,
+      "quick": true
+    },
+    {
+      "id": "vite",
+      "kind": "source",
+      "repository": "vitejs/vite",
+      "originUrl": "https://github.com/vitejs/vite",
+      "commit": "566d4c7bb51cf56550a5374ee46e1e1cbea1cf1f",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/vitejs/vite/tree/566d4c7bb51cf56550a5374ee46e1e1cbea1cf1f",
+      "ecosystems": [
+        "npm"
+      ],
+      "why": "pnpm workspace, development dependencies and multiple importers",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 40000000,
+      "expandedCeilingBytes": 400000000,
+      "quick": false
+    },
+    {
+      "id": "mastodon",
+      "kind": "source",
+      "repository": "mastodon/mastodon",
+      "originUrl": "https://github.com/mastodon/mastodon",
+      "commit": "03b0f3ac83edfc46d304bfca1539ca6000e36fc3",
+      "licence": "AGPL-3.0-only",
+      "licenceUrl": "https://github.com/mastodon/mastodon/tree/03b0f3ac83edfc46d304bfca1539ca6000e36fc3",
+      "ecosystems": [
+        "npm",
+        "rubygems"
+      ],
+      "why": "Yarn plus Bundler mixed repository; earlier Ruby advisory disagreements",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 600000000,
+      "quick": false
+    },
+    {
+      "id": "matomo",
+      "kind": "source",
+      "repository": "matomo-org/matomo",
+      "originUrl": "https://github.com/matomo-org/matomo",
+      "commit": "f073b69fd6e144080cb00f050b27db6ca0a3b8d6",
+      "licence": "GPL-3.0-or-later",
+      "licenceUrl": "https://github.com/matomo-org/matomo/tree/f073b69fd6e144080cb00f050b27db6ca0a3b8d6",
+      "ecosystems": [
+        "composer",
+        "npm"
+      ],
+      "why": "Composer lock, JavaScript and deployed PHP application recognizers",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 600000000,
+      "quick": false
+    },
+    {
+      "id": "poetry",
+      "kind": "source",
+      "repository": "python-poetry/poetry",
+      "originUrl": "https://github.com/python-poetry/poetry",
+      "commit": "6e61c8b25f034aea350284a426499c70be2fa816",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/python-poetry/poetry/tree/6e61c8b25f034aea350284a426499c70be2fa816",
+      "ecosystems": [
+        "pypi"
+      ],
+      "why": "Poetry lock and groups, including upstream test fixtures",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 20000000,
+      "expandedCeilingBytes": 200000000,
+      "quick": false
+    },
+    {
+      "id": "pipenv",
+      "kind": "source",
+      "repository": "pypa/pipenv",
+      "originUrl": "https://github.com/pypa/pipenv",
+      "commit": "afde9b4773b0efeb6655e7e089f7c710ccd3b467",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/pypa/pipenv/tree/afde9b4773b0efeb6655e7e089f7c710ccd3b467",
+      "ecosystems": [
+        "pypi"
+      ],
+      "why": "Pipfile.lock hashes and development dependencies",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 40000000,
+      "expandedCeilingBytes": 400000000,
+      "quick": false
+    },
+    {
+      "id": "uv",
+      "kind": "source",
+      "repository": "astral-sh/uv",
+      "originUrl": "https://github.com/astral-sh/uv",
+      "commit": "c91ee82a82f4bca97e1363752ae026763a2d697a",
+      "licence": "MIT OR Apache-2.0",
+      "licenceUrl": "https://github.com/astral-sh/uv/tree/c91ee82a82f4bca97e1363752ae026763a2d697a",
+      "ecosystems": [
+        "pypi"
+      ],
+      "why": "Upstream benchmark Python project with uv.lock; only this subtree is scanned",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 600000000,
+      "quick": false,
+      "subdir": "scripts/benchmark"
+    },
+    {
+      "id": "defectdojo",
+      "kind": "source",
+      "repository": "DefectDojo/django-DefectDojo",
+      "originUrl": "https://github.com/DefectDojo/django-DefectDojo",
+      "commit": "d1e69f735f6c72d695151a7ea7b3a45f685ea56b",
+      "licence": "BSD-3-Clause",
+      "licenceUrl": "https://github.com/DefectDojo/django-DefectDojo/tree/d1e69f735f6c72d695151a7ea7b3a45f685ea56b",
+      "ecosystems": [
+        "pypi",
+        "npm"
+      ],
+      "why": "requirements.txt plus Yarn; unresolved Python transitives remain visible",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 100000000,
+      "expandedCeilingBytes": 1000000000,
+      "quick": false
+    },
+    {
+      "id": "jellyfin",
+      "kind": "source",
+      "repository": "jellyfin/jellyfin",
+      "originUrl": "https://github.com/jellyfin/jellyfin",
+      "commit": "93941f97281ee04ad27159591bd29316a38e8493",
+      "licence": "GPL-2.0-only",
+      "licenceUrl": "https://github.com/jellyfin/jellyfin/tree/93941f97281ee04ad27159591bd29316a38e8493",
+      "ecosystems": [
+        "nuget"
+      ],
+      "why": "NuGet project manifests without restored packages; no dotnet restore",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 600000000,
+      "quick": false
+    },
+    {
+      "id": "prometheus",
+      "kind": "source",
+      "repository": "prometheus/prometheus",
+      "originUrl": "https://github.com/prometheus/prometheus",
+      "commit": "c08d76b363f0d8052f3d2298df06b616af30900e",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/prometheus/prometheus/tree/c08d76b363f0d8052f3d2298df06b616af30900e",
+      "ecosystems": [
+        "go",
+        "npm"
+      ],
+      "why": "Go modules and npm frontend mixed repository",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 600000000,
+      "quick": false
+    },
+    {
+      "id": "wordpress",
+      "kind": "source",
+      "repository": "WordPress/WordPress",
+      "originUrl": "https://github.com/WordPress/WordPress",
+      "commit": "50caeb6e61ad0c49d2c7e1d6d5115047a011f590",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/WordPress/WordPress/tree/50caeb6e61ad0c49d2c7e1d6d5115047a011f590",
+      "ecosystems": [
+        "wordpress"
+      ],
+      "why": "WordPress 5.8 distributable tree with bundled extensions; not executed",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 40000000,
+      "expandedCeilingBytes": 400000000,
+      "quick": false
+    },
+    {
+      "id": "laravel",
+      "kind": "source",
+      "repository": "laravel/laravel",
+      "originUrl": "https://github.com/laravel/laravel",
+      "commit": "acd0f29ac7699d9cc9fb279c435c158d117bd3cd",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/laravel/laravel/tree/acd0f29ac7699d9cc9fb279c435c158d117bd3cd",
+      "ecosystems": [
+        "composer",
+        "npm"
+      ],
+      "why": "Laravel framework instance skeleton without installed vendor tree; coverage limit",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 10000000,
+      "expandedCeilingBytes": 100000000,
+      "quick": false
+    },
+    {
+      "id": "nacos",
+      "kind": "source",
+      "repository": "alibaba/nacos",
+      "originUrl": "https://github.com/alibaba/nacos",
+      "commit": "38faeea58dfc3d26b4822e48b6c1a7734ab11da5",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/alibaba/nacos/tree/38faeea58dfc3d26b4822e48b6c1a7734ab11da5",
+      "ecosystems": [
+        "maven",
+        "npm"
+      ],
+      "why": "Maven reactor and npm console mixed repository",
+      "sizeBytes": null,
+      "sizeBasis": "Archive size unmeasured; conservative hard acquisition ceiling, exact bytes recorded on fetch",
+      "downloadCeilingBytes": 80000000,
+      "expandedCeilingBytes": 800000000,
+      "quick": false
+    },
+    {
+      "id": "debian",
+      "kind": "image",
+      "registry": "registry-1.docker.io",
+      "repository": "library/debian",
+      "tag": "bookworm-slim",
+      "digest": "sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f",
+      "originUrl": "https://registry-1.docker.io/v2/library/debian/manifests/bookworm-slim",
+      "licence": "Per-package licences (see image copyright files)",
+      "licenceUrl": "https://github.com/docker-library/official-images",
+      "redistribution": "Subject to included per-package licences",
+      "sizeBytes": 28248413,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "debian",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "debian"
+      ],
+      "why": "Debian binary/source package identities",
+      "quick": false
+    },
+    {
+      "id": "ubuntu",
+      "kind": "image",
+      "registry": "registry-1.docker.io",
+      "repository": "library/ubuntu",
+      "tag": "24.04",
+      "digest": "sha256:b7521181b30c566b297c6b60a0a59124213353c05552c67c76285ffef2866486",
+      "originUrl": "https://registry-1.docker.io/v2/library/ubuntu/manifests/24.04",
+      "licence": "Per-package licences (see image copyright files)",
+      "licenceUrl": "https://github.com/docker-library/official-images",
+      "redistribution": "Subject to included per-package licences",
+      "sizeBytes": 29795873,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "ubuntu",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "ubuntu"
+      ],
+      "why": "Ubuntu distribution advisories",
+      "quick": false
+    },
+    {
+      "id": "alpine",
+      "kind": "image",
+      "registry": "registry-1.docker.io",
+      "repository": "library/alpine",
+      "tag": "3.22",
+      "digest": "sha256:9db2934886712d877c932e07249c75a59e6ca27adfbccc05261987a17bef2d63",
+      "originUrl": "https://registry-1.docker.io/v2/library/alpine/manifests/3.22",
+      "licence": "Per-package licences (see image copyright files)",
+      "licenceUrl": "https://github.com/docker-library/official-images",
+      "redistribution": "Subject to included per-package licences",
+      "sizeBytes": 3794986,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "alpine",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "alpine"
+      ],
+      "why": "Small maintained APK image",
+      "quick": true
+    },
+    {
+      "id": "alpine-eol",
+      "kind": "image",
+      "registry": "registry-1.docker.io",
+      "repository": "library/alpine",
+      "tag": "3.16.0",
+      "digest": "sha256:4ff3ca91275773af45cb4b0834e12b7eb47d1c18f770a0b151381cd227f4c253",
+      "originUrl": "https://registry-1.docker.io/v2/library/alpine/manifests/3.16.0",
+      "licence": "Per-package licences (see image copyright files)",
+      "licenceUrl": "https://github.com/docker-library/official-images",
+      "redistribution": "Subject to included per-package licences",
+      "sizeBytes": 2800361,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "alpine",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "alpine"
+      ],
+      "why": "Frozen end-of-life distribution; no clean-coverage inference",
+      "quick": false
+    },
+    {
+      "id": "ubi",
+      "kind": "image",
+      "registry": "registry.access.redhat.com",
+      "repository": "ubi9/ubi-minimal",
+      "tag": "9.6",
+      "digest": "sha256:d1bad2a2790eac1651e57e78159a81b72ddfa7b836936b26cf51e09744bf1c2d",
+      "originUrl": "https://registry.access.redhat.com/v2/ubi9/ubi-minimal/manifests/9.6",
+      "licence": "Per-package licences (see image copyright files)",
+      "licenceUrl": "https://www.redhat.com/en/about/agreements",
+      "redistribution": "Subject to included per-package licences",
+      "sizeBytes": 39659460,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "redhat",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "redhat"
+      ],
+      "why": "Redistributable Red Hat UBI; RPM and advisory coverage gaps",
+      "quick": false
+    },
+    {
+      "id": "distroless",
+      "kind": "image",
+      "registry": "gcr.io",
+      "repository": "distroless/base-debian12",
+      "tag": "nonroot",
+      "digest": "sha256:5883c320d81f76c764e114c9ab14054f037bb040907816fc9028d80d9602a7c3",
+      "originUrl": "https://gcr.io/v2/distroless/base-debian12/manifests/nonroot",
+      "licence": "Per-package licences (see image copyright files)",
+      "licenceUrl": "https://github.com/GoogleContainerTools/distroless",
+      "redistribution": "Subject to included per-package licences",
+      "sizeBytes": 8176534,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "debian",
+      "platform": "linux/amd64",
+      "ecosystems": [
+        "debian"
+      ],
+      "why": "Distroless dpkg status.d inventory",
+      "quick": false
+    },
+    {
+      "id": "nano-current",
+      "kind": "image",
+      "registry": "mcr.microsoft.com",
+      "repository": "windows/nanoserver",
+      "tag": "ltsc2025",
+      "digest": "sha256:5e25ac4f0c269f789c99cc3ba1334652d80241656b1159c8b4b38150e6dc5687",
+      "originUrl": "https://mcr.microsoft.com/v2/windows/nanoserver/manifests/ltsc2025",
+      "licence": "Microsoft Windows container base image EULA",
+      "licenceUrl": "https://learn.microsoft.com/en-us/virtualization/windowscontainers/images-eula",
+      "redistribution": "Fetch directly from publisher; do not redistribute Windows layers",
+      "sizeBytes": 194722956,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "windows",
+      "platform": "windows/amd64",
+      "ecosystems": [
+        "windows"
+      ],
+      "why": "Current Nano Server tag resolved 2026-12-13; build 10.0.26100.34034",
+      "quick": false
+    },
+    {
+      "id": "nano-old",
+      "kind": "image",
+      "registry": "mcr.microsoft.com",
+      "repository": "windows/nanoserver",
+      "tag": "1809-KB5034127",
+      "digest": "sha256:ca5bd90a31432b642e55303c9a60202066569794e59668adc765806c7f78010b",
+      "originUrl": "https://mcr.microsoft.com/v2/windows/nanoserver/manifests/1809-KB5034127",
+      "licence": "Microsoft Windows container base image EULA",
+      "licenceUrl": "https://learn.microsoft.com/en-us/virtualization/windowscontainers/images-eula",
+      "redistribution": "Fetch directly from publisher; do not redistribute Windows layers",
+      "sizeBytes": 101249524,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "windows",
+      "platform": "windows/amd64",
+      "ecosystems": [
+        "windows"
+      ],
+      "why": "Older January 2024 Nano Server patch, build 10.0.17763.5329",
+      "quick": false
+    },
+    {
+      "id": "servercore",
+      "kind": "image",
+      "registry": "mcr.microsoft.com",
+      "repository": "windows/servercore",
+      "tag": "ltsc2022",
+      "digest": "sha256:0b20e2a69f6596cccca3921b52c6d7c3590fe462885b33c9b2e65f5205357764",
+      "originUrl": "https://mcr.microsoft.com/v2/windows/servercore/manifests/ltsc2022",
+      "licence": "Microsoft Windows container base image EULA",
+      "licenceUrl": "https://learn.microsoft.com/en-us/virtualization/windowscontainers/images-eula",
+      "redistribution": "Fetch directly from publisher; do not redistribute Windows layers",
+      "sizeBytes": 2201041137,
+      "sizeBasis": "Compressed config and layer descriptor sizes from platform manifest",
+      "system": "windows",
+      "platform": "windows/amd64",
+      "ecosystems": [
+        "windows"
+      ],
+      "why": "Server Core base, build 10.0.20348.6019; system-update comparison unsupported by references",
+      "quick": false
+    }
+  ]
+}

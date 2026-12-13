@@ -1,0 +1,158 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { ROOT, mkdir, json, write, digest, hashFile, execute, budget } = require('./core');
+const { fetchRegistryImage } = require('../../lib/images/registry');
+
+function safePath(value) {
+  if (typeof value !== 'string' || !value || value.includes('\\') || value.includes('\0') ||
+      path.isAbsolute(value) || value.split('/').some(part => !part || part === '..' || part === '.')) {
+    throw Error('Unsafe relative path');
+  }
+  return value;
+}
+
+async function download(url, file, { expected, maxBytes, deadline = Infinity, reuse = false } = {}) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw Error('Missing download size limit');
+  const receipt = async () => ({ url, bytes: fs.statSync(file).size, sha256: await hashFile(file) });
+  if (reuse && expected && fs.existsSync(file)) {
+    const saved = await receipt();
+    if (saved.bytes <= maxBytes && saved.sha256 === expected) return saved;
+    throw Error('Cached download checksum or size mismatch');
+  }
+  budget(maxBytes); mkdir(path.dirname(file));
+  const timeoutMs = Math.min(180000, deadline - Date.now());
+  if (timeoutMs <= 0) throw Error('Acquisition deadline reached');
+  const partial = file + '.partial';
+  let fd;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(Math.ceil(timeoutMs)) });
+    if (!response.ok) throw Error(`HTTP ${response.status}: ${url}`);
+    let bytes = 0;
+    fd = fs.openSync(partial, 'w');
+    for await (const chunk of response.body) {
+      bytes += chunk.length;
+      if (bytes > maxBytes) throw Error('Download size limit exceeded');
+      fs.writeSync(fd, chunk);
+    }
+    fs.closeSync(fd); fd = undefined;
+    if (expected && await hashFile(partial) !== expected) throw Error('Download checksum mismatch');
+    fs.renameSync(partial, file);
+    return { ...await receipt(), fetchedAt: new Date().toISOString(), checksumPinned: !!expected };
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    fs.rmSync(partial, { force: true });
+  }
+}
+
+async function extract(archive, destination, { maxBytes, strip = 0, deadline = Infinity } = {}) {
+  budget(maxBytes);
+  const result = await execute('python3', [path.join(__dirname, 'extract.py'), archive, destination, String(maxBytes), String(strip)],
+    { dir: destination + '-extraction', timeoutMs: Math.min(180000, deadline - Date.now()) });
+  if (result.exitCode !== 0 || result.failure) throw Error(`Archive extraction failed: ${destination}-extraction/stderr.log`);
+}
+
+async function hashes(base) {
+  const result = {};
+  async function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = path.join(dir, entry.name);
+      if (file === path.join(base, 'receipt.json')) continue;
+      if (entry.isDirectory()) await walk(file);
+      else if (entry.isFile()) result[path.relative(base, file)] = await hashFile(file);
+      else throw Error('Unexpected non-regular acquired file');
+    }
+  }
+  await walk(base);
+  return result;
+}
+
+async function packImage(input, base, options) {
+  const layout = path.join(base, 'oci'), target = path.join(base, 'image.tar');
+  const timeoutMs = Math.min(180000, (options.deadline ?? Infinity) - Date.now());
+  // Syft rejects a root './' entry. Name OCI members explicitly without that wrapper.
+  const packed = await execute('tar', ['-cf', target, '-C', layout, 'oci-layout', 'index.json', 'blobs'],
+    { dir: path.join(base, 'pack'), timeoutMs });
+  if (packed.exitCode !== 0 || packed.failure) throw Error('OCI archive creation failed');
+  if (input.system !== 'windows') {
+    // OSV's image loader expects a Docker manifest; reuse the exact verified config
+    // and compressed layer blobs. No filesystem layer is executed or rebuilt.
+    const blob = value => {
+      if (!/^sha256:[a-f0-9]{64}$/.test(value)) throw Error('Invalid image blob digest');
+      return 'blobs/sha256/' + value.slice(7);
+    };
+    const index = json(path.join(layout, 'index.json'));
+    if (index.manifests.length !== 1) throw Error('Expected one pinned image platform');
+    const manifest = json(path.join(layout, blob(index.manifests[0].digest)));
+    const metadata = mkdir(path.join(base, 'docker'));
+    write(path.join(metadata, 'manifest.json'), [{ Config: blob(manifest.config.digest), RepoTags: [],
+      Layers: manifest.layers.map(layer => blob(layer.digest)) }]);
+    const docker = await execute('tar', ['-cf', path.join(base, 'docker.tar'), '-C', metadata, 'manifest.json', '-C', layout, 'blobs'],
+      { dir: path.join(base, 'pack-docker'), timeoutMs });
+    if (docker.exitCode !== 0 || docker.failure) throw Error('Docker archive creation failed');
+  }
+  return target;
+}
+
+async function acquire(input, options = {}) {
+  safePath(input.id);
+  const base = path.join(ROOT, 'inputs', input.id), receiptFile = path.join(base, 'receipt.json');
+  const fingerprint = digest(JSON.stringify(input));
+  if (options.reuse && fs.existsSync(receiptFile)) {
+    const receipt = json(receiptFile);
+    if (receipt.fingerprint !== fingerprint) throw Error('Cached input manifest changed');
+    if (JSON.stringify(await hashes(base)) !== JSON.stringify(receipt.hashes)) throw Error('Cached input hash inventory mismatch');
+    if (input.kind === 'image' && receipt.imageFormatVersion !== 2) {
+      budget(input.sizeBytes + 16_000_000);
+      receipt.path = await packImage(input, base, options);
+      receipt.imageFormatVersion = 2;
+      receipt.hashes = await hashes(base);
+      write(receiptFile, receipt);
+    }
+    return receipt;
+  }
+  if (fs.existsSync(receiptFile)) throw Error('Input already acquired; use --reuse');
+  // A retry only replaces this bench-owned, incomplete input directory.
+  if (fs.existsSync(base)) fs.rmSync(base, { recursive: true });
+  mkdir(base);
+  let target, provenance;
+  if (input.kind === 'source') {
+    budget(input.downloadCeilingBytes + input.expandedCeilingBytes);
+    const archive = path.join(base, 'source.tar.gz');
+    provenance = await download(`https://codeload.github.com/${input.repository}/tar.gz/${input.commit}`, archive,
+      { ...options, expected: input.archiveSha256, maxBytes: input.downloadCeilingBytes });
+    const tree = path.join(base, 'tree');
+    await extract(archive, tree, { maxBytes: input.expandedCeilingBytes, strip: 1, deadline: options.deadline });
+    target = input.subdir ? path.join(tree, safePath(input.subdir)) : tree;
+    if (!fs.statSync(target).isDirectory()) throw Error('Source subtree is not a directory');
+    provenance.overlays = [];
+    for (const [name, content] of Object.entries(input.overlay || {})) {
+      const file = path.join(target, safePath(name));
+      const beforeSha256 = fs.existsSync(file) ? await hashFile(file) : null;
+      mkdir(path.dirname(file)); fs.writeFileSync(file, content);
+      provenance.overlays.push({ file: name, beforeSha256, afterSha256: await hashFile(file) });
+    }
+  } else {
+    // Reserve the layout and the archive representations needed by the runners.
+    const maxBytes = input.sizeBytes + 16_000_000;
+    budget((input.system === 'windows' ? 2 : 3) * maxBytes);
+    const timeoutMs = Math.min(180000, (options.deadline ?? Infinity) - Date.now());
+    if (timeoutMs <= 0) throw Error('Acquisition deadline reached');
+    const result = await fetchRegistryImage(`${input.registry}/${input.repository}@${input.digest}`, {
+      platform: input.platform, tmpDir: mkdir(path.join(ROOT, 'tmp')),
+      limits: { totalBytes: maxBytes, blobBytes: maxBytes, timeoutMs: Math.ceil(timeoutMs) },
+    });
+    const layout = path.join(base, 'oci');
+    fs.renameSync(result.path, layout);
+    provenance = result.metadata;
+    target = await packImage(input, base, options);
+  }
+  const receipt = { fingerprint, identity: input.commit || input.digest, path: target, provenance,
+    hashes: await hashes(base), acquiredAt: new Date().toISOString(),
+    ...(input.kind === 'image' ? { imageFormatVersion: 2 } : {}) };
+  write(receiptFile, receipt);
+  return receipt;
+}
+
+module.exports = { safePath, download, extract, source: acquire, image: acquire };

@@ -1,0 +1,267 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync, spawnSync } = require('node:child_process');
+const core = require('./core');
+const acquisition = require('./acquire');
+const runners = require('./runners');
+const { normalize, canonicalize, compare } = require('./normalize');
+
+const DATA = core.ROOT;
+const scratch = fs.mkdtempSync(core.mkdir(path.join(DATA, 'tests')) + '/review-');
+test.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
+
+function archive(files) {
+  const file = path.join(scratch, `fixture-${Math.random()}.tgz`);
+  execFileSync('python3', ['-c', `import io,json,sys,tarfile
+with tarfile.open(sys.argv[1], 'w:gz') as out:
+ for name,body in json.loads(sys.argv[2]).items():
+  data=body.encode(); member=tarfile.TarInfo(name); member.size=len(data)
+  out.addfile(member,io.BytesIO(data))`, file, JSON.stringify(files)]);
+  return fs.readFileSync(file);
+}
+
+test('review 1/9: validate and list run without acquisition or network', () => {
+  for (const option of ['--validate', '--list']) {
+    const result = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), option], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, option === '--validate' ? /"inputs":26/ : /gradle-locked/);
+  }
+});
+
+test('review 3: storage guard and all scanner writable paths use the required root', () => {
+  assert.equal(core.ROOT, DATA);
+  const env = core.environment('bench-test');
+  for (const key of ['HOME', 'TMPDIR', 'TMP', 'TEMP', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'TRIVY_CACHE_DIR', 'GRYPE_DB_CACHE_DIR']) {
+    assert.ok(env[key].startsWith(DATA + '/'), key);
+  }
+  assert.equal(core.bytes(), Number(execFileSync('du', ['-sb', DATA], { encoding: 'utf8' }).split(/\s/)[0]));
+});
+
+test('review 3: cache files deleted during measurement do not become storage-limit failures', () => {
+  const vanished = () => { throw Object.assign(Error('du exited 1'), { status: 1,
+    stdout: '42\tdata\n', stderr: "du: cannot access 'data/cache.json': No such file or directory\n" }); };
+  assert.equal(core.bytes(vanished), 42);
+  const inaccessible = () => { throw Object.assign(Error('du exited 1'), { status: 1,
+    stdout: '42\tdata\n', stderr: "du: cannot read directory 'data': Permission denied\n" }); };
+  assert.throws(() => core.bytes(inaccessible));
+});
+
+test('review 3: mass cache cleanup cannot overflow the storage measurement buffer', () => {
+  const bin = core.mkdir(path.join(scratch, 'fake-bin'));
+  const fake = path.join(bin, 'du');
+  fs.writeFileSync(fake, '#!/usr/bin/python3\nimport sys\nfor _ in range(20000):\n sys.stderr.write("du: cannot access \'data/" + "x"*200 + "\': No such file or directory\\n")\nprint("42\\tdata")\nsys.exit(1)\n');
+  fs.chmodSync(fake, 0o700);
+  const measure = (command, args, options) => execFileSync(command, args, { ...options,
+    env: { ...options.env, PATH: bin + ':/usr/bin:/bin' } });
+  let size;
+  try { size = core.bytes(measure); } catch (error) { assert.fail(`Storage measurement aborted: ${error.code}`); }
+  assert.equal(size, 42);
+  fs.writeFileSync(fake, '#!/bin/sh\necho "du: cannot read directory: Permission denied" >&2\necho "42 data"\nexit 1\n');
+  assert.throws(() => core.bytes(measure));
+});
+
+test('review 1/6: acquisition honours subtree and overlay, verifies reuse and checksums', async t => {
+  const body = archive({ 'upstream/selected/gradle.lockfile': 'org.example:library:1.0=runtimeClasspath\n',
+    'upstream/pom.xml': 'original', 'upstream/outside/package.json': '{}' });
+  t.mock.method(globalThis, 'fetch', async () => new Response(body));
+  const id = 'review-fixture-' + process.pid;
+  const base = path.join(DATA, 'inputs', id);
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const input = { id, kind: 'source', repository: 'public/fixture', commit: 'a'.repeat(40),
+    downloadCeilingBytes: 100000, expandedCeilingBytes: 100000, subdir: 'selected',
+    archiveSha256: core.digest(body), overlay: { 'pom.xml': '<project><parent>private</parent></project>' } };
+  const result = await acquisition.source(input, {});
+  assert.equal(path.basename(result.path), 'selected');
+  assert.equal(fs.readFileSync(path.join(result.path, 'pom.xml'), 'utf8'), input.overlay['pom.xml']);
+  assert.ok(fs.existsSync(path.join(result.path, 'gradle.lockfile')));
+  assert.equal(fs.existsSync(path.join(result.path, 'outside')), false);
+  assert.equal(result.provenance.sha256, core.digest(body));
+  assert.equal((await acquisition.source(input, { reuse: true })).path, result.path);
+  fs.writeFileSync(path.join(result.path, 'extra.txt'), 'unexpected');
+  await assert.rejects(acquisition.source(input, { reuse: true }), /hash|inventory/i);
+  await assert.rejects(acquisition.download('https://example.test/fixture', path.join(scratch, 'bad.tgz'),
+    { maxBytes: 100000, expected: '0'.repeat(64) }), /checksum/i);
+  await assert.rejects(acquisition.download('https://example.test/fixture', path.join(scratch, 'oversize.tgz'),
+    { maxBytes: 1 }), /size/i);
+  assert.throws(() => acquisition.safePath('../escape'), /unsafe/i);
+});
+
+test('review 7: official-release fallback installs and verifies an extracted executable', async t => {
+  const body = '#!/bin/sh\necho "Version: review-fixture"\n';
+  const packed = archive({ trivy: body });
+  const original = runners.TOOLS.trivy;
+  runners.TOOLS.trivy = { version: 'review-fixture', repository: 'aquasecurity/trivy',
+    asset: `review-fixture-${process.pid}.tgz`, archiveSha256: core.digest(packed), sha256: core.digest(body) };
+  const install = path.join(DATA, 'tools/trivy-review-fixture');
+  t.after(() => {
+    runners.TOOLS.trivy = original;
+    fs.rmSync(install, { recursive: true, force: true });
+    fs.rmSync(path.join(DATA, 'downloads', `review-fixture-${process.pid}.tgz`), { force: true });
+  });
+  let url;
+  t.mock.method(globalThis, 'fetch', async value => { url = value; return new Response(packed); });
+  const result = await runners.setup('trivy', { runDir: scratch, legacyDir: path.join(scratch, 'no-legacy') });
+  assert.match(url, /^https:\/\/github.com\/aquasecurity\/trivy\/releases\/download\//);
+  assert.equal(await core.hashFile(result.executable), core.digest(body));
+  assert.match(result.versionOutput, /review-fixture/);
+});
+
+test('review 1/4: image acquisition fetches the digest and emits a verifiable OCI archive', async t => {
+  const config = Buffer.from(JSON.stringify({ architecture: 'amd64', os: 'linux', rootfs: { type: 'layers', diff_ids: [] } }));
+  const configDigest = 'sha256:' + core.digest(config);
+  const manifest = Buffer.from(JSON.stringify({ schemaVersion: 2, mediaType: 'application/vnd.oci.image.manifest.v1+json',
+    config: { mediaType: 'application/vnd.oci.image.config.v1+json', digest: configDigest, size: config.length }, layers: [] }));
+  const manifestDigest = 'sha256:' + core.digest(manifest);
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    requests.push(url);
+    return new Response(url.includes('/blobs/') ? config : manifest);
+  });
+  const id = 'review-image-' + process.pid;
+  const base = path.join(DATA, 'inputs', id);
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const result = await acquisition.image({ id, kind: 'image', registry: 'registry.example.test', repository: 'public/image',
+    digest: manifestDigest, platform: 'linux/amd64', sizeBytes: config.length }, {});
+  assert.ok(requests.some(url => url.endsWith('/manifests/' + encodeURIComponent(manifestDigest))));
+  assert.equal(result.provenance.digest, manifestDigest);
+  assert.equal(result.hashes['image.tar'], await core.hashFile(result.path));
+  const members = execFileSync('tar', ['-tf', result.path], { encoding: 'utf8' });
+  assert.match(members, /^oci-layout$/m);
+  assert.match(members, /^index.json$/m);
+  assert.doesNotMatch(members, /^\.\//m);
+  const docker = JSON.parse(execFileSync('tar', ['-xOf', path.join(base, 'docker.tar'), 'manifest.json'], { encoding: 'utf8' }));
+  assert.equal(docker[0].Config, 'blobs/sha256/' + core.digest(config));
+  assert.deepEqual(docker[0].Layers, []);
+});
+
+test('review 4: image runners use their supported acquired representation', () => {
+  const input = { kind: 'image' }, target = path.join(scratch, 'image.tar');
+  const grype = runners.command('grype', input, target, scratch, 'recommended', 'grype');
+  assert.equal(grype.args[0], `oci-archive:${target}`);
+  for (const [tool, expected] of [['trivy', path.join(scratch, 'oci')], ['osv-scanner', path.join(scratch, 'docker.tar')], ['vigievuln', target]]) {
+    assert.ok(runners.command(tool, input, target, scratch, 'recommended', tool).args.includes(expected));
+  }
+});
+
+test('review 2: OSV database preparation satisfies its offline-mode requirement', () => {
+  const cmd = runners.command('osv-scanner', { kind: 'source' }, scratch, scratch, 'prepare', 'osv-scanner');
+  assert.ok(cmd.args.includes('--download-offline-databases'));
+  assert.ok(cmd.args.includes('--offline'));
+});
+
+test('review 2: the source lane uses options accepted by this worktree', () => {
+  const target = core.mkdir(path.join(scratch, 'empty-source'));
+  const dir = core.mkdir(path.join(scratch, 'source-probe'));
+  const cmd = runners.command('vigievuln', { kind: 'source' }, target, dir, 'offline', process.execPath);
+  const result = spawnSync(cmd.executable, cmd.args, { cwd: dir, env: core.environment('bench-test'), encoding: 'utf8', timeout: 30000 });
+  assert.ifError(result.error);
+  assert.doesNotMatch(result.stderr, /unknown option/);
+});
+
+function difference() {
+  const input = { id: 'fixture', kind: 'source' };
+  const vv = normalize('vigievuln', { schema: 'fad-findings/1', cve: [
+    { id: 'CVE-2025-1234', dep: { ecosystem: 'pypi', coord: 'example', version: '1' } }], summary: { scanReliable: true } }, { components: [] }, input);
+  const ref = normalize('trivy', { SchemaVersion: 2, ArtifactName: 'fixture', Results: [] }, null, input);
+  return [vv, ref];
+}
+
+test('review 2: known first-run limits remain visible in both report formats', () => {
+  const { render } = require('./report');
+  const note = 'RPM publisher namespaces are not reconciled; UBI differences need review.';
+  const docs = difference();
+  const dir = path.join(scratch, 'report');
+  render({ id: 'fixture', inputs: [{ id: 'fixture' }], modes: ['recommended'], notes: [note] },
+    docs.map(normalized => ({ input: 'fixture', mode: 'recommended', tool: normalized.tool, status: 'completed', normalized })),
+    [], { verdicts: {} }, dir);
+  for (const file of ['report.md', 'report.html']) assert.ok(fs.readFileSync(path.join(dir, file), 'utf8').includes(note));
+});
+
+test('review 5: shipped adjudication schema is read and a verdict survives report replay', () => {
+  const { loadAdjudication } = require('./run');
+  const template = core.json(path.join(__dirname, 'adjudication.json'));
+  assert.ok(template.verdicts);
+  const docs = difference(), statuses = { vigievuln: 'completed', trivy: 'completed' };
+  const id = compare(docs, statuses).differences[0].id;
+  template.verdicts[id] = { verdict: 'indeterminate', reviewer: 'fixture', rationale: 'Regression fixture' };
+  const file = path.join(scratch, 'adjudication.json');
+  core.write(file, template);
+  assert.deepEqual(compare(docs, statuses, loadAdjudication(file)).differences[0].verdict, template.verdicts[id]);
+  core.write(file, { decisions: { [id]: template.verdicts[id] } });
+  assert.throws(() => loadAdjudication(file), /verdicts/);
+});
+
+test('review 8: Trivy python and jar without PURLs do not create two false differences', () => {
+  for (const [type, ecosystem, name] of [['python', 'pypi', 'example'], ['jar', 'maven', 'org.example:library']]) {
+    const input = { id: 'fixture', kind: 'source' };
+    const vv = normalize('vigievuln', { schema: 'fad-findings/1', cve: [{ id: 'CVE-2025-1234', dep: { ecosystem, coord: name, version: '1' } }] }, { components: [] }, input);
+    const ref = normalize('trivy', { SchemaVersion: 2, ArtifactName: 'fixture', Results: [{ Type: type,
+      Packages: [{ Name: name, Version: '1' }], Vulnerabilities: [{ PkgName: name, InstalledVersion: '1', VulnerabilityID: 'CVE-2025-1234' }] }] }, null, input);
+    const result = compare(canonicalize([vv, ref]).documents, { vigievuln: 'completed', trivy: 'completed' });
+    assert.equal(result.commonAll, 1);
+    assert.equal(result.onlyVigieVuln, 0);
+    assert.equal(result.missedByVigieVuln, 0);
+  }
+});
+
+test('review 10: obsolete competing entry points are absent; extraction is reachable', () => {
+  for (const file of ['common.js', 'pin.js', 'tools.json']) assert.equal(fs.existsSync(path.join(__dirname, file)), false, file);
+  assert.match(fs.readFileSync(path.join(__dirname, 'acquire.js'), 'utf8'), /extract\.py/);
+});
+
+// Comparison rules added after reading the first run: each of these made VigieVuln look as if it missed findings it reports.
+{
+  const { normalize: norm, canonicalize: canon, compare: cmp } = require('./normalize');
+  const image = { id: 'img', kind: 'image', system: 'redhat', platform: 'linux/amd64' }, source = { id: 'src', kind: 'source' };
+  const vv = (cve, components = []) => norm('vigievuln', { schema: 'fad-findings/1', cve, summary: { scanReliable: true } }, { components }, cve[0]?.dep?.packageType ? image : source);
+  const osv = (input, packages) => norm('osv-scanner', { results: [{ source: { path: 'x' }, packages }] }, null, input);
+  const result = (documents, statuses = {}) => cmp(canon(documents).documents, { vigievuln: 'completed', 'osv-scanner': 'completed', trivy: 'completed', ...statuses });
+
+  test('findings meet through any shared identifier, a Go or Composer "v" prefix and a distribution CVE prefix', () => {
+    const own = vv([
+      { id: 'CVE-2026-4867', aliases: ['CVE-2024-45296', 'GHSA-9wv6-86v2-598j'], dep: { purl: 'pkg:npm/path-to-regexp@0.1.7' } },
+      { id: 'CVE-2024-1', aliases: [], dep: { purl: 'pkg:golang/golang.org/x/net@0.1.0' } },
+      { id: 'CVE-2024-2', aliases: [], dep: { purl: 'pkg:composer/twig/twig@3.3.10' } }]);
+    const theirs = osv(source, [
+      { package: { name: 'path-to-regexp', version: '0.1.7', ecosystem: 'npm' }, vulnerabilities: [{ id: 'GHSA-9wv6-86v2-598j', aliases: ['CVE-2024-45296'] }] },
+      { package: { name: 'golang.org/x/net', version: 'v0.1.0', ecosystem: 'Go' }, vulnerabilities: [{ id: 'GO-2024-1', aliases: ['CVE-2024-1'] }] },
+      { package: { name: 'twig/twig', version: 'v3.3.10', ecosystem: 'Packagist' }, vulnerabilities: [{ id: 'DEBIAN-CVE-2024-2', aliases: [] }] }]);
+    const r = result([own, theirs]);
+    assert.deepEqual([r.common, r.onlyVigieVuln, r.missedByVigieVuln], [3, 0, 0]);
+  });
+
+  test('an erratum that lists its CVE states them; one that does not is counted apart, never as a miss', () => {
+    const dep = { coord: 'openssl-libs', version: '1:3.2.2-6.el9', purl: 'pkg:rpm/rhel/openssl-libs@1%3A3.2.2-6.el9', packageType: 'rpm' };
+    const own = vv([{ id: 'RHSA-2026:1473', aliases: [], upstream: ['CVE-2025-1', 'CVE-2025-2'], dep }]);
+    const trivy = norm('trivy', { SchemaVersion: 2, ArtifactName: 'x', Results: [{ Type: 'redhat', Target: 't', Packages: [], Vulnerabilities: [
+      { VulnerabilityID: 'CVE-2025-1', PkgName: 'openssl-libs', InstalledVersion: '1:3.2.2-6.el9', PkgIdentifier: { PURL: 'pkg:rpm/redhat/openssl-libs@1%3A3.2.2-6.el9' } },
+      { VulnerabilityID: 'CVE-2025-2', PkgName: 'openssl-libs', InstalledVersion: '1:3.2.2-6.el9', PkgIdentifier: { PURL: 'pkg:rpm/redhat/openssl-libs@1%3A3.2.2-6.el9' } },
+      { VulnerabilityID: 'TEMP-0000-ABCDEF', PkgName: 'openssl-libs', InstalledVersion: '1:3.2.2-6.el9', PkgIdentifier: { PURL: 'pkg:rpm/redhat/openssl-libs@1%3A3.2.2-6.el9' } }] }] }, null, image);
+    const r = result([own, trivy]);
+    assert.deepEqual([r.common, r.onlyVigieVuln, r.missedByVigieVuln, r.errata.trivy], [2, 0, 0, 1]);
+  });
+
+  test('a status stated once for a source package is read for each installed package it names', () => {
+    const dep = { coord: 'glibc', version: '2.34-1.el9', purl: 'pkg:rpm/rhel/glibc@2.34-1.el9', packageType: 'rpm' };
+    const own = vv([{ id: 'CVE-2026-9', aliases: [], distributionStatus: { state: 'Affected', packages: ['glibc', 'glibc-common'] }, dep }],
+      [{ name: 'glibc', version: '2.34-1.el9', purl: 'pkg:rpm/rhel/glibc@2.34-1.el9' }, { name: 'glibc-common', version: '2.34-1.el9', purl: 'pkg:rpm/rhel/glibc-common@2.34-1.el9' }]);
+    const theirs = osv(image, ['glibc', 'glibc-common'].map(name => ({ package: { name, version: '2.34-1.el9', ecosystem: 'Red Hat' }, vulnerabilities: [{ id: 'CVE-2026-9' }] })));
+    // OSV-Scanner's ecosystem label is not a package type: give it the same identity through its PURL-less name.
+    for (const f of [...theirs.findings, ...theirs.components]) f.ecosystem = 'rpm';
+    const r = result([own, theirs]);
+    assert.deepEqual([r.common, r.missedByVigieVuln], [2, 0]);
+  });
+
+  test('an incomplete VigieVuln report takes part and is flagged; a failed one does not', () => {
+    const own = vv([{ id: 'CVE-2024-1', aliases: [], dep: { purl: 'pkg:npm/a@1.0.0' } }]);
+    const theirs = osv(source, [{ package: { name: 'a', version: '1.0.0', ecosystem: 'npm' }, vulnerabilities: [{ id: 'CVE-2024-1' }, { id: 'CVE-2024-3' }] }]);
+    const partial = result([own, theirs], { vigievuln: 'partial' });
+    assert.equal(partial.comparable, true); assert.equal(partial.vigievulnIncomplete, true);
+    assert.deepEqual([partial.common, partial.missedByVigieVuln, partial.missedByAllReferences, partial.pairwise['osv-scanner'].onlyReference], [1, 1, 1, 1]);
+    assert.equal(result([own, theirs], { vigievuln: 'failed' }).comparable, false);
+  });
+}

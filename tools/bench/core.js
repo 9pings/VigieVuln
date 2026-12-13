@@ -1,0 +1,86 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawn, execFileSync } = require('node:child_process');
+
+// Everything the bench downloads, caches and writes goes under one directory, outside the repository. It must not be
+// under a hidden directory: scanners skip those.
+const ROOT = path.resolve(process.env.VIGIEVULN_BENCH_DATA || path.join(require('node:os').homedir(), 'vigievuln-bench-data'));
+const REPO = path.resolve(__dirname, '../..');
+const LIMIT = 30_000_000_000;
+const STOP = 28_000_000_000;
+const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const digest = value => crypto.createHash('sha256').update(value).digest('hex');
+function mkdir(dir) { fs.mkdirSync(dir, { recursive: true }); return dir; }
+function write(file, value) { mkdir(path.dirname(file)); fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n'); }
+function bytes(measure = execFileSync) {
+  let output;
+  try {
+    output = measure('python3', [path.join(__dirname, 'usage.py'), ROOT], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LC_ALL: 'C' } });
+  } catch (error) {
+    // Scanners prune temporary database files while the guard walks the cache.
+    // Ignore only vanished entries; permission and I/O errors still stop the run.
+    const lines = String(error.stderr || '').trim().split('\n');
+    if (error.status !== 1 || !lines.every(line => /^du: cannot access .+: No such file or directory$/.test(line))) throw error;
+    output = String(error.stdout || '');
+  }
+  const size = Number(output.trim().split(/\s/)[0]);
+  if (!output.trim() || !Number.isSafeInteger(size) || size < 0) throw Error('Invalid storage measurement');
+  return size;
+}
+function budget(reserve = 0) {
+  if (bytes() + reserve >= STOP) throw Error('Storage guard: 28 GB stopping threshold (30 GB ceiling)');
+}
+async function hashFile(file) {
+  const hash = crypto.createHash('sha256');
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
+function environment(tool) {
+  // Do not inherit credentials, proxy settings, scanner configuration or developer caches.
+  const home = path.join(ROOT, 'homes', tool);
+  const tmp = path.join(ROOT, 'tmp', tool);
+  [home, tmp, path.join(home, '.cache'), path.join(home, '.config')].forEach(mkdir);
+  return { PATH: `${path.dirname(process.execPath)}:/usr/local/bin:/usr/bin:/bin`,
+    HOME: home, TMPDIR: tmp, TMP: tmp, TEMP: tmp, XDG_CACHE_HOME: path.join(home, '.cache'),
+    XDG_CONFIG_HOME: path.join(home, '.config'), LANG: 'C.UTF-8', CI: 'true', NO_COLOR: '1',
+    TRIVY_CACHE_DIR: path.join(ROOT, 'caches/trivy'), GRYPE_DB_CACHE_DIR: path.join(ROOT, 'caches/grype'),
+    GRYPE_CHECK_FOR_APP_UPDATE: 'false' };
+}
+
+async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000, env = {}, offline = false } = {}) {
+  mkdir(dir); budget();
+  const started = Date.now();
+  const actual = offline ? ['unshare', ['-Urn', '--', command, ...args]] : [command, args];
+  const record = { command: [command, ...args], launcher: actual, cwd: dir,
+    startedAt: new Date(started).toISOString(), offlineNetworkNamespace: offline };
+  const stdout = fs.openSync(path.join(dir, 'stdout.log'), 'w');
+  const stderr = fs.openSync(path.join(dir, 'stderr.log'), 'w');
+  await new Promise(resolve => {
+    const child = spawn(actual[0], actual[1], { cwd: dir, env: { ...environment(tool), ...env },
+      detached: true, stdio: ['ignore', stdout, stderr] });
+    let killed;
+    const kill = reason => {
+      killed = reason;
+      try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already exited */ }
+    };
+    const timer = setTimeout(() => kill('timeout'), Math.max(1, timeoutMs));
+    const guard = setInterval(() => { try { budget(); } catch (error) {
+      kill(error.message.startsWith('Storage guard:') ? 'storage-limit' : `storage-check-failed: ${error.message}`);
+    } }, 1000);
+    child.on('error', error => { record.error = error.message; });
+    child.on('close', (code, signal) => {
+      clearTimeout(timer); clearInterval(guard);
+      Object.assign(record, { exitCode: code, signal, failure: killed || record.error || null,
+        durationMs: Date.now() - started, endedAt: new Date().toISOString() });
+      resolve();
+    });
+  });
+  fs.closeSync(stdout); fs.closeSync(stderr);
+  write(path.join(dir, 'command.json'), record);
+  return record;
+}
+
+module.exports = { ROOT, REPO, LIMIT, mkdir, write, json, digest, hashFile, bytes, budget, environment, execute };
