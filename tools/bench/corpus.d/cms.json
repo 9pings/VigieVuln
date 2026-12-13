@@ -1,0 +1,622 @@
+{
+  "inputs": [
+    {
+      "id": "cms-wordpress-714",
+      "kind": "source",
+      "repository": "WordPress/WordPress",
+      "originUrl": "https://github.com/WordPress/WordPress",
+      "commit": "db96f5eaa77a8d3e8eec8923a518fa2326f0d46a",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/WordPress/WordPress/blob/db96f5eaa77a8d3e8eec8923a518fa2326f0d46a/license.txt",
+      "ecosystems": [
+        "wordpress"
+      ],
+      "why": "7.1.4 (2026-10-28). Official distributable Git mirror, latest pre-cutoff release rather than wordpress-develop. Read wp-includes/version.php ($wp_version=7.1.4), wp-admin/index.php and wp-load.php. Read wp-content/plugins/hello.php (Hello Dolly 1.7.2) and wp-content/themes/*/style.css: twentytwenty (3.3), twentytwentyone (2.9), twentytwentytwo (2.2), twentytwentythree (1.7), twentytwentyfour (1.6), twentytwentyfive (1.5). Expected 8 components: core, Hello Dolly and all six themes; activation unknown. No composer.lock (404); no invented Composer graph.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 25000000,
+      "expandedCeilingBytes": 150000000,
+      "quick": false,
+      "covers": [
+        "wordpress"
+      ],
+      "expect": {
+        "components": 8,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "cms-wordpress-671",
+      "kind": "source",
+      "repository": "WordPress/WordPress",
+      "originUrl": "https://github.com/WordPress/WordPress",
+      "commit": "bb644a4ddf341029fb6ec9051aa91067bab6ce59",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/WordPress/WordPress/blob/bb644a4ddf341029fb6ec9051aa91067bab6ce59/license.txt",
+      "ecosystems": [
+        "wordpress"
+      ],
+      "why": "6.7.1 (2024-11-21). Fixed vulnerable control: WordPress 6.7.1 is listed at https://wpscan.com/wordpress/671/; notably it predates the 6.7.11 fix for CVE-2026-119977. Read wp-includes/version.php, wp-admin/index.php and wp-load.php. Read wp-content/plugins/hello.php (Hello Dolly 1.7.2) and wp-content/themes/*/style.css: twentytwenty (2.8), twentytwentyone (2.4), twentytwentytwo (1.9), twentytwentythree (1.6), twentytwentyfour (1.3), twentytwentyfive (1.0). Expected 8 components: core, Hello Dolly and all six themes; activation unknown. No composer.lock (404). Smaller of the two new WordPress trees by release generation; quick is an estimate.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 25000000,
+      "expandedCeilingBytes": 150000000,
+      "quick": true,
+      "covers": [
+        "wordpress"
+      ],
+      "expect": {
+        "components": 8,
+        "findings": 1,
+        "incomplete": true
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-drupal-11412",
+      "kind": "source",
+      "repository": "drupal/drupal",
+      "originUrl": "https://github.com/drupal/drupal",
+      "commit": "aa556ff13046baca57d5f69fac25c96fc30b4f43",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/drupal/drupal/blob/aa556ff13046baca57d5f69fac25c96fc30b4f43/core/LICENSE.txt",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "11.4.12 (2026-11-06). Modern core distribution source: composer.json, composer.lock (150 packages including drupal/core 11.4.12), core/lib/Drupal.php and core/core.services.yml were read. Expected core 11.4.12. core/modules/system/system.info.yml has no release version; the recogniser does not enumerate core/modules as contributed extensions. No contributed extension is claimed. Full root keeps the lock and core markers together.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 40000000,
+      "expandedCeilingBytes": 250000000,
+      "quick": false,
+      "covers": [
+        "drupal"
+      ],
+      "expect": {
+        "components": 20
+      }
+    },
+    {
+      "id": "cms-drupal7-7101",
+      "kind": "source",
+      "repository": "drupal/drupal",
+      "originUrl": "https://github.com/drupal/drupal",
+      "commit": "9b6d1490829fc62d40e5d7017fb2b1fb6bf111d7",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/drupal/drupal/blob/9b6d1490829fc62d40e5d7017fb2b1fb6bf111d7/LICENSE.txt",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "7.101 (2024-06-05). Small legacy, unlocked Drupal 7 control. Fixed because core Overlay is affected by CVE-2024-55635: https://www.drupal.org/sa-core-2024-005 (fixed in 7.102; activation not proven). Read includes/bootstrap.inc (VERSION=7.101), modules/system/system.module, modules/system/system.info and modules/overlay/overlay.info. Expected core 7.101. Extension evidence is present, but collectLegacy currently skips all extension paths when app.root is dot: a local synthetic fixture yielded core=1/extensions=0 at the root versus core=1/extensions=1 when nested. Do not claim extension recognition for this input; the source .info versions also use VERSION rather than packaged versions. composer.json/composer.lock absent (404). Drupal 7 advisory coverage is explicitly unsupported; no findings minimum is asserted.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 10000000,
+      "expandedCeilingBytes": 60000000,
+      "quick": true,
+      "covers": [
+        "drupal"
+      ],
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-symfony-demo",
+      "kind": "source",
+      "repository": "symfony/demo",
+      "originUrl": "https://github.com/symfony/demo",
+      "commit": "fc100d409a4e2f7c47adfe1817d6101b6dfbe48f",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/symfony/demo/blob/fc100d409a4e2f7c47adfe1817d6101b6dfbe48f/LICENSE",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "Dated repository history (2026-11-13T20:17:13Z). Small reference application at the dated 2026-11-13 history commit; no November release tag (v3.1.0 is June). Read composer.json, composer.lock (155 packages; framework-bundle 8.1.10), src/Kernel.php and symfony.lock. Expected Symfony 8.1.10 plus locked bundles/libraries; recipe versions are not package versions. Core and extension identities come from the Composer lock without installing vendor/.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 15000000,
+      "expandedCeilingBytes": 80000000,
+      "quick": true,
+      "covers": [
+        "symfony"
+      ],
+      "expect": {
+        "components": 20
+      }
+    },
+    {
+      "id": "cms-symfony-wallabag",
+      "kind": "source",
+      "repository": "wallabag/wallabag",
+      "originUrl": "https://github.com/wallabag/wallabag",
+      "commit": "89db5690a0df40348f5ff13a95f230dedb8f2e57",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/wallabag/wallabag/blob/89db5690a0df40348f5ff13a95f230dedb8f2e57/COPYING.md",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "2.6.10 (2024-11-03). Larger legacy Symfony application. Read composer.json, composer.lock (245 packages; framework-bundle 4.4.51, http-foundation 4.4.49), bin/console and app/AppKernel.php. Expected framework 4.4.51 and application bundles/libraries. Fixed vulnerable lock control: http-foundation 4.4.49 is affected by CVE-2025-64500 (https://github.com/symfony/symfony/security/advisories/GHSA-3rg7-wf37-54rm).",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 25000000,
+      "expandedCeilingBytes": 150000000,
+      "quick": false,
+      "covers": [
+        "symfony"
+      ],
+      "expect": {
+        "components": 20,
+        "findings": 1
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-symfony-sylius-unlocked",
+      "kind": "source",
+      "repository": "Sylius/Sylius",
+      "originUrl": "https://github.com/Sylius/Sylius",
+      "commit": "9336bb771261a2df0803c667368e36dd286e3a53",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/Sylius/Sylius/blob/9336bb771261a2df0803c667368e36dd286e3a53/LICENSE",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "Dated repository history (2026-11-13T21:16:59Z). Large split-package commerce monorepo at the dated cutoff commit (Sylius 2.3.3-dev). Read composer.json (framework-bundle ^6.4.1 || ^7.4 || ^8.0), src/Kernel.php and .gitattributes; composer.lock returns 404. bin/console is export-ignored but src/Kernel.php survives and is an accepted alternative marker. Expected Symfony instance with unknown exact framework/bundle versions and incomplete inventory. Root retained because a bundle subdir would cease to exercise application discovery.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 30000000,
+      "expandedCeilingBytes": 180000000,
+      "quick": false,
+      "covers": [
+        "symfony"
+      ],
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "cms-laravel-skeleton",
+      "kind": "source",
+      "repository": "laravel/laravel",
+      "originUrl": "https://github.com/laravel/laravel",
+      "commit": "a255d7688770af9713daff1439c47ff9bc6abd47",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/laravel/laravel/blob/a255d7688770af9713daff1439c47ff9bc6abd47/composer.json",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "Dated repository history (2026-11-13T15:31:28Z). Small unlocked application skeleton at the cutoff history commit. Read composer.json (laravel/framework ^13.17; MIT), artisan, bootstrap/app.php and .gitattributes. composer.lock is absent (404). Expected Laravel instance with unknown exact core version and unresolved libraries, not Laravel 13.17 as an installed version. Complements the existing older skeleton and the locked BookStack applications; smallest Laravel input is quick.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 2000000,
+      "expandedCeilingBytes": 15000000,
+      "quick": true,
+      "covers": [
+        "laravel"
+      ],
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "cms-laravel-bookstack",
+      "kind": "source",
+      "repository": "BookStackApp/BookStack",
+      "originUrl": "https://github.com/BookStackApp/BookStack",
+      "commit": "bf680915b6dbaf93eee5234ec72dc33bc5abafbf",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/BookStackApp/BookStack/blob/bf680915b6dbaf93eee5234ec72dc33bc5abafbf/LICENSE",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "v26.09.3 (2026-11-11). Full-sized maintained Laravel application. Read composer.json, composer.lock (151 packages; laravel/framework 12.71.0), artisan and bootstrap/app.php. Expected Laravel 12.71.0, laravel/socialite and other locked libraries; these are framework/application packages, not evidence that third-party runtime plugins are active.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 25000000,
+      "expandedCeilingBytes": 150000000,
+      "quick": false,
+      "covers": [
+        "laravel"
+      ],
+      "expect": {
+        "components": 20
+      }
+    },
+    {
+      "id": "cms-laravel-bookstack-old",
+      "kind": "source",
+      "repository": "BookStackApp/BookStack",
+      "originUrl": "https://github.com/BookStackApp/BookStack",
+      "commit": "268e35343160705bd024c2b9c5b2eb05f047bc6f",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/BookStackApp/BookStack/blob/268e35343160705bd024c2b9c5b2eb05f047bc6f/LICENSE",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "v25.02 (2025-02-26). Fixed vulnerable Laravel application. Read composer.json, composer.lock (146 packages; laravel/framework 11.43.2, http-foundation 7.2.3), artisan and bootstrap/app.php. Expected Laravel 11.43.2 and locked libraries. http-foundation 7.2.3 is affected by CVE-2025-64500 (https://github.com/symfony/symfony/security/advisories/GHSA-3rg7-wf37-54rm).",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 25000000,
+      "expandedCeilingBytes": 150000000,
+      "quick": false,
+      "covers": [
+        "laravel"
+      ],
+      "expect": {
+        "components": 20,
+        "findings": 1
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-prestashop-921",
+      "kind": "source",
+      "repository": "PrestaShop/PrestaShop",
+      "originUrl": "https://github.com/PrestaShop/PrestaShop",
+      "commit": "384f714c3fc1329b97a581d0bf79ec330b4078f6",
+      "licence": "OSL-3.0 AND AFL-3.0",
+      "licenceUrl": "https://github.com/PrestaShop/PrestaShop/blob/384f714c3fc1329b97a581d0bf79ec330b4078f6/LICENSE.md",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "9.2.1 (2026-11-09). Current source release with a resolved module/theme graph. Read composer.json, composer.lock (280 packages, typed prestashop-module/prestashop-theme entries), config/config.inc.php, src/Core/Version.php and install-dev/install_version.php (9.2.1). Expected core 9.2.1 and locked extension identities. modules/ps_mainmenu/ps_mainmenu.php and themes/classic/config/theme.yml are absent in the source archive; installed extension-header coverage is supplied by the official image control.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 350000000,
+      "quick": true,
+      "covers": [
+        "prestashop"
+      ],
+      "expect": {
+        "components": 20
+      }
+    },
+    {
+      "id": "cms-prestashop-821-image",
+      "kind": "image",
+      "registry": "docker.io",
+      "repository": "prestashop/prestashop",
+      "originUrl": "https://hub.docker.com/r/prestashop/prestashop",
+      "digest": "sha256:8502e0c92a6d5c043435141b5afbbe859824e52a5c913d70a6127ead67146303",
+      "platform": "linux/amd64",
+      "system": "debian",
+      "licence": "OSL-3.0 AND AFL-3.0",
+      "licenceUrl": "https://github.com/PrestaShop/PrestaShop/blob/628c35d3036cbf6b57ade37b22e3abf0511f8538/LICENSE.md",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "prestashop/prestashop:8.2.1; registry tag updated 2026-11-20, pinned to the linux/amd64 child manifest. Official preinstalled distribution template, core release dated 2025-02-20, deliberately fixed despite a recent image rebuild. Upstream text evidence: composer.json, composer.lock (225 packages, classic 2.2.0, ps_mainmenu 2.3.4), config/config.inc.php and src/Core/Version.php (8.2.1). PrestaShop/docker Dockerfile.model expands the release into /tmp/data-ps/prestashop; base/config_files/docker_run.sh names this copy source, explicitly supported by the recogniser. Expected core plus installed module/theme headers through system scan; exact image extension versions need container verification. Fixed vulnerable control for GHSA-h2q4-7fp7-m5jp (8.0.0 <= version < 8.2.9): https://github.com/PrestaShop/PrestaShop/security/advisories/GHSA-h2q4-7fp7-m5jp. Also read config/theme.yml at PrestaShop/classic-theme@46726dd7f114951294eee3943ea81534ff96f829 (2.2.0) and ps_mainmenu.php at PrestaShop/ps_mainmenu@d6c0dfdad45aa63d5cff86dc20a242804324da50 (2.3.4), the source references in that lock. These establish expected extension metadata, not a claim that image contents were inspected.",
+      "sizeBytes": 468321560,
+      "sizeBasis": "Registry manifest metadata only: sum of compressed layer descriptor sizes plus config descriptor size, read 2026-12-13. No layer or config blob fetched. Expanded ceiling is an unmeasured conservative estimate; the bench reserves OCI/Docker archive copies separately.",
+      "downloadCeilingBytes": 484321560,
+      "expandedCeilingBytes": 1800000000,
+      "quick": false,
+      "covers": [
+        "prestashop"
+      ],
+      "expect": {
+        "components": 3,
+        "findings": 1
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-typo3-13439",
+      "kind": "source",
+      "repository": "TYPO3/typo3",
+      "originUrl": "https://github.com/TYPO3/typo3",
+      "commit": "080493d0a2abd9d51bbb481ca0b7b8bf0cdbf626",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/TYPO3/typo3/blob/080493d0a2abd9d51bbb481ca0b7b8bf0cdbf626/LICENSE.txt",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "v13.4.39 (2026-11-10). Supported 13 LTS monorepo layout. Read composer.json (name typo3/cms), composer.lock (144 dependencies), typo3/sysext/core/ext_emconf.php and typo3/sysext/backend/ext_emconf.php (13.4.39). Expected observed core and system-extension versions 13.4.39 plus locked dependencies. Full root is required: selecting sysext/core would remove the installation markers. TYPO3 14.3.11 was rejected because ext_emconf.php is absent and the current recogniser cannot discover that source layout.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 300000000,
+      "quick": false,
+      "covers": [
+        "typo3"
+      ],
+      "expect": {
+        "components": 20
+      }
+    },
+    {
+      "id": "cms-typo3-1342",
+      "kind": "source",
+      "repository": "TYPO3/typo3",
+      "originUrl": "https://github.com/TYPO3/typo3",
+      "commit": "33350b167fe975fb67a41c537749d49e8acbe027",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/TYPO3/typo3/blob/33350b167fe975fb67a41c537749d49e8acbe027/LICENSE.txt",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "v13.4.2 (2024-12-10). Earlier, smaller LTS source control. Read composer.json, composer.lock (140 packages, http-foundation 7.1.7), typo3/sysext/core/ext_emconf.php, typo3/sysext/backend/ext_emconf.php and backend/composer.json. Expected core and system extensions 13.4.2. Fixed vulnerable dependency graph: http-foundation 7.1.7 is affected by CVE-2025-64500 (https://github.com/symfony/symfony/security/advisories/GHSA-3rg7-wf37-54rm).",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 60000000,
+      "expandedCeilingBytes": 300000000,
+      "quick": true,
+      "covers": [
+        "typo3"
+      ],
+      "expect": {
+        "components": 20,
+        "findings": 1
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-joomla-620",
+      "kind": "source",
+      "repository": "joomla/joomla-cms",
+      "originUrl": "https://github.com/joomla/joomla-cms",
+      "commit": "d7b2268f9184b67866156afb5446717e0612d169",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/joomla/joomla-cms/blob/d7b2268f9184b67866156afb5446717e0612d169/LICENSE.txt",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "6.2.0 (2026-10-13). Latest stable tag before the target cutoff (next stable release is November 24); one month earlier than requested. Read composer.json, composer.lock (141 packages), administrator/manifests/files/joomla.xml, libraries/src/Version.php (6.2.0) and plugins/system/debug/debug.xml (3.0.0). Expected core 6.2.0, typed XML extensions with their own versions and locked dependencies. Application advisory coverage remains unqualified, never clean.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 35000000,
+      "expandedCeilingBytes": 220000000,
+      "quick": false,
+      "covers": [
+        "joomla"
+      ],
+      "expect": {
+        "components": 20,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "cms-joomla-522",
+      "kind": "source",
+      "repository": "joomla/joomla-cms",
+      "originUrl": "https://github.com/joomla/joomla-cms",
+      "commit": "ebb9e1292ad996d41b67bcb2ccf8c953b4d20ff8",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/joomla/joomla-cms/blob/ebb9e1292ad996d41b67bcb2ccf8c953b4d20ff8/LICENSE.txt",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "5.2.2 (2024-11-26). Older major release with XML extension metadata. Read composer.json, composer.lock (147 packages), administrator/manifests/files/joomla.xml, libraries/src/Version.php and plugins/system/debug/debug.xml. Expected core 5.2.2 and extensions (debug 3.0.0). Fixed vulnerable control: 5.2.2 lies in the affected 1.5.0-5.4.11 range for CVE-2026-133347, https://developer.joomla.org/security-centre.html. No core findings minimum because this recogniser has no qualified Joomla publisher advisory lane.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 35000000,
+      "expandedCeilingBytes": 220000000,
+      "quick": true,
+      "covers": [
+        "joomla"
+      ],
+      "expect": {
+        "components": 20,
+        "incomplete": true
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-magento-2410-alpha",
+      "kind": "source",
+      "repository": "magento/magento2",
+      "originUrl": "https://github.com/magento/magento2",
+      "commit": "929d88025af6073a0acb8f10ab2a3d52bd0909a8",
+      "licence": "OSL-3.0 AND AFL-3.0",
+      "licenceUrl": "https://github.com/magento/magento2/blob/929d88025af6073a0acb8f10ab2a3d52bd0909a8/composer.json",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "2.4.10-alpha1 (2026-10-13). Large Magento module/theme monorepo; nearest pre-cutoff release tag with explicit product version, deliberately identified as an alpha, not a stable deployment. November 13 development head was rejected because it drops product/module versions. Read composer.json (2.4.10-alpha1), composer.lock (214 packages), bin/magento, app/bootstrap.php and app/code/Magento/Catalog/{composer.json,etc/module.xml,registration.php}. Expected observed product and module code versions; XML setup_version is not a code version. Root retained for recogniser markers and lock; Adobe bulletin coverage remains unqualified.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 80000000,
+      "expandedCeilingBytes": 450000000,
+      "quick": false,
+      "covers": [
+        "magento"
+      ],
+      "expect": {
+        "components": 20,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "cms-magento-247p3",
+      "kind": "source",
+      "repository": "magento/magento2",
+      "originUrl": "https://github.com/magento/magento2",
+      "commit": "ccc675d091d16bb90fa035c47f6f7dd410ac3e40",
+      "licence": "OSL-3.0 AND AFL-3.0",
+      "licenceUrl": "https://github.com/magento/magento2/blob/ccc675d091d16bb90fa035c47f6f7dd410ac3e40/composer.json",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "2.4.7-p3 (2024-10-08). Older Magento source distribution with patch suffix and module code versions. Read composer.json (2.4.7-p3), composer.lock (191 packages, http-foundation 6.4.2), bin/magento, app/bootstrap.php and app/code/Magento/Catalog/{composer.json,etc/module.xml,registration.php} (module-catalog 104.0.7-p2). Expected core 2.4.7-p3 and versioned modules. Fixed vulnerable dependency control: http-foundation 6.4.2 is affected by CVE-2025-64500 (https://github.com/symfony/symfony/security/advisories/GHSA-3rg7-wf37-54rm). Adobe product advisory coverage remains unqualified.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 80000000,
+      "expandedCeilingBytes": 450000000,
+      "quick": true,
+      "covers": [
+        "magento"
+      ],
+      "expect": {
+        "components": 20,
+        "findings": 1,
+        "incomplete": true
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-ghost-workspace",
+      "kind": "source",
+      "repository": "TryGhost/Ghost",
+      "originUrl": "https://github.com/TryGhost/Ghost",
+      "commit": "273faf0d34682a112211884980005945bef80d8b",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/TryGhost/Ghost/blob/273faf0d34682a112211884980005945bef80d8b/LICENSE",
+      "ecosystems": [
+        "npm"
+      ],
+      "why": "v6.78.0 (2026-11-11). Current pnpm monorepo: read root package.json, pnpm-workspace.yaml, pnpm-lock.yaml, ghost/package.json (name ghost, version 6.78.0), ghost/core/boot.js, ghost/index.js and .gitmodules. Expected core 6.78.0 and workspace dependencies. Root retained because subdir ghost would discard the parent workspace lock. Theme Git submodules are not included by GitHub source archives; ghost/content/themes/casper/package.json is absent (404), so no Casper recognition is claimed.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 100000000,
+      "expandedCeilingBytes": 500000000,
+      "quick": true,
+      "covers": [
+        "ghost"
+      ],
+      "expect": {
+        "components": 1
+      }
+    },
+    {
+      "id": "cms-ghost-5100-image",
+      "kind": "image",
+      "registry": "docker.io",
+      "repository": "library/ghost",
+      "originUrl": "https://hub.docker.com/_/ghost",
+      "digest": "sha256:c00e07514586ead9b8782af6a4ba2bd5a70d4f7e9eca640476fba476e954dadf",
+      "platform": "linux/amd64",
+      "system": "alpine",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/TryGhost/Ghost/blob/87b0c04e26f1fb5c9aa7578c3046d3f171665dc1/LICENSE",
+      "ecosystems": [
+        "npm"
+      ],
+      "why": "library/ghost:5.100.0-alpine; registry tag updated 2024-11-08, pinned to the linux/amd64 child manifest. Small official Alpine deployment of Ghost 5.100.0 (release 2024-11-07), fixed vulnerable control: GHSA-hqq2-xqr2-fmx2 affects >=4.0.0,<6.67.0, https://github.com/TryGhost/Ghost/security/advisories/GHSA-hqq2-xqr2-fmx2. Read upstream ghost/core/package.json, ghost/core/core/boot.js, ghost/core/index.js and yarn.lock. Build evidence: https://github.com/docker-library/ghost/blob/438898494b6232a0a70f74095a78502acbc4c604/5/alpine/Dockerfile installs GHOST_VERSION=5.100.0. Expected version under /var/lib/ghost/versions/5.100.0. Default themes are moved to content.orig outside the core-relative content/themes path, so theme recognition is not asserted. No layers inspected; installed dependency counts remain unasserted.",
+      "sizeBytes": 147981643,
+      "sizeBasis": "Registry manifest metadata only: sum of compressed layer descriptor sizes plus config descriptor size, read 2026-12-13. No layer or config blob fetched. Expanded ceiling is an unmeasured conservative estimate; the bench reserves OCI/Docker archive copies separately.",
+      "downloadCeilingBytes": 163981643,
+      "expandedCeilingBytes": 800000000,
+      "quick": false,
+      "covers": [
+        "ghost"
+      ],
+      "expect": {
+        "components": 1,
+        "findings": 1
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-redmine-703",
+      "kind": "source",
+      "repository": "redmine/redmine",
+      "originUrl": "https://github.com/redmine/redmine",
+      "commit": "2600f7fb584b6a0a61d48a29358c76fb7a5ae95a",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/redmine/redmine/blob/2600f7fb584b6a0a61d48a29358c76fb7a5ae95a/doc/COPYING",
+      "ecosystems": [
+        "rubygems"
+      ],
+      "why": "7.0.3 (2026-11-01). Current Ruby application source. Read Gemfile, config/application.rb and lib/redmine/version.rb (MAJOR=7, MINOR=0, TINY=3); Gemfile.lock absent (404). Expected core 7.0.3 and incomplete unlocked Ruby dependency resolution. The Redmine plugin collects only core, not plugins/* extensions; no extension coverage is claimed.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 20000000,
+      "expandedCeilingBytes": 120000000,
+      "quick": false,
+      "covers": [
+        "redmine"
+      ],
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      }
+    },
+    {
+      "id": "cms-redmine-601",
+      "kind": "source",
+      "repository": "redmine/redmine",
+      "originUrl": "https://github.com/redmine/redmine",
+      "commit": "feeadfcf266c36b6ae876dde85df61ed2ea5d898",
+      "licence": "GPL-2.0-or-later",
+      "licenceUrl": "https://github.com/redmine/redmine/blob/feeadfcf266c36b6ae876dde85df61ed2ea5d898/doc/COPYING",
+      "ecosystems": [
+        "rubygems"
+      ],
+      "why": "6.0.1 (2024-11-12). Smaller older Ruby application source. Read Gemfile, config/application.rb and lib/redmine/version.rb (6.0.1); Gemfile.lock absent (404). Expected core 6.0.1; extensions are unsupported by the recogniser. Fixed vulnerable control: upstream security issue #42352 affects all releases since 5.1.0 before 6.0.4/5.1.7, https://www.redmine.org/projects/redmine/wiki/Security_Advisories. No findings minimum: this is an upstream application advisory, not a resolved gem lock finding.",
+      "sizeBytes": null,
+      "sizeBasis": "Unmeasured GitHub source archive; conservative acquisition ceiling for the full repository, not a measured size. Expansion ceiling includes source and fixtures; no dependency installation. Metadata and individual text files only were read; no archive was fetched.",
+      "downloadCeilingBytes": 15000000,
+      "expandedCeilingBytes": 100000000,
+      "quick": true,
+      "covers": [
+        "redmine"
+      ],
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      },
+      "pin": "fixed"
+    },
+    {
+      "id": "cms-spip-4429-image",
+      "kind": "image",
+      "registry": "docker.io",
+      "repository": "ipeos/spip",
+      "originUrl": "https://hub.docker.com/r/ipeos/spip",
+      "digest": "sha256:30aa06c5fd3ab472638e008da589a2ccca6b5b607e2cb4a255f27b1866c096b3",
+      "platform": "linux/amd64",
+      "system": "debian",
+      "licence": "GPL-3.0-only",
+      "licenceUrl": "https://git.spip.net/spip/spip/-/raw/4.4.29/composer.json",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "ipeos/spip:4.4.29; registry tag updated 2026-11-04, pinned to the linux/amd64 child manifest. Maintained IPEOS community distribution, not an official SPIP image. Official spip/apache and spip/fpm contain PHP only and require a mounted site. Build https://github.com/ipeos-and-co/docker-spip/blob/801b89d75723ca0f645596364627f0ddee72e7b1/4.4/Dockerfile expands the official release in /usr/src/spip. Read https://git.spip.net/spip/spip/-/raw/4.4.29/composer.json and composer.lock (21 production packages, spip/ecrire 4.4.29), spip.php, and https://git.spip.net/spip/ecrire/-/raw/4.4.29/inc_version.php ($spip_version_branche=4.4.29). Expected core 4.4.29 through system scan. plugins-dist contents are not individually verified, so no extension count/version is asserted. SPIP release archives are outside GitHub; url+sha256 archive support would remove this image dependency.",
+      "sizeBytes": 237974502,
+      "sizeBasis": "Registry manifest metadata only: sum of compressed layer descriptor sizes plus config descriptor size, read 2026-12-13. No layer or config blob fetched. Expanded ceiling is an unmeasured conservative estimate; the bench reserves OCI/Docker archive copies separately.",
+      "downloadCeilingBytes": 253974502,
+      "expandedCeilingBytes": 1000000000,
+      "quick": false,
+      "covers": [
+        "spip"
+      ],
+      "expect": {
+        "components": 1
+      }
+    },
+    {
+      "id": "cms-spip-434-image",
+      "kind": "image",
+      "registry": "docker.io",
+      "repository": "ipeos/spip",
+      "originUrl": "https://hub.docker.com/r/ipeos/spip",
+      "digest": "sha256:90f1cd0340373a1d8b714252d1b7480c612a78a3cef325592265cf41dbb43b48",
+      "platform": "linux/amd64",
+      "system": "debian",
+      "licence": "GPL-3.0-only",
+      "licenceUrl": "https://git.spip.net/spip/spip/-/raw/v4.3.4/composer.json",
+      "ecosystems": [
+        "composer"
+      ],
+      "why": "ipeos/spip:4.3.4; registry tag updated 2024-11-12, pinned to the linux/amd64 child manifest. Smaller legacy IPEOS community distribution, fixed for CVE-2025-71241/CVE-2025-71242 affecting 4.3.x before 4.3.6: https://www.cert.ssi.gouv.fr/avis/CERTFR-2025-AVI-0043/. Build https://github.com/ipeos-and-co/docker-spip/blob/2e6def870c730f18595b28539abc4d44be292330/4.3/Dockerfile expands official SPIP 4.3.4 in /usr/src/spip. Read https://git.spip.net/spip/spip/-/raw/v4.3.4/composer.json, composer.lock (9 production packages), spip.php and ecrire/inc_version.php (4.3.4). Expected core 4.3.4; packaged plugin versions and their advisory coverage are not established by the text evidence. No image layers read.",
+      "sizeBytes": 234270282,
+      "sizeBasis": "Registry manifest metadata only: sum of compressed layer descriptor sizes plus config descriptor size, read 2026-12-13. No layer or config blob fetched. Expanded ceiling is an unmeasured conservative estimate; the bench reserves OCI/Docker archive copies separately.",
+      "downloadCeilingBytes": 250270282,
+      "expandedCeilingBytes": 1000000000,
+      "quick": true,
+      "covers": [
+        "spip"
+      ],
+      "expect": {
+        "components": 1,
+        "findings": 1
+      },
+      "pin": "fixed"
+    }
+  ]
+}

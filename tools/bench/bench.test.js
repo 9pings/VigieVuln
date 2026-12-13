@@ -27,15 +27,36 @@ with tarfile.open(sys.argv[1], 'w:gz') as out:
 }
 
 test('review 1/9: validate and list run without acquisition or network', () => {
-  const dir = path.join(__dirname, 'corpus.d');
+  const familyDir = path.join(__dirname, 'corpus.d');
   const files = [path.join(__dirname, 'corpus.json'),
-    ...(fs.existsSync(dir) ? fs.readdirSync(dir).filter(file => file.endsWith('.json')).map(file => path.join(dir, file)) : [])];
-  const count = files.reduce((total, file) => total + core.json(file).inputs.length, 0);
+    ...(fs.existsSync(familyDir) ? fs.readdirSync(familyDir).filter(file => file.endsWith('.json'))
+      .map(file => path.join(familyDir, file)) : [])];
+  const ids = files.flatMap(file => core.json(file).inputs.map(input => input.id)).sort();
   for (const option of ['--validate', '--list']) {
     const result = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), option], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    if (option === '--validate') assert.equal(JSON.parse(result.stdout).inputs, count);
-    else assert.match(result.stdout, /gradle-locked/);
+    if (option === '--validate') assert.equal(JSON.parse(result.stdout).inputs, ids.length);
+    else assert.deepEqual(result.stdout.trim().split('\n').map(line => line.split('\t')[0]).sort(), ids);
+  }
+});
+
+test('CMS corpus: WordPress expectations include every bundled theme at each pin', () => {
+  // Versions read from wp-content/themes/<slug>/style.css at these WordPress/WordPress commits.
+  // Keep this metadata check offline; the public source trees must only be scanned in the hardened bench.
+  const themes = ['twentytwenty', 'twentytwentyone', 'twentytwentytwo',
+    'twentytwentythree', 'twentytwentyfour', 'twentytwentyfive'];
+  const pins = [
+    ['cms-wordpress-714', 'db96f5eaa77a8d3e8eec8923a518fa2326f0d46a', ['3.3', '2.9', '2.2', '1.7', '1.6', '1.5']],
+    ['cms-wordpress-671', 'bb644a4ddf341029fb6ec9051aa91067bab6ce59', ['2.8', '2.4', '1.9', '1.6', '1.3', '1.0']],
+  ];
+  const corpus = core.json(path.join(__dirname, 'corpus.d/cms.json'));
+  for (const [id, commit, versions] of pins) {
+    const input = corpus.inputs.find(input => input.id === id);
+    assert.equal(input.commit, commit, `${id}: recheck the theme headers when repinning`);
+    assert.equal(input.expect.components, 2 + themes.length, `${id}: core, Hello Dolly and all themes`);
+    for (const [index, theme] of themes.entries()) {
+      assert.ok(input.why.includes(`${theme} (${versions[index]})`), `${id}: document ${theme} and its version`);
+    }
   }
 });
 
