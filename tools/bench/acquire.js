@@ -63,6 +63,10 @@ async function extract(archive, destination, { maxBytes, strip = 0, member, dead
     ...(member === undefined ? [] : ['--member', safePath(member)])],
     { dir: destination + '-extraction', readable: [archive], writable: [destination], timeoutMs: Math.min(180000, deadline - Date.now()) });
   if (result.exitCode !== 0 || result.failure) throw Error(`Archive extraction failed: ${destination}-extraction/stderr.log`);
+  // Links are never written: the receipt says how many members the tree lacks for that reason.
+  let links = 0;
+  try { links = Number(/skipped (\d+) link member/.exec(require('./container').readRegular(path.join(destination + '-extraction', 'stderr.log'), 1024 * 1024))?.[1] || 0); } catch { /* no log: none skipped */ }
+  return { skippedLinks: links };
 }
 
 async function hashes(base) {
@@ -159,14 +163,14 @@ async function acquire(input, options = {}) {
   // A retry only replaces this bench-owned, incomplete input directory.
   if (fs.existsSync(base)) fs.rmSync(base, { recursive: true });
   mkdir(base);
-  let target, provenance;
+  let target, provenance, skippedLinks = 0;
   if (input.kind === 'source') {
     budget(input.downloadCeilingBytes + input.expandedCeilingBytes);
     const archive = path.join(base, 'source.tar.gz');
     provenance = await download(`https://codeload.github.com/${input.repository}/tar.gz/${input.commit}`, archive,
       { ...options, expected: input.archiveSha256, maxBytes: input.downloadCeilingBytes });
     const tree = path.join(base, 'tree');
-    await extract(archive, tree, { maxBytes: input.expandedCeilingBytes, strip: 1, deadline: options.deadline });
+    skippedLinks = (await extract(archive, tree, { maxBytes: input.expandedCeilingBytes, strip: 1, deadline: options.deadline })).skippedLinks;
     target = input.subdir ? path.join(tree, safePath(input.subdir)) : tree;
     if (!fs.lstatSync(target).isDirectory()) throw Error('Source subtree is not a directory');
     mkdir(target);
@@ -207,7 +211,7 @@ async function acquire(input, options = {}) {
     provenance = result.metadata;
     target = await packImage(input, base, options);
   }
-  const receipt = { fingerprint, identity: input.commit || input.digest || input.sha256, path: target, provenance,
+  const receipt = { fingerprint, identity: input.commit || input.digest || input.sha256, path: target, provenance, ...(skippedLinks ? { skippedLinks } : {}),
     hashes: await hashes(base), acquiredAt: new Date().toISOString(),
     ...(input.kind === 'image' ? { imageFormatVersion: 2 } : {}) };
   write(receiptFile, receipt);

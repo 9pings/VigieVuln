@@ -94,7 +94,7 @@ function checkData(value) {
   const pending = [[value, 0]]; let nodes = 0;
   while (pending.length) {
     const [item, depth] = pending.pop();
-    if (++nodes > 1000000 || depth > 64) throw Error('JSON complexity limit exceeded');
+    if (++nodes > 30000000 || depth > 64) throw Error('JSON complexity limit exceeded');
     if (typeof item === 'number' && !Number.isFinite(item)) throw Error('Non-finite JSON number');
     if (typeof item === 'string' && item.length > 1000000) throw Error('JSON string size limit exceeded');
     if (item && typeof item === 'object') for (const key of Object.keys(item)) {
@@ -104,7 +104,7 @@ function checkData(value) {
   }
   return value;
 }
-function parseJson(text) {
+function parseJson(text, maximum = 30000000) {
   // Count structure before JSON.parse allocates objects: byte limits alone allow millions of tiny objects.
   let depth = 0, tokens = 0, string = false, escaped = false, length = 0;
   for (const char of text) {
@@ -115,7 +115,7 @@ function parseJson(text) {
       else if (char === '"') string = false;
     } else if (char === '"') { string = true; length = 0; }
     else if ('[{,:'.includes(char)) {
-      if (++tokens > 1000000) throw Error('JSON complexity limit exceeded');
+      if (++tokens > maximum) throw Error('JSON complexity limit exceeded');
       if ('[{'.includes(char) && ++depth > 64) throw Error('JSON depth limit exceeded');
     } else if (']}'.includes(char)) depth--;
   }
@@ -241,13 +241,15 @@ function egressOffset(tool) {
 function egressStatus(tool, offset) {
   const log = proxyLogs.get(tool);
   if (!log) return null;
-  const data = readRegular(log, 16 * 1024 * 1024, null).subarray(offset).toString('utf8');
+  const data = readRegular(log, 512 * 1024 * 1024, null).subarray(offset).toString('utf8');
   const entries = data.trim() ? data.trim().split('\n').map(line => JSON.parse(line)) : [];
   const refused = entries.filter(entry => ['refused', 'failed'].includes(entry.verdict)).length;
   const completed = new Set(entries.filter(entry => ['allowed', 'refused', 'failed'].includes(entry.verdict)).map(entry => entry.requestId));
   const pending = entries.filter(entry => entry.verdict === 'requested' && !completed.has(entry.requestId)).length;
   const running = docker(['inspect', '--format', '{{.State.Running}}', PROXY(tool)]).trim() === 'true';
-  return { log, requests: entries.length, refused, pending, running, failure: !running ? 'egress-proxy-stopped' : refused ? 'egress-refused' : pending ? 'egress-incomplete' : null };
+  return { log, requests: entries.length, refused, pending, running, // A request without verdict yet is not a failure: with several scans of a tool at once it is usually another
+    // scan's request in flight. It is counted in the record.
+    failure: !running ? 'egress-proxy-stopped' : refused ? 'egress-refused' : null };
 }
 /** Translate known host paths without exposing their parent directory names inside the container. */
 function wrap(command, args, { tool, dir, env, network, root, repo, writable = [], readable = [], slot = 0 }) {

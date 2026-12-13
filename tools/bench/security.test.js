@@ -37,7 +37,7 @@ test('bounded hostile JSON and saved output identities fail closed', () => {
   assert.throws(() => isolation.checkData(JSON.parse('{"__proto__":{}}')), /Unsafe/);
   assert.throws(() => isolation.checkData('a'.repeat(1000001)), /string/);
   assert.throws(() => isolation.parseJson('['.repeat(65) + '0' + ']'.repeat(65)), /depth/);
-  assert.throws(() => isolation.parseJson('[' + '0,'.repeat(1000001) + '0]'), /complexity/);
+  assert.throws(() => isolation.parseJson('[' + '0,'.repeat(1001) + '0]', 1000), /complexity/);
   assert.throws(() => isolation.parseJson('1e999'), /Non-finite/);
   const invalid = path.join(fresh(), 'invalid.json'); fs.writeFileSync(invalid, Buffer.from([34, 255, 34]));
   assert.throws(() => isolation.readJson(invalid), /encoded data/);
@@ -183,7 +183,6 @@ test('proxy caps slow/oversized headers, connection count and idle tunnels', asy
 test('archive fixtures reject traversal, links, special members, collisions, sparse files and bombs', () => {
   const cases = [
     [{ name: '../escape' }], [{ name: '/absolute' }], [{ name: 'a/../escape' }], [{ name: 'a\\b' }], [{ name: 'a\nspoof' }],
-    [{ name: 'link', type: '2', link: '/etc/passwd' }], [{ name: 'hard', type: '1', link: 'file' }],
     [{ name: 'device', type: '3' }], [{ name: 'fifo', type: '6' }], [{ name: 'sparse', type: 'S' }],
     [{ name: 'File' }, { name: 'file' }], [{ name: 'Dir/a' }, { name: 'dir/b' }],
     [{ name: 'same' }, { name: 'same' }], [{ name: 'huge', size: 101 }],
@@ -209,6 +208,14 @@ with tarfile.open(sys.argv[1],'w') as archive:
   assert.equal(result.status, 0, result.stderr);
   assert.equal(fs.statSync(path.join(dir, 'tree/dir/file')).mode & 0o7777, 0o644);
   assert.equal(fs.statSync(path.join(dir, 'tree/dir/file')).size, 20);
+  // Links are never written, whatever they point to: the rest of the tree is extracted and the count is said.
+  for (const link of [{ name: 'link', type: '2', link: '/etc/passwd' }, { name: 'hard', type: '1', link: 'dir/file' }]) {
+    const base = fresh(), tar = make(base, [{ name: 'dir/file', size: 20 }, link]);
+    const run = spawnSync('python3', [path.join(__dirname, 'extract.py'), tar, path.join(base, 'tree'), '100', '0'], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(fs.readdirSync(path.join(base, 'tree')), ['dir']);
+    assert.match(run.stderr, /skipped 1 link member/);
+  }
 });
 
 test('hash walk and cache metadata reject planted directory links', async () => {
@@ -291,7 +298,7 @@ test('single-member streams reject unsafe names, expansion overflow and existing
   }
 });
 
-test('a manifest followed by a symlink fails acquisition without a receipt for its partial tree', async t => {
+test('a manifest followed by a symlink is acquired without the link, and the receipt says so', async t => {
   const dir = fresh(), archive = path.join(dir, 'two-members.tar');
   const built = spawnSync('python3', ['-c', `import io,sys,tarfile
 with tarfile.open(sys.argv[1], 'w') as archive:
@@ -305,11 +312,12 @@ with tarfile.open(sys.argv[1], 'w') as archive:
   t.mock.method(isolation, 'wrap', (command, args) => ({ name: null, launcher: [command, args] }));
   const input = { id: 'manifest-and-link', kind: 'source', repository: 'fixture/source', commit: 'a'.repeat(40),
     archiveSha256: core.digest(body), downloadCeilingBytes: 20000, expandedCeilingBytes: 100 };
-  await assert.rejects(require('./acquire').source(input), /Archive extraction failed/);
+  const receipt = await require('./acquire').source(input);
   const base = path.join(core.ROOT, 'inputs', input.id);
   assert.equal(fs.readFileSync(path.join(base, 'tree/package.json'), 'utf8'), '{}');
-  assert.equal(fs.existsSync(path.join(base, 'receipt.json')), false);
-  assert.match(fs.readFileSync(path.join(base, 'tree-extraction/stderr.log'), 'utf8'), /unsupported archive member type/);
+  assert.equal(fs.existsSync(path.join(base, 'tree/link')), false);
+  assert.equal(receipt.skippedLinks, 1);
+  assert.equal(core.json(path.join(base, 'receipt.json')).skippedLinks, 1);
 });
 
 test('both generated reports describe contained offline execution accurately', () => {

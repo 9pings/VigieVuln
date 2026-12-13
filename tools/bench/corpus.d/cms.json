@@ -14,8 +14,8 @@
       "why": "7.1.4 (2026-10-28). Official distributable Git mirror, latest pre-cutoff release rather than wordpress-develop. Read wp-includes/version.php ($wp_version=7.1.4), wp-admin/index.php and wp-load.php. Read wp-content/plugins/hello.php (Hello Dolly 1.7.2) and wp-content/themes/*/style.css: twentytwenty (3.3), twentytwentyone (2.9), twentytwentytwo (2.2), twentytwentythree (1.7), twentytwentyfour (1.6), twentytwentyfive (1.5). Expected 8 components: core, Hello Dolly and all six themes; activation unknown. No composer.lock (404); no invented Composer graph.",
       "sizeBytes": null,
       "sizeBasis": "Ceiling raised after the first acquisition exceeded 25 MB; exact bytes recorded on fetch",
-      "downloadCeilingBytes": 60000000,
-      "expandedCeilingBytes": 300000000,
+      "downloadCeilingBytes": 150000000,
+      "expandedCeilingBytes": 600000000,
       "quick": false,
       "covers": [
         "wordpress"

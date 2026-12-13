@@ -122,11 +122,17 @@ if selected is not None:
     print(copied)
     sys.exit(0)
 
+skipped_links = 0
 with tarfile.open(archive, 'r|*') as source:
     for count, member in enumerate(source, 1):
         if count > 200000:
             raise ValueError('archive member count limit')
         parts = safe_parts(member.name.rstrip('/'))
+        # A source tree may hold links (documentation aliases, test fixtures): they are never written, only counted.
+        # A scanner then sees the tree without them. Devices, pipes and sparse files still refuse the archive.
+        if member.issym() or member.islnk():
+            skipped_links += 1
+            continue
         if not (member.isdir() or member.isfile()) or member.issparse():
             raise ValueError('unsupported archive member type')
         if member.size < 0 or member.size > maximum or (member.isdir() and member.size):
@@ -145,3 +151,5 @@ with tarfile.open(archive, 'r|*') as source:
             with source.extractfile(member) as content:
                 copy_bounded(content, target, member.size)
 print(total)
+if skipped_links:
+    print('skipped %d link member(s)' % skipped_links, file=sys.stderr)
