@@ -1,0 +1,175 @@
+{
+ "DocumentTitle": {
+  "Value": "December 2026 Early Security Updates"
+ },
+ "DocumentType": {
+  "Value": "Security Update"
+ },
+ "DocumentPublisher": {
+  "ContactDetails": {
+   "Value": "secure@microsoft.com"
+  },
+  "IssuingAuthority": {
+   "Value": "The Microsoft Security Response Center (MSRC) identifies, monitors, resolves, and responds to security incidents and Microsoft software security vulnerabilities. For more information, see http://www.microsoft.com/security/msrc."
+  },
+  "Type": 0
+ },
+ "DocumentTracking": {
+  "Identification": {
+   "ID": {
+    "Value": "Dec-2026"
+   },
+   "Alias": {
+    "Value": "Dec-2026"
+   }
+  },
+  "Status": 2,
+  "Version": "1.0",
+  "RevisionHistory": [
+   {
+    "Number": "3",
+    "Date": "2026-12-08T08:00:00",
+    "Description": {
+     "Value": "December 2026 Early Security Updates"
+    }
+   }
+  ],
+  "InitialReleaseDate": "2026-12-03T08:00:00",
+  "CurrentReleaseDate": "2026-12-08T08:00:00"
+ },
+ "ProductTree": {
+  "FullProductName": []
+ },
+ "Vulnerability": [
+  {
+   "Title": {
+    "Value": "Microsoft Exchange Server Spoofing Vulnerability"
+   },
+   "ReleaseDate": "0001-01-01T00:00:00",
+   "CVE": "CVE-2026-145693",
+   "CWE": [
+    {
+     "ID": "CWE-79",
+     "Value": "Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+    }
+   ],
+   "ProductStatuses": [],
+   "Threats": [],
+   "CVSSScoreSets": [],
+   "Remediations": [],
+   "RevisionHistory": [
+    {
+     "Number": "1.0",
+     "Date": "2026-12-06T08:00:00",
+     "Description": {
+      "Value": "<p>Information published.</p>\n"
+     }
+    }
+   ]
+  },
+  {
+   "Title": {
+    "Value": "Microsoft Copilot Elevation of Privilege Vulnerability"
+   },
+   "ReleaseDate": "0001-01-01T00:00:00",
+   "CVE": "CVE-2026-118743",
+   "CWE": [
+    {
+     "ID": "CWE-918",
+     "Value": "Server-Side Request Forgery"
+    }
+   ],
+   "ProductStatuses": [],
+   "Threats": [],
+   "CVSSScoreSets": [],
+   "Remediations": [],
+   "RevisionHistory": [
+    {
+     "Number": "1.0",
+     "Date": "2026-12-08T08:00:00",
+     "Description": {
+      "Value": "<p>Information published.</p>\n"
+     }
+    }
+   ]
+  },
+  {
+   "Title": {
+    "Value": "Azure Center for SAP Solutions Remote Code Execution Vulnerability"
+   },
+   "ReleaseDate": "0001-01-01T00:00:00",
+   "CVE": "CVE-2026-133300",
+   "CWE": [
+    {
+     "ID": "CWE-863",
+     "Value": "Incorrect Authorization"
+    }
+   ],
+   "ProductStatuses": [],
+   "Threats": [],
+   "CVSSScoreSets": [],
+   "Remediations": [],
+   "RevisionHistory": [
+    {
+     "Number": "1.0",
+     "Date": "2026-12-08T08:00:00",
+     "Description": {
+      "Value": "<p>Information published.</p>\n"
+     }
+    }
+   ]
+  },
+  {
+   "Title": {
+    "Value": "Azure API Management Elevation of Privilege Vulnerability"
+   },
+   "ReleaseDate": "0001-01-01T00:00:00",
+   "CVE": "CVE-2026-139934",
+   "CWE": [
+    {
+     "ID": "CWE-863",
+     "Value": "Incorrect Authorization"
+    }
+   ],
+   "ProductStatuses": [],
+   "Threats": [],
+   "CVSSScoreSets": [],
+   "Remediations": [],
+   "RevisionHistory": [
+    {
+     "Number": "1.0",
+     "Date": "2026-12-03T08:00:00",
+     "Description": {
+      "Value": "<p>Information published.</p>\n"
+     }
+    }
+   ]
+  },
+  {
+   "Title": {
+    "Value": "Azure Portal Elevation of Privilege Vulnerability"
+   },
+   "ReleaseDate": "0001-01-01T00:00:00",
+   "CVE": "CVE-2026-69515",
+   "CWE": [
+    {
+     "ID": "CWE-20",
+     "Value": "Improper Input Validation"
+    }
+   ],
+   "ProductStatuses": [],
+   "Threats": [],
+   "CVSSScoreSets": [],
+   "Remediations": [],
+   "RevisionHistory": [
+    {
+     "Number": "1.0",
+     "Date": "2026-12-03T08:00:00",
+     "Description": {
+      "Value": "<p>Information published.</p>\n"
+     }
+    }
+   ]
+  }
+ ]
+}

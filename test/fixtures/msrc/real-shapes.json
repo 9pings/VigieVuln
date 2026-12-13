@@ -1,0 +1,27 @@
+{
+  "DocumentTitle": {"Value": "Microsoft CVRF shapes"},
+  "DocumentTracking": {"InitialReleaseDate": "2026-11-10T00:00:00", "CurrentReleaseDate": "2026-11-10T00:00:00"},
+  "ProductTree": {"FullProductName": [{"ProductID": "p", "Value": "Windows Server 2019"}]},
+  "Vulnerability": [
+    {
+      "CVE": "CVE-2026-1000", "Title": {}, "ReleaseDate": "0001-01-01T00:00:00", "ReleaseDateSpecified": false,
+      "Remediations": [
+        {"Type": 2, "ProductID": ["p"], "FixedBuild": "10.0.17763.9400", "Description": {"Value": "5000001"}, "Date": "0001-01-01T00:00:00", "DateSpecified": false, "AffectedFiles": [], "RestartRequired": {}},
+        {"Type": 1, "Description": {"Value": "An unscoped workaround"}, "AffectedFiles": []}
+      ],
+      "Threats": [
+        {"Type": 1, "Description": {"Value": "Publicly Disclosed:No;Exploited:Yes;Latest Software Release:Exploitation Detected"}, "Date": "0001-01-01T00:00:00", "DateSpecified": false},
+        {"Type": 3, "ProductID": ["p"], "Description": {"Value": "Important"}}
+      ],
+      "CVSSScoreSets": [{"BaseScore": 7.8, "Vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H", "TemporalScore": 6.8, "EnvironmentalScore": 0, "IsTemporalScoreFieldSpecified": false}]
+    },
+    {
+      "CVE": "CVE-2026-1001", "Title": {"Value": ""}, "ReleaseDate": "2026-11-10T00:00:00", "ReleaseDateSpecified": false,
+      "Remediations": [{"Type": 2, "ProductID": ["p"], "FixedBuild": "", "URL": "", "Description": {}, "AffectedFiles": []}]
+    },
+    {
+      "CVE": "ADV260001", "Title": {"Value": "Hardening advice"}, "ReleaseDate": "0001-01-01T00:00:00",
+      "Remediations": [], "Threats": [{"Type": 3, "ProductID": ["p"], "Description": {}}], "CVSSScoreSets": []
+    }
+  ]
+}
