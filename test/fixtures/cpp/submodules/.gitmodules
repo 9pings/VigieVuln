@@ -1,0 +1,7 @@
+[submodule "third_party/zlib"]
+	path = third_party/zlib
+	url = https://github.com/madler/zlib
+[submodule "relative"]
+	path = third_party/relative
+	url = ../relative.git
+	branch = stable

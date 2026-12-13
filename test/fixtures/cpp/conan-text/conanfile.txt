@@ -1,0 +1,10 @@
+[requires]
+zlib/1.2.11
+openssl/[>=3.0 <4]
+private/2.0@team/stable#abcdef
+[tool_requires]
+cmake/3.27.1
+[test_requires]
+gtest/1.14.0
+[generators]
+CMakeDeps

@@ -51,6 +51,43 @@ test('native binaries do not become Maven package identities',t=>{
  assert.equal([...require('../lib/inventory/deps-descriptor').deserializeDeps(descriptor).resolved.values()].find(d=>d.ecosystem==='binary').provenance,'binary');
 });
 
+test('C/C++ descriptors do not block package archive export or claim package coverage',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-project-cpp-')),source=path.join(root,'online'),target=path.join(root,'offline');
+ t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true})});
+ fs.writeFileSync(path.join(root,'conanfile.txt'),'[requires]\nzlib/1.2.11\n');
+ const {deps}=await require('../lib/codecs/cpp.codec').collect(root);
+ assert.equal(deps.size,1);
+ for(const input of [{ecosystem:'maven',namespace:'example',name:'kept',version:'1.0'},
+  {ecosystem:'npm',name:'kept',version:'1.0.0'},{ecosystem:'pypi',name:'kept',version:'1.0'}]){
+  const dep=makeDepRecord(input);deps.set(dep.coordKey,dep);
+ }
+ const {serializeDeps,deserializeDeps}=require('../lib/inventory/deps-descriptor');
+ const {resolved}=deserializeDeps(JSON.parse(JSON.stringify(serializeDeps(deps))));
+ assert.equal(resolved.size,4);
+ assert.equal([...resolved.values()].filter(d=>d.ecosystem==='cpp').length,1);
+ const document={id:'GHSA-airgap-cpp-mixed',affected:[{package:{ecosystem:'npm',name:'kept'},versions:['1.0.0']}]};
+ const warnings=[];
+ const fetcher=async(url,init)=>{
+  if(url.endsWith('/querybatch'))return Response.json({results:JSON.parse(init.body).queries.map(q=>q.package.ecosystem==='npm'?{vulns:[{id:document.id}]}:{})});
+  assert.ok(url.endsWith(`/vulns/${document.id}`));return Response.json(document);
+ };
+ assert.equal((await queryBatch([...resolved.values()],{cacheDir:source,fetcher,onWarning:w=>warnings.push(w)})).length,1);
+ assert.equal(warnings.filter(w=>w.type==='osv-coverage'&&w.ecosystem==='cpp').length,1);
+ const project=buildProjectScope(resolved),archive=path.join(root,'project.tar.gz');
+ const {exportCache,importCache}=require('../lib/cache/archive');
+ assert.equal((await exportCache(archive,{sourceDir:source,project})).scope,'project');
+ assert.deepEqual(project.packages,[{ecosystem:'Maven',name:'example:kept'},{ecosystem:'npm',name:'kept'},{ecosystem:'PyPI',name:'kept'}]);
+ await importCache(archive,{targetDir:target});
+ const offlineWarnings=[];
+ const matches=await queryBatch([...resolved.values()],{cacheDir:target,offline:true,
+  fetcher:()=>assert.fail('offline replay contacted the network'),onWarning:w=>offlineWarnings.push(w)});
+ assert.equal(matches.length,1);
+ assert.equal(matches[0].cve.id,document.id);
+ const gaps=offlineWarnings.filter(w=>w.type==='osv-coverage');
+ assert.equal(gaps.length,1);assert.equal(gaps[0].ecosystem,'cpp');
+ assert.match(gaps[0].message,/not matchable/);
+});
+
 test('project export retains bulk NVD records for findings without package advisory records', t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-project-finding-nvd-')),source=path.join(root,'online'),target=path.join(root,'offline');
  t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true})});

@@ -104,7 +104,7 @@ vigievuln scan . -d cargo                 # disable Rust dependency discovery
 vigievuln scan .
 
 # Pick ecosystems (codecs). --ecosystem is a list: auto (default) | all | comma list.
-# Codec ids: maven, gradle, npm, yarn, composer, pypi, nuget, go, ruby, cargo.
+# Codec ids: maven, gradle, npm, yarn, composer, pypi, nuget, go, ruby, cargo, cpp.
 vigievuln scan . --ecosystem maven            # Maven only
 vigievuln scan . --ecosystem gradle           # Gradle only
 vigievuln scan . --ecosystem maven,npm,go     # several, even if only one is auto-detected
@@ -129,6 +129,60 @@ vigievuln scan . --cert-expiry-days 30        # warn on certs expiring within 30
 
 > The individual `--no-npm`, `--licenses`, … flags still work; they are hidden from `--help`
 > to keep it to one screen. `--help-all` lists them.
+
+**C/C++: Conan lockfiles and text manifests, Meson wraps, git submodules.**
+The `cpp` codec is auto-detected; select it with `--ecosystem cpp` or disable it
+with `-d cpp` / `--no-cpp`. It reads only:
+
+- `conanfile.txt`: literal requirements, including build/tool and test requirements.
+  Ranges are inventoried without a resolved version. `conan.lock` schema `0.4`
+  (Conan 1 graph) and `0.5` (Conan 2 lists) retain versions, contexts, recipe and
+  binary revisions, timestamps and partial nodes. Unknown schemas are reported.
+  `conanfile.py` is reported by presence as an unreadable executable declaration;
+  its contents are neither read nor interpreted nor executed.
+- `subprojects/*.wrap`: Git URL/revision or archive/hash declarations, including
+  patch/overlay evidence. Only a full 40-hex commit or an explicit
+  `refs/tags/<tag>` is matchable. A bare revision, even `v1.2.11`, can name a
+  branch and stays ambiguous. Archives, redirects, patch files and source copies
+  are not opened or downloaded. Patched declarations remain unmatchable.
+- `.gitmodules`: literal paths/URLs and the recorded mode-160000 gitlink from a
+  bounded local Git index (SHA-1, versions 2/3), or loose HEAD commit/tree objects.
+  No Git command runs. The index snapshot is labelled `index`; HEAD agreement is
+  checked when its loose objects are available, and disagreement stays unknown.
+  Modified/untracked `.gitmodules`, conflicted gitlinks and corrupt metadata are
+  gaps. Source archives without `.git`, external worktree gitdir pointers, index
+  v4, mandatory index extensions and SHA-256 repositories are not resolved.
+  Packfiles are not read: an available valid index can still supply its recorded
+  commit, explicitly without HEAD comparison. Relative URLs have no inferred base.
+
+An exact repository/tag or declared commit can yield an OSV finding labelled
+**declared**. This assesses the declared upstream component, not build selection,
+patch effectiveness, runtime reachability or an installed binary. No remote tag
+proof or registry mapping is fetched by default. Conan references alone do not
+establish upstream provenance: **this first step inventories Conan packages but
+cannot assess them from their names/versions alone**. Recipe revisions are not
+upstream commits. Package names never select a CPE. There is no candidate lane.
+
+Weak identities, failed reads and missing consultations are reported as
+**not matchable/unknown**, never clean. Complete exact OSV consultations and
+advisory details replay offline; arbitrary Git ancestry is not evaluated locally.
+An empty response does not prove safety or resolve an earlier finding. OSV is the
+only new advisory lane, so the existing requirement for a second assessing source
+still marks C/C++ coverage incomplete. If no component has any assessing source,
+the existing publication policy cancels the report and prints the gaps.
+
+JSON findings retain the typed evidence in `dep.packageMetadata.cpp`; inventory
+gaps retain it in warnings. CycloneDX lists generic, occurrence-qualified
+components, and JSON/CycloneDX/CSAF/SARIF findings retain declared-source advisory
+evidence and Git boundaries. No numeric fix is invented from a commit. Separate
+locations, versions and packaging revisions remain separate. The path-free
+anonymized descriptor does not carry this source contract yet: warm exact queries
+with a source scan, then transfer the cache for offline replay.
+
+This is not general C/C++ coverage. vcpkg, CMake/CPM (including `find_package`),
+Bazel, SwiftPM, vendored source recognition, the NVD product lane and images are
+outside this codec. Source discovery respects path exclusions and default skipped
+directories; it does not configure or build a project.
 
 > **Embedded JARs**: committed `.jar`/`.war`/`.ear` archives (vendored libs, Spring-Boot fat-jars, shaded uber-jars) are unzipped in-memory and their Maven coordinates — read from `META-INF/maven/.../pom.properties`, then `MANIFEST.MF`, then the file name — are reported in their own **Embedded binaries** section, grouped by containing archive. The section is a **full inventory** of every embedded coordinate — vulnerable or not (the JAR counterpart of the native-binary and vendored-JS inventories) — with a CVE-status column per coord and the full CVE detail for vulnerable ones. So a committed fat-jar shows up even when nothing inside it is currently vulnerable. Auto when archives are present; `--no-jars` disables it. Archives with no resolvable coordinate are listed in chapter 0.
 
@@ -245,7 +299,7 @@ When using the VigieVuln service, reviewed and published VigieVuln advisories fo
 | `--no-certs` | Skip the certificate / key-material scan (the unmanaged-components chapter) — committed certs, private/public keys and keystores |
 | `--no-hidden-text` | Skip the search for runs of invisible Unicode characters in text files (the unmanaged-components chapter) |
 | `--cert-expiry-days <n>` | Window for the certificate **expiring-soon** warning (default `90`) |
-| `-d, --disable <list>` | Turn features off, comma-separated: `eol nvd nvd-mirror osv packagist-audit ruby-advisories epss kev euvd gcve certfr retire transitive all-libs checksums osv-db report vendored-js-inventory default-excludes` and any ecosystem (`maven gradle npm yarn nuget composer pypi go ruby cargo js jars binaries certs hidden-text`). Replaces the `--no-*` flags, which still work but are hidden from `--help` |
+| `-d, --disable <list>` | Turn features off, comma-separated: `eol nvd nvd-mirror osv packagist-audit ruby-advisories epss kev euvd gcve certfr retire transitive all-libs checksums osv-db report vendored-js-inventory default-excludes` and any ecosystem (`maven gradle npm yarn nuget composer pypi go ruby cargo cpp js jars binaries certs hidden-text`). Replaces the `--no-*` flags, which still work but are hidden from `--help` |
 | `-a, --activate <list>` | Turn on what is off by default: `licenses eol-support typosquat snyk osv-db nvd-cpe-match cve-refresh cve-offline osv-db-refresh retire-refresh` |
 | `-r, --report <list>` | Outputs to write: `html doc xlsx sbom csaf json sarif` (default `html,json`). `--report-<type> <file>` still takes an explicit path |
 | `-o, --report-output <dir>` | Report output directory |

@@ -64,7 +64,7 @@ const { getCodec, allCodecs, detectCodecs } = require("../lib/codecs");
 
 test("registry exposes maven/npm/yarn and validates their shape", () => {
 	const ids = allCodecs().map(c => c.id).sort();
-	assert.deepStrictEqual(ids, ["binary", "cargo", "composer", "go", "gradle", "maven", "npm", "nuget", "pypi", "ruby", "yarn"]);
+	assert.deepStrictEqual(ids, ["binary", "cargo", "composer", "cpp", "go", "gradle", "maven", "npm", "nuget", "pypi", "ruby", "yarn"]);
 	for (const c of allCodecs()) assertCodecShape(c);
 	assert.strictEqual(getCodec("maven").id, "maven");
 	assert.strictEqual(getCodec("nope"), null);

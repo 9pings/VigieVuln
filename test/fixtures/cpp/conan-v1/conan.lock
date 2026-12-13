@@ -1,0 +1,12 @@
+{
+  "version": "0.4",
+  "graph_lock": {
+    "nodes": {
+      "0": {"ref": "consumer/1.0", "requires": ["1"], "build_requires": ["3"]},
+      "1": {"ref": "zlib/1.2.11#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "context": "host", "package_id": "host-binary", "prev": "packaging-revision", "requires": ["2"]},
+      "2": {"ref": "helper/2.0@team/stable#recipe-revision:binary-id#binary-revision", "context": "host"},
+      "3": {"ref": "cmake/3.27.1#tool-revision", "context": "build"},
+      "4": {"context": "host"}
+    }
+  }
+}

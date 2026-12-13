@@ -52,7 +52,7 @@ report pipeline. Collection and matching must preserve parse errors and coverage
 limits instead of interpreting missing evidence as a clean result.
 
 Supported source inputs include Maven, Gradle, npm, Yarn, pnpm, Composer, Python,
-NuGet, Go, Ruby and Rust (Cargo) manifests and locks. Exact formats and fallback behavior are
+NuGet, Go, Ruby and Rust (Cargo) manifests and locks. C/C++: Conan lockfiles and text manifests, Meson wraps, git submodules. Exact formats and fallback behavior are
 listed in [usage](USAGE.md). Locks, when present, describe only their recorded
 scope; they do not establish deployed contents.
 
@@ -94,6 +94,77 @@ and relationship evidence rather than assuming that every manifest containing a
 coordinate resolves every version. Composer physical occurrences and application
 ownership remain distinct where proven. Unknown ownership and unresolved versions
 remain explicit; neither is inferred from a package name alone.
+
+### Limited C/C++ source contract
+
+One `cpp` codec is registered in `lib/codecs/index.js`; adapters live under
+`lib/codecs/cpp/` (`conan-text.js`, `conan-lock.js`, `meson.js`, `submodules.js`, bounded `git.js`).
+`identity.js` constructs ordinary dependency records with `provenance: declared`
+and a typed `packageMetadata.cpp` contract (schema 1). Observation (`declared`,
+`locked`, `index`, `tree`), repository/selector, packaging identity, modifications,
+evidence paths and assessment are independent. `versionSource` retains selector
+attribution; `versionPaths` and `versionRelations` retain version-specific evidence.
+Ranges never enter `versions`. Conan graph root edges establish directness;
+reachable descendants are transitive, partial/unreachable nodes and Conan 2 lists
+remain unknown. Meson fallback declarations do not establish directness.
+
+Occurrence keys include location, scope, version/selector, upstream identity,
+packaging revisions and modifications. Identical Conan references in one consumer
+can combine evidence paths; conflicting or differently revised references are not
+collapsed. No constructor extension or general report refactor is needed: the
+existing JSON `packageMetadata` and applicability-evidence exports preserve these
+fields. The purl ecosystem table delegates `cpp` to generic occurrence-qualified
+identifiers; these identifiers assert neither a registry nor a CPE. SBOM inventory
+rows are not assessment verdicts. There is no candidate classification.
+
+Only an exact declared repository/commit or explicit repository/tag without an
+unresolved modification is queryable. Conan package identities retain their
+registry/upstream uncertainty; neither short names nor recipe hashes establish an
+upstream source, and this phase supplies no registry mapping. `conanfile.py` is
+presence-only, with an explicit unreadable-declaration warning. Meson archives and
+patch metadata are inventoried without inferring an upstream version from a
+filename. No download, build, Python interpretation or Git invocation occurs.
+
+The reader rejects traversal, symlinks, duplicate/conflicting fields, malformed
+schemas and oversized input. Text files are capped at 2 MiB, indexes at 16 MiB and
+100,000 entries. SHA-1 index v2/v3 checksums and entry boundaries are checked;
+unsupported mandatory extensions are refused. Loose objects are hash/type/size
+checked (4 MiB each, 16 MiB total, 128 objects); tree traversal is bounded. An
+index/HEAD mismatch or a `.gitmodules` content mismatch cannot become a pin.
+Discovery is capped at 50,000 directories, 10,000 declaration files and depth 64.
+External gitdir pointers, packfiles, SHA-256 repositories and index v4 remain
+unsupported; a valid index is explicitly usable without loose HEAD comparison.
+The [usage guide](USAGE.md) lists the precise supported subset and exclusions.
+
+`lib/providers/osv/repository-identity.js` and `repository-query.js` own the new
+`repository-tag` and `repository-commit` operations. The provider sends OSV's
+`GIT` package/tag query or commit query, through the common resource router and
+validated relay operations in `lib/cache/resource/validate.js`. Existing
+package-version/batch requests are unchanged; `cpp` bypasses their historical
+Maven fallback and supplies no native package identity. Repository canonicalization
+accepts HTTPS, removes a terminal `.git`/slash, normalizes the hostname, and
+preserves repository path case and fork identity. Credentials, query strings,
+escapes and relative URLs are refused.
+
+Resource keys include kind and policy version. The advisory store uses a `GIT`
+repository tuple with a policy/kind/original-selector version key. Source collection
+time, transport/origin, exact document hashes and original records accompany each
+complete consultation. All pages and details must succeed before that set is
+published. Failures retain previous evidence without refreshing its date. Offline
+mode replays only the exact consultation; changed advisory documents require new
+proof, withdrawals suppress hits, and no comparator orders commits or tags.
+Returned commit results must contain a Git range for the declared repository.
+Affected entries/ranges are scoped before producing a finding; unrelated repository
+versions cannot supply evidence. Alias merging preserves each source record's
+boundaries and references through `applicabilityEvidence`.
+
+Absent or empty evidence produces a coverage gap, including in baseline diffs.
+A successful consultation counts as an assessing OSV source, not a second source or
+a complete C/C++ catalogue. The existing publication and reliability policy remains
+in force. Source findings and image findings remain separate; this phase adds no
+image support. Fixtures cover the study's zlib/OpenSSL/curl examples using fake
+providers, including annotated tag versus peeled commit, and preserve the publisher/
+conversion disagreement instead of manufacturing a common fixed release.
 
 ## Cleanup pipeline (`lib/codecs/maven/pom.js`)
 

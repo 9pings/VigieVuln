@@ -1,0 +1,38 @@
+{
+  "id": "CURL-CVE-2023-38545",
+  "aliases": [
+    "CVE-2023-38545"
+  ],
+  "modified": "2026-10-24T23:17:46.00Z",
+  "published": "2023-10-11T08:00:00.00Z",
+  "affected": [
+    {
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "7.69.0"
+            },
+            {
+              "fixed": "8.4.0"
+            }
+          ]
+        },
+        {
+          "type": "GIT",
+          "repo": "https://github.com/curl/curl.git",
+          "events": [
+            {
+              "introduced": "4a4b63daaa01ef59b131d91e8e6e6dfe275c0f08"
+            },
+            {
+              "fixed": "fb4415d8aee6c1045be932a34fe6107c2f5ed147"
+            }
+          ]
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

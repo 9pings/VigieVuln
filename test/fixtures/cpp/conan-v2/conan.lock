@@ -1,0 +1,10 @@
+{
+  "version": "0.5",
+  "requires": [
+    "zlib/1.2.11#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%1670000000.1",
+    "zlib/1.2.13#bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb%1680000000.2",
+    "private/2.0@team/stable#cccccccccccccccccccccccccccccccc%1680000000.3"
+  ],
+  "build_requires": ["cmake/3.27.1#dddddddddddddddddddddddddddddddd%1680000000.4"],
+  "python_requires": ["base/1.0#eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee%1680000000.5"]
+}

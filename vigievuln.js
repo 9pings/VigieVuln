@@ -616,6 +616,7 @@ program
 	.option("--no-go", "skip the Go codec")
 	.option("--no-cargo", "skip the Rust (Cargo) codec")
 	.option("--no-ruby", "skip the Ruby (Bundler) codec")
+	.option("--no-cpp", "skip Conan lockfiles and text manifests, Meson wraps and git submodules")
 	.option("--no-binaries", "skip scanning committed native binaries (.dll/.exe/.so/.dylib)")
 	.option("--no-image-retire", "disable RetireJS inspection of image contents")
 	.option("--image-retire", "scan bundled JavaScript in image contents with RetireJS (excludes package stores)", false)
@@ -644,7 +645,7 @@ program
 program.addHelpText("after", `
   -d  eol nvd nvd-mirror osv packagist-audit ruby-advisories epss kev euvd gcve certfr retire transitive all-libs checksums
       osv-db report vendored-js-inventory default-excludes
-      maven gradle npm yarn nuget composer pypi go ruby cargo js jars binaries certs hidden-text images
+      maven gradle npm yarn nuget composer pypi go ruby cargo cpp js jars binaries certs hidden-text images
   -a  images licenses eol-support typosquat snyk osv-db nvd-cpe-match cve-refresh
       cve-offline gcve-offline osv-db-refresh retire-refresh
   e.g.  vigievuln scan . -d nvd,epss,certs -a licenses,typosquat -o ./audit
@@ -1277,7 +1278,7 @@ let preparedSource;
 	// project), and detectCodecs' manifest-glob matcher misses versioned sonames
 	// (libz.so.1). Always make it a candidate in auto mode; --no-binaries removes it.
 	if (eco === "auto" && !options.imagesOnly && !detected.includes("binary")) detected.push("binary");
-	const noCodecs = ["maven", "gradle", "npm", "yarn", "nuget", "composer", "pypi", "go", "ruby", "cargo"].filter(id => options[id] === false);
+	const noCodecs = ["maven", "gradle", "npm", "yarn", "nuget", "composer", "pypi", "go", "ruby", "cargo", "cpp"].filter(id => options[id] === false);
 	// `--no-binaries` maps to options.binaries (plural) but the codec id is `binary`.
 	if (options.binaries === false) noCodecs.push("binary");
 	const activeIds = options.imagesOnly ? [] : resolveActiveCodecs(eco, detected, { noCodecs, noJs: !options.js });

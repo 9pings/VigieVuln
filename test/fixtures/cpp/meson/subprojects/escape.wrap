@@ -1,0 +1,3 @@
+[wrap-file]
+directory = ../../outside
+source_filename = evil.tar.gz
