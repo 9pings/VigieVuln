@@ -149,6 +149,7 @@
   "scripts": {
     "test": "node scripts/run-tests.js",
     "notices": "node scripts/gen-third-party-notices.js",
+    "build:hivex": "sh scripts/build-hivex-wasm.sh",
     "build:linux": "bun build vigievuln.js --compile --target=bun-linux-x64 --outfile=dist/vigievuln",
     "build:linux:musl": "sh scripts/build-linux-musl.sh",
     "build:win": "bun build vigievuln.js --compile --target=bun-windows-x64 --outfile=dist/vigievuln.exe && node scripts/set-windows-icon.js dist/vigievuln.exe",

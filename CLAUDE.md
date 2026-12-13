@@ -17,6 +17,10 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   `vigievuln system scan` inspects OCI images, archives, root filesystems, VM disks,
   collected inventories and publisher SBOMs; `vigievuln system collect` writes the portable
   inventory. Coverage depends on the available content and supported formats.
+- A Windows image or system drive is identified from its registry hives (base hive and
+  layer delta hives, read with hivex compiled to WebAssembly; nothing is executed) and its
+  `Windows/` directory is attributed to the system. Windows security updates and the
+  programs recorded in the registry are not assessed: the report says so and is incomplete.
 - The binary codec uses hash lookups and also extracts bounded PE/ELF metadata and Go
   build information where available, including extensionless ELF executables. Metadata
   is evidence, not a guarantee of package identity.

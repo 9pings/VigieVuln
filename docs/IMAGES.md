@@ -206,7 +206,14 @@ vigievuln system scan ./publisher.spdx.json --sbom --offline
 ```
 
 Without `--platform`, all image platforms available in the input are inspected
-as separate targets. A partial set of publisher SBOMs does not silently drop the
+as separate targets. The selector accepts `os/arch[/variant]` and containerd's
+`os(osversion)/arch[/variant]` form: `--platform 'windows(10.0.17763)/amd64'`
+selects `10.0.17763` and `10.0.17763.9625`, but never `10.0.177630.1`.
+A complete four-component version matches exactly. Quote selectors containing
+parentheses in the shell. `--platform windows/amd64` inspects every Windows version
+as its own target, labelled for example `windows(10.0.17763.9625)/amd64`;
+Linux labels such as `linux/arm/v7` are unchanged. Invalid selectors are rejected.
+A partial set of publisher SBOMs does not silently drop the
 other platforms. Registry references are resolved to immutable digests; the
 resolution time is retained. Pin `name@sha256:…` when reproducing an exact image.
 
@@ -243,7 +250,8 @@ major/minor branch and exact variant. It accepts branch tags such as `1.24`,
 full patch tags such as `1.24.0`, and a tag followed by an immutable digest.
 It does not order arbitrary tags, infer a variant, or cross a branch boundary.
 VV verifies the candidate's platform using its manifest and image configuration,
-without downloading its layers. A matching mutable tag with a different platform
+without downloading its layers. Windows versions must belong to the same build
+family (the first three numbers). A matching mutable tag with a different platform
 manifest digest is identified as a rebuilt tag. A newer tag or rebuilt image is
 an update candidate; it does **not** prove that any particular CVE is fixed.
 
@@ -499,6 +507,33 @@ any other distribution. Their packages are inventoried and reported as not asses
 the report is marked incomplete. `--advisory-config` (below) can supply a compatible
 dataset.
 
+### Windows images
+
+A Windows image is recognised from its configuration (`os: windows`) and identified from
+its registry, read as files: the `SOFTWARE` hive of the base layer and the delta hive of
+each later layer, merged as a container sees them. Nothing of the image is executed. The
+report names the product, the installation type (Server Core, Nano Server…) and the full
+version, update revision included (`10.0.17763.9625`). Microsoft ships a base image and
+an update layer: the revision of the update is only in that layer's delta hive.
+
+- **Layers.** `Files/` is extracted as the system drive: paths read
+  `Windows/System32/…`, `Program Files/…`. `UtilityVM/`, the copy of Windows used for
+  Hyper-V isolation, is left out.
+- **Scope.** The `Windows/` directory belongs to the operating system: its files are not
+  listed as components. Applications, runtimes and libraries elsewhere on the drive are
+  inventoried and assessed as in any image.
+- **Not assessed yet.** Windows security updates are not assessed: the report says so and
+  is marked incomplete. Programs recorded in the registry are not listed.
+- **Other inputs.** A directory or archive of a Windows system drive (it holds
+  `Windows/System32/config/SOFTWARE`) is identified the same way, from that hive alone.
+- **Several Windows versions under one tag**: see `--platform` above.
+- **Temporary space.** Windows images are large: a Server Core image of 3.4 GB compressed
+  needed 14 GB under `TMPDIR` and three minutes.
+
+The registry is read with [hivex](https://libguestfs.org/hivex.3.html) (Red Hat,
+LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
+(`scripts/build-hivex-wasm.sh`).
+
 ### Limits of system and image scans
 
 - **What is assessed is what the sources state.** A distribution package is judged by its
@@ -540,13 +575,17 @@ dataset.
   itself is assessed when its version is proven (see below); otherwise it is named in the
   notices.
 - **Multi-platform registry images.** Without `--platform`, every platform of the image is
-  acquired and assessed, each as its own target.
+  acquired and assessed, each as its own target. `--platform windows/amd64` includes
+  every Windows version; use `--platform 'windows(10.0.17763)/amd64'` to select a build
+  family. Target labels include the full OS version when available.
 - **Large systems.** A source package or a component keeps full detail for its 100
   highest-priority advisories; see [Large reports](USAGE.md#large-reports). A system with
   several thousand findings needs about 1.5 GB of memory.
 - **Collection without root** cannot read every directory: the report gives the number of
   unreadable paths and is marked incomplete.
-- **Windows images and packages** are not inventoried.
+- **Windows.** The system is identified and its own directory left out; its security
+  updates and the programs recorded in its registry are not assessed (see
+  [Windows images](#windows-images)).
 
 Installed application and binary collectors inspect supported metadata without
 executing the inspected code. The scanner also consults native CVEProject and GCVE records

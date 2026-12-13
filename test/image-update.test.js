@@ -43,3 +43,35 @@ test('ARM variant may come from index descriptor and conflicting config is rejec
  await assert.rejects(tags('registry.example/a:1.0.1',{limits:{maxTagPages:0}}),/invalid registry tag limits/);
  await assert.rejects(tags('registry.example/a:1.0.1',{limits:{maxTags:1},fetcher:async()=>Response.json({tags:['1.0.0','1.0.1']})}),/count exceeds/);
 });
+test('Windows update proofs select the same build family and cache each OS version separately',async t=>{
+ const cacheDir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-windows-tags-'));t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(cacheDir,{recursive:true,force:true});});
+ const crypto=require('node:crypto'),hash=b=>'sha256:'+crypto.createHash('sha256').update(b).digest('hex'),objects=new Map();
+ const blob=value=>{const bytes=Buffer.from(JSON.stringify(value)),digest=hash(bytes);objects.set(digest,bytes);return {digest,size:bytes.length};};
+ const windows=version=>({os:'windows',architecture:'amd64','os.version':version}),manifests=['10.0.14393.9784','10.0.17763.9625'].map(version=>{
+  const platform=windows(version),config=blob(platform),manifest=blob({schemaVersion:2,config,layers:[]});return {...manifest,platform};
+ });
+ const index={schemaVersion:2,manifests},requests=[];
+ const fetcher=async url=>{requests.push(url);if(url.includes('/tags/list'))return Response.json({tags:['4.8.1']});if(url.endsWith('/manifests/4.8.1'))return Response.json(index);const bytes=objects.get(decodeURIComponent(new URL(url).pathname.split('/').pop()));assert.ok(bytes,url);return new Response(bytes);};
+ const metadata=version=>({platform:windows(version),acquisition:{kind:'registry',reference:'registry.example/a:4.8.0'}});
+ const first=await resolveImageUpdate(metadata('10.0.14393.9000'),{cacheDir,fetcher});assert.equal(first.status,'available');assert.equal(first.platformDigest,manifests[0].digest);
+ const offlineMissing=await resolveImageUpdate(metadata('10.0.17763.9000'),{cacheDir,offline:true});assert.equal(offlineMissing.status,'unknown');
+ const before=requests.length,second=await resolveImageUpdate(metadata('10.0.17763.9000'),{cacheDir,fetcher});assert.equal(second.status,'available');assert.equal(second.platformDigest,manifests[1].digest);
+ assert.ok(!requests.slice(before).some(url=>decodeURIComponent(url).includes(manifests[0].digest)));
+ assert.deepEqual(await resolveImageUpdate(metadata('10.0.14393.9000'),{cacheDir,offline:true}),first);
+ assert.deepEqual(await resolveImageUpdate(metadata('10.0.17763.9000'),{cacheDir,offline:true}),second);
+ const calls=requests.length;await resolveImageUpdate(metadata('10.0.17763.9001'),{cacheDir,fetcher});assert.ok(requests.length>calls);
+ const key='image-tags-'+crypto.createHash('sha256').update('registry.example/a').digest('hex'),saved=require('../lib/cache/repository').createCacheRepository(cacheDir).get('catalogue',key).value;
+ assert.equal(Object.keys(saved.platforms).length,3);
+ const keys=Object.keys(saved.platforms).map(key=>JSON.parse(JSON.parse(key)[1]));assert.deepEqual(keys.map(key=>key[3]).sort(),['10.0.14393.9000','10.0.17763.9000','10.0.17763.9001']);
+ const fetchPlatform=require('../lib/images/registry').fetchRegistryTagPlatform;
+ assert.equal(await fetchPlatform('registry.example/a:4.8.1',windows('10.0.177630.1'),{fetcher}),null);
+ const config=blob(windows('10.0.17763.9999')),manifest=blob({schemaVersion:2,config,layers:[]});
+ index.manifests=[{...manifest,platform:windows('10.0.17763.9625')}];
+ // An index and a configuration that spell the OS version differently still describe one image of that build family.
+ assert.equal((await fetchPlatform('registry.example/a:4.8.1',windows('10.0.17763.9000'),{fetcher})).platformDigest,manifest.digest);
+ const missingConfig=blob({os:'windows',architecture:'amd64'}),missingManifest=blob({schemaVersion:2,config:missingConfig,layers:[]});index.manifests=[{...missingManifest,platform:windows('10.0.17763.9625')}];
+ const versionFromIndex=await resolveImageUpdate(metadata('10.0.17763.9002'),{cacheDir,fetcher});assert.equal(versionFromIndex.status,'available');assert.equal(versionFromIndex.platformDigest,missingManifest.digest);
+ // Another operating system or architecture is still a mismatch.
+ const wrong=blob({os:'linux',architecture:'amd64'}),wrongManifest=blob({schemaVersion:2,config:wrong,layers:[]});index.manifests=[{...wrongManifest,platform:windows('10.0.17763.9625')}];
+ await assert.rejects(fetchPlatform('registry.example/a:4.8.1',windows('10.0.17763.9000'),{fetcher}),/platform mismatch/);
+});

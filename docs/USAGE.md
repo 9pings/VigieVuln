@@ -18,6 +18,16 @@ and extracted project trees use `scan`; system inventories and publisher SBOMs u
 after the scan. Air-gapped export, import, cache preparation and scan options keep their
 existing meanings.
 
+For `system scan`, `--platform` accepts `os/arch[/variant]` (for example
+`linux/arm/v7`) or containerd's `os(osversion)/arch[/variant]` spelling.
+`--platform 'windows(10.0.17763)/amd64'` matches `10.0.17763` and
+`10.0.17763.9625`, but not `10.0.177630.1`; a complete four-component version
+matches exactly. Quote parentheses in the shell. Invalid selectors are rejected.
+Without a version, `--platform windows/amd64` inspects every matching Windows
+version as a separate target, labelled with its full version, for example
+`windows(10.0.17763.9625)/amd64`. Without `--platform`, all available platforms
+are inspected. See the [image guide](IMAGES.md).
+
 
 Every flag, every common workflow, with copy-pasteable commands.
 

@@ -15,7 +15,10 @@ test('the committed notices match the lockfile and the installed packages', () =
 test('every runtime package of the lockfile is listed with a license text, and no development package', () => {
 	const lock = require('../package-lock.json').packages;
 	const runtime = Object.entries(lock).filter(([location, entry]) => location && !entry.dev).map(([location, entry]) => `${location.split('node_modules/').pop()}@${entry.version}`).sort();
-	assert.deepEqual(data.packages.map(p => `${p.name}@${p.version}`).sort(), runtime);
+	// hivex is built into the repository (lib/system-inventory/windows/hivex/), not installed by npm.
+	const hivex = require('../lib/system-inventory/windows/hivex/BUILD.json');
+	assert.deepEqual(data.packages.map(p => `${p.name}@${p.version}`).sort(), [...runtime, `hivex@${hivex.version}`].sort());
+	assert.equal(data.packages.find(p => p.name === 'hivex').license, 'LGPL-2.1-only');
 	assert.ok(runtime.length > 20);
 	for (const [location, entry] of Object.entries(lock)) if (entry.dev) assert.ok(!data.packages.some(p => p.name === location.split('node_modules/').pop()), location);
 	const used = new Set();

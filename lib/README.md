@@ -35,7 +35,7 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 | `cache/` | SQLite cache, cache archives for air-gapped use, the proxy cache, the pull-through resource cache (`cache/resource/`). |
 | `images/` | Image references in source trees, registry client, local Docker engine, extraction roots. |
 | `artifacts/` | Acquisition and assessment of system targets: layers, disks, installed applications, binaries, SBOM input. |
-| `system-inventory/` | Installed packages of a system and their assessment against distribution advisories. |
+| `system-inventory/` | Installed packages of a system and their assessment against distribution advisories. `system-inventory/windows/` identifies a Windows system from its registry hives, read with hivex compiled to WebAssembly (`hivex/`, rebuilt by `scripts/build-hivex-wasm.sh`). |
 | `applications/` | CMS and framework instances: inventory, layout, exports; `applications/plugins/` has one plugin per application type. |
 | `maintenance/` | End of life, obsolete and outdated components, commercial support. |
 | `certs/` | Certificates and keys found in a tree. |

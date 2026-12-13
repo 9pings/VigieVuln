@@ -13,6 +13,10 @@ After a dependency change, run `npm run notices`: it rewrites `data/third-party-
 `vigievuln --third-party-notices` prints and the release archives carry. `npm test` fails while that file is
 out of step with `package-lock.json`.
 
+`lib/system-inventory/windows/hivex/` holds hivex compiled to WebAssembly. `npm run build:hivex` (Docker) rebuilds it
+from the pinned upstream archive and Emscripten image; the result must be identical to the committed files unless a
+pin changed. After changing a pin, run `npm run notices` too.
+
 Review `dist/vigievuln-1.4.4.tgz`, `dist/SHA256SUMS`, release notes and the staged Git diff. Check an installed-package offline scan. Record any live official-proxy check separately; it requires a test account or proxy key. The server is maintained separately in `../server-main`.
 
 After approval, publish the archive with the intended npm account:

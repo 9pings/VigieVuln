@@ -5,17 +5,17 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 const crypto=require('node:crypto');
-const {fetchRegistryImage,fetchRegistrySboms,parseReference}=require('../lib/images/registry');
+const {fetchRegistryImage,fetchRegistrySboms,parseReference,parsePlatform,platformMatches,formatPlatform}=require('../lib/images/registry');
 const {openArtifact}=require('../lib/artifacts');
 const tar=require('tar-stream');
 function encode(value) {return Buffer.from(JSON.stringify(value));}
 function desc(body,extra={}) {return {digest:`sha256:${crypto.createHash('sha256').update(body).digest('hex')}`,size:body.length,...extra};}
 async function layer() {const pack=tar.pack(),chunks=[]; pack.on('data',x=>chunks.push(x)); const done=new Promise((resolve,reject)=>{pack.on('end',resolve);pack.on('error',reject);}); pack.entry({name:'etc/os-release'},'ID=example');pack.finalize();await done;return Buffer.concat(chunks);}
-async function registryFixture() {
+async function registryFixture(selectedPlatforms = ['amd64','arm64'].map(architecture=>({os:'linux',architecture})), configOf = platform => platform) {
  const objects=new Map(), platforms=[];
  const blob=body=>{const d=desc(body);objects.set(d.digest,body);return d;};
  const l=blob(await layer());
- for (const arch of ['amd64','arm64']) {const c=blob(encode({os:'linux',architecture:arch})); const m=encode({schemaVersion:2,mediaType:'application/vnd.oci.image.manifest.v1+json',config:c,layers:[l]}); const md=blob(m);platforms.push({...md,platform:{os:'linux',architecture:arch}});}
+ for (const platform of selectedPlatforms) {const c=blob(encode(configOf(platform))); const m=encode({schemaVersion:2,mediaType:'application/vnd.oci.image.manifest.v1+json',config:c,layers:[l]}); const md=blob(m);platforms.push({...md,platform});}
  const nested=encode({schemaVersion:2,mediaType:'application/vnd.oci.image.index.v1+json',manifests:platforms});const nestedDesc=blob(nested);
  const root=encode({schemaVersion:2,mediaType:'application/vnd.oci.image.index.v1+json',manifests:[nestedDesc]}); objects.set('latest',root);
  const requests=[];
@@ -23,6 +23,64 @@ async function registryFixture() {
  return {objects,platforms,requests,fetcher};
 }
 async function temp(t) {const d=fs.mkdtempSync(path.join(os.tmpdir(),'registry-test-'));t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(d,{recursive:true,force:true});});return d;}
+test('platform selectors validate syntax and match dotted OS version prefixes',()=>{
+ const windows=version=>({os:'windows',architecture:'amd64','os.version':version});
+ assert.deepEqual(parsePlatform('windows(10.0.17763)/amd64'),windows('10.0.17763'));
+ assert.deepEqual(parsePlatform('linux/arm/v7'),{os:'linux',architecture:'arm',variant:'v7'});
+ for(const version of ['10.0.17763','10.0.17763.9625'])assert.equal(platformMatches(windows(version),'windows(10.0.17763)/amd64'),true);
+ for(const version of ['10.0.177630.1','10.0.14393.9784',undefined])assert.equal(platformMatches(windows(version),'windows(10.0.17763)/amd64'),false);
+ assert.equal(platformMatches(windows('10.0.17763.9625'),'windows(10.0.17763.9625)/amd64'),true);
+ for(const version of ['10.0.17763','10.0.17763.96250','10.0.17763.9625.1'])assert.equal(platformMatches(windows(version),'windows(10.0.17763.9625)/amd64'),false);
+ assert.equal(platformMatches(windows('10.0.14393.9784'),'windows/amd64'),true);
+ assert.equal(platformMatches({os:'linux',architecture:'arm',variant:'v7'},'linux/arm'),true);
+ assert.equal(platformMatches({os:'linux',architecture:'arm',variant:'v6'},'linux/arm/v7'),false);
+ assert.equal(platformMatches(windows('10.0.17763.9625'),'windows(10.0.17763)/arm64'),false);
+ assert.equal(platformMatches(null,'windows/amd64'),false);
+ for(const value of ['',null,{},'windows','windows/','/amd64','windows//amd64','linux/arm/v7/extra','windows()/amd64','windows(10..0)/amd64','windows(10.0.)/amd64','windows(v10)/amd64','windows(10.0/amd64','windows10.0)/amd64','windows(10.0)/amd64/',' windows/amd64','windows/amd64 '])assert.throws(()=>parsePlatform(value),/invalid requested platform: expected/);
+ const command=require('../lib/cli-image').makeCommand();command.parse(['--platform','windows(10.0.17763)/amd64'],{from:'user'});assert.equal(command.opts().platform,'windows(10.0.17763)/amd64');
+ assert.throws(()=>require('../lib/cli-image').makeCommand().parse(['--platform','windows(bad)/amd64'],{from:'user'}),/invalid requested platform/);
+});
+test('Windows versions remain separate targets and version selectors avoid unrelated manifests',async t=>{
+ const platforms=['10.0.14393.9784','10.0.17763.9625'].map(version=>({os:'windows',architecture:'amd64','os.version':version})),dir=await temp(t);
+ for(const selector of [undefined,'windows/amd64','windows(10.0.17763)/amd64','windows(10.0.17763.9625)/amd64']){
+  const f=await registryFixture(platforms),acquired=await fetchRegistryImage('example.org/a',{fetcher:f.fetcher,tmpDir:dir,platform:selector});t.after(acquired.cleanup);
+  const expected=selector?.includes('(')?platforms.slice(1):platforms;
+  assert.deepEqual(acquired.metadata.platforms,expected);
+  const layout=JSON.parse(fs.readFileSync(path.join(acquired.path,'index.json'),'utf8'));assert.deepEqual(layout.manifests.map(d=>d.platform),expected);
+  const opened=await openArtifact(acquired.path);t.after(opened.cleanup);assert.equal(opened.targets.length,expected.length);
+  const {artifactTitle}=require('../lib/artifacts/report');
+  for(const [i,target] of opened.targets.entries())assert.ok(artifactTitle(target).includes(formatPlatform(expected[i])));
+  if(!selector){
+   const inventories=await require('../lib/artifacts/scan').acquireInventories(acquired.path,{platform:'windows(10.0.17763)/amd64',offline:true});
+   assert.equal(inventories.length,1);assert.deepEqual(inventories[0].metadata.platform,platforms[1]);
+  }
+  if(expected.length===1)assert.ok(!f.requests.some(r=>decodeURIComponent(r.url).includes(f.platforms[0].digest)));
+ }
+ const f=await registryFixture(platforms),sboms=await fetchRegistrySboms('example.org/a',{fetcher:(url,opts)=>url.includes('/referrers/')?new Response('missing',{status:404}):f.fetcher(url,opts),platform:'windows(10.0.17763)/amd64'});
+ assert.deepEqual(sboms.metadata.platforms,platforms.slice(1));assert.ok(!f.requests.some(r=>decodeURIComponent(r.url).includes(f.platforms[0].digest)));
+ assert.equal(sboms.diagnostics[0].kind,'referrers-unavailable');
+ await assert.rejects(fetchRegistryImage('example.org/a',{fetcher:f.fetcher,tmpDir:dir,platform:'windows(10.0.177630)/amd64'}),/requested platform is absent/);
+ for(const fetch of [fetchRegistryImage,fetchRegistrySboms])await assert.rejects(fetch('example.org/a',{platform:'windows(bad)/amd64',fetcher:()=>assert.fail('invalid selector must fail before any request')}),/invalid requested platform/);
+});
+test('an OS version given by the index alone selects and labels the image',async t=>{
+ const platforms=['10.0.14393.9784','10.0.17763.9625'].map(version=>({os:'windows',architecture:'amd64','os.version':version})),dir=await temp(t);
+ const bare=await registryFixture(platforms,({os,architecture})=>({os,architecture}));
+ const acquired=await fetchRegistryImage('example.org/a',{fetcher:bare.fetcher,tmpDir:dir,platform:'windows(10.0.17763)/amd64'});t.after(acquired.cleanup);
+ assert.deepEqual(acquired.metadata.platforms,platforms.slice(1));
+ // The index and the configuration may spell the version differently: the configuration's is kept.
+ const other=await registryFixture(platforms,p=>({...p,'os.version':p['os.version'].replace(/\d+$/,'1')}));
+ const kept=await fetchRegistryImage('example.org/a',{fetcher:other.fetcher,tmpDir:dir,platform:'windows(10.0.14393)/amd64'});t.after(kept.cleanup);
+ assert.deepEqual(kept.metadata.platforms,[{os:'windows',architecture:'amd64','os.version':'10.0.14393.1'}]);
+});
+test('platform labels include OS versions in image and system reports',()=>{
+ const platform={os:'windows',architecture:'amd64','os.version':'10.0.17763.9625'},label='windows(10.0.17763.9625)/amd64';
+ assert.equal(formatPlatform(platform),label);assert.equal(formatPlatform({os:'linux',architecture:'arm',variant:'v7'}),'linux/arm/v7');
+ const {generateHtmlReport,generateWordReport}=require('../lib/reports/cve-report');
+ for(const kind of ['image','rootfs'])for(const render of [generateHtmlReport,generateWordReport]){
+  const artifact={id:'windows-image',kind,metadata:{source:'image.tar',platform},components:[],coverage:[]};
+  assert.ok(render({projectInfo:{name:'platform labels',artifacts:[artifact]},cveMatches:[]}).includes(label));
+ }
+});
 test('nested multi-platform indexes acquire OCI layouts and select a platform',async t=>{
  const f=await registryFixture(),dir=await temp(t), acquired=await fetchRegistryImage('example.org/team/image:latest',{fetcher:f.fetcher,tmpDir:dir,platform:'linux/arm64'});t.after(acquired.cleanup);
  assert.equal(acquired.metadata.platforms.length,1);assert.equal(acquired.metadata.platforms[0].architecture,'arm64');

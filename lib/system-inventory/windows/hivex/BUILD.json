@@ -1,0 +1,15 @@
+{
+	"_comment": "Written by scripts/build-hivex-wasm.sh; do not edit.",
+	"name": "hivex",
+	"version": "1.3.26",
+	"license": "LGPL-2.1-only",
+	"homepage": "https://libguestfs.org/hivex.3.html",
+	"source": "https://download.libguestfs.org/hivex/hivex-1.3.26.tar.gz",
+	"sourceSha256": "e9ddc6dac63146b8ad9aa19ad80bd5a2f72b2a3f1f95abcafffe6d97c620915f",
+	"image": "emscripten/emsdk:4.0.10@sha256:90b757eb11fa9a0e3ce4d2d9f76d932a56018e4accc37b5a28b2783751e60eb7",
+	"flags": "-O2 -sMODULARIZE=1 -sEXPORT_NAME=createHivex -sENVIRONMENT=node -sFILESYSTEM=0 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=16777216 -sMAXIMUM_MEMORY=2147483648 -sNODEJS_CATCH_EXIT=0 -sNODEJS_CATCH_REJECTION=0 -sEXPORTED_FUNCTIONS=_hivex_open_memory,_hivex_close,_hivex_root,_hivex_node_name,_hivex_node_children,_hivex_node_get_child,_hivex_node_values,_hivex_value_key,_hivex_value_value,_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPU32,UTF8ToString,stringToNewUTF8",
+	"files": {
+		"hivex.js": "a8c3fbe4db686e4a6eb40ce57fd3a80a4d7c597f2c25afe415d4dcc67edf3444",
+		"hivex.wasm": "60b50ae77343feb6817ad97608641bbc37982c987896f5e7ab8908849ca3e75e"
+	}
+}
