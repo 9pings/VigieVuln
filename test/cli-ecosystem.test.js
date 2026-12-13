@@ -40,7 +40,7 @@ test('cpp participates in --ecosystem, -d and both shell completion vocabularies
 	assert.ok(!resolveActiveCodecs('all', ids, { noCodecs: ['cpp'] }).includes('cpp'));
 	for (const shell of ['bash', 'zsh']) {
 		const text = fs.readFileSync(path.join(__dirname, '../completions', `vigievuln.${shell}`), 'utf8');
-		assert.ok(text.includes('go ruby cpp binary'));
+		assert.ok(text.includes('go ruby cargo cpp binary'));
 		assert.ok(text.includes('--no-cpp'));
 		assert.ok(text.includes('checksums composer cpp default-excludes'));
 	}
