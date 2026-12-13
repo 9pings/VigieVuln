@@ -48,6 +48,25 @@ test('Linux root with Android files has exactly the same inventory as before',as
  const before=await collectSystemInventory(dir);put(dir,'system/build.prop',props);put(dir,'build.prop',props);
  assert.deepEqual(await collectSystemInventory(dir),before);assert.equal(before.packages.length,1);
 });
+test('image filenames alone do not turn an ordinary root into an Android image set',async t=>{
+ const dir=root(t),before=await collectSystemInventory(dir);
+ for(const name of ['system.img','vendor.img','product.img','super.img','super_empty.img','payload.bin']){
+  put(dir,name,'unrelated data');
+  assert.deepEqual(await collectSystemInventory(dir),before,name);
+  fs.unlinkSync(path.join(dir,name));
+ }
+ const f2fs=Buffer.alloc(12288);f2fs.writeUInt32LE(0xf2f52010,1024);put(dir,'system.img',f2fs);
+ assert.deepEqual(await collectSystemInventory(dir),before);
+});
+test('Android update and factory image sets still require extraction',async t=>{
+ for(const marker of ['META-INF/com/google/android','android-info.txt']){
+  const dir=root(t);
+  if(marker.endsWith('.txt'))put(dir,marker,'require board=example\n');
+  else fs.mkdirSync(path.join(dir,marker),{recursive:true});
+  put(dir,'system.img','partition bytes');
+  await assert.rejects(collectSystemInventory(dir),/Android partition image set must be extracted/);
+ }
+});
 test('symlink escapes and oversized properties are unreadable evidence',async t=>{
  const dir=root(t),outside=root(t);put(outside,'build.prop',props);fs.mkdirSync(path.join(dir,'system'));fs.symlinkSync(path.join(outside,'build.prop'),path.join(dir,'system/build.prop'));
  let result=await collectSystemInventory(dir);assert.equal(result.distribution.android.evidence.length,0);assert.equal(result.coverage[0].status,'incomplete');
@@ -61,4 +80,26 @@ test('saved inventory round-trip retains Android system, missing fields, conflic
  const target=await inventoryTarget({root:dir,kind:'rootfs',metadata:{format:'directory',source:dir}},{offline:true});
  const file=path.join(root(t),'inventory.json');await writeSnapshot(file,[target],{validate:true});const replay=readSnapshot(file)[0];
  assert.deepEqual(replay.distribution,target.distribution);assert.deepEqual(replay.deps,target.deps);assert.equal(replay.evidence,'cached-inventory');assert.equal(replay.originalEvidence,'content-inventory');assert.equal(replay.deps.length,1);
+});
+test('nested GSI, side by side partitions and system/system are one system',async t=>{
+ for(const prefix of ['system','system/system']){
+  const dir=root(t);put(dir,prefix+'/build.prop',props);
+  put(dir,'system/product/etc/build.prop','ro.product.build.version.sdk=34\n');
+  put(dir,'system/system_ext/etc/build.prop','ro.system_ext.build.version.sdk=34\n');
+  put(dir,'vendor/build.prop','ro.vendor.build.security_patch=2025-01-05\n');
+  const result=await collectSystemInventory(dir);
+  assert.equal(result.distribution.android.files.length,4);assert.equal(result.software.length,1);
+  assert.equal(result.distribution.android.securityPatch,'2025-05-05');
+ }
+});
+test('standalone product etc/build.prop identifies Android without claiming system SPL',async t=>{
+ const dir=root(t);put(dir,'etc/build.prop','ro.product.build.version.sdk=34\nro.product.build.version.release=14\nro.product.build.version.security_patch=2025-05-05\n');
+ const result=await collectSystemInventory(dir);
+ assert.equal(result.distribution.id,'android');assert.equal(result.distribution.android.securityPatch,null);
+ assert.equal(result.distribution.android.files[0].partition,'product');assert.deepEqual(result.ownedDirectories,['.']);
+});
+test('compatibility fingerprint mismatch is retained as incomplete evidence',async t=>{
+ const dir=root(t);put(dir,'system/build.prop',props.replace('example/device/build','vendor/product/device:4.3/ID/123:user/release-keys'));
+ const result=await collectSystemInventory(dir);assert.equal(result.distribution.versionId,'14');
+ assert.ok(result.distribution.android.issues.some(s=>s.includes('fingerprint release differs')));
 });

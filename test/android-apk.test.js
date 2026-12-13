@@ -52,11 +52,26 @@ test('lying compressed manifest size cannot expand beyond its bounded allocation
  bytes.writeUInt32LE(100,c+24);bytes.writeUInt32LE(100,22);
  assert.throws(()=>readApk(put(dir,'bomb.apk',bytes)),/larger than|size|buffer/i);
 });
-test('collector retains unknown versions and separate base/splits, skips links and records failures',async t=>{
+test('collector groups matching base/split versions with file evidence, skips links and records failures',async t=>{
  const dir=directory(t),outside=directory(t);
  put(dir,'system/app/Example/base.apk',apk({versionName:null}));put(dir,'data/app/Example/split.apk',apk({split:'config.en',resource:true}));put(dir,'system/app/Bad/bad.apk',Buffer.from('bad'));
  const external=put(outside,'external.apk',apk());fs.symlinkSync(external,path.join(dir,'linked.apk'));fs.symlinkSync(outside,path.join(dir,'outside'));
- const result=await collectApks(dir);assert.equal(result.software.length,2);assert.ok(result.software.every(d=>d.version===null&&d.manager==='android-apk'));assert.equal(new Set(result.software.map(d=>d.coordKey)).size,2);
+ const result=await collectApks(dir);assert.equal(result.software.length,1);assert.equal(result.software[0].installEvidence.observations.length,2);assert.ok(result.software.every(d=>d.version===null&&d.manager==='android-apk'));assert.equal(new Set(result.software.map(d=>d.coordKey)).size,1);
  assert.equal(result.coverage[0].failed,2);assert.equal(result.coverage[0].status,'incomplete');assert.ok(result.software.every(d=>d.installEvidence.activeState==='unknown'));
  const excluded=await collectApks(dir,{skipInventoryDir:p=>p===path.join(dir,'data')});assert.equal(excluded.software.length,1);assert.equal(excluded.coverage[0].skippedDirectories,1);
+});
+test('factory APEX/CAPEX metadata belongs to the system, with unreadable modules explicit',async t=>{
+ const dir=directory(t),name=Buffer.from('com.android.example'),versionName=Buffer.from('1.2');
+ const pb=Buffer.concat([Buffer.from([10,name.length]),name,Buffer.from([16,123,42,versionName.length]),versionName]);
+ for(const suffix of ['apex','capex'])put(dir,'system/apex/module.'+suffix,Buffer.from(zipSync({'apex_manifest.pb':pb,'original_apex':new Uint8Array(1024*1024)})));
+ put(dir,'system/apex/bad.apex',Buffer.from(zipSync({'apex_manifest.pb':Buffer.from([10,255])})));
+ const result=await collectApks(dir);assert.equal(result.software.length,0);assert.equal(result.modules.length,2);
+ assert.equal(result.modules[0].versionCode,'123');assert.equal(result.modules[0].activeState,'unknown');
+ assert.equal(result.coverage.find(c=>c.collector==='android-apex').failed,1);
+});
+test('split version names do not add application rows; conflicting names remain unknown',async t=>{
+ const dir=directory(t);put(dir,'app/base.apk',apk());put(dir,'app/split.apk',apk({versionName:null,split:'config.en'}));
+ let result=await collectApks(dir);assert.equal(result.software.length,1);assert.equal(result.software[0].version,'1.0');assert.equal(result.coverage[0].observations,2);
+ put(dir,'other/base.apk',apk({versionName:'different'}));result=await collectApks(dir);
+ assert.equal(result.software.length,1);assert.equal(result.software[0].version,null);assert.equal(result.coverage[0].conflicts,1);assert.equal(result.coverage[0].status,'incomplete');
 });

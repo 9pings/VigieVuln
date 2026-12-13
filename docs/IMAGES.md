@@ -7,39 +7,140 @@ includes its parsers; the npm installation uses the supported Node runtime.
 
 ## Android
 
-`system scan` and `system collect` read an extracted Android root or partition set
-supplied as a directory, a raw or sparse ext4 partition image accepted by the existing
-embedded 7-Zip disk reader (for example `.img` or `.raw`), and the resulting saved
-inventory. Partition directories must use their mount names (`system`, `vendor`,
-`product`, `system_ext`, `odm`, and the corresponding DLKM partitions). Fixed
-`build.prop`, `etc/build.prop` and vendor/ODM `default.prop` paths are read;
-a standalone partition's root `build.prop` is mapped from its property namespace.
-Release, SDK, system/vendor patch levels and fingerprints retain file hashes,
-partition provenance and conflicts. A Linux root with `os-release` stays Linux.
+`system scan` and file-based `system collect` read an extracted Android root or
+partition set supplied as a directory, a raw or sparse ext4 partition image accepted
+by the embedded disk reader (`.img` or `.raw`), and the resulting saved inventory.
+Side-by-side partition directories use their mount names (`system`, `vendor`,
+`product`, `system_ext`, `odm`, and DLKM partitions) and form **one system**.
+Fixed `build.prop`, `etc/build.prop` and vendor/ODM `default.prop` paths are read,
+including `system/system/build.prop`, `system/product/etc/build.prop` and
+`system/system_ext/etc/build.prop`. A standalone partition's `build.prop` or
+`etc/build.prop` is mapped from its property namespace. Product-only input still
+inventories APKs, but cannot establish a system release or system patch level.
+Properties retain file hashes, partition provenance and conflicts. A fingerprint
+that disagrees with release properties produces a warning; compatibility
+fingerprints do not establish manufacturer or OS identity. A Linux root with
+`os-release` stays Linux. Target symlinks are not followed by these readers.
+
+The system is one component: known system directories (or the supplied standalone
+partition), compiled/native files in them, `data/app`, the Dalvik cache and Android
+installer material under `META-INF/com/google/android` are attributed to the system
+through `metadata.systemDirectories`, just as the Windows directory is. Native
+files outside those paths retain the existing inventory behavior. APKs are collected
+separately as software, grouped by package and full version code, retaining every
+manifest/path observation. Different version codes remain distinct; without a code,
+version-name evidence is used. Missing/resource-valued version names stay unknown
+unless another observation in the same version-code group supplies one; conflicting
+names make that group's version unknown and coverage incomplete. File observations
+do not prove installation, activation, user or signature coherence.
+
+Factory `.apex` and `.capex` outer `apex_manifest.pb` metadata is retained under the
+system's `distribution.android.factoryModules`, with package name, version code,
+optional version name, manifest hash and path. Payloads and `original_apex` are not
+unpacked. Active state and signatures remain unverified. These modules and native
+files do not add one software row per system file. The readers bound directory
+entries, manifest expansion and aggregate metadata; failures retain coverage gaps.
+No APK library or application-CVE coverage is inferred from package identity.
 
 The official SDK feed is initially assessed only for stable Android 14 / SDK 34,
 with coherent release, `REL` codename and valid system patch evidence. Other SDKs,
 conflicting/missing evidence and source failures remain indeterminate. Fixes newer
 than the declared system patch level are exposed as missing security-update
 coverage with their CVEs, not confirmed exploitable vulnerabilities. Equality covers
-the fixing level by declaration only. The result retains the feed's retrieval time,
-hash, observed horizon and coverage gaps; cached projections replay offline.
-Bulletin completeness is not established, so this assessment never certifies that
-the device is up to date. Vendor/SoC, kernel and active Mainline fixes are unassessed,
-including vendor/kernel groups also tagged `system` by the feed.
+the fixing level by declaration only. `androidUpdates` in the JSON report and the
+Android update notice distinguish these gaps from generic CVE finding counts;
+zero confirmed findings does not mean zero missing updates. The result retains the
+feed's retrieval time, hash, observed horizon and coverage gaps; cached projections
+replay offline. Bulletin completeness is not established, so this assessment never
+certifies that a device is up to date. Vendor/SoC, kernel and active Mainline fixes
+are unassessed, including vendor/kernel groups also tagged `system` by the feed.
 
-APK files are listed as observed system software from bounded binary manifests:
-package name, version name and full version code. Missing or resource-valued
-version names stay unknown; resources are not resolved. Files and splits remain
-separate observations: installation, activation, user scope and signatures are not
-verified. No APK library or application-CVE coverage is inferred from this identity.
-The reader limits directory entries, manifest expansion and aggregate metadata;
-unsupported or hostile APKs produce coverage gaps.
+Factory/update ZIP, XZ-compressed images, super/logical partitions, OTA
+`payload.bin`, EROFS and F2FS are **unsupported**, with format-specific refusals.
+Decompress XZ or extract a ZIP's ordinary filesystem tree externally before scanning;
+archives containing super or payload data still need an external qualified extractor.
+A directory of partition image files is not an extracted partition set. No slot
+reconstruction, AVB/signature validation, patch-byte verification or encrypted userdata
+support is added. Disk extraction can read an ext4 filesystem with trailing bytes;
+their authenticity and meaning are not established.
 
-No factory ZIP, super/logical-partition, `payload.bin`, EROFS or F2FS adapter is
-provided. Partition/slot completeness and installed-device state cannot be inferred
-from supplied files. Mainline assessment, vendor bulletins and patch-byte verification
-are outside this first implementation.
+### Opt-in collection through an existing ADB server
+
+```bash
+# Start/configure ADB yourself, and authorise the computer on the device first.
+vigievuln system collect --adb --output device-inventory.json
+vigievuln system collect --adb SERIAL --output device-inventory.json
+vigievuln system scan device-inventory.json --offline --report-output ./report
+```
+
+This explicit live mode executes only the observational commands below. File-based
+inspection still executes nothing from the image. VigieVuln connects to the existing
+server at `127.0.0.1:5037` using the documented
+[ADB host smart-socket protocol](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/dev/services.md).
+It never executes an `adb` binary, starts/stops a server, installs software, handles
+USB or keys, pairs, changes settings, roots, remounts or writes to the device. If no
+server answers, the error asks you to run `adb start-server` and authorise the
+computer. Several devices require an explicit serial; absent, offline and unauthorised
+devices are refused. A transport ID pins the selected connection instance; shell-v2
+is required to distinguish stdout, stderr and command exit status.
+
+The exact allowlist is:
+
+| Command | Purpose |
+|---|---|
+| `/system/bin/getprop <key>`, once for each key listed below | Runtime-declared release, SDK, codename, system/vendor patch levels, fingerprints and slot suffix. Other properties are not collected. |
+| `/system/bin/cmd package list packages --show-versioncode -f --user 0` | Installed package IDs, long version codes and base APK paths for **user 0**. No `-u` uninstalled records. |
+| `/system/bin/cmd package list packages --apex-only --show-versioncode` | Package Manager's reported active APEX package IDs and version codes, retained as `distribution.android.activeModules`. No factory/staged version inference. |
+
+The property keys are exactly:
+
+```text
+ro.build.version.release
+ro.build.version.sdk
+ro.build.version.codename
+ro.build.version.security_patch
+ro.build.fingerprint
+ro.system.build.version.release
+ro.system.build.version.sdk
+ro.system.build.version.codename
+ro.system.build.version.security_patch
+ro.system.build.fingerprint
+ro.vendor.build.security_patch
+ro.vendor.build.version.security_patch
+ro.vendor.build.fingerprint
+ro.boot.slot_suffix
+```
+
+All commands run twice; changed properties, package/module output or transport
+identity abort collection. This detects some concurrent changes, not an atomic
+snapshot. Each command retains its timestamp, exit/status, output byte counts and
+SHA-256 hashes. Device properties use typed `adb-shell-v2` evidence, without invented
+filesystem paths. The portable inventory records `acquisition.kind: adb-server`,
+endpoint, serial, transport ID and user scope; it contains device identifiers and
+package metadata. Raw stderr and unrelated properties are not saved. Command failures
+or unrecognized package output leave their scope unknown; disconnects, invalid
+protocol frames, invalid property text, output limits and deadlines abort export.
+Limits are 4 MiB per command/session, 16 MiB per collection, 10,000 package records,
+100,000 shell frames per command and 15 seconds per connection. Collection does not
+contact advisory services; offline assessment needs a separately prepared feed cache.
+
+Compared with an image, this supplies runtime declarations, installed user-0 apps
+and updates, and reported active APEX versions. App versions here are **version codes**,
+with `versionName: null` and `versionKind: version-code`. No APKs or app data are
+pulled. Other users/work profiles, split paths, version names, enabled/running state,
+kernel state, signatures, active-module fixes and general application vulnerabilities
+remain explicit gaps. ADB declarations can be spoofed; they are not attestation.
+Older devices lacking shell-v2 or these package options have no legacy-shell fallback.
+
+Validation is limited to the retained community Android 14 GSI and Replicant 6.0.1
+roots, the GSI's raw ext4 image and a generated sparse encoding of those real contents,
+and synthetic protocol/format fixtures. The eleven study scans retain incomplete
+coverage: the GSI is 590 application/version records plus one system (594 APK
+observations and 39 factory module manifests); Replicant is 88 applications plus one
+system. A product-only GSI partition is 499 application/version records plus one
+partial system (503 APK observations, unknown system SPL). ADB is tested against a
+local fake server, **not a real device**. No real EROFS/super/payload support, real-device
+compatibility, cross-platform host or compiled Bun qualification is claimed.
 
 ## Scan project images with `--images` / `-a images`
 

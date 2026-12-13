@@ -12,8 +12,8 @@ function setup(t){
  return {dir,root,cacheDir,put,options,target:{root,kind:'rootfs',metadata:{format:'directory',source:root}}};
 }
 test('system collection lists APK software including unknown versions and retains snapshot evidence',async t=>{
- const f=setup(t);f.put('system/app/Example/base.apk',apk({versionName:null}));f.put('data/app/Example/split.apk',apk({split:'config.en'}));
- const target=await collectSystemTarget(f.target,f.options);assert.equal(target.deps.length,3);assert.equal(target.packages.length,0);assert.equal(target.metadata.systemDirectories,undefined);
+ const f=setup(t);f.put('system/app/Example/base.apk',apk({versionName:null}));f.put('data/app/Example/split.apk',apk({split:'config.en',versionCode:2}));
+ const target=await collectSystemTarget(f.target,f.options);assert.equal(target.deps.length,3);assert.equal(target.packages.length,0);assert.ok(target.metadata.systemDirectories.includes('system'));
  const app=target.deps.find(d=>d.manager==='android-apk'&&d.version===null);assert.ok(app);assert.equal(app.installEvidence.versionCode,'1');assert.equal(app.imageRole,'direct');
  const snapshot=path.join(f.dir,'inventory.json');await writeSnapshot(snapshot,[target],{validate:true});const replay=readSnapshot(snapshot)[0];assert.deepEqual(replay.deps,target.deps);
  await assessAndroidUpdates(target.distribution,{cacheDir:f.cacheDir,fetcher:async()=>new Response(fs.readFileSync(path.join(__dirname,'fixtures/android/sdk34-june2025.json')))});
@@ -36,4 +36,19 @@ test('reassessment replaces Android advisory coverage copied into an inventory',
  target.coverage.push(...first.artifacts[0].coverage.filter(c=>c.capability==='advisories'&&c.collector.startsWith('android-')));
  target.warnings.push(...first.warnings.filter(w=>w.reason?.startsWith('android-')));
  const second=await assessInventories([target],f.options);assert.equal(second.artifacts[0].coverage.filter(c=>c.collector==='android-security-updates').length,1);
+});
+test('Android system native files are owned, external binaries remain, APK copies group by version',async t=>{
+ const f=setup(t),elf=Buffer.alloc(64);elf.set([0x7f,69,76,70,2,1,1]);elf.writeUInt16LE(2,16);elf.writeUInt16LE(62,18);
+ for(const p of ['system/bin/tool','system/lib64/lib.so','vendor/bin/tool','system/product/app/A/oat/a.odex','META-INF/com/google/android/update-binary','apps/tool'])f.put(p,elf);
+ f.put('system/app/A/base.apk',apk());f.put('system/product/app/A/base.apk',apk());f.put('data/app/A/base.apk',apk({versionName:'2.0',versionCode:2}));
+ const target=await inventoryTarget(f.target,f.options);
+ assert.equal(target.deps.filter(d=>d.ecosystem==='binary').length,1);
+ assert.equal(target.deps.filter(d=>d.manager==='android-os').length,1);
+ const apps=target.deps.filter(d=>d.manager==='android-apk');assert.equal(apps.length,2);
+ assert.equal(apps.find(d=>d.version==='1.0').installEvidence.observations.length,2);
+ const product={...f.target,root:path.join(f.root,'system/product')};
+ f.put('system/product/etc/build.prop','ro.product.build.version.sdk=34\n');
+ const partial=await inventoryTarget(product,f.options);
+ assert.equal(partial.distribution.id,'android');assert.equal(partial.deps.length,2);
+ assert.equal(partial.distribution.android.securityPatch,null);
 });
