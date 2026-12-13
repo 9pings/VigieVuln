@@ -9,8 +9,11 @@ const { spawn, execFileSync } = require('node:child_process');
 // under a hidden directory: scanners skip those.
 const ROOT = path.resolve(process.env.VIGIEVULN_BENCH_DATA || path.join(require('node:os').homedir(), 'vigievuln-bench-data'));
 const REPO = path.resolve(__dirname, '../..');
-const LIMIT = 30_000_000_000;
-const STOP = 28_000_000_000;
+// The data directory may not grow past this ceiling: a scan is stopped two gigabytes before it. A Windows Server
+// Core image alone needs some fourteen gigabytes of temporary space while it is scanned.
+const CEILING_GB = Number(process.env.VIGIEVULN_BENCH_MAX_GB) > 2 ? Number(process.env.VIGIEVULN_BENCH_MAX_GB) : 30;
+const LIMIT = CEILING_GB * 1e9;
+const STOP = LIMIT - 2e9;
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 function mkdir(dir) { fs.mkdirSync(dir, { recursive: true }); return dir; }
@@ -31,7 +34,7 @@ function bytes(measure = execFileSync) {
   return size;
 }
 function budget(reserve = 0) {
-  if (bytes() + reserve >= STOP) throw Error('Storage guard: 28 GB stopping threshold (30 GB ceiling)');
+  if (bytes() + reserve >= STOP) throw Error(`Storage guard: ${CEILING_GB - 2} GB stopping threshold (${CEILING_GB} GB ceiling)`);
 }
 async function hashFile(file) {
   const hash = crypto.createHash('sha256');
@@ -73,6 +76,8 @@ async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000,
     child.on('error', error => { record.error = error.message; });
     child.on('close', (code, signal) => {
       clearTimeout(timer); clearInterval(guard);
+      // A killed scanner removes nothing: what it left in its temporary directory would count against every later scan.
+      if (killed) { const tmp = path.join(ROOT, 'tmp', tool); try { fs.rmSync(tmp, { recursive: true, force: true }); mkdir(tmp); } catch { /* reported by the next storage check */ } }
       Object.assign(record, { exitCode: code, signal, failure: killed || record.error || null,
         durationMs: Date.now() - started, endedAt: new Date().toISOString() });
       resolve();

@@ -25,8 +25,9 @@ node --test tools/bench/bench.test.js
 
 Everything downloaded, cached or written goes under the data directory (inputs, tool caches
 and homes, raw outputs, reports); it must not be under a hidden directory, which scanners
-skip. A full run downloads several gigabytes; a storage ceiling stops it before the
-directory grows past 30 GB. Nothing from an input is built, installed or executed.
+skip. A full run downloads several gigabytes; a storage ceiling stops a scan before the
+directory grows past 30 GB (`VIGIEVULN_BENCH_MAX_GB` to change it: the Windows Server Core
+image alone needs some 14 GB of temporary space while it is scanned). Nothing from an input is built, installed or executed.
 
 Two lanes: `recommended` (each tool with its defaults, network allowed) and `offline` (the
 same command in a network namespace without network, on the databases the first lane left).
