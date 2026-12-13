@@ -27,7 +27,7 @@
 | [Microsoft MSRC](https://msrc.microsoft.com/update-guide) | Windows security updates matched by full build, installation type and architecture; cached guides support offline replay, missing evidence remains incomplete | See source terms | `GET api.msrc.microsoft.com/cvrf/v3.0/updates` and `/cvrf/v3.0/cvrf/<guide>` |
 | [Android security data](https://android-api.osv.dev/) | Android 14 / SDK 34 security patch level assessment from the OSV-published Android SDK feed; other releases and OEM coverage remain unqualified | See source terms | `GET android-api.osv.dev/v1/android_sdk_34.json` |
 | [WordPress.org core checksums](https://developer.wordpress.org/rest-api/reference/core-checksums/) | MD5 reference of the official WordPress distribution, pinned per version and locale, for the core file-integrity capability | WordPress.org public API | `GET api.wordpress.org/core/checksums/1.0/?version=…&locale=…` |
-| [Maven Central](https://search.maven.org/) | Latest-version lookups + transitive POM fetches | Free public service | Solr `search.maven.org/solrsearch/select?q=…` + `repo1.maven.org/maven2/<coord>` |
+| [Maven Central](https://search.maven.org/) | Latest-version lookups, transitive POM fetches and embedded-archive identity by exact SHA-1 | Free public service | Solr `search.maven.org/solrsearch/select?q=…`, identity: `GET https://search.maven.org/solrsearch/select?q=1:%22<sha1>%22&rows=20&wt=json`, plus `repo1.maven.org/maven2/<coord>` |
 | [npm registry](https://registry.npmjs.org/) | Per-version `deprecated` + `dist-tags.latest` | Free public service | `GET registry.npmjs.org/<pkg>` |
 | [Packagist](https://packagist.org/) | Latest stable + `abandoned` flag | Free public service | `GET packagist.org/packages/<vendor>/<pkg>.json` |
 | [PyPI](https://pypi.org/) | Latest + `yanked` + "Inactive" classifier | Free public service | `GET pypi.org/pypi/<pkg>/json` |
@@ -49,6 +49,15 @@ Persistent caches (`~/.vigie-vuln/`) reduce source requests according to their T
 table → [`USAGE.md`](USAGE.md)). Requests use the named source or the configured proxy;
 the hosted proxy receives the requested package coordinates and vulnerability identifiers.
 `--offline` makes no network requests.
+
+Embedded archives without a usable `pom.properties` coordinate send their SHA-1 through
+`maven.sha1` to Central or the configured relay. Exactly one Solr result supplies `g`, `a`
+and `v`; zero/multiple results preserve fallback evidence, and a failed lookup is an
+identity-coverage gap. Results are cached by hash for offline replay. Nested JARs reuse
+already-read bytes. The SHA-1 query also applies to private-looking archives unless an
+explicit metadata-group exclusion matches; it discloses a query about content even when
+Central has no match. No archive bytes, file names or paths are sent. See the embedded
+archive privacy controls in [`USAGE.md`](USAGE.md).
 
 Image scans may also consult the distribution and publisher sources above, Go module
 version information and upstream GitHub security advisories when applicable. Explicit

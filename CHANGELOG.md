@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Identify embedded archives lacking `pom.properties` coordinates by their exact SHA-1 through Maven Central, the provider cache and relay. A unique answer supplies the group/artifact/version and retains manifest/file-name disagreements; ambiguous or absent matches keep the existing fallback. Failed lookups, including offline cache misses, remain explicit identity-coverage gaps. Nested archives reuse already-read bytes; metadata-group exclusions prevent the new lookup.
+
 - Detect committed JAR/WAR/EAR archives in automatic source scans even without a `pom.xml`, using the existing embedded-archive inventory, exclusions and `--no-jars` option. Archives remain separate from dependency descriptors; unidentified archives stay visible in chapter 0. Archive read failures in trees without a POM now mark the inventory incomplete, cancelling publication when no inventory could be collected.
 
 - Establish ConanCenter upstream identities from bounded, cached per-version `conandata.yml` source URLs and SHA-256 evidence, then reuse repository-scoped OSV matching and offline consultations. Preserve patches, missing recipes/versions, user/channel or foreign-remote provenance, and version aliases as unassessed gaps; never infer CPEs from package names. Keep the intentional cancellation when no source assesses any component, with actionable diagnostics. The measured 20 requirements yield four matchable identities; current versions are not assumed clean. Register the operation in the bundled relay and identify older relays that need updating. Resolve recorded lock remote names and preserve collection-only identity diagnostics.

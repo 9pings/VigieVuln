@@ -25,6 +25,7 @@ globalThis.fetch = async (url, init) => {
 	const u = String(url);
 	require('node:fs').appendFileSync(process.env.JAR_TEST_CALLS, JSON.stringify({ url: u, method: init?.method || 'GET' }) + '\\n');
 	if (process.env.JAR_TEST_ONLINE === '1') {
+		if (u.startsWith('https://search.maven.org/solrsearch/select?q=1:')) return Response.json({ responseHeader: { status: 0 }, response: { start: 0, numFound: 0, docs: [] } });
 		if (u.endsWith('/org/example/widget/maven-metadata.xml')) return new Response('<metadata><versioning><release>1.2.3</release><versions><version>1.2.3</version></versions></versioning></metadata>');
 		if (u.endsWith('/org/example/widget/1.2.3/widget-1.2.3.pom') && init?.method === 'HEAD') return new Response(null, { headers: { 'last-modified': 'Mon, 01 Jan 2024 00:00:00 GMT' } });
 	}
@@ -37,10 +38,10 @@ globalThis.fetch = async (url, init) => {
 		version: '1.2.3', ids: [], complete: true, fetchedAt: Date.now() }],
 		coverages: [{ source: 'cveproject', ecosystem: '*', complete: true, fetchedAt: Date.now() }] });
 	store.close();
-	function scan(extra = [], { online = false } = {}) {
+	function scan(extra = [], { online = false, explicitOffline = true } = {}) {
 		const out = fs.mkdtempSync(path.join(root, 'report-'));
 		const proc = spawnSync(process.execPath, ['--require', hook, path.resolve(__dirname, '../vigievuln.js'),
-			'scan', src, ...(online ? [] : ['--offline']), '--cve-offline', '--no-osv-db', '--retries', '0',
+			'scan', src, ...(!online && explicitOffline ? ['--offline'] : []), '--cve-offline', '--no-osv-db', '--retries', '0',
 			'-d', 'nvd,euvd,eol,epss,kev,certfr,retire,gcve,nvd-mirror,binaries,certs,hidden-text' + (online ? '' : ',all-libs'),
 			'--report-json', '--report-html', '-o', out, ...extra], {
 			cwd: root, env: { ...process.env, JAR_TEST_HOME: home, JAR_TEST_CALLS: calls,
@@ -74,7 +75,8 @@ test('CLI: automatic detection inventories JARs without a POM and retains uniden
 	const result = s.scan();
 	assert.equal(result.status, 0, result.log);
 	assert.equal(result.doc.summary.embedded, 1);
-	assert.equal(result.doc.summary.scanReliable, true, JSON.stringify(result.doc.warnings));
+	assert.equal(result.doc.summary.scanReliable, false, JSON.stringify(result.doc.warnings));
+	assert.ok(result.doc.warnings.some(w => w.reason === "maven-central-sha1-failed"));
 	assert.ok(result.doc.warnings.some(w => w.type === 'embedded-jar' && /mystery\.jar/.test(w.message)));
 	assert.match(result.html, /mystery\.jar/);
 	assert.doesNotMatch(result.html, /id="chsrc"/);
@@ -89,18 +91,18 @@ test('JAR-only collection has the same records and unidentified warning as colle
 	const s = scenario(t);
 	assert.equal(maven.detect(s.src), true);
 	assert.deepEqual(maven.manifestNames, ['pom.xml']);
-	const before = await maven.collect(s.src, { srcRoot: s.src });
+	const before = await maven.collect(s.src, { offline: true, srcRoot: s.src });
 	assert.equal(before.deps.size, 1);
 	assert.deepEqual(before.parsedManifests, []);
 	assert.equal(before._maven, null);
 	fs.writeFileSync(path.join(s.src, 'pom.xml'), '<project><modelVersion>4.0.0</modelVersion><groupId>example</groupId><artifactId>app</artifactId><version>1</version></project>');
-	const after = await maven.collect(s.src, { srcRoot: s.src });
+	const after = await maven.collect(s.src, { offline: true, srcRoot: s.src });
 	assert.deepEqual(after.deps, before.deps);
 	assert.deepEqual(after.warnings, before.warnings);
 	const withPom = s.scan();
 	assert.equal(withPom.status, 0, withPom.log);
 	assert.equal(withPom.doc.summary.dependencies, 1);
-	assert.equal(withPom.doc.summary.scanReliable, true);
+	assert.equal(withPom.doc.summary.scanReliable, false);
 	assert.match(withPom.html, /Scanned dependency descriptors \(1\)/);
 	assert.match(withPom.log, /Maven POM analysis/);
 });
@@ -127,7 +129,8 @@ test('CLI: online JAR-only scans query archive versions without Maven project pr
 	assert.equal(result.doc.summary.dependencies, 1);
 	assert.equal(result.doc.summary.scanReliable, true);
 	assert.ok(result.calls.length > 0);
-	assert.ok(result.calls.every(c => c.url.endsWith('/org/example/widget/maven-metadata.xml') ||
+	assert.ok(result.calls.some(c => c.url.startsWith('https://search.maven.org/solrsearch/select?q=1:')));
+	assert.ok(result.calls.every(c => c.url.startsWith('https://search.maven.org/solrsearch/select?q=1:') || c.url.endsWith('/org/example/widget/maven-metadata.xml') ||
 		(c.method === 'HEAD' && c.url.endsWith('/org/example/widget/1.2.3/widget-1.2.3.pom'))), JSON.stringify(result.calls));
 	assert.doesNotMatch(result.log, /Maven POM analysis|Maven resolution, module by module|pom\.xml parse failed/);
 });
@@ -137,7 +140,7 @@ test('CLI: a cached advisory for a JAR-only coordinate reaches the embedded inve
 	assert.equal(result.status, 1, result.log);
 	assert.equal(result.doc.summary.dependencies, 1);
 	assert.equal(result.doc.summary.cve.total, 1);
-	assert.equal(result.doc.summary.scanReliable, true);
+	assert.equal(result.doc.summary.scanReliable, false);
 	assert.deepEqual(result.doc.cve.map(c => c.id), [id]);
 	assert.equal(result.doc.embedded[0].vulnCount, 1);
 	assert.equal(result.doc.embedded[0].maxSeverity, 'HIGH');
@@ -168,14 +171,14 @@ test('CLI: a readable archive beside an unreadable one publishes an incomplete i
 	assert.equal(s.scan(['--fail-on-incomplete', 'inventory']).status, 2);
 });
 
-test('CLI: a coordinate-free JAR remains visible without inventing a dependency', t => {
+test('CLI: a lone coordinate-free JAR with no offline identity cache cannot publish a reliable empty inventory', t => {
 	const s = scenario(t);
 	fs.unlinkSync(path.join(s.src, 'lib', 'known.jar'));
 	const result = s.scan();
-	assert.equal(result.status, 0, result.log);
-	assert.equal(result.doc.summary.dependencies, 0);
-	assert.ok(result.doc.warnings.some(w => /no resolvable Maven coordinate.*mystery\.jar/.test(w.message)));
-	assert.match(result.html, /mystery\.jar/);
+	assert.equal(result.status, 2, result.log);
+	assert.equal(result.doc, null);
+	assert.equal(result.html, null);
+	assert.match(result.log, /Maven Central SHA-1 lookup failed.*mystery\.jar/);
 });
 
 for (const directory of ['lib', 'dist', 'build', '.hidden', 'node_modules']) {
@@ -184,7 +187,7 @@ for (const directory of ['lib', 'dist', 'build', '.hidden', 'node_modules']) {
 		if (directory !== 'lib') fs.renameSync(path.join(s.src, 'lib'), path.join(s.src, directory));
 		for (const opts of [{}, { defaultExcludes: false }, { excludePath: [directory] }]) {
 			const detected = (await detectCodecs(s.src, opts)).some(c => c.id === 'maven');
-			const collected = await maven.collect(s.src, { srcRoot: s.src, ...opts });
+			const collected = await maven.collect(s.src, { offline: true, srcRoot: s.src, ...opts });
 			const expected = !opts.excludePath && (opts.defaultExcludes === false || ['lib', 'dist'].includes(directory));
 			assert.equal(detected, expected);
 			assert.equal(collected.deps.size, expected ? 1 : 0);
@@ -207,7 +210,7 @@ for (const extension of ['war', 'ear', 'JAR']) {
 test('CLI: project and air-gap exports include embedded coordinates without Maven project hints', t => {
 	const s = scenario(t);
 	for (const option of ['--prepare-project', '--export-anonymized']) {
-		const file = path.join(s.root, `${option}.json`), result = s.scan([option, file]);
+		const file = path.join(s.root, `${option}.json`), result = s.scan([option, file], { explicitOffline: false });
 		assert.equal(result.status, 0, result.log);
 		const descriptor = JSON.parse(fs.readFileSync(file, 'utf8'));
 		assert.equal(descriptor.deps.length, 1);

@@ -1,3 +1,4 @@
+require('./helpers/isolated-cache')('jar-scan');
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -47,7 +48,7 @@ test("scanEmbeddedJars finds fat-jar libs, recurses, warns on unidentifiable, sk
 	fs.mkdirSync(path.join(dir, "node_modules"));
 	fs.writeFileSync(path.join(dir, "node_modules", "ignore.jar"), Buffer.from(outer));
 
-	const { deps, warnings } = await scanEmbeddedJars(dir, { srcRoot: dir });
+	const { deps, warnings } = await scanEmbeddedJars(dir, { identifyByHash: true, offline: true, srcRoot: dir });
 	const byName = Object.fromEntries(deps.map(d => [d.name, d]));
 
 	// fat-jar's own coord (from MANIFEST), nested lib from pom.properties + from filename
@@ -70,7 +71,7 @@ test("scanEmbeddedJars finds fat-jar libs, recurses, warns on unidentifiable, sk
 test("scanEmbeddedJars warns (does not throw) on a corrupt archive", async () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fad-jarscan-"));
 	fs.writeFileSync(path.join(dir, "broken.jar"), Buffer.from("not a zip at all"));
-	const { deps, warnings } = await scanEmbeddedJars(dir, { srcRoot: dir });
+	const { deps, warnings } = await scanEmbeddedJars(dir, { identifyByHash: true, offline: true, srcRoot: dir });
 	assert.equal(deps.length, 0);
 	assert.ok(warnings.some(w => /broken\.jar/.test(w.message)));
 	fs.rmSync(dir, { recursive: true, force: true });
@@ -92,7 +93,7 @@ test("scanEmbeddedJars reads only the coordinate, not the whole jar (lazy centra
 	const orig = fs.readSync;
 	fs.readSync = function (...args) { const n = orig.apply(this, args); bytesRead += n; return n; };
 	let deps;
-	try { ({ deps } = await scanEmbeddedJars(dir, { srcRoot: dir })); }
+	try { ({ deps } = await scanEmbeddedJars(dir, { identifyByHash: true, offline: true, srcRoot: dir })); }
 	finally { fs.readSync = orig; }
 
 	assert.equal(deps.length, 1);
@@ -111,7 +112,7 @@ test("scanEmbeddedJars reports progress for every archive, nested ones included"
 	fs.writeFileSync(path.join(dir, "app.jar"), Buffer.from(fat));
 
 	const events = [];
-	await scanEmbeddedJars(dir, { srcRoot: dir, onProgress: e => events.push(e) });
+	await scanEmbeddedJars(dir, { identifyByHash: true, offline: true, srcRoot: dir, onProgress: e => events.push(e) });
 
 	assert.equal(events[0].phase, "start");
 	assert.equal(events.at(-1).phase, "done");

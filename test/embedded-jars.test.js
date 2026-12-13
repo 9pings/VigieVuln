@@ -1,3 +1,4 @@
+require('./helpers/isolated-cache')('embedded-jars');
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -21,7 +22,7 @@ function projectWithEmbeddedJar() {
 
 test("maven codec collect() discovers embedded jar coords (default on)", async () => {
 	const dir = projectWithEmbeddedJar();
-	const { deps } = await mavenCodec.collect(dir, { srcRoot: dir });
+	const { deps } = await mavenCodec.collect(dir, { offline: true, srcRoot: dir });
 	const embedded = [...deps.values()].filter(d => d.provenance === "embedded");
 	assert.ok(embedded.some(d => d.name === "log4j-core" && d.version === "2.14.0"));
 	assert.ok(embedded.every(d => d.coordKey.startsWith("embedded:")));
@@ -30,7 +31,7 @@ test("maven codec collect() discovers embedded jar coords (default on)", async (
 
 test("maven codec collect() skips jar scan when scanJars:false (--no-jars)", async () => {
 	const dir = projectWithEmbeddedJar();
-	const { deps } = await mavenCodec.collect(dir, { srcRoot: dir, scanJars: false });
+	const { deps } = await mavenCodec.collect(dir, { offline: true, srcRoot: dir, scanJars: false });
 	assert.equal([...deps.values()].filter(d => d.provenance === "embedded").length, 0);
 	fs.rmSync(dir, { recursive: true, force: true });
 });
