@@ -145,12 +145,16 @@ async function main() {
   write(path.join(runDir, 'run.json'), run);
   const records = [], installed = {};
   const options = { reuse: values.reuse, deadline, runDir };
-  let isolation = false;
-  if (modes.includes('offline')) {
-    const probe = await execute('unshare', ['-Urn', '--', 'true'], { dir: path.join(runDir, 'offline-probe'), timeoutMs: 10000 });
-    isolation = probe.exitCode === 0;
-    run.offlineIsolation = probe;
-  }
+  // Corpus inputs are untrusted: they are unpacked and scanned in containers only (see container.js).
+  const container = require('./container');
+  if (!container.enabled()) throw Error('Refusing to acquire or scan corpus inputs outside containers (VIGIEVULN_BENCH_CONTAINER=off is for the unit tests only)');
+  run.isolation = container.describe();
+  const stopNetwork = container.startNetwork(runDir, REPO);
+  process.once('SIGINT', () => { stopNetwork(); process.exit(130); });
+  process.once('SIGTERM', () => { stopNetwork(); process.exit(143); });
+  try {
+  // The offline lane runs with no network interface at all.
+  const isolation = true;
   for (const tool of tools) {
     try { installed[tool] = await runners.setup(tool, options); }
     catch (error) { installed[tool] = { error: error.message }; }
@@ -210,6 +214,7 @@ async function main() {
   const report = render(run, records, aliases.records, loadAdjudication(adjudicationFile), runDir);
   console.log(JSON.stringify({ runDir, totals: report.totals }, null, 2));
   if (records.some(r => ['failed', 'partial', 'blocked', 'not-run', 'empty-inventory'].includes(r.status))) process.exitCode = 2;
+  } finally { stopNetwork(); }
 }
 
 if (require.main === module) main().catch(error => { console.error(`Bench failed: ${error.message}`); process.exitCode = 2; });

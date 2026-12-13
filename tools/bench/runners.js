@@ -30,7 +30,10 @@ async function setup(tool, options) {
     const legacyDir = options.legacyDir === undefined ? LEGACY : options.legacyDir;
     const legacy = legacyDir && path.join(legacyDir, tool);
     const local = path.join(ROOT, 'tools', `${tool}-${spec.version}`, tool);
-    executable = legacy && fs.existsSync(legacy) ? legacy : local;
+    // A local copy is taken into the data directory, the only place a scanner's container sees; it is checked
+    // against the pinned checksum like a downloaded one.
+    if (!fs.existsSync(local) && legacy && fs.existsSync(legacy)) { mkdir(path.dirname(local)); fs.copyFileSync(fs.realpathSync(legacy), local); fs.chmodSync(local, 0o755); }
+    executable = local;
     if (!fs.existsSync(executable)) {
       const archive = path.join(ROOT, 'downloads', spec.asset);
       const url = `https://github.com/${spec.repository}/releases/download/v${spec.version}/${spec.asset}`;

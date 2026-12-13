@@ -56,17 +56,26 @@ function environment(tool) {
 async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000, env = {}, offline = false } = {}) {
   mkdir(dir); budget();
   const started = Date.now();
-  const actual = offline ? ['unshare', ['-Urn', '--', command, ...args]] : [command, args];
-  const record = { command: [command, ...args], launcher: actual, cwd: dir,
+  // In a container (the rule for every corpus input): no network at all for acquisition and for the offline lane,
+  // the bench's internal network and its proxy otherwise. Without containers, only for the bench's own fixtures.
+  const container = require('./container');
+  const contained = container.enabled() ? container.wrap(command, args, { tool, dir, network: !offline, root: ROOT, repo: REPO,
+    env: { ...environment(tool), PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', ...env } }) : null;
+  const actual = contained ? contained.launcher : offline ? ['unshare', ['-Urn', '--', command, ...args]] : [command, args];
+  const record = { command: [command, ...args], launcher: actual, cwd: dir, container: contained ? contained.name : null,
     startedAt: new Date(started).toISOString(), offlineNetworkNamespace: offline };
   const stdout = fs.openSync(path.join(dir, 'stdout.log'), 'w');
   const stderr = fs.openSync(path.join(dir, 'stderr.log'), 'w');
   await new Promise(resolve => {
-    const child = spawn(actual[0], actual[1], { cwd: dir, env: { ...environment(tool), ...env },
+    // The container engine's client gets what it needs to reach the engine, and nothing of the scanner's environment.
+    const engine = Object.fromEntries(['PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONFIG', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
+    const child = spawn(actual[0], actual[1], { cwd: dir, env: contained ? engine : { ...environment(tool), ...env },
       detached: true, stdio: ['ignore', stdout, stderr] });
     let killed;
     const kill = reason => {
       killed = reason;
+      // Killing the client does not stop the container.
+      if (contained) container.kill(contained.name);
       try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already exited */ }
     };
     const timer = setTimeout(() => kill('timeout'), Math.max(1, timeoutMs));

@@ -1,5 +1,7 @@
 'use strict';
 
+// These tests unpack archives they build themselves: the only case that runs without containers.
+process.env.VIGIEVULN_BENCH_CONTAINER = 'off';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

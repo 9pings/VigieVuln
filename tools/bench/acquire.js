@@ -98,10 +98,13 @@ async function packImage(input, base, options) {
 async function acquire(input, options = {}) {
   safePath(input.id);
   const base = path.join(ROOT, 'inputs', input.id), receiptFile = path.join(base, 'receipt.json');
-  const fingerprint = digest(JSON.stringify(input));
+  // What decides the bytes acquired, and nothing of the input's description: a new pin is acquired again, a changed
+  // comment is not.
+  const fingerprint = digest(JSON.stringify(['kind', 'repository', 'commit', 'subdir', 'overlay', 'archiveSha256', 'registry', 'digest', 'platform', 'url', 'sha256', 'member']
+    .map(key => [key, input[key] ?? null])));
+  if (options.reuse && fs.existsSync(receiptFile) && json(receiptFile).fingerprint !== fingerprint) fs.rmSync(base, { recursive: true });
   if (options.reuse && fs.existsSync(receiptFile)) {
     const receipt = json(receiptFile);
-    if (receipt.fingerprint !== fingerprint) throw Error('Cached input manifest changed');
     if (JSON.stringify(await hashes(base)) !== JSON.stringify(receipt.hashes)) throw Error('Cached input hash inventory mismatch');
     if (input.kind === 'image' && receipt.imageFormatVersion !== 2) {
       budget(input.sizeBytes + 16_000_000);
