@@ -189,7 +189,7 @@ test('a clean update assessment on a Windows out of support says so in the same 
  const clean=windowsUpdatesNotice('en',{windowsUpdates:updates,coverage:[{windowsLifecycle:{...eol.windowsLifecycle,status:'supported'}}]});
  assert.match(clean,/No missing security update in Microsoft's guides/);assert.doesNotMatch(clean,/out of standard security support|not established/);
  const ended=windowsUpdatesNotice('en',{windowsUpdates:updates,coverage:[eol]});
- assert.match(ended,/No missing security update.*Windows Server 2016 is out of standard security support since 2027-01-12.*does not establish a supported or secure system/);
+ assert.match(ended,/No missing security update.*Windows Server 2016 is out of standard security support since 2027-01-12.*does not show that the system is supported or secure/);
  assert.match(windowsUpdatesNotice('fr',{windowsUpdates:updates,coverage:[eol]}),/Aucune mise à jour de sécurité manquante.*Windows Server 2016/);
  const unknown=windowsUpdatesNotice('en',{windowsUpdates:updates,coverage:[{windowsLifecycle:{status:'indeterminate',reason:'Microsoft services Nano Server on its own schedule, which the lifecycle data read does not carry.'}}]});
  assert.match(unknown,/No missing security update.*End of support not established: Microsoft services Nano Server on its own schedule/);
