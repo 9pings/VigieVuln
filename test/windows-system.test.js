@@ -105,7 +105,7 @@ test('one blocking Windows advisory gap survives inventory replay and every sour
  for(const targets of [[target],replay])for(const options of [{},{osv:false},{distroAdvisories:false},{osv:false,distroAdvisories:false}]) {
   const result=await assessInventories(targets,{...f.options,...options});const expected=options.distroAdvisories===false?disabled:message;const warning=gap(result,expected);
   assert.equal(result.warnings.filter(isBlocking).length,1,JSON.stringify(result.warnings));
-  assert.equal(result.notices.filter(w=>w.message==='2 native binaries have no authenticated package/version identity.').length,1);
+  assert.equal(result.notices.filter(w=>w.message==='2 software folders (2 native files) have no supported package/version identity for advisory queries.').length,1);
   assert.equal(publication(result.warnings,{inventoryCount:2}).incomplete,true);
   assert.equal(publication(result.warnings,{inventoryCount:2,strict:['advisories']}).cancel,true);
   const doc=require('../lib/reports/json-export').buildFindings({...result,projectInfo:{artifacts:result.artifacts}});

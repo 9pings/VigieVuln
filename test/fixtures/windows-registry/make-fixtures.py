@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Regenerate the registry hives of this directory (base.hive, delta1.hive, delta2.hive, delta3.hive).
+"""Regenerate the base/delta registry hives and the software fixtures of this directory.
 
 DEV-TIME ONLY. Needs python3-hivex and the empty hive `images/minimal` of the hivex
 source archive (the one scripts/build-hivex-wasm.sh pins):
 
     python3 -I make-fixtures.py /path/to/hivex-1.3.26/images/minimal
+
+Use --software-only to generate software.hive and software-delta.hive without
+rewriting the existing base/delta fixtures.
 
 hivex writes ordinary hives. The layered-key marks of a differencing hive (regf 1.6) are
 then set in the written file: the layer semantics of a key node (low two bits of the
@@ -20,6 +23,7 @@ dword = lambda n: struct.pack('<I', n)
 
 def build(name, tree, minimal):
     """tree: {key: {'values': {name: (type, bytes)}, 'keys': {...}, 'layer': n, 'tombstones': [names]}}"""
+    if '--software-only' in sys.argv and not name.startswith('software'): return
     path = os.path.join(HERE, name)
     h = hivex.Hivex(minimal, write=True)
     def add(parent, spec):
@@ -82,3 +86,31 @@ build('delta3.hive', {'keys': {
     'Reborn': {'layer': 2, 'values': {'local': (DWORD, dword(1))}},
     'Tree': {'layer': 2, 'values': {'local': (DWORD, dword(1))}},
 }}, minimal)
+
+# Separate software fixtures leave the existing registry semantics fixtures unchanged.
+def program(name, version=None, **extra):
+    values = {'DisplayName': (SZ, sz(name)), 'Publisher': (SZ, sz('Fixture publisher'))}
+    if version is not None: values['DisplayVersion'] = (SZ, sz(version))
+    values.update(extra)
+    return {'values': values}
+
+def uninstall(keys):
+    return {'keys': {'Windows': {'keys': {'CurrentVersion': {'keys': {'Uninstall': {'keys': keys}}}}}}}
+
+software = uninstall({
+    'Compiler': program('Fixture Compiler', '1.2', InstallLocation=(SZ, sz('C:\\Program Files\\Compiler'))),
+    'NoVersion': program('Versionless program'),
+    'Hidden': program('Internal component', '1', SystemComponent=(DWORD, dword(1))),
+    'Child': program('Child update', '1', ParentKeyName=(SZ, sz('Compiler'))),
+    'Nameless': {'values': {'DisplayVersion': (SZ, sz('2'))}},
+})
+software['keys']['NET Framework Setup'] = {'keys': {'NDP': {'keys': {'v4': {'keys': {'Full': {'values': {
+    'Version': (SZ, sz('4.8.09037')), 'Release': (DWORD, dword(528449))}}}}}}}}
+software['keys']['InetStp'] = {'values': {'VersionString': (SZ, sz('Version 10.0')), 'MajorVersion': (DWORD, dword(10)), 'MinorVersion': (DWORD, dword(0))}}
+build('software.hive', {'keys': {
+    'Microsoft': software,
+    'WOW6432Node': {'keys': {'Microsoft': uninstall({'Compiler': program('Fixture Compiler', '1.2', InstallLocation=(SZ, sz('C:\\Program Files (x86)\\Compiler')))})}},
+}}, minimal)
+build('software-delta.hive', {'keys': {'Microsoft': uninstall({
+    'Compiler': {'layer': 1}, 'Added': program('Added program', '3.0'),
+})}}, minimal)

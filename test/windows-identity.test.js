@@ -21,7 +21,7 @@ test('a system drive is identified by its registry, with the directory that belo
 		versionSource: 'registry', productName: 'Windows Server 2019 Datacenter', installationType: 'Server Core', editionId: 'ServerDatacenter' });
 	assert.deepEqual(result.packages, []);
 	assert.deepEqual(result.warnings, []);
-	assert.deepEqual(result.coverage, [{ collector: 'windows-registry', status: 'complete', layers: 1 }]);
+	assert.deepEqual(result.coverage.filter(c => c.collector === 'windows-registry'), [{ collector: 'windows-registry', status: 'complete', layers: 1 }]);
 	assert.deepEqual(result.ownedDirectories, ['Windows']);
 });
 
@@ -118,7 +118,7 @@ test('a registry with changes left in its log, or without an update revision, is
 	bytes.writeUInt32LE(sum >>> 0, 508); fs.writeFileSync(file, bytes);
 	const pending = await collectSystemInventory(dirty);
 	assert.equal(pending.distribution.versionId, '10.0.17763.100');
-	assert.deepEqual(pending.coverage, [{ collector: 'windows-registry', status: 'incomplete', layers: 1 }]);
+	assert.deepEqual(pending.coverage.filter(c => c.collector === 'windows-registry'), [{ collector: 'windows-registry', status: 'incomplete', layers: 1 }]);
 	assert.match(pending.warnings[0], /^Windows identity: .*transaction log/);
 	// A Windows older than 10: version from the CurrentVersion string, no update revision in the registry.
 	const old = await collectSystemInventory(drive(t, undefined, 'delta3.hive'));

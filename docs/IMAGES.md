@@ -637,7 +637,42 @@ an update layer: the revision of the update is only in that layer's delta hive.
   saved inventory; an absent guide is a gap, never evidence of a current system. Forced
   refresh reconsults the source online. A system a few months behind can have thousands
   of missing CVEs: the normal [large-report limits](USAGE.md#large-reports) apply, while
-  exports retain every finding. Programs recorded in the registry are not listed yet.
+  exports retain every finding.
+- **Installed software.** The same merged registry supplies Programs and Features
+  entries from both `Microsoft\Windows\CurrentVersion\Uninstall` views, including
+  `WOW6432Node`. Each visible entry is one direct component, with its display name,
+  version (if present), publisher, install location, hive, key and view. Entries without
+  `DisplayName`, with `SystemComponent = 1`, or with `ParentKeyName` are counted as
+  hidden in inventory coverage, not listed as separate programs. Equal names in the
+  two views remain separate installations. A source read failure preserves the other
+  sources and the Windows identity, with a warning for the failed source.
+- **Software assessments.** The Windows software assessment model defines five states, naming their
+  sources: known vulnerability; no known vulnerability in the consulted sources (only
+  with established source identity and a complete version comparison); unknown to the
+  consulted sources (a completed identity lookup found none); not assessed, with the
+  reason; assessment incomplete, with the reason. Current sources produce known
+  vulnerability, not assessed, or assessment incomplete. No current source establishes
+  product identity for “no known vulnerability” or completes an identity lookup for
+  “unknown to the consulted sources”. These two outcomes await an identity-establishing source.
+  An empty NVD version query does not establish product identity. No CPE or package coordinate is inferred from a registry
+  display name: such programs currently say “not assessed: no source identifies this
+  program by its registry name”. `.NET Framework` (`NDP\v4\Full`, including `Release`)
+  and IIS (`InetStp`) are direct Windows components covered by the system's Windows
+  security-update assessment only when it completed; otherwise they show that assessment's
+  not-assessed or incomplete state and reason. They have no independent verdict.
+- **Native file presentation.** Unidentified Windows native files have one HTML/Word
+  row per software folder. The longest containing registry install location wins;
+  otherwise the folder is the first directory below the drive root, or below
+  `Program Files`, `Program Files (x86)` or `ProgramData`. A row shows its file count,
+  up to 32 distinct declared product/version pairs (strings bounded to 512 characters),
+  and any registry program at that location. Environment-variable and UNC install
+  locations are not resolved. Root-relative image paths use the system drive (`C:`
+  unless the target source names another drive). Files declaring “Microsoft Windows
+  Operating System” outside system directories share one separate row; this declaration
+  does not authenticate their origin. Notices count software folders and native files
+  separately. Per-file hashes and metadata remain in JSON (`artifacts[].nativeFiles`,
+  and `unmanaged` for hosts) and acquisition snapshots. Hash lookups were not performed
+  for image/system files. Linux file rows and counts are unchanged.
 - **Other inputs.** A directory or archive of a Windows system drive (it holds
   `Windows/System32/config/SOFTWARE`) is identified the same way, from that hive alone.
 - **Several Windows versions under one tag**: see `--platform` above.
@@ -698,9 +733,8 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
 - **Collection without root** cannot read every directory: the report gives the number of
   unreadable paths and is marked incomplete.
 - **Windows.** The system is identified and its own directory left out of application
-  inventory. Security updates are assessed from MSRC guides; programs recorded in the
-  registry are not inventoried yet (see
-  [Windows images](#windows-images)).
+  inventory. Security updates are assessed from MSRC guides; registry programs are
+  inventoried as direct software components (see [Windows images](#windows-images)).
 
 Installed application and binary collectors inspect supported metadata without
 executing the inspected code. The scanner also consults native CVEProject and GCVE records
