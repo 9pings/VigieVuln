@@ -1,0 +1,98 @@
+{
+  "vulnerabilities": {
+    "2025-06-01": [
+      {
+        "cve_identifiers": [
+          "CVE-2025-26441",
+          "CVE-2025-26443",
+          "CVE-2025-26448",
+          "CVE-2025-26449",
+          "CVE-2025-26450",
+          "CVE-2025-26452",
+          "CVE-2025-26453",
+          "CVE-2025-26455",
+          "CVE-2025-26458",
+          "CVE-2025-26462",
+          "CVE-2025-26463",
+          "CVE-2025-32312"
+        ],
+        "asb_identifiers": [
+          "ASB-A-301470262",
+          "ASB-A-303227969",
+          "ASB-A-309407957",
+          "ASB-A-331730488",
+          "ASB-A-367274727",
+          "ASB-A-368319929",
+          "ASB-A-373467684",
+          "ASB-A-383080440",
+          "ASB-A-386950836",
+          "ASB-A-387498139",
+          "ASB-A-388828203",
+          "ASB-A-395643490"
+        ],
+        "severity": "high",
+        "components": [
+          "system"
+        ]
+      },
+      {
+        "cve_identifiers": [
+          "CVE-2025-26445",
+          "CVE-2025-26456"
+        ],
+        "asb_identifiers": [
+          "ASB-A-388828859",
+          "ASB-A-391895923"
+        ],
+        "severity": "high",
+        "components": [
+          "com.google.android.modulemetadata",
+          "com.google.mainline.go.primary",
+          "system"
+        ]
+      }
+    ],
+    "2025-06-05": [
+      {
+        "cve_identifiers": [
+          "CVE-2024-12576",
+          "CVE-2024-12837",
+          "CVE-2024-47893",
+          "CVE-2025-0073",
+          "CVE-2025-0468",
+          "CVE-2025-0478",
+          "CVE-2025-0819",
+          "CVE-2025-0835",
+          "CVE-2025-21424",
+          "CVE-2025-21485",
+          "CVE-2025-21486",
+          "CVE-2025-25178"
+        ],
+        "asb_identifiers": [
+          "ASB-A-382308394",
+          "ASB-A-382309975",
+          "ASB-A-382558918",
+          "ASB-A-384017663",
+          "ASB-A-388860393",
+          "ASB-A-391930942",
+          "ASB-A-393393236",
+          "ASB-A-395843768",
+          "ASB-A-400449990",
+          "ASB-A-402115802",
+          "ASB-A-406236621",
+          "ASB-A-409047090"
+        ],
+        "severity": "high",
+        "components": [
+          "vendor",
+          "system"
+        ]
+      }
+    ]
+  },
+  "kernel_lts_versions": {
+    "2025-06-10": [
+      "6.1.138"
+    ]
+  }
+}

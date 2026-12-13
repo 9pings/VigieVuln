@@ -5,6 +5,42 @@ against vulnerability data. It requires no Docker daemon, external scanner,
 package manager or execution of the inspected files. The compiled executable
 includes its parsers; the npm installation uses the supported Node runtime.
 
+## Android
+
+`system scan` and `system collect` read an extracted Android root or partition set
+supplied as a directory, a raw or sparse ext4 partition image accepted by the existing
+embedded 7-Zip disk reader (for example `.img` or `.raw`), and the resulting saved
+inventory. Partition directories must use their mount names (`system`, `vendor`,
+`product`, `system_ext`, `odm`, and the corresponding DLKM partitions). Fixed
+`build.prop`, `etc/build.prop` and vendor/ODM `default.prop` paths are read;
+a standalone partition's root `build.prop` is mapped from its property namespace.
+Release, SDK, system/vendor patch levels and fingerprints retain file hashes,
+partition provenance and conflicts. A Linux root with `os-release` stays Linux.
+
+The official SDK feed is initially assessed only for stable Android 14 / SDK 34,
+with coherent release, `REL` codename and valid system patch evidence. Other SDKs,
+conflicting/missing evidence and source failures remain indeterminate. Fixes newer
+than the declared system patch level are exposed as missing security-update
+coverage with their CVEs, not confirmed exploitable vulnerabilities. Equality covers
+the fixing level by declaration only. The result retains the feed's retrieval time,
+hash, observed horizon and coverage gaps; cached projections replay offline.
+Bulletin completeness is not established, so this assessment never certifies that
+the device is up to date. Vendor/SoC, kernel and active Mainline fixes are unassessed,
+including vendor/kernel groups also tagged `system` by the feed.
+
+APK files are listed as observed system software from bounded binary manifests:
+package name, version name and full version code. Missing or resource-valued
+version names stay unknown; resources are not resolved. Files and splits remain
+separate observations: installation, activation, user scope and signatures are not
+verified. No APK library or application-CVE coverage is inferred from this identity.
+The reader limits directory entries, manifest expansion and aggregate metadata;
+unsupported or hostile APKs produce coverage gaps.
+
+No factory ZIP, super/logical-partition, `payload.bin`, EROFS or F2FS adapter is
+provided. Partition/slot completeness and installed-device state cannot be inferred
+from supplied files. Mainline assessment, vendor bulletins and patch-byte verification
+are outside this first implementation.
+
 ## Scan project images with `--images` / `-a images`
 
 The usual workflow is to include images in a project scan. Add `--images` or

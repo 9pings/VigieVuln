@@ -1,0 +1,233 @@
+[
+  {
+    "id": "ASB-A-331730488",
+    "aliases": [
+      "A-331730488",
+      "CVE-2025-26450"
+    ],
+    "modified": "2026-12-11T16:29:06.863300520Z",
+    "affected": [
+      {
+        "package": {
+          "name": "platform/frameworks/base",
+          "ecosystem": "Android"
+        },
+        "versions": [
+          "16-next"
+        ],
+        "ranges": [
+          {
+            "type": "ECOSYSTEM",
+            "events": [
+              {
+                "introduced": "16-next:0"
+              },
+              {
+                "fixed": "16-next:2025-06-01"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "spl": "2025-06-01"
+        }
+      },
+      {
+        "package": {
+          "name": "platform/frameworks/base",
+          "ecosystem": "Android"
+        },
+        "versions": [
+          "15"
+        ],
+        "ranges": [
+          {
+            "type": "ECOSYSTEM",
+            "events": [
+              {
+                "introduced": "15:0"
+              },
+              {
+                "fixed": "15:2025-06-01"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "spl": "2025-06-01"
+        }
+      },
+      {
+        "package": {
+          "name": "platform/frameworks/base",
+          "ecosystem": "Android"
+        },
+        "versions": [
+          "13"
+        ],
+        "ranges": [
+          {
+            "type": "ECOSYSTEM",
+            "events": [
+              {
+                "introduced": "13:0"
+              },
+              {
+                "fixed": "13:2025-06-01"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "spl": "2025-06-01"
+        }
+      },
+      {
+        "package": {
+          "name": "platform/frameworks/base",
+          "ecosystem": "Android"
+        },
+        "versions": [
+          "14"
+        ],
+        "ranges": [
+          {
+            "type": "ECOSYSTEM",
+            "events": [
+              {
+                "introduced": "14:0"
+              },
+              {
+                "fixed": "14:2025-06-01"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "spl": "2025-06-01"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ASB-A-391895923",
+    "aliases": [
+      "A-391895923",
+      "CVE-2025-26456"
+    ],
+    "modified": "2026-12-11T16:29:06.863300520Z",
+    "affected": [
+      {
+        "package": {
+          "name": "platform/art",
+          "ecosystem": "Android"
+        },
+        "versions": [
+          "16-next"
+        ],
+        "ranges": [
+          {
+            "type": "ECOSYSTEM",
+            "events": [
+              {
+                "introduced": "16-next:0"
+              },
+              {
+                "fixed": "16-next:2025-06-01"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "spl": "2025-06-01"
+        }
+      },
+      {
+        "package": {
+          "name": "platform/art",
+          "ecosystem": "Android"
+        },
+        "versions": [
+          "15"
+        ],
+        "ranges": [
+          {
+            "type": "ECOSYSTEM",
+            "events": [
+              {
+                "introduced": "15:0"
+              },
+              {
+                "fixed": "15:2025-06-01"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "spl": "2025-06-01"
+        }
+      },
+      {
+        "package": {
+          "name": "platform/art",
+          "ecosystem": "Android"
+        },
+        "versions": [
+          "14"
+        ],
+        "ranges": [
+          {
+            "type": "ECOSYSTEM",
+            "events": [
+              {
+                "introduced": "14:0"
+              },
+              {
+                "fixed": "14:2025-06-01"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "spl": "2025-06-01"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ASB-A-406236621",
+    "aliases": [
+      "3989614",
+      "A-406236621",
+      "CVE-2025-21424"
+    ],
+    "modified": "2026-12-11T16:29:06.863300520Z",
+    "affected": [
+      {
+        "package": {
+          "name": ":linux_kernel:Qualcomm",
+          "ecosystem": "Android"
+        },
+        "versions": [
+          "SoCVersion"
+        ],
+        "ranges": [
+          {
+            "type": "ECOSYSTEM",
+            "events": [
+              {
+                "introduced": "SoCVersion:0"
+              },
+              {
+                "fixed": "SoCVersion:2025-06-05"
+              }
+            ]
+          }
+        ],
+        "ecosystem_specific": {
+          "spl": "2025-06-05"
+        }
+      }
+    ]
+  }
+]

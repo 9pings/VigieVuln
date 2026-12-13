@@ -1,0 +1,64 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {collectSystemInventory}=require('../lib/system-inventory/collect');
+const {inventoryTarget,writeSnapshot,readSnapshot}=require('../lib/artifacts/scan');
+const props='ro.build.version.release=14\nro.build.version.sdk=34\nro.build.version.codename=REL\nro.build.version.security_patch=2025-05-05\nro.build.fingerprint=example/device/build\n';
+function root(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'android-identity-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
+function put(dir,name,text){fs.mkdirSync(path.dirname(path.join(dir,name)),{recursive:true});fs.writeFileSync(path.join(dir,name),text);}
+test('Android properties keep partition provenance, conflicts and separate vendor SPL',async t=>{
+ const dir=root(t);put(dir,'system/build.prop',props);put(dir,'vendor/build.prop','ro.vendor.build.security_patch=2024-12-05\nro.vendor.build.fingerprint=vendor/build\n');
+ let result=await collectSystemInventory(dir),a=result.distribution.android;
+ assert.equal(result.distribution.id,'android');assert.equal(result.distribution.versionId,'14');assert.equal(a.sdk,34);assert.equal(a.securityPatch,'2025-05-05');assert.equal(a.vendorSecurityPatch,'2024-12-05');assert.equal(a.fingerprint,'example/device/build');
+ assert.equal(result.packages.length,0);assert.equal(result.software.length,1);assert.equal(result.software[0].manager,'android-os');assert.equal(a.evidence.find(e=>e.key==='ro.vendor.build.security_patch').partition,'vendor');assert.match(a.evidence[0].sha256,/^[a-f0-9]{64}$/);
+ put(dir,'product/etc/build.prop','ro.build.version.security_patch=2025-06-05\n');
+ result=await collectSystemInventory(dir);a=result.distribution.android;
+ assert.equal(a.securityPatch,null);assert.deepEqual(a.conflicts[0].values,['2025-05-05','2025-06-05']);assert.equal(a.conflicts[0].evidence[1].partition,'product');assert.equal(result.coverage[0].status,'incomplete');
+});
+test('duplicate keys, missing identity, invalid dates and future dates remain incomplete',async t=>{
+ const dir=root(t);
+ for(const text of ['ro.build.version.sdk=34\n',props+'ro.build.version.sdk=35\n',props.replace('2025-05-05','2025-02-31'),props.replace('2025-05-05','2099-01-01')]){
+  put(dir,'system/build.prop',text);const result=await collectSystemInventory(dir);assert.equal(result.distribution.id,'android');assert.equal(result.coverage[0].status,'incomplete');
+ }
+});
+test('partition-scoped SPL variants preserve agreement and conflicting evidence',async t=>{
+ for(const partition of ['system','product','system_ext','odm','system_dlkm','vendor_dlkm','odm_dlkm'])for(const suffix of ['security_patch','version.security_patch']){
+  const dir=root(t),key=`ro.${partition}.build.${suffix}`,file=`${partition}/build.prop`;
+  for(const spl of ['2025-04-05','2025-05-05','2025-06-01']){
+   put(dir,'system/build.prop',props);put(dir,file,(partition==='system'?props:'')+`${key}=${spl}\n`);
+   const result=await collectSystemInventory(dir),a=result.distribution.android;
+   assert.equal(a.securityPatch,spl==='2025-05-05'?'2025-05-05':null,key);
+   if(spl==='2025-05-05'){assert.deepEqual(a.conflicts,[]);continue;}
+   const conflict=a.conflicts.find(c=>c.field==='securityPatch');assert.ok(conflict,key);
+   assert.deepEqual(conflict.values,['2025-05-05',spl]);
+   assert.ok(conflict.evidence.some(e=>e.key===key&&e.value===spl&&e.partition===partition&&e.path===file));
+   assert.equal(result.coverage[0].status,'incomplete');
+  }
+ }
+});
+test('standalone system and vendor partitions map root properties without recursive discovery',async t=>{
+ const dir=root(t);put(dir,'build.prop',props);
+ let result=await collectSystemInventory(dir);assert.equal(result.distribution.android.evidence[0].partition,'system');
+ put(dir,'build.prop','ro.vendor.build.version.sdk=34\nro.vendor.build.security_patch=2025-05-05\n');
+ result=await collectSystemInventory(dir);assert.equal(result.distribution.android.evidence[0].partition,'vendor');assert.equal(result.distribution.android.sdk,null);assert.equal(result.distribution.android.securityPatch,null);
+ fs.unlinkSync(path.join(dir,'build.prop'));put(dir,'backup/system/build.prop',props);
+ assert.notEqual((await collectSystemInventory(dir)).distribution.id,'android');
+});
+test('Linux root with Android files has exactly the same inventory as before',async t=>{
+ const dir=root(t);put(dir,'etc/os-release','ID=debian\nVERSION_ID=12\n');put(dir,'var/lib/dpkg/status','Package: libc6\nStatus: install ok installed\nVersion: 2.36\nArchitecture: amd64\n');
+ const before=await collectSystemInventory(dir);put(dir,'system/build.prop',props);put(dir,'build.prop',props);
+ assert.deepEqual(await collectSystemInventory(dir),before);assert.equal(before.packages.length,1);
+});
+test('symlink escapes and oversized properties are unreadable evidence',async t=>{
+ const dir=root(t),outside=root(t);put(outside,'build.prop',props);fs.mkdirSync(path.join(dir,'system'));fs.symlinkSync(path.join(outside,'build.prop'),path.join(dir,'system/build.prop'));
+ let result=await collectSystemInventory(dir);assert.equal(result.distribution.android.evidence.length,0);assert.equal(result.coverage[0].status,'incomplete');
+ fs.unlinkSync(path.join(dir,'system/build.prop'));put(dir,'system/build.prop','a'.repeat(1024*1024+1));
+ result=await collectSystemInventory(dir);assert.equal(result.distribution.android.files[0].status,'unreadable');
+ put(dir,'system/build.prop','ro.build.version.sdk=34\n'.repeat(10001));
+ result=await collectSystemInventory(dir);assert.equal(result.distribution.android.files[0].status,'unreadable');assert.ok(result.warnings.some(w=>w.includes('record limit')));
+});
+test('saved inventory round-trip retains Android system, missing fields, conflicts and origins',async t=>{
+ const dir=root(t);put(dir,'system/build.prop',props);put(dir,'vendor/build.prop','ro.build.version.security_patch=2025-04-05\n');
+ const target=await inventoryTarget({root:dir,kind:'rootfs',metadata:{format:'directory',source:dir}},{offline:true});
+ const file=path.join(root(t),'inventory.json');await writeSnapshot(file,[target],{validate:true});const replay=readSnapshot(file)[0];
+ assert.deepEqual(replay.distribution,target.distribution);assert.deepEqual(replay.deps,target.deps);assert.equal(replay.evidence,'cached-inventory');assert.equal(replay.originalEvidence,'content-inventory');assert.equal(replay.deps.length,1);
+});

@@ -1,0 +1,120 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const providers=require('../lib/providers'),provider=require('../lib/providers/android');
+const {assessAndroidUpdates}=provider,{projectFeed,readFeed,NAMESPACE}=require('../lib/providers/android/data');
+const {createCacheRepository}=require('../lib/cache/repository'),{closeCacheDbs}=require('../lib/cache/db');
+const {exportCache,importCache}=require('../lib/cache/archive'),{validateResource}=require('../lib/cache/resource/validate');
+const fixture=()=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/android/sdk34-june2025.json'),'utf8'));
+const identity=(spl='2025-05-05')=>({id:'android',versionId:'14',android:{schema:'android-identity/1',sdk:34,codename:'REL',securityPatch:spl,vendorSecurityPatch:null,origin:'filesystem-properties',
+ evidence:Object.entries({release:'14',sdk:'34',codename:'REL',security_patch:spl}).map(([key,value])=>({key:'ro.build.version.'+key,value,partition:'system',path:'system/build.prop'})),conflicts:[],issues:[]}});
+function reset(){providers.configureResourceRoute({proxyUrl:null,hosted:false,store:null,hostedStore:null,token:null,fetcher:null,health:null});}
+function cache(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'android-feed-'));t.after(()=>{reset();closeCacheDbs();fs.rmSync(dir,{recursive:true,force:true});});return dir;}
+const count=r=>({missing:r.missingUpdates.reduce((n,g)=>n+g.cves.length,0),covered:r.covered.length,unknown:r.indeterminate.length,confirmed:r.matches.length});
+test('three saved OSV records reconcile the sampled feed groups without positional pairing',()=>{
+ const records=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/android/osv-june2025.json'),'utf8')),feed=fixture();
+ for(const record of records){
+  const cve=record.aliases.find(id=>id.startsWith('CVE-')),row=record.affected.find(a=>a.versions.includes('14'))||record.affected[0],spl=row.ecosystem_specific.spl;
+  const group=feed.vulnerabilities[spl].find(g=>g.cve_identifiers.includes(cve));assert.ok(group);assert.ok(group.asb_identifiers.includes(record.id));
+  const branch=row.versions[0];assert.deepEqual(row.ranges[0].events,[{introduced:branch+':0'},{fixed:branch+':'+spl}]);
+  if(branch==='SoCVersion')assert.ok(group.components.includes('vendor'));
+  else assert.ok(group.components.includes('system'));
+ }
+ assert.ok(!records[0].affected.some(a=>a.versions.includes('16')));
+});
+test('real June SDK34 groups: before/equal/after; update coverage is never exploitability',async t=>{
+ const cacheDir=cache(t),fetcher=async()=>Response.json(fixture());
+ const before=await assessAndroidUpdates(identity(),{cacheDir,fetcher});assert.deepEqual(count(before),{missing:14,covered:0,unknown:12,confirmed:0});assert.equal(before.status,'missing-updates');
+ const framework=before.missingUpdates.find(g=>g.cves.includes('CVE-2025-26450'));assert.equal(framework.fixingLevel,'2025-06-01');assert.equal(framework.asbIdentifiers.length,12);
+ assert.equal(before.missingUpdates.find(g=>g.cves.includes('CVE-2025-26456')).applicability,'independent-fix-unconfirmed');
+ assert.ok(before.indeterminate.some(g=>g.cve==='CVE-2025-21424'));assert.ok(!before.missingUpdates.some(g=>g.cves.includes('CVE-2025-21424')));
+ for(const spl of ['2025-06-01','2025-06-05','2026-11-05']){
+  const result=await assessAndroidUpdates(identity(spl),{cacheDir,offline:true});assert.deepEqual(count(result),{missing:0,covered:14,unknown:12,confirmed:0});assert.equal(result.status,'partial');assert.equal(result.horizon.completeness,'unknown');assert.equal(result.horizon.last,'2025-06-05');
+ }
+});
+test('uncertain identity, unsupported SDKs and preview branches cannot consult or become clean',async t=>{
+ const cacheDir=cache(t);
+ for(const d of [identity(null),identity('2025-02-31'),identity('2099-01-01'),{...identity(),versionId:'16'},
+  ...[{sdk:35},{sdk:'34'},{codename:null},{codename:'VanillaIceCream'},{conflicts:[{field:'securityPatch'}]},{issues:['unreadable properties']},{evidence:[]}].map(change=>({...identity(),android:{...identity().android,...change}}))]){
+  const r=await assessAndroidUpdates(d,{cacheDir,fetcher:()=>assert.fail('uncertain identity network')});assert.equal(r.status,'indeterminate');assert.equal(r.missingUpdates.length,0);assert.equal(r.covered.length,0);
+ }
+});
+test('calendar dates, unfamiliar semantics, duplicate fixes, kernel and unknown components stay explicit',async t=>{
+ const cacheDir=cache(t),base={cve_identifiers:['CVE-2025-10000'],asb_identifiers:['ASB-A-10000'],severity:'high',components:['system']};
+ const raw={vulnerabilities:{'2025-06-03':[base,{...base,cve_identifiers:['CVE-2025-10001'],components:['kernel','system']},{...base,cve_identifiers:['CVE-2025-10002'],components:['unknown']},
+  {...base,withdrawn:'2025-05-01'},{...base,introduced:'14:2025-04-01'},{...base,last_affected:'14:2025-05-31'},null],
+  '2025-07-01':[base], '2025-02-31':[base], '2099-01-01':[{...base,cve_identifiers:['CVE-2025-10003']}],
+  '2025-06-04':[{...base,cve_identifiers:['CVE-2025-10004']},{...base,cve_identifiers:['CVE-2025-10004']}]
+ }};
+ const r=await assessAndroidUpdates(identity(),{cacheDir,fetcher:async()=>Response.json(raw)});
+ assert.equal(r.coverage[0].rejected,5);assert.equal(r.status,'partial');assert.equal(r.indeterminate.length,4);assert.equal(r.missingUpdates[0].fixingLevel,'2025-06-04');assert.deepEqual(r.missingUpdates[0].cves,['CVE-2025-10004']);
+ assert.deepEqual(projectFeed(projectFeed(raw)),projectFeed(raw));
+ assert.throws(()=>projectFeed({vulnerabilities:{}}));assert.throws(()=>projectFeed({error:'not a feed'}));
+});
+test('direct route stores a reduced projection and export/import replays without network',async t=>{
+ const dir=cache(t),cacheDir=path.join(dir,'source'),calls=[];reset();
+ const online=await assessAndroidUpdates(identity(),{cacheDir,fetcher:async(url,init)=>{calls.push(url);assert.equal(init.redirect,'error');return Response.json(fixture(),{headers:{etag:'"study"'}});}});
+ assert.deepEqual(calls,['https://android-api.osv.dev/v1/android_sdk_34.json']);
+ const saved=createCacheRepository(cacheDir).get(NAMESPACE,'sdk:34').value;assert.equal(saved.data.kernel_lts_versions,undefined);assert.equal(saved.validators.etag,'"study"');assert.match(saved.sha256,/^[a-f0-9]{64}$/);
+ const bundle=path.join(dir,'cache.tar.gz'),target=path.join(dir,'imported');await exportCache(bundle,{sourceDir:cacheDir});await importCache(bundle,{targetDir:target});
+ assert.deepEqual(await assessAndroidUpdates(identity(),{cacheDir:target,offline:true,fetcher:()=>assert.fail('offline network')}),online);
+});
+test('relay route validates requests, preserves source hash and isolates origins',async t=>{
+ const cacheDir=cache(t),requests=[];
+ providers.configureResourceRoute({proxyUrl:'https://relay.example',hosted:true,fetcher:async(url,init)=>{
+  assert.equal(url,'https://relay.example/v1/resource');const body=JSON.parse(init.body);requests.push(body);assert.deepEqual(validateResource(body),body);
+  const hook=provider.snapshotProjection(body.type,body.params),raw=Buffer.from(JSON.stringify(fixture()));hook.validate(raw);
+  return new Response(hook.project(raw),{headers:{'x-fad-proxy':'projection','x-fad-proxy-fetched-at':new Date().toISOString(),'x-vigievuln-source-sha256':'a'.repeat(64)}});
+ }});
+ const result=await assessAndroidUpdates(identity(),{cacheDir});assert.equal(result.status,'missing-updates');assert.equal(requests.length,1);assert.equal(result.consulted[0].sourceSha256,'a'.repeat(64));
+ providers.configureResourceRoute({proxyUrl:'https://other.example',fetcher:async()=>new Response('',{status:404})});
+ const missing=await assessAndroidUpdates(identity(),{cacheDir});assert.equal(missing.status,'unavailable');assert.equal(missing.missingUpdates.length,0);
+ reset();const offline=await assessAndroidUpdates(identity(),{cacheDir,offline:true});assert.deepEqual(offline,result);
+});
+test('source failure, stale relay, expired cache, malformed feeds and offline miss are gaps',async t=>{
+ const dir=cache(t);
+ for(const [name,fetcher] of [['failure',async()=>new Response('',{status:503})],['malformed',async()=>Response.json({error:'missing'})]]){
+  const cacheDir=path.join(dir,name),r=await assessAndroidUpdates(identity(),{cacheDir,fetcher});assert.equal(r.status,'unavailable');assert.deepEqual(await assessAndroidUpdates(identity(),{cacheDir,offline:true}),r);
+ }
+ const missing=await assessAndroidUpdates(identity(),{cacheDir:path.join(dir,'empty'),offline:true,fetcher:()=>assert.fail('offline network')});assert.equal(missing.status,'unavailable');
+ providers.configureResourceRoute({proxyUrl:'https://relay.example',hosted:true,fetcher:async()=>Response.json(fixture(),{headers:{'x-fad-proxy':'stale'}})});
+ const r=await assessAndroidUpdates(identity('2025-06-05'),{cacheDir:path.join(dir,'stale')});assert.equal(r.status,'partial');assert.equal(r.coverage[0].execution,'partial');
+ reset();assert.deepEqual(await assessAndroidUpdates(identity('2025-06-05'),{cacheDir:path.join(dir,'stale'),offline:true}),r);
+ const repo=createCacheRepository(path.join(dir,'stale')),saved=repo.get(NAMESPACE,'sdk:34').value;saved.stale=false;saved.staleReason=null;saved.fetchedAt=Date.now()-5*3600000;repo.put(NAMESPACE,'sdk:34',saved);
+ const expired=await assessAndroidUpdates(identity(),{cacheDir:path.join(dir,'stale'),offline:true});assert.equal(expired.coverage[0].execution,'partial');
+});
+test('refresh failure retains historical observations with partial coverage through offline replay',async t=>{
+ const cacheDir=cache(t);
+ await assessAndroidUpdates(identity(),{cacheDir,fetcher:async()=>Response.json(fixture())});
+ const failed=await assessAndroidUpdates(identity(),{cacheDir,refresh:true,fetcher:async()=>{throw Error('synthetic outage');}});
+ assert.equal(failed.status,'partial');assert.equal(count(failed).missing,14);assert.ok(failed.warnings.some(w=>w.message.includes('synthetic outage')));
+ assert.deepEqual(await assessAndroidUpdates(identity(),{cacheDir,offline:true,fetcher:()=>assert.fail('offline network')}),failed);
+});
+test('saved normalized fields cannot contradict the underlying property evidence',async t=>{
+ const d=identity(),cacheDir=cache(t);d.android.securityPatch='2026-11-05';
+ const result=await assessAndroidUpdates(d,{cacheDir,fetcher:()=>assert.fail('conflicting evidence network')});assert.equal(result.status,'indeterminate');assert.equal(result.covered.length,0);
+});
+test('partition-scoped SPL contradictions block verdicts even without saved conflict metadata',async t=>{
+ const cacheDir=cache(t);
+ for(const partition of ['system','product','system_ext','odm','system_dlkm','vendor_dlkm','odm_dlkm'])for(const suffix of ['security_patch','version.security_patch']){
+  const key=`ro.${partition}.build.${suffix}`;
+  for(const [declared,local] of [['2025-06-01','2025-05-05'],['2025-05-05','2025-06-01']]){
+   const d=identity(declared);d.android.evidence.push({key,value:local,partition,path:`${partition}/build.prop`});
+   const r=await assessAndroidUpdates(d,{cacheDir,fetcher:async()=>Response.json(fixture())});
+   assert.equal(r.status,'indeterminate',`${key}: ${declared} / ${local}`);
+   assert.deepEqual(count(r),{missing:0,covered:0,unknown:0,confirmed:0});assert.equal(r.consulted.length,0);
+   assert.ok(r.coverage.some(c=>/conflicting Android identity/.test(c.reason)));
+  }
+  const coherent=identity('2025-06-01');coherent.android.evidence.push({key,value:'2025-06-01',partition,path:`${partition}/build.prop`});
+  const r=await assessAndroidUpdates(coherent,{cacheDir,fetcher:async()=>Response.json(fixture())});
+  assert.deepEqual(count(r),{missing:0,covered:14,unknown:12,confirmed:0});
+ }
+});
+test('bounded feed reads and strict public relay descriptor',async()=>{
+ let cancelled=false;const response=new Response(new ReadableStream({pull(c){c.enqueue(new Uint8Array(32));},cancel(){cancelled=true;}}));
+ await assert.rejects(readFeed(response,16),/byte limit/);assert.equal(cancelled,true);
+ await assert.rejects(readFeed(new Response('{}',{headers:{'content-length':'100'}}),16),/byte limit/);
+ for(const body of [{sdk:'34'},{sdk:35},{sdk:34,url:'https://evil.example'},{sdk:34,extra:true},{}]){
+  assert.throws(()=>provider.build('sdk-feed',body));assert.throws(()=>validateResource({provider:'android',type:'sdk-feed',params:body}));
+ }
+ assert.equal(validateResource({provider:'android',type:'sdk-feed',params:{sdk:34},revalidate:true}).params.sdk,34);
+});
