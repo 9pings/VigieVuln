@@ -103,3 +103,18 @@ test('compatibility fingerprint mismatch is retained as incomplete evidence',asy
  const result=await collectSystemInventory(dir);assert.equal(result.distribution.versionId,'14');
  assert.ok(result.distribution.android.issues.some(s=>s.includes('fingerprint release differs')));
 });
+
+test('an Android root whose os-release names Android is identified from its build properties',async t=>{
+ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-android-osrelease-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ fs.mkdirSync(path.join(root,'etc'),{recursive:true});fs.mkdirSync(path.join(root,'system'),{recursive:true});
+ fs.writeFileSync(path.join(root,'etc/os-release'),'NAME="Android"\nID=android\nVERSION_ID=14\n');
+ fs.writeFileSync(path.join(root,'system/build.prop'),'ro.build.version.release=14\nro.build.version.sdk=34\nro.build.version.security_patch=2024-05-05\nro.build.fingerprint=x/y/z:14/A/1:user/release-keys\n');
+ const {inventoryTarget}=require('../lib/artifacts/scan');
+ const inventory=await inventoryTarget({id:'t',kind:'rootfs',root,metadata:{}},{offline:true});
+ assert.equal(inventory.distribution.id,'android');assert.equal(inventory.distribution.android.sdk,34);
+ // An os-release that says Android without any build property identifies nothing, and must not crash.
+ fs.rmSync(path.join(root,'system/build.prop'));
+ const bare=await inventoryTarget({id:'t',kind:'rootfs',root,metadata:{}},{offline:true});
+ assert.equal(bare.distribution?.android,undefined);
+});

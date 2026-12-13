@@ -60,6 +60,13 @@ test('a declaration without platform takes the Windows image when the tag has no
  assert.equal(result.references[0].scanStatus,'scanned');assert.equal(result.references[0].platform,'windows(10.0.20348.6019)/amd64');
  const notice=result.warnings.find(w=>w.reason==='windows-platform-selected');
  assert.match(notice.message,/has no linux\/amd64 image: its windows\(10\.0\.20348\.6019\)\/amd64 image is scanned/);assert.equal(notice.affectsCompleteness,false);
+ // A reference to a single Windows image (a digest) fails differently and is scanned as well; a single image that
+ // is neither linux/amd64 nor Windows keeps its own error.
+ const single=async(reference,options)=>{if(options.platform!=='windows/amd64')throw Error('requested platform differs from image configuration');return acquire(reference,options);};
+ const pinned=await scanSourceImages([{reference:'mcr.example/windows/nanoserver@sha256:'+'a'.repeat(64)}],{...base,sourceImageAcquire:single});
+ assert.equal(pinned.references[0].scanStatus,'scanned');assert.match(pinned.references[0].platform,/^windows/);
+ const arm=await scanSourceImages([{reference:'example.test/arm-only:1'}],{...base,sourceImageAcquire:async()=>{throw Error('requested platform differs from image configuration');}});
+ assert.equal(arm.references[0].scanStatus,'failed');assert.match(arm.references[0].scanReason,/differs from image configuration/);
  // A declared platform is never replaced, and nothing is fetched offline.
  for(const [extra,ref] of [[{},{platform:'linux/amd64'}],[{offline:true},{}]]){
   calls.length=0;const declared=[{reference:refs[0].reference,...ref}];

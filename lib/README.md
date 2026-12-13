@@ -25,7 +25,7 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 
 | Folder | Content |
 |---|---|
-| `providers/` | One folder per data source. `providers/index.js` is the single entry point for every network lookup (cache, proxy or direct request). `providers/<name>/index.js` describes the source's requests; the other files of the folder are everything specific to that source: parsing, enrichment, matching rules. |
+| `providers/` | One folder per data source. `providers/index.js` is the single entry point for every network lookup (cache, proxy or direct request). One exception, which is not a lookup of a data source: `system-inventory/android/adb.js` talks to the ADB server of the machine over a loopback socket. `providers/<name>/index.js` describes the source's requests; the other files of the folder are everything specific to that source: parsing, enrichment, matching rules. |
 | `codecs/` | One codec per ecosystem (Maven, Gradle, npm, Yarn, PyPI, Composer, Go, NuGet, Ruby, Cargo, binaries): manifests, lockfiles, registry metadata, version ordering. `codecs/maven/` holds the POM model, reactor, BOMs and transitive resolution. |
 | `inventory/` | The dependency model shared by every codec (`dep-record.js`), descriptors, package URLs, private and unmanaged components, directory walking. |
 | `advisories/` | The advisory store and the matching of native CVE records against packages. |
