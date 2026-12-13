@@ -25,8 +25,26 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   update action. A clean result names the dates and number of guides read. Missing or
   partial evidence keeps the report incomplete. Nano Server uses the same-build Server
   Core product with an explicit approximation notice. Cached guides support offline
-  replay; large Windows reports use the normal 100-advisory detail limit. Programs
-  recorded in the registry are not inventoried yet.
+  replay; large Windows reports use the normal 100-advisory detail limit. The programs
+  recorded in the registry (Programs and Features, .NET Framework, IIS) are direct
+  components of the system; a program gets a verdict only from a lane that establishes
+  its identity, and no identity is guessed from a display name. Unidentified native files
+  of a Windows target are reported per software folder, never one row per file.
+- On a live Windows host, `system collect` exports the registry hives with the system's
+  own `reg.exe` (elevation required; without it the registry part says so and the
+  inventory is incomplete) and reads them with the same reader (`lib/system-inventory/windows/live.js`).
+- Android: an extracted root, a partition set or a raw/sparse ext4 image is identified
+  from its build properties and assessed against the Android security bulletins by patch
+  level; applications (APK) and factory APEX modules are software, the system's native
+  files are not listed. `system collect --adb` asks a device through an ADB server that is
+  already running; the tool starts nothing and installs nothing. Factory ZIP, super
+  partitions, EROFS and payload.bin are refused by name. No real device was tested.
+- Rust (`Cargo.lock`/`Cargo.toml`) and a first C/C++ support (Conan, Meson wraps, git
+  submodules) are codecs like the others; C/C++ coverage is limited to what those files
+  declare.
+- The update-advice chapter, the JSON `remediation` collection and the XLSX sheet are
+  three renderings of one model (`lib/findings/remediation-plan.js`): owners (projects,
+  CMS instances, images, systems) with the direct changes to make, and explicit exceptions.
 - The binary codec uses hash lookups and also extracts bounded PE/ELF metadata and Go
   build information where available, including extensionless ELF executables. Metadata
   is evidence, not a guarantee of package identity.
