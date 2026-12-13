@@ -614,6 +614,7 @@ program
 	.option("--no-composer", "skip the Composer (PHP) codec")
 	.option("--no-pypi", "skip the PyPI (Python) codec")
 	.option("--no-go", "skip the Go codec")
+	.option("--no-cargo", "skip the Rust (Cargo) codec")
 	.option("--no-ruby", "skip the Ruby (Bundler) codec")
 	.option("--no-binaries", "skip scanning committed native binaries (.dll/.exe/.so/.dylib)")
 	.option("--no-image-retire", "disable RetireJS inspection of image contents")
@@ -643,7 +644,7 @@ program
 program.addHelpText("after", `
   -d  eol nvd nvd-mirror osv packagist-audit ruby-advisories epss kev euvd gcve certfr retire transitive all-libs checksums
       osv-db report vendored-js-inventory default-excludes
-      maven gradle npm yarn nuget composer pypi go ruby js jars binaries certs hidden-text images
+      maven gradle npm yarn nuget composer pypi go ruby cargo js jars binaries certs hidden-text images
   -a  images licenses eol-support typosquat snyk osv-db nvd-cpe-match cve-refresh
       cve-offline gcve-offline osv-db-refresh retire-refresh
   e.g.  vigievuln scan . -d nvd,epss,certs -a licenses,typosquat -o ./audit
@@ -681,7 +682,7 @@ if (BARE_ARGV) {
 	ui.banner(pkg.version);
 	console.log(`
   Audit a source tree for ${chalk.bold("vulnerable")}, ${chalk.bold("end-of-life")}, ${chalk.bold("obsolete")} and ${chalk.bold("outdated")} dependencies.
-  Maven · Gradle · npm · Yarn · pnpm · Composer · PyPI · NuGet · Go · Ruby — no build tool needed.
+  Maven · Gradle · npm · Yarn · pnpm · Composer · PyPI · NuGet · Go · Ruby · Rust (Cargo) — no build tool needed.
 
   ${chalk.cyan("vigievuln scan <dir>")}                 full report: CVE + EOL + obsolete + outdated + licenses
   ${chalk.cyan("vigievuln scan <input> --offline")}         air-gapped: warmed cache only, zero network
@@ -1276,7 +1277,7 @@ let preparedSource;
 	// project), and detectCodecs' manifest-glob matcher misses versioned sonames
 	// (libz.so.1). Always make it a candidate in auto mode; --no-binaries removes it.
 	if (eco === "auto" && !options.imagesOnly && !detected.includes("binary")) detected.push("binary");
-	const noCodecs = ["maven", "gradle", "npm", "yarn", "nuget", "composer", "pypi", "go", "ruby"].filter(id => options[id] === false);
+	const noCodecs = ["maven", "gradle", "npm", "yarn", "nuget", "composer", "pypi", "go", "ruby", "cargo"].filter(id => options[id] === false);
 	// `--no-binaries` maps to options.binaries (plural) but the codec id is `binary`.
 	if (options.binaries === false) noCodecs.push("binary");
 	const activeIds = options.imagesOnly ? [] : resolveActiveCodecs(eco, detected, { noCodecs, noJs: !options.js });
@@ -2007,7 +2008,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const codec = getCodec(id);
 		const st = progress.start(`${codec.label || id} registry`);
 		try {
-			const reg = await codec.checkRegistry(resolved, { verbose, offline, allLibs: options.allLibs, registries: registriesFor(id), onProgress: (p, t) => st.tick(p, t) });
+			const reg = await codec.checkRegistry(resolved, { verbose, offline, allLibs: options.allLibs, registries: registriesFor(id), onWarning: w => scanWarnings.push(w), onProgress: (p, t) => st.tick(p, t) });
 			obsoleteResults = obsoleteResults.concat(reg.deprecated || []);
 			outdatedResults = outdatedResults.concat(reg.outdated || []);
 			licenseFindings = licenseFindings.concat(reg.licensed || []);
@@ -2770,7 +2771,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				const paths = options.src ? (dep?.pomPaths || []).map(p => path.relative(options.src, p)) : [];
 				return { id, ecosystem: "maven", manifestPaths: paths };
 			});
-			const otherItems = buildPrivateItems(registryPrivateHits, { relativise: p => options.src ? path.relative(options.src, p) : '' });
+			const otherItems = buildPrivateItems(registryPrivateHits.filter(h => h.reason !== 'non-public-source'), { relativise: p => options.src ? path.relative(options.src, p) : '' });
 			// CMS extensions follow the same rule: declared private, or unknown to the public catalogue.
 			const applicationItems = require("./lib/scan/coverage").privateComponents(appState);
 			const items = [...mavenItems, ...otherItems, ...applicationItems];

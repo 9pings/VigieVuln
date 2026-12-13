@@ -1,0 +1,12 @@
+[package]
+name = "app"
+version = "0.1.0"
+
+[dependencies]
+serde = "1"
+fork = { package = "serde", git = "https://example.test/serde" }
+
+[dev-dependencies]
+stale = "2"
+unsupported = "invalid-requirement"
+internal = { package = "serde", version = "1", registry = "internal", optional = true }

@@ -1,0 +1,13 @@
+[package]
+name = "unlocked-app"
+version = "0.1.0"
+
+[dependencies]
+serde = "1.0.100"
+pinned = "=1.2.3"
+renamed = { package = "actual", version = "~2.0" }
+fork = { git = "https://example.test/fork", rev = "123456", version = "=1.0.0" }
+local = { path = "../missing" }
+
+[dev-dependencies]
+test-kit = "=1.0.0"

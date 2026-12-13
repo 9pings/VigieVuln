@@ -49,7 +49,7 @@ vigievuln scan <src> [-t <target>] [-e <regex>] [other options]
 `vigievuln scan ./code` scans a source tree and writes the usual reports. It accepts the existing scan options. The old collect, analyse, image commands and source flags have been removed.
 
 - `scan <path|zip|descriptor.json>` selects a source tree, project ZIP or dependency descriptor. Contains `pom.xml` and/or `package(-lock).json` / `yarn.lock` or other supported manifests.
-- `-t, --target <dir>` — optional. **Extraction mode.** Write a parallel directory of "cleaned" POMs (private/excluded deps stripped, reactor modules linked to each other) to `<dir>` **and mirror every non-Maven lockfile/manifest** (`package-lock.json`/`yarn.lock`/`pnpm-lock.yaml`, `composer.lock`/`symfony.lock`, `poetry.lock`/`Pipfile.lock`/…, `*.csproj`/`packages.lock.json`, `go.mod`/`go.sum`, `Gemfile.lock`, …) into it — so **any** scanner pointed at `<dir>` (`snyk test --all-projects` among them) sees **every** ecosystem, not just Maven. Each POM is reduced to the dependency-relevant nodes (coordinates, `properties`, `dependencyManagement`, `dependencies`, `modules`), reactor parents are rewired to their real in-tree `relativePath`, and `${…}` is resolved in coordinates. The run then **stops**: the only network action is the Maven-repository *existence* check, which is also what **identifies your private/internal modules** (coordinates that exist in no configured repository) — skipped under `--offline`, or when no repository answers a 5 s preflight. No CVE/EOL/outdated pass, no report — add `--snyk`, a `--report-<type>`, `--fail-on`/`--fail-on-new` or `--baseline` to also run the scan. A non-empty target requires `--force` because its contents are replaced. Without `-t`, the run is read-only and produces the full report.
+- `-t, --target <dir>` — optional. **Extraction mode.** Write a parallel directory of "cleaned" POMs (private/excluded deps stripped, reactor modules linked to each other) to `<dir>` **and mirror every non-Maven lockfile/manifest** (`package-lock.json`/`yarn.lock`/`pnpm-lock.yaml`, `composer.lock`/`symfony.lock`, `poetry.lock`/`Pipfile.lock`/…, `*.csproj`/`packages.lock.json`, `go.mod`/`go.sum`, `Gemfile.lock`, `Cargo.toml`/`Cargo.lock`, …) into it — so **any** scanner pointed at `<dir>` (`snyk test --all-projects` among them) sees **every** ecosystem, not just Maven. Each POM is reduced to the dependency-relevant nodes (coordinates, `properties`, `dependencyManagement`, `dependencies`, `modules`), reactor parents are rewired to their real in-tree `relativePath`, and `${…}` is resolved in coordinates. The run then **stops**: the only network action is the Maven-repository *existence* check, which is also what **identifies your private/internal modules** (coordinates that exist in no configured repository) — skipped under `--offline`, or when no repository answers a 5 s preflight. No CVE/EOL/outdated pass, no report — add `--snyk`, a `--report-<type>`, `--fail-on`/`--fail-on-new` or `--baseline` to also run the scan. A non-empty target requires `--force` because its contents are replaced. Without `-t`, the run is read-only and produces the full report.
 
 ## Output
 
@@ -66,6 +66,37 @@ without the option. Every HTML and Word report ends with a disclaimer, also pres
 
 By default the HTML report and a `findings.json` land in `./vigievuln-report/` (the JSON so the next run can `--baseline` against it; add `--report-doc` for the Word file). Override with `--report-output <dir>`.
 
+## Rust (Cargo)
+
+The `cargo` codec reads `Cargo.lock` versions 1–4 and `Cargo.toml` without running
+Cargo. Workspace members (including globs and exclusions), inherited workspace
+dependencies, renamed crates, development/build dependencies and target-specific
+tables are supported. Workspace crates are project code, not dependency records.
+Locked dependencies retain source, git commit, checksum, versions and graph edges;
+transitives retain the paths from their direct dependencies. Scope and manifest
+attribution are kept separately for each version.
+
+The inventory includes optional dependencies and all locked targets; it does not
+establish which features or targets are enabled in a deployed build. Missing or
+ambiguous edges and unsupported patch/replace resolution produce coverage warnings.
+Without a lockfile, only explicit `=x.y.z` pins establish exact versions. Other
+requirements remain unresolved, and a coverage notice explains that the scanner
+has not resolved the transitive graph. Cargo's bare `"1.2.3"` is a range, not a pin.
+
+Crates.io crates use OSV's `crates.io` ecosystem, which includes RustSec advisories.
+Git, path and other-registry components retain separate identities and are not
+looked up as public crates; their advisory coverage gap is reported. The crates.io
+sparse index supplies latest stable, non-yanked versions and yanked-version notices
+through the provider/cache/relay layer. Offline runs use saved metadata and never
+contact the index; uncached metadata remains unknown. Alternate registry metadata
+and Cargo source replacement configuration are not resolved. Latest-version advice
+does not certify compatibility with the project's requirements or Rust toolchain.
+
+```bash
+vigievuln scan . --ecosystem cargo
+vigievuln scan . -d cargo                 # disable Rust dependency discovery
+```
+
 ## Ecosystem selection
 
 ```bash
@@ -73,7 +104,7 @@ By default the HTML report and a `findings.json` land in `./vigievuln-report/` (
 vigievuln scan .
 
 # Pick ecosystems (codecs). --ecosystem is a list: auto (default) | all | comma list.
-# Codec ids: maven, gradle, npm, yarn, composer, pypi, nuget, go, ruby.
+# Codec ids: maven, gradle, npm, yarn, composer, pypi, nuget, go, ruby, cargo.
 vigievuln scan . --ecosystem maven            # Maven only
 vigievuln scan . --ecosystem gradle           # Gradle only
 vigievuln scan . --ecosystem maven,npm,go     # several, even if only one is auto-detected
@@ -214,7 +245,7 @@ When using the VigieVuln service, reviewed and published VigieVuln advisories fo
 | `--no-certs` | Skip the certificate / key-material scan (the unmanaged-components chapter) — committed certs, private/public keys and keystores |
 | `--no-hidden-text` | Skip the search for runs of invisible Unicode characters in text files (the unmanaged-components chapter) |
 | `--cert-expiry-days <n>` | Window for the certificate **expiring-soon** warning (default `90`) |
-| `-d, --disable <list>` | Turn features off, comma-separated: `eol nvd nvd-mirror osv packagist-audit ruby-advisories epss kev euvd gcve certfr retire transitive all-libs checksums osv-db report vendored-js-inventory default-excludes` and any ecosystem (`maven gradle npm yarn nuget composer pypi go ruby js jars binaries certs hidden-text`). Replaces the `--no-*` flags, which still work but are hidden from `--help` |
+| `-d, --disable <list>` | Turn features off, comma-separated: `eol nvd nvd-mirror osv packagist-audit ruby-advisories epss kev euvd gcve certfr retire transitive all-libs checksums osv-db report vendored-js-inventory default-excludes` and any ecosystem (`maven gradle npm yarn nuget composer pypi go ruby cargo js jars binaries certs hidden-text`). Replaces the `--no-*` flags, which still work but are hidden from `--help` |
 | `-a, --activate <list>` | Turn on what is off by default: `licenses eol-support typosquat snyk osv-db nvd-cpe-match cve-refresh cve-offline osv-db-refresh retire-refresh` |
 | `-r, --report <list>` | Outputs to write: `html doc xlsx sbom csaf json sarif` (default `html,json`). `--report-<type> <file>` still takes an explicit path |
 | `-o, --report-output <dir>` | Report output directory |
@@ -678,7 +709,7 @@ vigievuln auth logout
 
 `login`, `whoami` and `logout` correspond to `auth login`, `auth status` and `auth logout`. Preparation is offline; use `-e` where applicable to exclude private coordinates. The CLI counts versions whose direct relationship is unknown. Account sessions are stored separately from proxy keys; no password is stored.
 
-Directness is determined from supported project and lockfile evidence, including Maven, npm, Composer, Go, NuGet and Bundler. Some inventories, including Python and Gradle, cannot yet establish directness reliably and therefore have incomplete monitoring coverage.
+Directness is determined from supported project and lockfile evidence, including Maven, npm, Composer, Go, NuGet, Bundler and Cargo. Some inventories, including Python and Gradle, cannot yet establish directness reliably and therefore have incomplete monitoring coverage.
 
 Monitoring reports newly appearing high or critical vulnerabilities affecting direct dependencies (CVSS 7 or above), and known exploited vulnerabilities; alerts can be enabled in the account. The initial inventory establishes a baseline, and later changes are reported. Update the descriptor when your dependencies change.
 

@@ -1,0 +1,21 @@
+[package]
+name = "workspace-app"
+version.workspace = true
+
+[dependencies]
+workspace-core = { path = "../core" }
+serde.workspace = true
+renamed.workspace = true
+fork = { package = "serde", git = "https://example.test/serde", rev = "abcdef123456" }
+internal = { version = "1", registry = "internal" }
+local = { path = "../excluded" }
+optional-crate = { version = "1", optional = true }
+
+[dev-dependencies]
+test-kit = "1"
+
+[build-dependencies]
+cc = "1"
+
+[target.'cfg(windows)'.dependencies]
+winapi = "0.3"

@@ -1,0 +1,43 @@
+version = 4
+
+[[package]]
+name = "app"
+version = "0.1.0"
+dependencies = [
+ "serde 1.0.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "serde 1.0.0 (git+https://example.test/serde#abcdef)",
+ "serde 1.0.0 (registry+https://other.example.test/index)",
+ "stale",
+ "unsupported",
+]
+
+[[package]]
+name = "serde"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "serde"
+version = "1.0.0"
+source = "git+https://example.test/serde#abcdef"
+
+[[package]]
+name = "serde"
+version = "1.0.0"
+source = "registry+https://other.example.test/index"
+
+[[package]]
+name = "stale"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = ["child"]
+
+[[package]]
+name = "unsupported"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "child"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"

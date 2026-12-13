@@ -52,7 +52,7 @@ report pipeline. Collection and matching must preserve parse errors and coverage
 limits instead of interpreting missing evidence as a clean result.
 
 Supported source inputs include Maven, Gradle, npm, Yarn, pnpm, Composer, Python,
-NuGet, Go and Ruby manifests and locks. Exact formats and fallback behavior are
+NuGet, Go, Ruby and Rust (Cargo) manifests and locks. Exact formats and fallback behavior are
 listed in [usage](USAGE.md). Locks, when present, describe only their recorded
 scope; they do not establish deployed contents.
 
@@ -64,6 +64,18 @@ reads locks, catalogs and supported static build declarations. Without a lock,
 POM-based transitive resolution is an approximation and can select versions other
 than Gradle's. Without a resolved Python lock, exact supported pins are checked
 but pip transitive resolution is not performed.
+
+Cargo collection lives in `lib/codecs/cargo/`: TOML parsing, workspace membership,
+source-qualified package identities and lock graph traversal. `Cargo.lock` versions
+1–4 provide resolved versions; member manifests supply scope and declaration
+conditions. Per-version paths, scopes, relations and `viaPaths` survive advisory
+attribution, including multiple versions in one workspace. Public Cargo identities
+map to OSV `crates.io` and `pkg:cargo/`; non-public sources have separate keys and
+are excluded from public-name advisory queries, including after descriptor export.
+`lib/providers/cargo/` owns sparse-index requests; latest/yanked metadata uses the
+shared cache and relay route. Missing graph evidence and manifest-only ranges are
+coverage warnings; feature/target activation and Cargo patch resolution are not
+executed.
 
 ## The resolved-deps Map
 
@@ -127,7 +139,7 @@ unless disabled. Image reports keep project and image summaries distinct.
 `--baseline` compares findings with a prior JSON export; incomplete evidence can
 leave changes unassessed. [Usage](USAGE.md) describes output and gate flags.
 
-CycloneDX exports known scanned Maven, npm and PyPI versions and associates each
+CycloneDX exports known scanned Maven, npm, PyPI and Cargo versions and associates each
 finding with its version. Composer occurrences and image or embedded components
 retain their own identities. Exports cannot supply versions or relationships
 that collection did not establish.
