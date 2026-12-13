@@ -799,8 +799,8 @@ if (options.advisoryQueryTtl !== undefined && (!/^(?:0|[1-9]\d*)$/.test(String(o
 	console.error(chalk.red('❌  --advisory-query-ttl must be an integer from 0 to 8760 hours.'));
 	process.exit(2);
 }
-if (options.imagePlatform && (typeof options.imagePlatform !== 'string' || !/^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)?$/.test(options.imagePlatform))) {
-	console.error(chalk.red('❌  --image-platform must be os/architecture[/variant].'));
+if (options.imagePlatform && (() => { try { require('./lib/images/registry').parsePlatform(options.imagePlatform); return false; } catch { return true; } })()) {
+	console.error(chalk.red('❌  --image-platform must be os/architecture[/variant] or os(osversion)/architecture[/variant].'));
 	process.exit(2);
 }
 // Images of a project can yield far more findings than its dependencies: --images-only keeps
@@ -1300,7 +1300,10 @@ let preparedSource;
 	const parsedManifests = [];
 	const imageDiscovery = options.images === false ? { references: [], warnings: [] }
 		: require('./lib/images/references').discoverImageReferences(options.src, walkOpts);
-	for (const ref of imageDiscovery.references) ref.platform ||= options.imagePlatform;
+	// A declaration without platform gets the option's value. When that value is only the built-in default,
+	// the reference keeps the fact: an image that has no such platform (a Windows image) is then scanned as it is.
+	const imagePlatformAssumed = program.getOptionValueSource('imagePlatform') === 'default';
+	for (const ref of imageDiscovery.references) if (!ref.platform) { ref.platform = options.imagePlatform; if (imagePlatformAssumed) ref.platformAssumed = true; }
 	// Declarations and unresolved CI variables belong to image coverage details.
 	// Only actual discovery failures enter the scan diagnostics.
 	collectWarnings.push(...imageDiscovery.warnings);

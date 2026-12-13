@@ -72,6 +72,16 @@ test('an OS version given by the index alone selects and labels the image',async
  const kept=await fetchRegistryImage('example.org/a',{fetcher:other.fetcher,tmpDir:dir,platform:'windows(10.0.14393)/amd64'});t.after(kept.cleanup);
  assert.deepEqual(kept.metadata.platforms,[{os:'windows',architecture:'amd64','os.version':'10.0.14393.1'}]);
 });
+test('of several versions of one operating system, the newest alone is acquired when the caller asks so',async t=>{
+ const platforms=['10.0.14393.9784','10.0.17763.9625'].map(version=>({os:'windows',architecture:'amd64','os.version':version})),dir=await temp(t);
+ const f=await registryFixture([...platforms,{os:'linux',architecture:'arm64'}]),acquired=await fetchRegistryImage('example.org/a',{fetcher:f.fetcher,tmpDir:dir,platform:'windows/amd64',newestOsVersion:true});t.after(acquired.cleanup);
+ assert.deepEqual(acquired.metadata.platforms,platforms.slice(1));
+ assert.ok(!f.requests.some(r=>decodeURIComponent(r.url).includes(f.platforms[0].digest)),'the older image is not downloaded');
+ assert.deepEqual(acquired.metadata.diagnostics.filter(d=>d.kind==='older-os-version-not-acquired').map(d=>d.platform),['windows(10.0.14393.9784)/amd64']);
+ // Without the request, every version stays its own target, as before.
+ const g=await registryFixture(platforms),both=await fetchRegistryImage('example.org/a',{fetcher:g.fetcher,tmpDir:dir,platform:'windows/amd64'});t.after(both.cleanup);
+ assert.deepEqual(both.metadata.platforms,platforms);
+});
 test('platform labels include OS versions in image and system reports',()=>{
  const platform={os:'windows',architecture:'amd64','os.version':'10.0.17763.9625'},label='windows(10.0.17763.9625)/amd64';
  assert.equal(formatPlatform(platform),label);assert.equal(formatPlatform({os:'linux',architecture:'arm',variant:'v7'}),'linux/arm/v7');

@@ -49,3 +49,21 @@ test('online acquisition replaces legacy APK inventories even when their image d
  const refreshed=await acquireInventories(input,opts);assert.ok(f.calls>before+1,'full image inventory must be collected again');assert.equal(refreshed[0].packages[0].packageMetadata.maintainer,'NGINX Packaging <nginx-packaging@f5.com>');
  const warm=f.calls;await acquireInventories(input,opts);assert.equal(f.calls,warm+1,'current inventory only checks the manifest digest');
 });
+
+test('a declaration without platform takes the Windows image when the tag has no Linux one',async()=>{
+ const calls=[],windows={os:'windows',architecture:'amd64','os.version':'10.0.20348.6019'};
+ const acquire=async(reference,options)=>{calls.push([reference,options.platform,!!options.newestOsVersion]);if(options.platform==='linux/amd64')throw Error('requested platform is absent from image index');return [{id:reference,metadata:{platform:windows,acquisition:{reference}},deps:[],packages:[],coverage:[],warnings:[]}];};
+ const base={sourceImageAcquire:acquire,sourceImageAssess:async targets=>({artifacts:targets,cveMatches:[],resolvedDeps:new Map(),warnings:[]})};
+ const refs=[{reference:'mcr.example/windows/nanoserver:ltsc2022'}];
+ const result=await scanSourceImages(refs,base);
+ assert.deepEqual(calls,[['mcr.example/windows/nanoserver:ltsc2022','linux/amd64',false],['mcr.example/windows/nanoserver:ltsc2022','windows/amd64',true]]);
+ assert.equal(result.references[0].scanStatus,'scanned');assert.equal(result.references[0].platform,'windows(10.0.20348.6019)/amd64');
+ const notice=result.warnings.find(w=>w.reason==='windows-platform-selected');
+ assert.match(notice.message,/has no linux\/amd64 image: its windows\(10\.0\.20348\.6019\)\/amd64 image is scanned/);assert.equal(notice.affectsCompleteness,false);
+ // A declared platform is never replaced, and nothing is fetched offline.
+ for(const [extra,ref] of [[{},{platform:'linux/amd64'}],[{offline:true},{}]]){
+  calls.length=0;const declared=[{reference:refs[0].reference,...ref}];
+  const failed=await scanSourceImages(declared,{...base,...extra});
+  assert.equal(calls.length,1);assert.equal(failed.references[0].scanStatus,'failed');
+ }
+});
