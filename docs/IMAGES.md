@@ -520,7 +520,8 @@ an update layer: the revision of the update is only in that layer's delta hive.
   `Windows/System32/…`, `Program Files/…`. `UtilityVM/`, the copy of Windows used for
   Hyper-V isolation, is left out.
 - **Scope.** The `Windows/` directory belongs to the operating system: its files are not
-  listed as components. Applications, runtimes and libraries elsewhere on the drive are
+  listed as components, nor are the files elsewhere on the drive that are hard links to
+  its component store (`Windows/WinSxS`). Applications, runtimes and libraries elsewhere on the drive are
   inventoried and assessed as in any image.
 - **Not assessed yet.** Windows security updates are not assessed: the report says so and
   is marked incomplete. Programs recorded in the registry are not listed.

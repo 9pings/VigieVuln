@@ -296,3 +296,26 @@ test('a hard link into a part of the layer that is not extracted is left out wit
   assert.equal(target.metadata.warnings.filter(w => /Skipped Windows hardlink Files\/hard to excluded target: Bogus\/x/.test(w)).length, 1);
   assert.equal(target.metadata.warnings.filter(w => /Skipped 1 unrecognized Windows layer entries/.test(w)).length, 1);
 });
+
+test('files hard-linked to the component store of Windows are files of Windows, as long as a layer does not replace them', async t => {
+  const pe = Buffer.concat([Buffer.from('MZ'), Buffer.alloc(200)]);
+  const layers = [
+    [['Files/Windows/WinSxS/amd64_ado/msado15.dll', pe], ['Files/Program Files/Common Files/System/ado/msado15.dll', '', 'link', 'Files/Windows/WinSxS/amd64_ado/msado15.dll'],
+      // The link can be written in either direction, and chained.
+      ['Files/Program Files/Tools/first.dll', pe], ['Files/Windows/WinSxS/amd64_tools/first.dll', '', 'link', 'Files/Program Files/Tools/first.dll'],
+      ['Files/Program Files/Tools/second.dll', '', 'link', 'Files/Program Files/Tools/first.dll'],
+      ['Files/Program Files/Replaced/a.dll', '', 'link', 'Files/Windows/WinSxS/amd64_ado/msado15.dll'], ['Files/Program Files/Gone/b.dll', '', 'link', 'Files/Windows/WinSxS/amd64_ado/msado15.dll'],
+      ['Files/Program Files/Emptied/c.dll', '', 'link', 'Files/Windows/WinSxS/amd64_ado/msado15.dll'], ['Files/App/own.dll', pe], ['Files/App/copy.dll', '', 'link', 'Files/App/own.dll']],
+    [['Files/Program Files/Replaced/a.dll', pe], ['Files/Program Files/Gone/.wh.b.dll', ''], ['Files/Program Files/Emptied/.wh..wh..opq', ''], ['Files/Program Files/Emptied/d.dll', pe]],
+  ];
+  const { input } = await image(t, 'docker-save', layers);
+  const opened = await openArtifact(input); t.after(opened.cleanup);
+  const [target] = opened.targets;
+  assert.deepEqual([...target.windowsSystemFiles].sort(), ['Program Files/Common Files/System/ado/msado15.dll', 'Program Files/Tools/first.dll', 'Program Files/Tools/second.dll']);
+  assert.equal(JSON.stringify(target.metadata).includes('msado15'), false);
+  const inventory = await require('../lib/artifacts/scan').inventoryTarget(target, {});
+  assert.deepEqual(inventory.metadata.systemFiles, { componentStoreLinks: 3 });
+  // What a layer wrote itself, and what never was a link to the store, stay listed.
+  assert.deepEqual(inventory.deps.filter(d => d.ecosystem === 'binary').map(d => d.artifactPath).sort(), ['App/copy.dll', 'App/own.dll', 'Program Files/Emptied/d.dll', 'Program Files/Replaced/a.dll']);
+  assert.equal(inventory.coverage.find(c => c.collector === 'native-binaries').count, 4);
+});
