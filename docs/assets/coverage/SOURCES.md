@@ -2,7 +2,7 @@
 
 Names and logos are trademarks of their respective owners, shown only to indicate compatibility. No endorsement is implied.
 
-Repository audit: `artwork/` is absent; `docs/assets/` contains VigieVuln artwork, not ecosystem logos; `lib/reports/` uses status symbols and charts. The existing GitHub symbol in `docs/index.html` is reused. Other logos below are from [Simple Icons](https://github.com/simple-icons/simple-icons). Products without an icon in the selected set are named without an image.
+All coverage logos below are vendored from [Simple Icons](https://github.com/simple-icons/simple-icons). Products without an icon in the selected set are named without an image; no site artwork or other logo collection is reused.
 
 Simple Icons version **16.0.0**, commit `28241d80f8422eaed317ef968ad1e40b6d0d9163`. Every upstream SVG is stored byte-for-byte; the HTML embeds its paths with `currentColor` and a decorative accessibility wrapper. The licence text is in [LICENSE-SIMPLE-ICONS.txt](LICENSE-SIMPLE-ICONS.txt). The collection licence does not grant trademark rights.
 
@@ -42,4 +42,8 @@ Simple Icons version **16.0.0**, commit `28241d80f8422eaed317ef968ad1e40b6d0d916
 | `gnubash.svg` | [Simple Icons 16.0.0](https://raw.githubusercontent.com/simple-icons/simple-icons/28241d80f8422eaed317ef968ad1e40b6d0d9163/icons/gnubash.svg) | CC0-1.0 | `edee96774ff71b672c429c28eb092ab13373677157c86abe7edb0dd699e07986` |
 | `nginx.svg` | [Simple Icons 16.0.0](https://raw.githubusercontent.com/simple-icons/simple-icons/28241d80f8422eaed317ef968ad1e40b6d0d9163/icons/nginx.svg) | CC0-1.0 | `236d53b2b746706df75e2a01668cb84e6f3fc7c8923a9ce824f8534db007a438` |
 | `postgresql.svg` | [Simple Icons 16.0.0](https://raw.githubusercontent.com/simple-icons/simple-icons/28241d80f8422eaed317ef968ad1e40b6d0d9163/icons/postgresql.svg) | CC0-1.0 | `c8ccadbd88c9312c2ad3734c4861b31d3485ce179ee91d64793143f83cfa745c` |
-| `github.svg` | [Existing `i-github` symbol](https://github.com/9pings/VigieVuln/blob/fb68fc2/docs/index.html), extracted into an SVG wrapper | Repository Apache-2.0; no separate logo licence stated | `dfb4513656bf07d585984765efb3c44613a1de12cbc832f5143169382596d98c` |
+| `github.svg` | [Simple Icons 16.0.0](https://raw.githubusercontent.com/simple-icons/simple-icons/28241d80f8422eaed317ef968ad1e40b6d0d9163/icons/github.svg) | CC0-1.0 | `3bf8cceead820aec50d4ee825a3fd02c5a1cd6665cc9cf4cbf3d9c8861a204bb` |
+| `rust.svg` | [Simple Icons 16.0.0](https://raw.githubusercontent.com/simple-icons/simple-icons/28241d80f8422eaed317ef968ad1e40b6d0d9163/icons/rust.svg) | CC0-1.0 | `95a291d8887610d103704adcc5c5f2cbfa4c80a96f8e72b00531d5691beb67a8` |
+| `cplusplus.svg` | [Simple Icons 16.0.0](https://raw.githubusercontent.com/simple-icons/simple-icons/28241d80f8422eaed317ef968ad1e40b6d0d9163/icons/cplusplus.svg) | CC0-1.0 | `adf33f5026f3f70d54f1068cb5d1a790c37b2105cbe728edd170251759d13f18` |
+| `android.svg` | [Simple Icons 16.0.0](https://raw.githubusercontent.com/simple-icons/simple-icons/28241d80f8422eaed317ef968ad1e40b6d0d9163/icons/android.svg) | CC0-1.0 | `ff571c5e21163f07dd7176d4670411344f55409d36eb6346b402210ad7c02c4b` |
+| `LICENSE-SIMPLE-ICONS.txt` | [Simple Icons 16.0.0 licence](https://raw.githubusercontent.com/simple-icons/simple-icons/28241d80f8422eaed317ef968ad1e40b6d0d9163/LICENSE.md) | CC0-1.0 | `9046848b63a5c92bff14e4accca80bd987e0623b74adf9226ce5198d312b79d5` |
