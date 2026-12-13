@@ -5,11 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
-const { ROOT, REPO, mkdir, write, json, digest, execute, bytes } = require('./core');
+const { ROOT, REPO, mkdir, write, json, digest, execute, bytes, ephemeralCleanup, pruneRuns, setDeadline } = require('./core');
 const acquisition = require('./acquire');
 const runners = require('./runners');
 const { normalize } = require('./normalize');
 const { render } = require('./report');
+const { repin, corpusFiles } = require('./repin');
+const { runDirectory } = require('./baseline');
+let activeRunDir;
 
 function loadAdjudication(file = path.join(ROOT, 'adjudication.json')) {
   if (!fs.existsSync(file)) write(file, json(path.join(__dirname, 'adjudication.json')));
@@ -30,6 +33,13 @@ function validate(corpus) {
   for (const input of corpus.inputs) {
     if (!/^[a-z0-9-]+$/.test(input.id) || ids.has(input.id)) throw Error('Invalid or duplicate input ID');
     ids.add(input.id);
+    if (input.pin !== undefined && input.pin !== 'fixed') throw Error(`Invalid pin policy: ${input.id}`);
+    if (input.expect !== undefined) {
+      if (!input.expect || typeof input.expect !== 'object' || Array.isArray(input.expect)) throw Error(`Invalid expectations: ${input.id}`);
+      for (const [key, value] of Object.entries(input.expect)) {
+        if (key === 'incomplete' ? typeof value !== 'boolean' : !['components', 'findings'].includes(key) || !Number.isInteger(value) || value < 0) throw Error(`Invalid expectation: ${input.id}/${key}`);
+      }
+    }
     if (!input.originUrl.startsWith('https://') || !input.licence || !input.why) throw Error(`Missing provenance: ${input.id}`);
     if (input.kind === 'source') {
       if (!/^[a-f0-9]{40}$/.test(input.commit)) throw Error(`Unpinned source: ${input.id}`);
@@ -57,10 +67,10 @@ function validate(corpus) {
 }
 // The corpus is corpus.json plus one file per family under corpus.d/, so that families are maintained separately.
 function loadCorpus() {
-  const corpus = json(path.join(__dirname, 'corpus.json')), dir = path.join(__dirname, 'corpus.d');
-  for (const file of fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort() : []) {
-    const extra = json(path.join(dir, file));
-    if (!Array.isArray(extra.inputs)) throw Error(`corpus.d/${file}: inputs must be a list`);
+  const files = corpusFiles(), corpus = json(files[0]);
+  for (const file of files.slice(1)) {
+    const extra = json(file);
+    if (!Array.isArray(extra.inputs)) throw Error(`${file}: inputs must be a list`);
     corpus.inputs.push(...extra.inputs);
   }
   return corpus;
@@ -89,51 +99,75 @@ async function aliasRecords(results, { reuse, deadline, limit, online }) {
 }
 
 async function main() {
+  activeRunDir = undefined;
   const { values } = parseArgs({ options: {
     inputs: { type: 'string' }, tools: { type: 'string' }, modes: { type: 'string' },
     reuse: { type: 'boolean', default: false }, quick: { type: 'boolean', default: false },
     list: { type: 'boolean' }, validate: { type: 'boolean' }, help: { type: 'boolean' },
     'timeout-seconds': { type: 'string', default: '600' }, 'alias-limit': { type: 'string', default: '200' },
+    repin: { type: 'boolean' }, 'as-of': { type: 'string' }, 'dry-run': { type: 'boolean' },
+    baseline: { type: 'string' }, resume: { type: 'string' }, ephemeral: { type: 'boolean' }, 'prune-runs': { type: 'string' },
     report: { type: 'string' }, renormalize: { type: 'boolean', default: false },
   } });
   if (values.help) {
-    console.log('node tools/bench/run.js [--inputs id,id] [--tools vigievuln,trivy,grype,osv-scanner] [--modes recommended,offline] [--reuse] [--quick] [--timeout-seconds 600] [--alias-limit 200] [--list] [--validate] [--report RUN_DIRECTORY [--renormalize]]\nAll writable state: ' + ROOT);
+    console.log('node tools/bench/run.js [--inputs id,id] [--tools vigievuln,trivy,grype,osv-scanner] [--modes recommended,offline] [--reuse] [--quick] [--timeout-seconds 600] [--alias-limit 200] [--list] [--validate] [--report RUN_ID [--renormalize]] [--baseline RUN_ID] [--resume RUN_ID] [--ephemeral] [--prune-runs N] [--repin [--as-of YYYY-MM-DD] [--dry-run]]\nAll writable state: ' + ROOT);
     return;
   }
+  if (values.repin && values['prune-runs'] !== undefined) throw Error('--prune-runs cannot be combined with --repin; prune with a scan or report command');
   const corpus = loadCorpus();
   const validation = validate(corpus);
+  if (values.repin) {
+    const result = await repin({ inputs: values.inputs?.split(','), asOf: values['as-of'], dryRun: values['dry-run'] });
+    console.log(`Pins as of ${result.asOf}${values['dry-run'] ? ' (dry run)' : ''}`);
+    console.log('| Input | Old → new | Status |\n| --- | --- | --- |');
+    for (const row of result.rows) console.log(`| ${row.input} | ${row.old} → ${row.new} | ${row.status} |`);
+    if (result.remaining) console.error(`Rate limit: stopped; ${result.remaining} inputs remain to be done (including the limited request).`);
+    process.exitCode = result.failed ? 2 : 0; return;
+  }
+  if (values['as-of'] || values['dry-run']) throw Error('--as-of and --dry-run require --repin');
+  const prune = values['prune-runs'] === undefined ? null : Number(values['prune-runs']);
+  if (prune !== null && (!Number.isInteger(prune) || prune < 1)) throw Error('prune-runs must be a positive integer');
   if (values.validate) { console.log(JSON.stringify(validation)); return; }
   if (values.list) { console.log(corpus.inputs.map(i => `${i.id}\t${i.kind}\t${i.quick ? 'quick' : ''}\t${i.why}`).join('\n')); return; }
   if (values.report) {
-    const dir = fs.realpathSync(values.report);
-    if (!dir.startsWith(ROOT + '/runs/')) throw Error('Report input must be a run directory under the fixed data root');
+    const dir = runDirectory(values.report);
+    activeRunDir = dir;
+    const savedRun = json(path.join(dir, 'run.json'));
     const saved = json(path.join(dir, 'results.json'));
     // The raw outputs are kept: the comparison can be recomputed with the current normaliser without scanning again.
     if (values.renormalize) {
       for (const record of saved) {
         const raw = path.join(record.dir, 'raw.json'), inventory = path.join(record.dir, 'inventory.cdx.json');
-        const input = corpus.inputs.find(i => i.id === record.input);
+        const input = savedRun.inputs.find(i => i.id === record.input);
         if (!record.normalized || !input || !fs.existsSync(raw)) continue;
         record.normalized = normalize(record.tool, json(raw), fs.existsSync(inventory) ? json(inventory) : null, input);
       }
       write(path.join(dir, 'results.json'), saved);
     }
-    render(json(path.join(dir, 'run.json')), saved, json(path.join(dir, 'aliases.json')),
-      loadAdjudication(), dir);
+    const report = render(savedRun, saved, json(path.join(dir, 'aliases.json')),
+      loadAdjudication(), dir, { ...(values.baseline ? { baseline: values.baseline } : {}), renormalize: values.renormalize });
+    process.exitCode = report.verdict.exitCode;
+    if (prune !== null) pruneRuns(prune);
     console.log(path.join(dir, 'report.html')); return;
   }
+  if (values.baseline) runDirectory(values.baseline);
+  const resumedDir = values.resume ? runDirectory(values.resume) : null;
+  const resumed = resumedDir ? json(path.join(resumedDir, 'run.json')) : null;
+  if (resumed && (values.inputs || values.tools || values.modes || values.quick)) throw Error('Resume uses saved inputs/tools/lanes; do not override the selection');
   const chosen = selection(values.inputs, corpus.inputs.map(i => i.id), 'inputs');
-  const inputs = corpus.inputs.filter(i => chosen.includes(i.id) && (!values.quick || i.quick));
+  const inputs = resumed?.inputs || corpus.inputs.filter(i => chosen.includes(i.id) && (!values.quick || i.quick));
   if (!inputs.length) throw Error('No selected inputs in this subset');
-  const tools = selection(values.tools, Object.keys(runners.TOOLS), 'tools');
-  const modes = selection(values.modes, ['recommended', 'offline'], 'modes');
+  const tools = resumed?.tools || selection(values.tools, Object.keys(runners.TOOLS), 'tools');
+  const modes = resumed?.modes || selection(values.modes, ['recommended', 'offline'], 'modes');
   const timeoutMs = Number(values['timeout-seconds']) * 1000, aliasLimit = Number(values['alias-limit']);
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || !Number.isInteger(aliasLimit) || aliasLimit < 0) throw Error('Invalid numeric option');
-  const deadline = values.quick ? Date.now() + 600000 : Infinity;
+  const deadline = values.quick || resumed?.options?.quick ? Date.now() + 600000 : Infinity;
+  setDeadline(deadline);
   // Fail before any network access if the required storage root is unavailable.
   mkdir(ROOT);
-  const id = new Date().toISOString().replace(/[:.]/g, '-') + '-' + process.pid;
-  const runDir = mkdir(path.join(ROOT, 'runs', id));
+  const id = resumed?.id || new Date().toISOString().replace(/[:.]/g, '-') + '-' + process.pid;
+  const runDir = resumedDir || mkdir(path.join(ROOT, 'runs', id));
+  activeRunDir = runDir;
   const adjudicationFile = path.join(ROOT, 'adjudication.json');
   loadAdjudication(adjudicationFile);
   const worktree = { head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(),
@@ -142,87 +176,130 @@ async function main() {
   for (const file of execFileSync('git', ['ls-files', 'vigievuln.js', 'lib', 'data', 'package.json'], { cwd: REPO, encoding: 'utf8' }).trim().split('\n')) {
     worktree.scannerFiles[file] = digest(fs.readFileSync(path.join(REPO, file)));
   }
-  const run = { schema: 'vigievuln-bench-run/1', id, startedAt: new Date().toISOString(), inputs, tools, modes,
-    worktree, nodeVersion: process.version, options: values, corpusSha256: digest(JSON.stringify(corpus)),
+  const run = resumed || { schema: 'vigievuln-bench-run/1', id, startedAt: new Date().toISOString(), inputs, tools, modes,
+    worktree, nodeVersion: process.version, options: values, corpusInputs: corpus.inputs, corpusSha256: digest(JSON.stringify(corpus)),
     storageBeforeBytes: bytes(), preparation: [] };
+  if (resumed) {
+    run.resumedAt = new Date().toISOString();
+    run.resumedWorktree = worktree;
+    if (values.baseline) run.options.baseline = values.baseline;
+  }
+  if (values.quick) {
+    const missing = [...new Set(corpus.inputs.flatMap(i => i.covers))].filter(f => !inputs.some(i => i.covers.includes(f)));
+    run.notes = missing.length ? [`Quick inputs do not cover these families: ${missing.join(', ')}. Add quick-marked inputs in their corpus files.`] : [];
+  }
   write(path.join(runDir, 'run.json'), run);
-  const records = [], installed = {};
-  const options = { reuse: values.reuse, deadline, runDir };
-  // Corpus inputs are untrusted: they are unpacked and scanned in containers only (see container.js).
-  const container = require('./container');
-  if (!container.enabled()) throw Error('Refusing to acquire or scan corpus inputs outside containers (VIGIEVULN_BENCH_CONTAINER=off is for the unit tests only)');
-  run.isolation = container.describe();
-  const stopNetwork = container.startNetwork(runDir, REPO);
-  process.once('SIGINT', () => { stopNetwork(); process.exit(130); });
-  process.once('SIGTERM', () => { stopNetwork(); process.exit(143); });
+  let stopNetwork = () => {};
   try {
-  // The offline lane runs with no network interface at all.
-  const isolation = true;
-  for (const tool of tools) {
-    try { installed[tool] = await runners.setup(tool, options); }
-    catch (error) { installed[tool] = { error: error.message }; }
-  }
-  run.versions = installed;
-  const checkpoint = () => { write(path.join(runDir, 'run.json'), run); write(path.join(runDir, 'results.json'), records); };
-  for (const input of inputs) {
-    let target;
-    console.log(`[${input.id}] acquiring pinned ${input.kind}`);
-    try {
-      if (Date.now() >= deadline) throw Error('Ten-minute quick deadline reached');
-      target = await acquisition[input.kind](input, options);
-    } catch (error) { target = { error: error.message }; }
-    for (const mode of modes) for (const tool of tools) {
-      const dir = mkdir(path.join(runDir, input.id, mode, tool));
-      const record = { input: input.id, tool, mode, dir, acquisition: target, status: 'pending' };
+    const records = [], installed = {};
+    for (const input of inputs) for (const mode of modes) for (const tool of tools) {
+      const dir = path.join(runDir, input.id, mode, tool), file = path.join(dir, 'status.json');
+      if (!fs.existsSync(file)) continue;
+      const record = json(file);
+      if (record.input !== input.id || record.mode !== mode || record.tool !== tool) throw Error(`Mismatched checkpoint: ${file}`);
+      const normalized = path.join(dir, 'normalized.json');
+      if (fs.existsSync(normalized)) record.normalized = json(normalized);
+      else if (['completed', 'partial', 'empty-inventory'].includes(record.status)) throw Error(`Checkpoint report missing: ${file}`);
       records.push(record);
-      const unsupported = runners.unsupported(tool, input);
-      if (unsupported) { record.status = 'not-supported'; record.reason = unsupported; }
-      else if (target.error || installed[tool].error) { record.status = 'failed'; record.reason = target.error || installed[tool].error; }
-      else if (Date.now() >= deadline) { record.status = 'not-run'; record.reason = 'Ten-minute quick deadline reached'; }
-      else if (mode === 'offline' && !isolation) { record.status = 'blocked'; record.reason = 'Network namespace unavailable; no unverified offline claim'; }
-      else {
-        console.log(`[${input.id}] ${mode} ${tool}`);
-        try {
-          const cmd = runners.command(tool, input, target.path, dir, mode, installed[tool].executable);
-          if (tool === 'osv-scanner' && mode === 'offline' && modes.includes('recommended')) {
-            const prep = runners.command(tool, input, target.path, path.join(dir, 'fetch'), 'prepare', installed[tool].executable);
-            const fetched = await execute(prep.executable, prep.args, { dir: path.join(dir, 'fetch'), tool,
-              timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: prep.env });
-            run.preparation.push({ input: input.id, tool, ...fetched });
-          }
-          record.databasesBefore = runners.databaseMetadata(tool);
-          record.execution = await execute(cmd.executable, cmd.args, { dir, tool,
-            timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: cmd.env, offline: mode === 'offline' });
-          record.databasesAfter = runners.databaseMetadata(tool);
-          const accepted = tool === 'osv-scanner' || tool === 'vigievuln' ? [0, 1] : [0];
-          // OSV-Scanner exits with an error when it finds nothing it can read: that is an empty inventory, not a failure.
-          const nothing = tool === 'osv-scanner' && record.execution.exitCode === 128 && !record.execution.failure &&
-            /No package sources found/.test(fs.readFileSync(path.join(dir, 'stderr.log'), 'utf8').slice(-2000));
-          if (nothing) fs.writeFileSync(cmd.raw, JSON.stringify({ results: [] }));
-          if (!nothing && (record.execution.failure || !accepted.includes(record.execution.exitCode))) {
-            throw Error(record.execution.failure || `Exit code ${record.execution.exitCode}; see stderr.log`);
-          }
-          const raw = json(cmd.raw), inventory = fs.existsSync(cmd.inventory) ? json(cmd.inventory) : null;
-          record.normalized = normalize(tool, raw, inventory, input);
-          record.status = record.normalized.scanReliable === false ? 'partial' : 'completed';
-          if (!record.normalized.components.length) {
-            record.status = 'empty-inventory'; record.reason = 'No inventoried components; not interpreted as clean';
-          } else if (record.status === 'partial') record.reason = 'Tool explicitly reports incomplete coverage';
-          write(path.join(dir, 'normalized.json'), record.normalized);
-        } catch (error) { record.status = 'failed'; record.reason = error.message; }
-      }
-      write(path.join(dir, 'status.json'), { ...record, normalized: undefined }); checkpoint();
     }
+    const done = (input, mode, tool) => records.some(r => r.input === input.id && r.mode === mode && r.tool === tool);
+    const pendingTools = tools.filter(tool => inputs.some(input => modes.some(mode => !done(input, mode, tool))));
+    const options = { reuse: values.reuse || !!resumed, deadline, runDir };
+    // Corpus inputs are untrusted: they are unpacked and scanned in containers only (see container.js). The offline
+    // lane runs with no network interface at all.
+    const container = require('./container');
+    if (!container.enabled()) throw Error('Refusing to acquire or scan corpus inputs outside containers (VIGIEVULN_BENCH_CONTAINER=off is for the unit tests only)');
+    run.isolation = container.describe();
+    stopNetwork = container.startNetwork(runDir, REPO);
+    process.once('SIGINT', () => { stopNetwork(); process.exit(130); });
+    process.once('SIGTERM', () => { stopNetwork(); process.exit(143); });
+    const isolation = true;
+    for (const tool of pendingTools) {
+      try { installed[tool] = await runners.setup(tool, options); }
+      catch (error) { installed[tool] = { error: error.message }; }
+    }
+    run.versions = { ...run.versions, ...installed };
+    const checkpoint = () => { write(path.join(runDir, 'run.json'), run); write(path.join(runDir, 'results.json'), records); };
+    for (const input of inputs) {
+      if (modes.every(mode => tools.every(tool => done(input, mode, tool)))) continue;
+      let target;
+      console.log(`[${input.id}] acquiring pinned ${input.kind}`);
+      try {
+        if (Date.now() >= deadline) throw Error('Ten-minute quick deadline reached');
+        const base = path.join(ROOT, 'inputs', input.id), receiptFile = path.join(base, 'receipt.json');
+        if (options.reuse && fs.existsSync(receiptFile) && json(receiptFile).fingerprint !== digest(JSON.stringify(input))) {
+          // A re-pin or manifest edit invalidates the acquired tree; preserve its checksum receipt before replacement.
+          write(path.join(runDir, 'replaced-inputs', input.id + '.json'), json(receiptFile));
+          fs.rmSync(base, { recursive: true });
+        }
+        target = await acquisition[input.kind](input, options);
+      } catch (error) { target = { error: error.message }; }
+      for (const mode of modes) for (const tool of tools) {
+        if (done(input, mode, tool)) continue;
+        const dir = mkdir(path.join(runDir, input.id, mode, tool));
+        const record = { input: input.id, tool, mode, dir, acquisition: target, status: 'pending' };
+        records.push(record);
+        const unsupported = runners.unsupported(tool, input);
+        if (unsupported) { record.status = 'not-supported'; record.reason = unsupported; }
+        else if (target.error || installed[tool].error) { record.status = 'failed'; record.reason = target.error || installed[tool].error; }
+        else if (Date.now() >= deadline) { record.status = 'not-run'; record.reason = 'Ten-minute quick deadline reached'; }
+        else if (mode === 'offline' && !isolation) { record.status = 'blocked'; record.reason = 'Network namespace unavailable; no unverified offline claim'; }
+        else {
+          console.log(`[${input.id}] ${mode} ${tool}`);
+          try {
+            const cmd = runners.command(tool, input, target.path, dir, mode, installed[tool].executable);
+            if (tool === 'osv-scanner' && mode === 'offline' && modes.includes('recommended')) {
+              const prep = runners.command(tool, input, target.path, path.join(dir, 'fetch'), 'prepare', installed[tool].executable);
+              const fetched = await execute(prep.executable, prep.args, { dir: path.join(dir, 'fetch'), tool,
+                timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: prep.env });
+              run.preparation.push({ input: input.id, tool, ...fetched });
+            }
+            record.databasesBefore = runners.databaseMetadata(tool);
+            record.execution = await execute(cmd.executable, cmd.args, { dir, tool,
+              timeoutMs: Math.min(timeoutMs, deadline - Date.now()), env: cmd.env, offline: mode === 'offline' });
+            record.databasesAfter = runners.databaseMetadata(tool);
+            const accepted = tool === 'osv-scanner' || tool === 'vigievuln' ? [0, 1] : [0];
+            // OSV-Scanner exits with an error when it finds nothing it can read: an empty inventory, not a failure.
+            const nothing = tool === 'osv-scanner' && record.execution.exitCode === 128 && !record.execution.failure &&
+              /No package sources found/.test(fs.readFileSync(path.join(dir, 'stderr.log'), 'utf8').slice(-2000));
+            if (nothing) fs.writeFileSync(cmd.raw, JSON.stringify({ results: [] }));
+            if (!nothing && (record.execution.failure || !accepted.includes(record.execution.exitCode))) {
+              throw Error(record.execution.failure || `Exit code ${record.execution.exitCode}; see stderr.log`);
+            }
+            const raw = json(cmd.raw), inventory = fs.existsSync(cmd.inventory) ? json(cmd.inventory) : null;
+            record.normalized = normalize(tool, raw, inventory, input);
+            record.status = record.normalized.scanReliable === false ? 'partial' : 'completed';
+            if (!record.normalized.components.length) {
+              record.status = 'empty-inventory'; record.reason = 'No inventoried components; not interpreted as clean';
+            } else if (record.status === 'partial') record.reason = 'Tool explicitly reports incomplete coverage';
+            write(path.join(dir, 'normalized.json'), record.normalized);
+          } catch (error) { record.status = error.code === 'BENCH_DEADLINE' ? 'not-run' : 'failed'; record.reason = error.message; }
+        }
+        // A budget stop has no terminal checkpoint: resume must still launch this triple.
+        if (record.status !== 'not-run') write(path.join(dir, 'status.json'), { ...record, normalized: undefined });
+        checkpoint();
+      }
+    }
+    const aliases = await aliasRecords(records, { reuse: values.reuse || !!resumed, deadline,
+      limit: aliasLimit, online: modes.includes('recommended') });
+    run.aliasCoverage = aliases.coverage; run.finishedAt = new Date().toISOString(); run.storageAfterBytes = bytes();
+    write(path.join(runDir, 'aliases.json'), aliases.records); checkpoint();
+    const report = render(run, records, aliases.records, loadAdjudication(adjudicationFile), runDir);
+    console.log(JSON.stringify({ runDir, totals: report.totals }, null, 2));
+    process.exitCode = report.verdict.exitCode;
+    console.log(`Verdict: ${report.verdict.exitCode} (${report.verdict.reasons.length} reasons); ${path.join(runDir, 'verdict.json')}`);
+  } finally {
+    stopNetwork();
+    if (values.ephemeral) await ephemeralCleanup(run, runDir);
   }
-  const aliases = await aliasRecords(records, { reuse: values.reuse, deadline,
-    limit: aliasLimit, online: modes.includes('recommended') });
-  run.aliasCoverage = aliases.coverage; run.finishedAt = new Date().toISOString(); run.storageAfterBytes = bytes();
-  write(path.join(runDir, 'aliases.json'), aliases.records); checkpoint();
-  const report = render(run, records, aliases.records, loadAdjudication(adjudicationFile), runDir);
-  console.log(JSON.stringify({ runDir, totals: report.totals }, null, 2));
-  if (records.some(r => ['failed', 'partial', 'blocked', 'not-run', 'empty-inventory'].includes(r.status))) process.exitCode = 2;
-  } finally { stopNetwork(); }
+  if (prune !== null) pruneRuns(prune);
 }
 
-if (require.main === module) main().catch(error => { console.error(`Bench failed: ${error.message}`); process.exitCode = 2; });
+if (require.main === module) main().catch(error => {
+  console.error(`Bench failed: ${error.message}`); process.exitCode = 2;
+  if (activeRunDir) try {
+    write(path.join(activeRunDir, 'verdict.json'), { schema: 'vigievuln-bench-verdict/1', exitCode: 2,
+      reasons: [{ reason: 'bench-execution-error', input: null, message: error.message }] });
+  } catch (failure) { console.error(`Cannot save verdict: ${failure.message}`); }
+});
 module.exports = { main, selection, validate, loadCorpus, aliasRecords, loadAdjudication };

@@ -14,10 +14,19 @@ const REPO = path.resolve(__dirname, '../..');
 const CEILING_GB = Number(process.env.VIGIEVULN_BENCH_MAX_GB) > 2 ? Number(process.env.VIGIEVULN_BENCH_MAX_GB) : 30;
 const LIMIT = CEILING_GB * 1e9;
 const STOP = LIMIT - 2e9;
+let runDeadline = Infinity;
+function setDeadline(value) { runDeadline = value; }
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 function mkdir(dir) { fs.mkdirSync(dir, { recursive: true }); return dir; }
-function write(file, value) { mkdir(path.dirname(file)); fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n'); }
+function write(file, value) {
+  mkdir(path.dirname(file));
+  const temporary = file + '.tmp-' + process.pid;
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(value, null, 2) + '\n');
+    fs.renameSync(temporary, file);
+  } finally { fs.rmSync(temporary, { force: true }); }
+}
 function bytes(measure = execFileSync) {
   let output;
   try {
@@ -54,6 +63,8 @@ function environment(tool) {
 }
 
 async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000, env = {}, offline = false } = {}) {
+  timeoutMs = Math.min(timeoutMs, runDeadline - Date.now());
+  if (timeoutMs <= 0) throw Object.assign(Error('Ten-minute quick deadline reached'), { code: 'BENCH_DEADLINE' });
   mkdir(dir); budget();
   const started = Date.now();
   // In a container (the rule for every corpus input): no network at all for acquisition and for the offline lane,
@@ -97,4 +108,40 @@ async function execute(command, args, { dir, tool = 'bench', timeoutMs = 300000,
   return record;
 }
 
-module.exports = { ROOT, REPO, LIMIT, mkdir, write, json, digest, hashFile, bytes, budget, environment, execute };
+module.exports = { ROOT, REPO, LIMIT, mkdir, write, json, digest, hashFile, bytes, budget, environment, execute, setDeadline };
+
+// Preserve acquisition evidence before removing only this run's bench-owned inputs and scratch directories.
+async function ephemeralCleanup(run, runDir, root = ROOT) {
+  const receipts = {};
+  for (const input of run.inputs) {
+    if (!/^[a-z0-9-]+$/.test(input.id)) throw Error('Unsafe input ID during cleanup');
+    const base = path.join(root, 'inputs', input.id), file = path.join(base, 'receipt.json');
+    if (fs.existsSync(file)) receipts[input.id] = json(file);
+    else if (fs.existsSync(base)) {
+      const hashes = {};
+      for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+        if (entry.isFile() && /\.(?:tar|tar\.gz|zip)$/.test(entry.name)) hashes[entry.name] = await hashFile(path.join(base, entry.name));
+      }
+      receipts[input.id] = { incomplete: true, hashes };
+    }
+  }
+  const evidence = path.join(runDir, 'acquisition-receipts.json');
+  write(evidence, { ...(fs.existsSync(evidence) ? json(evidence) : {}), ...receipts });
+  for (const input of run.inputs) fs.rmSync(path.join(root, 'inputs', input.id), { recursive: true, force: true });
+  fs.rmSync(path.join(root, 'tmp'), { recursive: true, force: true });
+}
+function pruneRuns(keep, root = path.join(ROOT, 'runs')) {
+  if (!Number.isInteger(keep) || keep < 1) throw Error('prune-runs must be a positive integer');
+  if (!fs.existsSync(root)) return [];
+  const runs = fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory())
+    .map(e => ({ dir: path.join(root, e.name), id: e.name }))
+    .filter(r => fs.existsSync(path.join(r.dir, 'run.json')))
+    .map(r => ({ ...r, run: json(path.join(r.dir, 'run.json')) }))
+    .sort((a, b) => b.run.startedAt.localeCompare(a.run.startedAt) || b.id.localeCompare(a.id));
+  const retained = new Set(runs.slice(0, keep).map(r => r.id));
+  const removed = runs.filter(r => !retained.has(r.id));
+  for (const run of removed) fs.rmSync(run.dir, { recursive: true });
+  return removed.map(r => r.id);
+}
+module.exports.ephemeralCleanup = ephemeralCleanup;
+module.exports.pruneRuns = pruneRuns;

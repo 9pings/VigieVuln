@@ -147,6 +147,8 @@
     "./lib/source-health": "./lib/scan/source-health.js"
   },
   "scripts": {
+    "bench": "node tools/bench/run.js --reuse",
+    "bench:quick": "node tools/bench/run.js --reuse --quick",
     "test": "node scripts/run-tests.js",
     "notices": "node scripts/gen-third-party-notices.js",
     "build:hivex": "sh scripts/build-hivex-wasm.sh",

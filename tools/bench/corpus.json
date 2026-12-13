@@ -54,7 +54,12 @@
       "synthetic": true,
       "covers": [
         "maven"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      }
     },
     {
       "id": "traccar-unlocked",
@@ -75,7 +80,12 @@
       "quick": false,
       "covers": [
         "gradle"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      }
     },
     {
       "id": "gradle-locked",
@@ -97,7 +107,11 @@
       "subdir": "platforms/documentation/docs/src/snippets/dependencyManagement/dependencyLocking-lockingSingleFilePerProject/groovy",
       "covers": [
         "gradle"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1
+      }
     },
     {
       "id": "nodegoat",
@@ -118,7 +132,12 @@
       "quick": true,
       "covers": [
         "npm"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1,
+        "findings": 1
+      }
     },
     {
       "id": "vite",
@@ -272,7 +291,12 @@
       "covers": [
         "pypi",
         "yarn"
-      ]
+      ],
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      },
+      "pin": "fixed"
     },
     {
       "id": "jellyfin",
@@ -293,7 +317,12 @@
       "quick": false,
       "covers": [
         "nuget"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      }
     },
     {
       "id": "prometheus",
@@ -337,7 +366,12 @@
       "quick": false,
       "covers": [
         "wordpress"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1,
+        "findings": 1
+      }
     },
     {
       "id": "laravel",
@@ -360,7 +394,12 @@
       "covers": [
         "laravel",
         "composer"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1,
+        "incomplete": true
+      }
     },
     {
       "id": "nacos",
@@ -479,7 +518,12 @@
       "quick": false,
       "covers": [
         "image-alpine"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1,
+        "findings": 1
+      }
     },
     {
       "id": "ubi",
@@ -575,7 +619,12 @@
       "quick": false,
       "covers": [
         "windows-image"
-      ]
+      ],
+      "pin": "fixed",
+      "expect": {
+        "components": 1,
+        "findings": 1
+      }
     },
     {
       "id": "servercore",

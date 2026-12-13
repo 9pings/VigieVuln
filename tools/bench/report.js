@@ -2,14 +2,46 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { write } = require('./core');
+const { write, json } = require('./core');
+const { previousRuns, compareBaseline } = require('./baseline');
+const { provePerimeter, expectations } = require('./perimeter');
+const { verdict } = require('./verdict');
 const { canonicalize, compare } = require('./normalize');
 
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cell = s => String(s ?? 'N/A').replace(/\|/g, '\\|').replace(/[\r\n]/g, ' ');
 const COUNTS = ['common', 'commonAll', 'onlyVigieVuln', 'missedByVigieVuln', 'missedByAllReferences'];
 
-function render(run, results, aliases, adjudication, runDir) {
+function regressionSections(proof, baseline, broken, outcome) {
+  const sections = [];
+  const table = (title, headers, rows) => sections.push({ title, headers, rows });
+  table('Perimeter proof', ['Perimeter', 'Inputs', 'Recommended proof', 'By lane: scanned; components; findings; common / only / absent / absent by all', 'Missing'],
+    proof.map(r => [r.label, r.inputs.join(', ') || 'none', `${r.proven ? 'proven' : 'NOT PROVEN'} ${r.provenInputs.length}/${r.minimum}`,
+      Object.entries(r.lanes).map(([lane, c]) => `${lane}: ${c.scanned} (${c.incomplete} incomplete); ${c.components ?? 'N/A'}; ${c.findings ?? 'N/A'}; ${[c.common, c.onlyVigieVuln, c.missedByVigieVuln, c.missedByAllReferences].map(n => n ?? 'N/A').join(' / ')} (${c.compared} compared, ${c.notCompared} unavailable)`).join('; '),
+      r.missing.map(m => `${m.input || r.id}: ${m.reason}`).join('; ')]));
+  table('Against the previous run', ['Input', 'Lane', 'Lost findings', 'Gained findings', 'Components lost / gained', 'Status / reliability', 'Duration ratio', 'Reference / detail'],
+    baseline.map(r => [r.input, r.mode, r.comparable ? r.lost.length : 'N/A', r.comparable ? r.gained.length : 'N/A',
+      r.comparable ? `${r.componentsLost.length} / ${r.componentsGained.length}` : 'N/A',
+      `${r.statusChange || r.statusAfter || 'N/A'}; reliable ${r.reliabilityBefore ?? 'unknown'} → ${r.reliabilityAfter ?? 'unknown'}`,
+      r.durationRatio == null ? 'N/A' : r.durationRatio.toFixed(2) + '×', [r.reference, r.reason].filter(Boolean).join('; ')]));
+  table('Previous-run finding differences (lost first)', ['Input / lane', 'Direction', 'Difference ID', 'Component / version / advisory', 'Human verdict'],
+    ['lost', 'gained'].flatMap(direction => baseline.flatMap(r => r[direction].map(d => [r.input + ' / ' + r.mode, direction, d.id,
+      `${d.ecosystem}:${d.component}@${d.version} / ${d.identifier}`, d.verdict.verdict]))));
+  table('Previous-run component differences', ['Input / lane', 'Direction', 'Component / version'],
+    ['Lost', 'Gained'].flatMap(direction => baseline.flatMap(r => r['components' + direction].map(c =>
+      [r.input + ' / ' + r.mode, direction.toLowerCase(), `${c.ecosystem}:${c.component}@${c.version}`]))));
+  table('Broken expectations', ['Input / lane', 'Expectation', 'Expected', 'Actual'],
+    broken.map(e => [e.input + ' / ' + e.mode, e.expectation, JSON.stringify(e.expected), JSON.stringify(e.actual)]));
+  table(`Verdict: ${outcome.exitCode}`, ['Reason', 'Input / lane', 'Identifiers'], outcome.reasons.map(r =>
+    [r.reason, [r.input, r.mode].filter(Boolean).join(' / '), [r.perimeter, r.id, r.identifier, r.expectation].filter(Boolean).join('; ')]));
+  return {
+    md: sections.flatMap(s => [`## ${s.title}`, '', '| ' + s.headers.map(cell).join(' | ') + ' |', '| ' + s.headers.map(() => '---').join(' | ') + ' |',
+      ...s.rows.map(r => '| ' + r.map(cell).join(' | ') + ' |'), ...(s.rows.length ? [] : ['None.']), '']),
+    html: sections.map(s => `<h2>${escape(s.title)}</h2><table><thead><tr>${s.headers.map(h => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(c => `<td>${escape(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${s.rows.length ? '' : '<p>None.</p>'}`).join(''),
+  };
+}
+
+function render(run, results, aliases, adjudication, runDir, options = {}) {
   const rows = [];
   for (const input of run.inputs) for (const mode of run.modes) {
     const records = results.filter(r => r.input === input.id && r.mode === mode);
@@ -43,12 +75,19 @@ function render(run, results, aliases, adjudication, runDir) {
       incompleteVigieVulnInputs: eligible.filter(r => r.vigievulnIncomplete).length,
       ...Object.fromEntries(COUNTS.map(k => [k, eligible.length ? eligible.reduce((n, r) => n + r[k], 0) : null])), byEcosystem, pairwise };
   }
-  const comparison = { schema: 'vigievuln-bench-comparison/2', run, totals, rows };
+  const baseline = compareBaseline(run, results, aliases, adjudication, previousRuns(run, { baseline: run.options?.baseline, ...options }));
+  const perimeter = provePerimeter(run, results, rows, json(path.join(__dirname, 'perimeter.json')), aliases);
+  const broken = expectations(run, results, aliases);
+  const outcome = verdict({ perimeter, expectations: broken, baseline, rows });
+  const sections = regressionSections(perimeter, baseline, broken, outcome);
+  const comparison = { schema: 'vigievuln-bench-comparison/2', run, totals, rows, perimeter, baseline, expectations: broken, verdict: outcome };
+  write(path.join(runDir, 'baseline.json'), baseline);
+  write(path.join(runDir, 'verdict.json'), outcome);
   write(path.join(runDir, 'comparison.json'), comparison);
   const intro = 'Observed disagreements are not correctness verdicts. A finding is a component, its version and a vulnerability identifier, after reconciling aliases. "Common" is reported by VigieVuln and by at least one reference; "Absent from VigieVuln" by at least one reference and not by VigieVuln; "by all references" by every reference that completed. A VigieVuln report marked incomplete takes part and is flagged (†). Failed, timed-out, empty-inventory and unsupported scans are excluded, never converted to zero. Errata and tracker entries (DLA, USN, RHSA, TEMP…) are counted apart: one tool reports the erratum where another reports its CVE.';
   const limits = 'This bench does not measure exploitability, report usefulness, false-positive rates or true recall. Human adjudication is required. Native parsers, development scopes and default advisory sources differ. The offline lane blocks networking with a Linux user/network namespace; when unavailable it is marked blocked.';
   const notes = run.notes || [];
-  const md = ['# VigieVuln reference comparison', '', `Run: ${run.id}. Worktree: ${run.worktree?.head || 'unknown'}.`, '', intro, '', ...notes.flatMap(note => [note, '']),
+  const md = ['# VigieVuln reference comparison', '', `Run: ${run.id}. Worktree: ${run.worktree?.head || 'unknown'}.`, '', intro, '', ...notes.flatMap(note => [note, '']), ...sections.md, '## Against the reference tools', '',
     '| Input | Lane | Participants | Common | VigieVuln only | Absent from VigieVuln | …by all references | Errata apart (per tool) |', '| --- | --- | --- | ---: | ---: | ---: | ---: | --- |',
     ...rows.map(r => `| ${r.input} | ${r.mode} | ${r.comparable ? r.participants.map(t => t === 'vigievuln' && r.vigievulnIncomplete ? t + '†' : t).join(', ') : 'not comparable: ' + Object.entries(r.statuses).filter(([, s]) => s !== 'completed').map(([t, s]) => `${t} ${s}`).join(', ')} | ${cell(r.common)} | ${cell(r.onlyVigieVuln)} | ${cell(r.missedByVigieVuln)} | ${cell(r.missedByAllReferences)} | ${r.comparable ? cell(Object.entries(r.errata).filter(([, n]) => n).map(([t, n]) => `${t} ${n}`).join(', ') || '—') : 'N/A'} |`), '',
     '## Totals by lane, reference and ecosystem', ''];
@@ -65,7 +104,8 @@ function render(run, results, aliases, adjudication, runDir) {
     const inv = row.inventories.find(i => i.tool === record.tool);
     md.push(`| ${row.input} / ${row.mode} | ${record.tool} | ${record.status} | ${inv ? `${inv.components}${inv.inventoryComplete ? '' : ' (lower bound)'}` : 'N/A'} | ${inv ? `${inv.rawCount} → ${inv.canonicalCount}` : 'N/A'} | ${cell(record.reason || '')} |`);
   }
-  md.push('', '## Sampled differences for human review', '', 'Absent from VigieVuln first, the ones reported by most references first; 40 per input/lane. All differences are in comparison.json and report.html. IDs are stable across runs; enter verdicts in the shared adjudication.json.', '');
+  const idNote = "IDs can change when alias coverage differs: baseline comparison uses both runs' aliases; reference comparison uses the current run's aliases. Check aliasCoverage and both difference files before carrying an adjudication across IDs.";
+  md.push('', '## Sampled differences for human review', '', 'Absent from VigieVuln first, the ones reported by most references first; 40 per input/lane. All differences are in comparison.json and report.html. Enter verdicts in the shared adjudication.json. ' + idNote, '');
   const order = (a, b) => (a.direction === b.direction ? 0 : a.direction === 'missedByVigieVuln' ? -1 : 1) || b.present.length - a.present.length || a.id.localeCompare(b.id);
   for (const row of rows) {
     if (!row.differences.length) continue;
@@ -81,7 +121,8 @@ function render(run, results, aliases, adjudication, runDir) {
   const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>VigieVuln reference comparison</title>
 <style>body{font:16px system-ui;margin:2rem;color:#17212b;background:#fafafa}table{border-collapse:collapse;width:100%;margin:1rem 0}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;vertical-align:top}th{background:#e8eef5}pre{white-space:pre-wrap;overflow-wrap:anywhere}input{padding:.5rem;width:80%}details{margin:.7rem 0}</style>
 <h1>VigieVuln reference comparison</h1><p>${escape(intro)}</p>${notes.map(note => `<p>${escape(note)}</p>`).join('')}<p>${escape(limits)}</p><p>Run ${escape(run.id)}</p>
-<h2>Totals</h2><pre>${escape(JSON.stringify(totals, null, 2))}</pre>
+${sections.html}
+<h2>Totals</h2><pre>${escape(JSON.stringify(totals, null, 2))}</pre><p>${escape(idNote)}</p>
 <label>Filter inputs or differences <input id="filter" type="search"></label><main id="rows"></main>
 <script type="application/json" id="data">${serialized}</script><script>
 const data=JSON.parse(document.getElementById('data').textContent); const root=document.getElementById('rows');

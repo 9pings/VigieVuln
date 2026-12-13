@@ -10,7 +10,10 @@ const { execFileSync, spawnSync } = require('node:child_process');
 
 const DOCKER = process.env.VIGIEVULN_BENCH_DOCKER || 'docker';
 const MEMORY = process.env.VIGIEVULN_BENCH_MEMORY || '8g';
-const NETWORK = 'vigievuln-bench-internal', EXIT = 'vigievuln-bench-exit', PROXY = 'vigievuln-bench-proxy';
+// One network pair and one proxy per bench process, named after it: two benches on a machine never share nor remove
+// each other's.
+const PREFIX = 'vigievuln-bench-', OWN = `${PREFIX}${process.pid}`;
+const NETWORK = `${OWN}-internal`, EXIT = `${OWN}-exit`, PROXY = `${OWN}-proxy`;
 // Off only for the bench's own unit tests, which handle archives they build themselves. run.js refuses to acquire or
 // scan a corpus input without containers.
 const enabled = () => process.env.VIGIEVULN_BENCH_CONTAINER !== 'off';
@@ -40,7 +43,7 @@ function hardened(name, mounts, network) {
  */
 function startNetwork(runDir, repo) {
   const allowFile = path.join(__dirname, 'egress.json'), log = path.join(runDir, 'egress.jsonl');
-  stopNetwork();
+  removeStale(); stopNetwork();
   docker(['network', 'create', '--internal', NETWORK]);
   docker(['network', 'create', EXIT]);
   fs.writeFileSync(log, '');
@@ -53,12 +56,20 @@ function startNetwork(runDir, repo) {
 function stopNetwork() {
   quiet(['rm', '--force', PROXY]); quiet(['network', 'rm', NETWORK]); quiet(['network', 'rm', EXIT]);
 }
+/** What a bench process that no longer exists left behind (it was killed): its containers, then its networks. */
+function removeStale() {
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; } };
+  const stale = name => { const m = new RegExp(`^${PREFIX}(\\d+)-`).exec(name); return m && Number(m[1]) !== process.pid && !alive(Number(m[1])); };
+  const list = args => { try { return docker(args).split('\n').filter(Boolean); } catch { return []; } };
+  for (const name of list(['ps', '--all', '--format', '{{.Names}}']).filter(stale)) quiet(['rm', '--force', name]);
+  for (const name of list(['network', 'ls', '--format', '{{.Name}}']).filter(stale)) quiet(['network', 'rm', name]);
+}
 /**
  * The docker command that runs `command args` for `tool` in a container. `network` is false for a process that must
  * reach nothing. Paths are the same inside and outside, so the arguments need no translation.
  */
 function wrap(command, args, { tool, dir, env, network, root, repo }) {
-  const name = `vigievuln-bench-${process.pid}-${++counter}`;
+  const name = `${OWN}-${++counter}`;
   const own = sub => { const d = path.join(root, sub, tool); fs.mkdirSync(d, { recursive: true }); return d; };
   const inputs = path.join(root, 'inputs'), downloads = path.join(root, 'downloads'), pinned = path.join(root, 'tools');
   for (const d of [inputs, downloads, pinned]) fs.mkdirSync(d, { recursive: true });

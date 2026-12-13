@@ -27,16 +27,14 @@ with tarfile.open(sys.argv[1], 'w:gz') as out:
 }
 
 test('review 1/9: validate and list run without acquisition or network', () => {
-  const familyDir = path.join(__dirname, 'corpus.d');
-  const files = [path.join(__dirname, 'corpus.json'),
-    ...(fs.existsSync(familyDir) ? fs.readdirSync(familyDir).filter(file => file.endsWith('.json'))
-      .map(file => path.join(familyDir, file)) : [])];
-  const ids = files.flatMap(file => core.json(file).inputs.map(input => input.id)).sort();
+  const extra = path.join(__dirname, 'corpus.d');
+  const files = [path.join(__dirname, 'corpus.json'), ...(fs.existsSync(extra) ? fs.readdirSync(extra).filter(f => f.endsWith('.json')).map(f => path.join(extra, f)) : [])];
+  const expected = files.flatMap(file => JSON.parse(fs.readFileSync(file, 'utf8')).inputs);
   for (const option of ['--validate', '--list']) {
     const result = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), option], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    if (option === '--validate') assert.equal(JSON.parse(result.stdout).inputs, ids.length);
-    else assert.deepEqual(result.stdout.trim().split('\n').map(line => line.split('\t')[0]).sort(), ids);
+    if (option === '--validate') assert.equal(JSON.parse(result.stdout).inputs, expected.length);
+    else assert.deepEqual(result.stdout.trim().split('\n').map(line => line.split('\t')[0]).sort(), expected.map(i => i.id).sort());
   }
 });
 
@@ -118,7 +116,11 @@ test('review 3: storage guard and all scanner writable paths use the required ro
   for (const key of ['HOME', 'TMPDIR', 'TMP', 'TEMP', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'TRIVY_CACHE_DIR', 'GRYPE_DB_CACHE_DIR']) {
     assert.ok(env[key].startsWith(DATA + '/'), key);
   }
-  assert.equal(core.bytes(), Number(execFileSync('du', ['-sb', DATA], { encoding: 'utf8' }).split(/\s/)[0]));
+  // Measure a stable fixture: other test workers and real scans can write to the data root concurrently.
+  const stable = core.mkdir(path.join(scratch, 'usage'));
+  fs.writeFileSync(path.join(stable, 'bytes'), 'storage fixture');
+  const measure = (command, args, options) => execFileSync(command, [...args.slice(0, -1), stable], options);
+  assert.equal(core.bytes(measure), Number(execFileSync('du', ['-sb', stable], { encoding: 'utf8' }).split(/\s/)[0]));
 });
 
 test('review 3: cache files deleted during measurement do not become storage-limit failures', () => {
