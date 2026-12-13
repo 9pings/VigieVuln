@@ -40,3 +40,12 @@ test('a consultation made during the run is current even with a zero TTL',()=>{
  assert.equal(runTtl(4*3600000),4*3600000,'a longer TTL is kept');
  assert.ok(runTtl(undefined)>0);
 });
+
+test('mixed unknown evidence stays unknown in the path-free descriptor',()=>{
+ for (const relations of [['direct','unknown'], ['unknown','direct'], ['direct','transitive','unknown']]) {
+  const out=buildProjectDescriptor(new Map([['pypi:leaf',{
+   ecosystem:'pypi',name:'leaf',version:'1',versionRelations:{'1':relations},scope:'prod',
+  }]]));
+  assert.deepEqual(out.deps.map(d=>[d.name,d.version,d.relation]),[['leaf','1','unknown']]);
+ }
+});

@@ -61,6 +61,33 @@ test("NuGet chains never cross target frameworks or resolved versions", async t 
 	assert.ok((await nuget.collect(dir)).warnings.some(w => w.reason === "nuget-version-chains"));
 });
 
+test("NuGet update advice dispatches each vulnerable version through its own recorded chain", async t => {
+	const dir = fixture(t, { "packages.lock.json": { version: 1, dependencies: {
+		"net8.0": { A: pkg("Direct", { Shared: "1.0.0" }), Shared: pkg("Transitive") },
+		"net9.0": { B: pkg("Direct", { Shared: "2.0.0" }), Shared: pkg("Transitive", {}, "2.0.0") },
+	} } });
+	const { deps } = await nuget.collect(dir);
+	const shared = deps.get("nuget:shared");
+	assert.equal(shared.viaPaths, undefined);
+	const cveMatches = shared.versions.map(version => ({ dep: { ...shared, version },
+		cve: { id: "CVE-2099-1001", severity: "HIGH", fixVersion: "3.0.0" } }));
+	require("../lib/findings/attribution").attributeMatchOrigins(cveMatches);
+	const { buildRemediationPlan, findingKey } = require("../lib/findings/remediation-plan");
+	const plan = buildRemediationPlan({ cveMatches, resolvedDeps: deps });
+	t.diagnostic(JSON.stringify({ directChanges: plan.summary.directChanges, exceptions: plan.summary.exceptions, findings: plan.summary.findingIds.length }));
+	assert.equal(plan.summary.exceptions, 0);
+	assert.equal(plan.summary.directChanges, 2);
+	assert.equal(plan.summary.findingIds.length, 2);
+	const changes = plan.owners.flatMap(o => o.changes);
+	for (const [i, root] of ["nuget:a", "nuget:b"].entries()) {
+		const change = changes.find(c => c.component === root);
+		assert.deepEqual(change.findingIds, [findingKey(cveMatches[i])]);
+		assert.deepEqual(change.dependencyPaths, [[root]]);
+		assert.equal(change.components[0].relation, "transitive");
+		assert.equal(change.components[0].installed, shared.versions[i]);
+	}
+});
+
 test("a direct occurrence wins over a transitive occurrence without retaining a misleading chain", async t => {
 	const dir = fixture(t, {
 		"a/packages.lock.json": lock({ Root: pkg("Direct", { Shared: "1.0.0" }), Shared: pkg("Transitive") }),

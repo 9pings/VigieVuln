@@ -111,6 +111,13 @@ test('collector unknown and conflicting relations never become direct from prod 
  assert.deepEqual(new Set(records(plan).map(r=>r.reason)),new Set(['no-direct-root','direct-relation-unknown','ownership-unresolved']));
 });
 
+test('per-version chains take precedence over coordinate-wide chains, including an empty version entry',() => {
+ const d=dep('leaf','1','packages.lock.json',{ecosystem:'nuget',scope:'transitive',via:['nuget:other'],viaPaths:[['nuget:other']],versionViaPaths:{'1':[['nuget:root']],'2':[]}});
+ assert.deepEqual(relationship({dep:d},'packages.lock.json').chains,[['nuget:root']]);
+ assert.deepEqual(relationship({dep:{...d,version:'2'}},'packages.lock.json').roots,[]);
+ assert.deepEqual(relationship({dep:{...d,version:'3'}},'packages.lock.json').roots,['nuget:other']);
+});
+
 test('CMS owner exposures stay separate; public plugins carry their leaves and private modules own their manifest work',() => {
  const applications=[{id:'a',type:'wordpress',root:'a'},{id:'b',type:'wordpress',root:'b'}];
  const inventory=[{id:'pa',applicationId:'a',kind:'plugin',name:'Public plugin',path:'a/plugins/p',version:'4',visibility:'public'},
