@@ -1361,7 +1361,7 @@ let preparedSource;
 	}
 	if (embeddedCount) ui.ok(`${chalk.bold("Embedded".padEnd(8))} ${embeddedCount} coord(s) in .jar/.war/.ear`);
 	if (binaryCount) ui.ok(`${chalk.bold("Binary".padEnd(8))} ${binaryCount} native lib(s) (.dll/.exe/.so/.dylib)`);
-	if (!ecoCount.maven && !ecoCount.npm && !Object.keys(ecoCount).length && !imageDiscovery.references.length) ui.warn("no dependencies found in the source tree");
+	if (!Object.keys(ecoCount).length && !embeddedCount && !binaryCount && !imageDiscovery.references.length) ui.warn("no dependencies found in the source tree");
 	if (collectWarnings.length) {
 		ui.warn(`${collectWarnings.length} manifest warning(s) — best-effort / no lockfile:`);
 		for (const w of collectWarnings.slice(0, 5)) ui.info(chalk.dim(w.message));

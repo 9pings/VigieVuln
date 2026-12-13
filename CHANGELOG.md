@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Detect committed JAR/WAR/EAR archives in automatic source scans even without a `pom.xml`, using the existing embedded-archive inventory, exclusions and `--no-jars` option. Archives remain separate from dependency descriptors; unidentified archives stay visible in chapter 0. Archive read failures in trees without a POM now mark the inventory incomplete, cancelling publication when no inventory could be collected.
+
 - Keep unknown PyPI and Gradle directness as explicit update-advice exceptions, preserving scopes and informational notices; verify Ruby's existing unknown evidence and dispatch multi-version NuGet findings through their recorded per-version chains.
 - Render Android security updates in English/French HTML and Word reports: declared and newest observed patch levels, the feed interval, one row per missing level and explicit assessment limits. Missing system-update CVEs now belong to one direct OS component, count in summaries and `--fail-on`, and use the normal 100-advisory detail limit. One system-update action is shared by the advice tree, JSON remediation and XLSX; unavailable, unsupported and indeterminate assessments never read as current. Coverage evidence still does not establish exploitability, and partial assessments retain an unverified target.
 - Check Windows server and client lifecycles in Maintenance / EOL from registry builds, releases and editions, with offline cache support and paid ESU dates without assuming subscription. A system out of support marks the report incomplete and a clean update result says it in the same sentence; an end of support that cannot be established (Nano Server, ambiguous build, missing data) is a notice.
