@@ -134,9 +134,11 @@ behavior or eliminate races with concurrent filesystem changes.
 
 On Alpine x86_64, extract the full `vigievuln-linux-x64-musl-v<VERSION>.tar.gz` archive
 and run `./vigievuln` beside its supplied `lib/` directory. The executable needs the musl
-library of an updated system: it runs on Alpine 3.16.9 (`musl-1.2.3-r3`) and later, and
-stops with a segmentation fault at start on an Alpine 3.16.0 that was never updated
-(`musl-1.2.3-r0`). For such a host, inventory a copy of its root filesystem, an archive or
+library of an updated system: the documented tests reported a successful run on
+Alpine 3.16.9 (`musl-1.2.3-r3`)
+and a segmentation fault at startup on an unupdated Alpine 3.16.0
+(`musl-1.2.3-r0`); these observations do not establish compatibility with every
+later release. For such a host, inventory a copy of its root filesystem, an archive or
 a disk image from another machine with `vigievuln system collect <root>`.
 On the audited host, supply a filesystem root and the destination of the inventory.
 For a workstation without containers:
@@ -189,7 +191,7 @@ for a declaration. The collector can also export a matching image from a local
 Docker Engine. Each additional image has its own ordinary image inventory.
 An unresolved or missing reference remains visible and returns exit code 2.
 
-On the auditor machine, `analyse` uses the project report layout, including
+On the auditor machine, `system scan` uses the project report layout, including
 the maintenance, licenses, remediation and scan-context chapters. CMS modules,
 themes and plugins belong to their CMS instance. A nested module manifest supplies
 ownership and version evidence. Its dependencies appear under that module in the
@@ -204,8 +206,9 @@ Collection records Composer ownership evidence and metadata for
 certificates and keys in project directories. The JSON contains paths and
 fingerprints without key material. Earlier inventories can still be replayed.
 
-Use `analyse server.json --lang fr` for the default assessment, including versions
-past active support. Add `--licenses` to assess licenses. Add `--offline` to use only the auditor’s cache
+Use `vigievuln system scan server.json --lang fr` for the default assessment, including versions
+past active support. `--no-eol-support` limits lifecycle findings to fully end-of-life
+versions. Add `--licenses` to assess licenses. Add `--offline` to use only the auditor’s cache
 and supplied advisory snapshots. Missing lifecycle data is recorded in coverage.
 
 On a Docker server, add `--docker` to inventory all images in the local Engine
@@ -272,7 +275,7 @@ and is outside the scope of inventory replay.
 The existing `vigievuln system scan --inventory ./server.json` accepts the same report and offline options.
 
 For a trusted inventory above the default 128 MiB input limit, set
-`maxSnapshotBytes` in a JSON file and pass it with `image --limits <file>`
+`maxSnapshotBytes` in a JSON file and pass it with `vigievuln system scan <inventory.json> --inventory --limits <file>`
 on the auditor's machine.
 
 ## Scan a standalone image with `vigievuln system scan`
@@ -435,7 +438,12 @@ still retains the successfully prepared data.
 
 ### Fleet and servers
 
-`image` loads the same configuration layers and source profiles as source scans.
+`system scan` loads the same configuration layers and source profiles as source scans.
+`--no-publisher-advisories` disables publisher advisory feeds independently.
+`--prepare-cache <archive>` warms and exports the advisory cache online for an
+inventory input (`--inventory`, or a recognised inventory schema).
+`-r, --reports <formats>` selects report formats; source scans use the singular
+`--report` spelling.
 Use `--proxy-cache <url>` and, when required, `--proxy-cache-token`; the official
 service is selectable with `--vigievuln-proxy`. Explicit HTTP consent is required
 for an insecure service (`--allow-insecure-http`). Advisory requests use that
@@ -539,7 +547,8 @@ vigievuln system scan nginx:stable-alpine --registry --image-retire
 vigievuln system scan ./rootfs --image-retire --offline
 ```
 
-`--image-retire` is off by default and independent of the source-tree RetireJS
+`--image-retire` is off by default; `--no-image-retire` disables it even when enabled
+in configuration. It is independent of the source-tree RetireJS
 option. It inspects regular `.js`, `.mjs` and `.cjs` files without executing them
 or following symlinks. Package stores (`node_modules`, `vendor`, Python stores,
 package caches, `usr/share/nodejs`, etc.) are excluded; deployed `dist` and `build`
@@ -560,7 +569,9 @@ the missing JS scan and is reported as incomplete when this option is requested.
 HTML stores identical CVE detail panels once and restores their copies locally in
 the browser for viewing, copying and printing. Word remains fully expanded.
 `findings.json` uses compact JSON whitespace and retains the existing schema and
-all vulnerability evidence; format it with `jq . findings.json` when needed.
+finding identities. Compact entries beyond the detail limit omit advisory text and
+detailed evidence (see [Large reports](USAGE.md#large-reports)); formatting with
+`jq . findings.json` changes whitespace only.
 
 The image filesystem policy does not change source-tree scans. An explicitly
 supplied publisher SBOM is a separate inventory input, rather than a filesystem
@@ -594,8 +605,9 @@ When a source only publishes fixes, the report says that vulnerabilities the dis
 has not fixed are not listed.
 
 Not supported: **Amazon Linux, Fedora, CentOS Stream, Photon OS, Arch, Gentoo, NixOS** and
-any other distribution. Their packages are inventoried and reported as not assessed, and
-the report is marked incomplete. `--advisory-config` (below) can supply a compatible
+other Linux distributions outside the table. Packages readable by the dpkg, APK and
+RPM collectors are inventoried; unsupported package databases and missing advisory
+coverage remain explicit limitations. `--advisory-config` (below) can supply a compatible
 dataset.
 
 ### Windows images
@@ -678,8 +690,9 @@ an update layer: the revision of the update is only in that layer's delta hive.
 - **Other inputs.** A directory or archive of a Windows system drive (it holds
   `Windows/System32/config/SOFTWARE`) is identified the same way, from that hive alone.
 - **Several Windows versions under one tag**: see `--platform` above.
-- **Temporary space.** Windows images are large: a Server Core image of 3.4 GB compressed
-  needed 14 GB under `TMPDIR` and three minutes.
+- **Temporary space.** Windows images are large. A previously reported Server Core
+  scan used 14 GB under `TMPDIR` and three minutes for a 3.4 GB compressed image;
+  space and runtime depend on the image and host.
 
 The registry is read with [hivex](https://libguestfs.org/hivex.3.html) (Red Hat,
 LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
@@ -730,8 +743,8 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   every Windows version; use `--platform 'windows(10.0.17763)/amd64'` to select a build
   family. Target labels include the full OS version when available.
 - **Large systems.** A source package or a component keeps full detail for its 100
-  highest-priority advisories; see [Large reports](USAGE.md#large-reports). A system with
-  several thousand findings needs about 1.5 GB of memory.
+  highest-priority advisories; see [Large reports](USAGE.md#large-reports). Memory use
+  depends on the system and advisory set.
 - **Collection without root** cannot read every directory: the report gives the number of
   unreadable paths and is marked incomplete.
 - **Windows.** The system is identified and its own directory left out of application
@@ -873,8 +886,8 @@ Warnings identify failed operations or applicable components and data that could
 
 Exit `0` means no selected gate failed, `1` means a finding gate failed or a
 known-malicious package was found, and `2` means the scan was cancelled or the command
-failed. Without the strict coverage gate, an incomplete scan exits `0` and publishes its
-reports marked incomplete (banner, chapter 0, `summary.scanReliable: false`). It is
+failed. If no finding gate or command/output error fails, a nonfatal incomplete scan without
+the strict coverage gate exits `0` and publishes reports marked incomplete (banner, chapter 0, `summary.scanReliable: false`). It is
 cancelled only when it has no inventory or when no advisory source assessed any package.
 `--fail-on kev` also requires the advisory and relevant KEV coverage needed to
 make that decision. `--no-report` suppresses report files, not assessment or gates.

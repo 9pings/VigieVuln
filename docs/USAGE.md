@@ -29,7 +29,7 @@ version as a separate target, labelled with its full version, for example
 are inspected. See the [image guide](IMAGES.md).
 
 
-Every flag, every common workflow, with copy-pasteable commands.
+Common flags and workflows, with copy-pasteable commands; each command’s help lists additional options.
 
 ## Synopsis
 
@@ -49,7 +49,7 @@ vigievuln scan <src> [-t <target>] [-e <regex>] [other options]
 `vigievuln scan ./code` scans a source tree and writes the usual reports. It accepts the existing scan options. The old collect, analyse, image commands and source flags have been removed.
 
 - `scan <path|zip|descriptor.json>` selects a source tree, project ZIP or dependency descriptor. Contains `pom.xml` and/or `package(-lock).json` / `yarn.lock` or other supported manifests.
-- `-t, --target <dir>` — optional. **Extraction mode.** Write a parallel directory of "cleaned" POMs (private/excluded deps stripped, reactor modules linked to each other) to `<dir>` **and mirror every non-Maven lockfile/manifest** (`package-lock.json`/`yarn.lock`/`pnpm-lock.yaml`, `composer.lock`/`symfony.lock`, `poetry.lock`/`Pipfile.lock`/…, `*.csproj`/`packages.lock.json`, `go.mod`/`go.sum`, `Gemfile.lock`, `Cargo.toml`/`Cargo.lock`, …) into it — so **any** scanner pointed at `<dir>` (`snyk test --all-projects` among them) sees **every** ecosystem, not just Maven. Each POM is reduced to the dependency-relevant nodes (coordinates, `properties`, `dependencyManagement`, `dependencies`, `modules`), reactor parents are rewired to their real in-tree `relativePath`, and `${…}` is resolved in coordinates. The run then **stops**: the only network action is the Maven-repository *existence* check, which is also what **identifies your private/internal modules** (coordinates that exist in no configured repository) — skipped under `--offline`, or when no repository answers a 5 s preflight. No CVE/EOL/outdated pass, no report — add `--snyk`, a `--report-<type>`, `--fail-on`/`--fail-on-new` or `--baseline` to also run the scan. A non-empty target requires `--force` because its contents are replaced. Without `-t`, the run is read-only and produces the full report.
+- `-t, --target <dir>` — optional. **Extraction mode.** Write a parallel directory of "cleaned" POMs (private/excluded deps stripped, reactor modules linked to each other) to `<dir>` **and mirror supported non-Maven lockfiles/manifests** (`package-lock.json`/`yarn.lock`/`pnpm-lock.yaml`, `composer.lock`/`symfony.lock`, `poetry.lock`/`Pipfile.lock`/…, `*.csproj`/`packages.lock.json`, `go.mod`/`go.sum`, `Gemfile.lock`, `Cargo.toml`/`Cargo.lock`, …) into it — so scanners supporting the mirrored formats can inspect those ecosystems as well as Maven. Each POM is reduced to the dependency-relevant nodes (coordinates, `properties`, `dependencyManagement`, `dependencies`, `modules`), reactor parents are rewired to their real in-tree `relativePath`, and `${…}` is resolved in coordinates. The run then **stops**: the only network action is the Maven-repository *existence* check, which is also what **identifies your private/internal modules** (coordinates that exist in no configured repository) — skipped under `--offline`, or when no repository answers a 5 s preflight. No CVE/EOL/outdated pass, no report — add `--snyk`, a `--report-<type>`, `--fail-on`/`--fail-on-new` or `--baseline` to also run the scan. A non-empty target requires `--force` because its contents are replaced. Without `-t`, the run is read-only and produces the full report.
 
 ## Output
 
@@ -130,7 +130,7 @@ vigievuln scan . --ecosystem both             # legacy alias for maven,npm
 
 # Opt out of specific codecs (combine freely)
 vigievuln scan . -d npm                       # skip npm
-vigievuln scan . -d js                        # alias: skip npm + yarn (Maven-only)
+vigievuln scan . -d js                        # alias: skip npm + yarn; other enabled ecosystems remain
 vigievuln scan . -d gradle                    # skip Gradle
 vigievuln scan . -d pypi,nuget                # skip Python + C#
 vigievuln scan . -d go,ruby                   # skip Go + Ruby
@@ -145,7 +145,10 @@ vigievuln scan . --cert-expiry-days 30        # warn on certs expiring within 30
 ```
 
 > The individual `--no-npm`, `--licenses`, … flags still work; they are hidden from `--help`
-> to keep it to one screen. `--help-all` lists them.
+> to keep it to one screen. `--help-all` lists them. Long disable spellings include
+> `--no-maven`, `--no-gradle`, `--no-composer`, `--no-pypi`, `--no-nuget`,
+> `--no-go`, `--no-ruby`, `--no-cargo`, `--no-cpp`, `--no-yarn` and `--no-js`.
+> `--no-js` disables npm and Yarn; other enabled ecosystems remain.
 
 **C/C++: Conan lockfiles and text manifests, Meson wraps, git submodules.**
 The `cpp` codec is auto-detected; select it with `--ecosystem cpp` or disable it
@@ -201,7 +204,7 @@ Bazel, SwiftPM, vendored source recognition, the NVD product lane and images are
 outside this codec. Source discovery respects path exclusions and default skipped
 directories; it does not configure or build a project.
 
-> **Embedded JARs**: committed `.jar`/`.war`/`.ear` archives (vendored libs, Spring-Boot fat-jars, shaded uber-jars) are unzipped in-memory and their Maven coordinates — read from `META-INF/maven/.../pom.properties`, then `MANIFEST.MF`, then the file name — are reported in their own **Embedded binaries** section, grouped by containing archive. The section is a **full inventory** of every embedded coordinate — vulnerable or not (the JAR counterpart of the native-binary and vendored-JS inventories) — with a CVE-status column per coord and the full CVE detail for vulnerable ones. So a committed fat-jar shows up even when nothing inside it is currently vulnerable. Auto when archives are present; `--no-jars` disables it. Archives with no resolvable coordinate are listed in chapter 0.
+> **Embedded JARs**: committed `.jar`/`.war`/`.ear` archives (vendored libs, Spring-Boot fat-jars, shaded uber-jars) are unzipped in-memory and their Maven coordinates — read from `META-INF/maven/.../pom.properties`, then `MANIFEST.MF`, then the file name — are reported in their own **Embedded binaries** section, grouped by containing archive. The section inventories every discovered embedded coordinate within the archive parsing limits — vulnerable or not (the JAR counterpart of the native-binary and vendored-JS inventories) — with a CVE-status column per coord and the full CVE detail for vulnerable ones. So a committed fat-jar shows up even when nothing inside it is currently vulnerable. Auto when archives are present; `--no-jars` disables it. Archives with no resolvable coordinate are listed in chapter 0.
 
 > **Committed native binaries**: supported PE/ELF/Mach-O files are identified by their content, including extensionless ELF executables, then hashed (SHA-1 + SHA-256). Bounded PE/ELF metadata and Go build information can provide additional evidence. Online checksum lookups use **deps.dev** and **CIRCL hashlookup**; missing or unverified evidence does not establish identity. Results appear in the unmanaged binaries section and JSON export, are cache-aware, and can be disabled with `--no-binaries`. This is not an antivirus scan. Python environments (`.venv`, `venv`, `.tox`, `site-packages`) are excluded from this source-project pass by default; `--no-default-excludes` restores their traversal. ELF core dumps are not executables and are excluded before hashing. Raw binary identification, including a missing identity or a product/version without a package coordinate, does not by itself cancel publication. Dependencies extracted with explicit package coordinates (for example Go build metadata) retain the required advisory-source checks.
 
@@ -262,9 +265,9 @@ Legacy clib/C manifests also named `package.json` are recognized from their C-sp
 
 `-e` drops *dependencies* by coordinate; `--exclude-path` prunes the directory **walk** itself — nothing under a matched path is read, for every ecosystem. Patterns are gitignore-style globs (via `minimatch`, `dot:true`) matched against the path **relative to the scanned source root**; a pattern matches both the directory and its whole subtree.
 
-This applies to the **retire.js vendored-JS scan** too: retire skips the same default dirs (`node_modules` etc.) at **any depth** and honors your `--exclude-path` / `--no-default-excludes`, anchored to `--src` — so a deeply-nested `node_modules` is never scanned.
+This applies to the **retire.js vendored-JS scan** too: retire skips the same default dirs (`node_modules` etc.) at **any depth** and honors your `--exclude-path` / `--no-default-excludes`, anchored to the source root — so a deeply-nested `node_modules` is skipped by default.
 
-All patterns are **anchored to the `--src` root** — `truc`, `/truc` and `./truc` are equivalent (a leading `/` or `./` is stripped). To match a name at any depth, use `**/` (e.g. `**/fixtures/**`).
+All patterns are **anchored to the source root** — `truc`, `/truc` and `./truc` are equivalent (a leading `/` or `./` is stripped). To match a name at any depth, use `**/` (e.g. `**/fixtures/**`).
 
 ```bash
 vigievuln scan . --exclude-path "packages/legacy/**" --exclude-path "**/fixtures/**"
@@ -275,7 +278,7 @@ vigievuln scan . --no-default-excludes                # also walk node_modules/v
 | Flag | Effect |
 | --- | --- |
 | `--exclude-path <glob...>` | Prune matching sub-paths (relative to the scanned source root). Repeatable; also settable as `excludePath: [...]` in a trusted file selected with `--config` and unioned across all config layers. |
-| `--no-default-excludes` | Don't prune the built-in ignored dirs (`node_modules`, `bower_components`, `vendor`, `dist`, `build`, `out`, `target`, `.git`, `.gradle`, `__pycache__`, …). Walks everything — slower, but nothing is hidden. |
+| `--no-default-excludes` | Don't prune the built-in ignored dirs (`node_modules`, `bower_components`, `vendor`, `dist`, `build`, `out`, `target`, `.git`, `.gradle`, `__pycache__`, …). File-type, symlink and size limits still apply. |
 
 For full transparency about what was *not* scanned, the report includes an **"Ignored directories" section** in scan context listing the actual directories the scan skipped — relative to the scanned source root, each tagged with the rule that pruned it (`default` vs `--exclude-path`). The same list is in the findings JSON as `excludedDirs[]`.
 
@@ -285,10 +288,12 @@ Each data source can be disabled independently:
 
 | Flag | Effect |
 | --- | --- |
-| `--no-report` | Write **no output files at all** (gate-only / CI mode) — the scan, terminal summary and `--fail-on` gate still run. See **Outputs** for the per-type `--report-*` flags |
+| `--no-report` | Write **no report files** (gate-only / CI mode) — the scan, terminal summary and `--fail-on` gate still run. Caches and explicitly requested exports or extraction may still be written. See **Outputs** for the per-type `--report-*` flags |
 | `--no-transitive` | Don't fetch transitive Maven deps from Maven Central |
+| `--transitive-depth <n>` | Maximum Maven/Gradle POM traversal depth (default `20`). |
 | `--no-all-libs` | Don't query Maven Central for latest versions (skips the Outdated section and the "missing on Central" check) |
 | `--no-osv` | Skip OSV.dev (Google + GitHub aggregated feed) |
+| `--osv-db` / `--no-osv-db` | Enable/disable range matching against locally stored OSV advisories. Online targeted queries populate the store; preparing or importing a full seed is a separate workflow. |
 | `--advisory-query-ttl <hours>` | Refresh advisory consultations after this many hours (integer 0–8760, default 4). `0` revalidates on each online scan; offline scans still use available observations and report their age. Sources have different coverage scopes: OSV can answer a package/version, while others may provide a package or feed snapshot. |
 | `--reuse-stable-advisories` / `--no-reuse-stable-advisories` | Enabled by default: reuse individually cached advisory records whose last source modification is at least 365 days old. The negative flag restores normal cache lifetimes. Package queries and catalogues retain their own refresh policies; KEV and EPSS remain independently refreshed. |
 | `--stable-advisory-age-days <days>` | Set the minimum age for advisory reuse (1–36500 days; default 365). Records with missing or future source dates are refreshed normally. |
@@ -297,18 +302,19 @@ Each data source can be disabled independently:
 | `--images-only` | Scan only the container images the project declares, into `./vigievuln-report-images` unless `-o` is given. Dependencies, CMS instances, binaries and certificates are left to a scan without this option, so the two reports stay separate. |
 | `--proxy-rate-limit-wait-ms <milliseconds>` | Maximum proxy retry wait per request (default 45000 ms). |
 
-When using the VigieVuln service, reviewed and published VigieVuln advisories for the Maven and npm packages in the scan are refreshed by package under this same consultation TTL, independently of OSV. No global seed is required. Project cache preparation includes the relevant cached advisories and consultations for offline scans; proposals awaiting human review are never served as published advisories.
+When using the VigieVuln service, reviewed and published VigieVuln advisories for the Maven and npm packages in the scan are refreshed by package under this same consultation TTL, independently of OSV. No global seed is required. Project cache preparation includes the relevant cached advisories and consultations for offline scans; the client consumes records returned as published by the service.
 | `--no-packagist-audit` | Skip the Packagist security-advisories lane for Composer deps — the endpoint `composer audit` queries. OSV misses CVEs it carries only as CVEProject entries without composer coordinates (twig/twig CVE-2026-46636/46627, knp-snappy CVE-2026-46643 on the real-instance corpus); this lane matches them with the official constraints. Only package names are sent |
 | `--no-ruby-advisories` | Skip the Ruby advisory database lane for RubyGems deps (rubysec/ruby-advisory-db, the data `bundler-audit` reads). It carries advisories OSV does not have for gems; it also applies to gems found in images. On by default; one archive is fetched, no package name is sent. |
-| `--no-nvd` | Skip NVD enrichment (no full CVSS, no CPE refinement) |
+| `--no-nvd` | Skip NVD-supplied enrichment and CPE refinement; other advisories can still supply CVSS |
 | `--no-epss` | Skip EPSS (FIRST.org) exploit-prediction enrichment |
 | `--no-kev` | Skip CISA KEV (known-exploited) enrichment |
-| `--no-euvd` | Skip ENISA EUVD (EUVD id + ENISA exploited flag). Direct mode uses bulk reads and a 4h cache without sending CVE ids; hosted proxy mode sends matched CVE ids to the proxy for targeted lookup. The exploited flag is reported in the detail panel and every export; it does not move the priority band or the `--fail-on kev` gate |
+| `--no-euvd` | Skip ENISA EUVD (EUVD id + ENISA exploited flag). Direct mapping/exploited reads are bulk; detail enrichment sends EUVD identifiers to ENISA. Hosted lookups send matched identifiers to the proxy. Cache policies differ by operation. The exploited flag is reported in the detail panel and every export; it does not move the priority band or the `--fail-on kev` gate |
 | `--no-gcve` | Skip the independent GCVE advisory collection and local matching. Partial coverage and unsupported version comparisons are reported as warnings. |
 | `--gcve-offline` | Use the local GCVE data without contacting its feeds, while other enabled sources remain online. Missing or stale GCVE data is reported. |
 | `--no-certfr` | Skip CERT-FR (ANSSI) advisory references. fad keeps a local CVE → advisory index: direct mode builds a local index without sending CVE ids; hosted proxy mode sends matched CVE ids to the proxy and receives only their advisory references. GCVE ids need no source (`GCVE-0-…` is the CVE id by the GCVE rules) |
 | `--licenses` | Run license detection + the copyleft-policy chapter (**off by default**; legacy `--no-licenses` is a no-op) |
 | `--image-retire` | Opt in to RetireJS inspection of deployed image JavaScript; excludes package stores and OS-owned files. Requires `--images` in source scans. |
+| `--no-image-retire` | Disable image RetireJS inspection, including when enabled in configuration. |
 | `--no-retire` | Skip retire.js vendored-JS scan |
 | `--no-vendored-js-inventory` | Keep only **vulnerable** vendored JS (the CVE chapter); skip the full **inventory** of all identified standalone JS libs (under unmanaged components). The inventory is a cyber-hygiene constat — unmanaged third-party JS regardless of CVEs — on by default. |
 | `--no-jars` | Skip scanning embedded `.jar`/`.war`/`.ear` binaries for Maven coordinates (the unmanaged-components chapter) |
@@ -320,10 +326,11 @@ When using the VigieVuln service, reviewed and published VigieVuln advisories fo
 | `-a, --activate <list>` | Turn on what is off by default: `licenses eol-support typosquat snyk osv-db nvd-cpe-match cve-refresh cve-offline osv-db-refresh retire-refresh` |
 | `-r, --report <list>` | Outputs to write: `html doc xlsx sbom csaf json sarif` (default `html,json`). `--report-<type> <file>` still takes an explicit path |
 | `-o, --report-output <dir>` | Report output directory |
-| `--help-all` | Every option, including the individual flags `-d`/`-a`/`-r` replace and the cache / registry / config commands |
+| `--help-all` | Source-scan options, including the individual flags `-d`/`-a`/`-r` replace; use each subcommand’s `--help` for its options. |
 | `--lang <en\|fr>` | Language of the HTML / Word report (default `en`). Translates the report's own chrome — **all of it**: chapter titles and their counts, table headers, scope chips, every intro paragraph, every status pill, the warning headings, the licence categories, the methodology limitations, the per-ecosystem fix recipes, the empty states, and the executive summary both on screen and as the 📋 button pastes it — plus the CWE titles. **Not** the evidence: CVE descriptions, advisory text and registry reasons stay as published, and a CVSS severity keeps NVD's own wording where it is a finding's value. French CWE titles are fad's own (MITRE publishes English only) and carry MITRE's original with them |
 | `--no-eol` | Skip the end-of-life check (endoflife.date) — the flag the run suggests when that source is unreachable |
-| `--no-nvd-mirror` | Disable the [fkie-cad NVD mirror](https://github.com/fkie-cad/nvd-json-data-feeds). Without an NVD API key the mirror is queried first; with a key it is the fallback. Cached stale data may be used with a warning. Missing CVE enrichment is reported separately from discovery coverage. |
+| `--no-nvd-mirror` | Disable the [fkie-cad NVD mirror](https://github.com/fkie-cad/nvd-json-data-feeds). In direct mode the mirror is queried first without an API key or for a large batch; otherwise it is the fallback. Cached stale data may be used with a warning. Missing CVE enrichment is reported separately from discovery coverage. |
+| `--nvd-cpe-match` | Opt in to broad NVD CPE version-range matching; low precision, requiring manual triage. |
 | `--retries <n>` | Retries before a data source is marked unavailable (default `5`, waiting 5+n s each: 6, 7, 8, 9, 10 s). `0` = no retry — the first failed answer declares the source down. For direct 429/503 responses the scanner honors Retry-After. If the requested delay exceeds the remaining time budget (two minutes or the configured schedule, whichever is longer), it reports the exhausted budget and stops retrying. Shared per source, so one dead host runs ONE schedule however many lookups hit it. Requests whose caller rotates across mirrors/registries are not retried (the rotation moves on). Also settable as `"retries"` in a trusted file selected with `--config` |
 | *(source unavailable)* | **A scan with missing dependency structure, package advisory discovery or CVE record evidence still publishes its reports, marked incomplete**: a banner and chapter 0 list each gap, `summary.scanReliable` is `false` in the JSON export, and the terminal names the checks that did not complete. The scan is cancelled (exit 2, no report) only when it has no inventory at all or when no advisory source assessed any package. `--fail-on-incomplete [inventory,advisories,sources]` restores cancellation for the listed capabilities. This applies in every source profile, including offline scans. Invalid configuration and unusable explicitly supplied local snapshots still fail. |
 | *(EOL + paid support)* | When endoflife.date lists **paid** support past the open-source end of life (`extendedSupport` — e.g. Broadcom for Spring 5.3/6.x), the EOL row stays an EOL finding (those fixes are builds from the vendor's private repository, for subscribers) and states: the support end date, the build of the dependency's own branch that fixes the CVEs found (`A 5.3 build > 5.3.40 fixes 7 of the 9 CVEs found`), and — when the vendor repository is configured with `--add-repo maven <name> <url> --token <TOKEN>` — the newest vendor build of the branch. A project already on a vendor build (newer than the branch's last public release and absent from Maven Central) is not reported as EOL; chapter 0 notes it. |
@@ -370,8 +377,8 @@ Additional supported layouts and advisory coverage:
 | Plugin | Tested source files / layout | Version authority | Advisory coverage |
 | --- | --- | --- | --- |
 | Joomla | 5.4.1 core manifest plus `libraries/src/Version.php`; typed extension XML under components, modules, plugins and templates | Runtime version constants, corroborated with the core manifest; extension `<version>` is its own version | Application advisories not yet qualified; Composer packages use the standard OSV/Packagist lanes |
-| PrestaShop | 8.2.1 source `composer.json`, `config/config.inc.php` and installer version; installed `config/settings.inc.php`, static module PHP metadata, `config/theme.yml` | Installed `_PS_VERSION_` ahead of the installer source version; module `$this->version` and theme `version` | Publisher GitHub advisories when configured; Composer/npm scans remain separate |
-| TYPO3 | 13.4.2 source `typo3/sysext/core/ext_emconf.php`; Composer installation with `typo3/cms-core` lock; classic extensions | Locked `typo3/cms-core` for Composer sites, otherwise the literal core `ext_emconf.php` version | Publisher GitHub advisories when configured; locked public Composer packages use OSV/Packagist |
+| PrestaShop | 8.2.1 source `composer.json`, `config/config.inc.php` and installer version; installed `config/settings.inc.php`, static module PHP metadata, `config/theme.yml` | Installed `_PS_VERSION_` ahead of the installer source version; module `$this->version` and theme `version` | Publisher GitHub advisories automatically online with the default `all` source profile; cached or supplied snapshots offline; Composer/npm scans remain separate |
+| TYPO3 | 13.4.2 source `typo3/sysext/core/ext_emconf.php`; Composer installation with `typo3/cms-core` lock; classic extensions | Locked `typo3/cms-core` for Composer sites, otherwise the literal core `ext_emconf.php` version | Publisher GitHub advisories automatically online with the default `all` source profile; cached or supplied snapshots offline; locked public Composer packages use OSV/Packagist |
 | Magento / Adobe Commerce | 2.4.7-p3 Magento source markers; Composer product edition lock, `app/code` modules and `app/design` themes | Exact locked `magento/product-*` version, including `-pN`; a module's XML `setup_version` is a database schema version, not its code version | Adobe product bulletins are not parsed as a complete machine feed; source-only components remain not-run and Composer components use dependency sources |
 
 A missing `composer.lock` leaves package versions and dependency origins incomplete. These four plugins also mark product lifecycle as `not-run`: community support, paid support and deployed patches need separate evidence. Magento product packages from `repo.magento.com` are not queried against Packagist; their publisher bulletins require separate review. Components found on disk do not prove activation, and no plugin infers that a patch file was applied. `--scan-context component` also recognizes a standalone extension for each of these CMSs when its local metadata is valid.
@@ -439,7 +446,7 @@ package and version. The same limitation applies to dependency-lane rows for som
 Joomla and Magento components. The mandatory discovery check separately requires OSV and a second advisory source for each package/version. Publisher lanes that are unconfigured or
 unqualified remain `not-run` with their diagnostic. `--fail-on-incomplete` exits with code
 2 before publication when a requested capability is incomplete; its default
-capabilities are `inventory,advisories`.
+capabilities are `inventory,advisories,sources`.
 
 Environment prerequisites in advisory configurations are assumed satisfied. OS, architecture and deployment restrictions remain documented in the source advisory. Matching still requires a vulnerable entry for the audited product and an affected version.
 
@@ -539,10 +546,10 @@ Reports include evidence that helps reviewers assess provenance and integrity:
 
 - **Provenance manifest** — each report (and the JSON export's `provenance` block) records
   the tool version, run mode (offline/online), the findings-affecting configuration, and
-  the **freshness of every data source** (CVE index, OSV, NVD, KEV, EPSS, endoflife, the
+  the **available freshness information for recorded data sources** (CVE index, OSV, NVD, KEV, EPSS, endoflife, the
   registry caches) read from `~/.vigie-vuln/`. An `--offline` re-run can reuse an exported
   cache, subject to the evidence and coverage available in that cache and the scanned inputs.
-- **Methodology chapter** — appendix 12 of the HTML/`.doc` report renders that source table
+- **Methodology section** in the HTML/`.doc` report renders that source table
   plus an explicit statement of **what vigievuln does *not* assess** (reachability,
   runtime config, secrets/IaC, first-party code, malware beyond the OSV/CIRCL signal, legal
   license advice) — the audit's scope, stated up front.
@@ -554,9 +561,12 @@ Reports include evidence that helps reviewers assess provenance and integrity:
 
 Two signals beyond known CVEs:
 
-- **Known-malicious packages** — any OSV `MAL-…` / malicious advisory that matches a
-  resolved dep is flagged `malicious` in the report + JSON, and **always blocks the gate**
-  (any `--fail-on` level, like a compromise). Always on; no flag needed.
+- **Known-malicious packages** — matching OSV `MAL-…` / malicious advisories are
+  flagged `malicious` in the JSON export; identified by their `MAL-…` advisory id in the report.
+  Active production or embedded findings
+  block a source scan independently of `--fail-on`. Development, suppressed and
+  CPE-filtered findings do not enter that gate; cache preparation does not block on
+  them. Disabled advisory lanes cannot discover them.
 - **Typosquats** (`--typosquat`, opt-in) — a *heuristic*: flags an npm/PyPI dependency
   whose name is one Damerau edit (incl. an adjacent transposition: `lodahs`↔`lodash`) from
   a popular package in `data/popular-packages.json`. Catches typosquat/"slopsquat" names
@@ -566,7 +576,7 @@ Two signals beyond known CVEs:
 
 ```bash
 vigievuln scan . --typosquat                       # add the typosquat heuristic
-vigievuln scan . --fail-on critical                # malware blocks even below 'critical'
+vigievuln scan . --fail-on critical                # active production/embedded malware blocks below 'critical'
 ```
 
 ## Large reports
@@ -599,8 +609,10 @@ The HTML and Word reports show one row per detailed advisory, name the other pac
 the source that carry it, and count the advisories beyond the limit by severity. The
 JSON, Excel, SBOM, SARIF and CSAF exports still list every finding for every package;
 the ones that are not detailed are compact entries (`detail: "compact"`): same keys,
-identity, component, rating, fix and distribution evidence, without the advisory texts,
-which the detailed entry of the same advisory carries when it is within the limit.
+core identity, component, rating, fix and distribution fields. Compact JSON entries
+omit advisory text, references, applicability evidence, CVE/NVD evidence and EUVD
+details. A detailed entry of the same advisory carries them only when it is within
+the limit.
 `summary.cve.compact` counts them. A distribution's per-CVE record (`DEBIAN-CVE-…`) and
 the CVE it names are one finding, shown under the CVE id; a DSA or DLA announcement
 whose CVEs are all listed for the package appears in their `related` field.
@@ -716,9 +728,16 @@ An existing key can be saved with `--set-proxy-cache-token <key>` and removed wi
 Keep credentials outside checked-in configuration. See the server's deployment instructions when running your own
 instance; the following section covers a custom cache URL.
 
+Non-interactive `setup` accepts `--mode direct|official|server`; direct mode can
+select `--sources all|us|eu`, and server mode requires `--server-url <url>`.
+`--seed` requests a seed download; `--seed-url <url>` requires direct mode and
+`--seed`. `--accept-terms <version>` must match the terms version returned by the
+service and requires an authenticated mode or a seed download. Use
+`vigievuln setup --help` for these options.
+
 ## Project monitoring
 
-Create and verify your account at `https://www.vigievuln.fr/account` and explicitly accept the [terms of service dated 2026-10-28](https://www.vigievuln.fr/terms). Use the short commands to sign in and register a project:
+Create and verify your account at `https://www.vigievuln.fr/account` and explicitly accept the current [terms of service](https://www.vigievuln.fr/terms) presented by the service. Use the short commands to sign in and register a project:
 
 ```bash
 vigievuln login
@@ -736,7 +755,7 @@ vigievuln watch ./project --id <project-id>
 
 `--id` updates the inventory without renaming the project. If the account already contains a differently named project, `watch --name` refuses to replace it implicitly: choose the intended ID explicitly. Upload requires an account session; when needed, an interactive terminal prompts for login. Non-interactive use requires signing in beforehand. Invoking `watch` without `--export` authorises upload; there is no separate `--yes` flag or upload confirmation.
 
-The free tier watches **one project, up to 100 distinct direct dependency coordinates and a 0.5 MB descriptor**, for **one calendar month renewed by each upload**; expiry deletes the monitoring data and triggers an email.
+The CLI uploads a dependency descriptor for hosted monitoring. Consult the current service terms for quotas, retention and notifications.
 
 When acceptance of the current terms is pending, the CLI displays their link and requests explicit acceptance in an interactive terminal. Non-interactive use requires accepting them first with an interactive `vigievuln login`.
 
@@ -782,7 +801,7 @@ vigievuln auth logout
 
 Directness is determined from supported project and lockfile evidence, including Maven, npm, Composer, Go, NuGet, Bundler and Cargo. Some inventories, including Python and Gradle, cannot yet establish directness reliably and therefore have incomplete monitoring coverage.
 
-Monitoring reports newly appearing high or critical vulnerabilities affecting direct dependencies (CVSS 7 or above), and known exploited vulnerabilities; alerts can be enabled in the account. The initial inventory establishes a baseline, and later changes are reported. Update the descriptor when your dependencies change.
+`watch` uploads direct-dependency evidence; monitoring and alert behavior are provided by the configured service. Update the descriptor when your dependencies change.
 
 ## Shared proxy-cache server (`serve-cache` / `--proxy-cache`)
 
@@ -814,11 +833,12 @@ FAD_PROXY_CACHE_TOKEN=s3cret vigievuln scan ./proj --proxy-cache http://cache-ho
 | `--no-swr` | Disable serving an expired entry while refreshing it in the background (enabled by default); expiry becomes a blocking refetch |
 | `--max-body-mb <n>` | Persistence limit per response (default 32 MiB); larger responses use a temporary spool, retired after 30 s when readers finish. CVE archives have a separate 1 GiB persistence limit |
 | `--max-transfer-mb <n>` | Hard upstream body limit, including chunked bodies (default 1024 MiB); JSON batches additionally cap at 32 MiB |
-| `--max-store-mb <n>` | Combined metadata, body and spool budget (default 2048 MiB); evicts the oldest collected unpinned entries, refuses writes if space cannot be freed |
+| `--max-store-mb <n>` | Referenced body-byte budget (default 2048 MiB); metadata, SQLite/WAL and temporary spooling require additional space; evicts the oldest collected unpinned entries, refuses writes if space cannot be freed |
 | `--max-entries <n>` | Persistent entry limit (default 10000) |
 | `--upstream-timeout <seconds>` | Deadline covering upstream headers and body, including background and batch requests (default 120 s) |
 | `--max-concurrent <n>` | Maximum active upstream transfers (default 16); excess distinct requests fail, cached readers continue |
 | `--nvd-key` / `--wordfence-key` / `--github-token` | API keys the **server** injects upstream (flags > `NVD_API_KEY` / `WORDFENCE_API_KEY` / `GITHUB_TOKEN` env > `--set-nvd-key` config). NVD/GitHub clients can use the server credentials. `--wordfence-live` activates targeted Wordfence queries using the server key alone, including `cache prepare` warming. Custom Wordfence feed URLs require direct mode and a client key. Without a server key, a client-sent credential is forwarded as-is |
+| `--seed <file>` / `--trust-key <file>` / `--seed-only` | Import a resource dump before serving; optionally require its signature to match the supplied public key, or exit after seeding. |
 | `--upstream-proxy <url>` | Route the server's own upstream fetches through a corporate forward proxy |
 | `--token <t>` | Require a token on every endpoint except `__health`; scans send it via `FAD_PROXY_CACHE_TOKEN` or `--proxy-cache-token` without replacing source credentials |
 
@@ -836,7 +856,7 @@ Behaviour worth knowing:
 - Resource responses carry `x-fad-proxy` (including `pass`/`error` for failures); `GET /__stats`
   shows the counters, `POST /__clear` wipes the base.
 - A dead proxy-cache server uses the local resource cache when that cache covers the request. Otherwise the source-health retry schedule runs and the scan writes a coverage warning. Failed required checks mark the report incomplete, or cancel the scan under `--fail-on-incomplete`.
-- `--proxy-cache` and `--offline` are exclusive (offline makes no requests at all).
+- `--offline` makes no proxy requests; a configured proxy may still select the corresponding local cache scope.
 
 GitHub pagination links are retained in both caches; a headerless page cannot establish
 a complete feed. CMS snapshots retain the upstream collection time
@@ -848,14 +868,12 @@ sent. A disconnected requester does not cancel shared work needed by followers;
 that work remains bounded by the upstream deadline and transfer/store budgets.
 Cached readers use streaming backpressure and an inactivity timeout. Limits are
 reported by `GET /__stats` with `storeBytes`, `bodyBytes` and `activeUpstream`.
-Sizes use binary MiB; the store budget accounts for payload and metadata bytes,
-not filesystem block allocation. Leave filesystem headroom for directories and
+Sizes use binary MiB; the store budget counts referenced payload bytes.
+Leave additional space for metadata, SQLite/WAL, temporary spooling and filesystem
 block overhead. Large individual JSON batches have an additional 32 MiB bound.
 
-One server owns each store directory (`server.lock`). Startup removes abandoned
-spools and unreferenced body generations. A dead owner's PID allows recovery;
-an unreadable lock or a reused PID requires the operator to verify no server uses
-that directory before removing the lock. Do not share this directory with a second
+Use one server process per store directory. The current SQLite store does not
+enforce a `server.lock` ownership guard. Do not share this directory with a second
 server or a scanner process. Metadata is published only after its body is complete.
 
 A shared token grants resource access and cache administration. HTTP does not
@@ -879,8 +897,8 @@ advisories, plus explicit queried identities and the original collection date. I
 never retries a failed projection as a bulk or direct feed download. Custom feed
 URLs cannot bypass this policy while a proxy is configured.
 
-The targeted snapshot is stored separately as `wordfence-v3-targeted.json` and is
-reused offline. An identity absent from its query list remains indeterminate.
+The targeted snapshot is stored separately in the SQLite cache under the logical
+key `wordfence-v3-targeted.json` and is reused offline. An identity absent from its query list remains indeterminate.
 On refresh failure, the server can serve its last validated catalogue with `stale`
 metadata: positive findings remain visible, but advisory coverage is partial and
 indeterminate. The collection date is never advanced; `--max-advisory-age` and
@@ -964,7 +982,7 @@ is already available. Check the preparation and scan coverage warnings.
 ### Offline Docker integration check
 
 Run `node scripts/test-offline-docker.cjs` with dependencies installed and the
-`node:22-bookworm` image available locally. Set `VIGIEVULN_DOCKER_IMAGE` to use a
+`node:24-bookworm-slim` image available locally. Set `VIGIEVULN_DOCKER_IMAGE` to use a
 different image; `FAD_DOCKER_IMAGE` remains supported. The check exports a public
 Maven fixture offline, warms its caches online, then scans it in a fresh container
 with Docker's `--network none`. It verifies direct and transitive findings, report formats,
@@ -1058,10 +1076,10 @@ The source directory is the positional argument of `vigievuln scan <path>`; a co
 
 ## NVD API key
 
-NVD's public rate limit is 5 requests / 30s without a key. The free key bumps it to 50 / 30s — **10× faster** for the enrichment step.
+The client allows 5 NVD requests per 30 seconds without a key and 50 with one; cache, mirror and workload determine enrichment time.
 
 ```bash
-# Get a key in 30 seconds: https://nvd.nist.gov/developers/request-an-api-key
+# Request a key: https://nvd.nist.gov/developers/request-an-api-key
 vigievuln --set-nvd-key YOUR_KEY      # stored in ~/.vigie-vuln/config.json (mode 0600)
 vigievuln --show-config               # confirm it's persisted (key masked)
 ```
@@ -1095,9 +1113,9 @@ findings. Snyk exit code 1 means vulnerabilities were found and is not a run fai
 | Extraction + scan | `-t <dir>` with `--snyk`, a `--report-<type>`, `--fail-on`, `--fail-on-new` or `--baseline` | both of the above | Both of the above |
 
 The `--target` guardrails refuse:
-- empty `--src`
-- `--target` equal to or a subdirectory of `--src`
-- `--target` containing `--src` (including via a symlinked parent)
+- an empty source root
+- `--target` equal to or a subdirectory of the source root
+- `--target` containing the source root (including via a symlinked parent)
 - a non-empty `--target` unless `--force` is passed; a file or symlink target is always refused
 
 ## Verbosity
@@ -1106,12 +1124,19 @@ The `--target` guardrails refuse:
 vigievuln scan . --verbose   # progress per source (OSV batches, NVD pages, retire scan, …)
 ```
 
+Compatibility flags remain available: `--import-anonymized <file>` warms caches
+from a descriptor, and `--prepare-offline <file> --output <archive>` prepares its
+offline archive. Prefer `scan <descriptor.json>` and `cache prepare <descriptor.json>
+--output <archive>` for those workflows.
+
 ## Help & version
 
 ```bash
 vigievuln                  # no arguments: a mini help with the running version (exit 1 — nothing was scanned)
-vigievuln -h, --help       # every option
-vigievuln -v, --version    # print the running version (-V also works)
+vigievuln --help           # common source-scan options (-h also works)
+vigievuln --help-all       # source-scan options; use each subcommand’s --help for its options
+vigievuln --version        # print the running version (-v and -V also work)
+vigievuln --third-party-notices  # licenses and notices of distributed libraries, then exit
 ```
 
 > `--verbose` is long-form only. `-v` prints the version and exits without scanning.
@@ -1150,7 +1175,7 @@ Use the severity gate; reports are written before the exit status is set:
 vigievuln scan . --fail-on critical
 ```
 
-Exit 1 means a blocking production or embedded-binary finding. Missing mandatory coverage returns code 2 and takes precedence over the findings threshold.
+Exit 1 means a blocking production or embedded-binary finding. Fatal coverage gaps or failed `--fail-on-incomplete` requirements return code 2 and take precedence over the findings threshold.
 
 ### Diff two runs
 

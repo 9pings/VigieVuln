@@ -28,19 +28,17 @@ starts, what each folder holds, where a new module goes.
 
 ## Modules loaded by the server
 
-The server repository loads CLI modules by path, `require('vigievuln/lib/<name>')`, about
-forty of them (providers, advisory store, cache, NVD, OSV, CVE download, resource cache).
-Those paths are a contract. The `exports` map of `package.json` binds each path the server
-knows to the module's current file, so a module can move without breaking the server, and
-a module with no importer in this repository can still be in use
-(`lib/providers/nvd/bulk.js`, `lib/cache/resource/fs-store.js`). After moving, renaming or
-removing a module, run
+The `exports` map of `package.json` provides compatibility aliases for CLI modules
+loaded by path, `require('vigievuln/lib/<name>')`. A module with no importer in this
+repository can still be used by a server. Check the intended server checkout to
+establish its current imports; after moving, renaming or removing a module, run
 
 ```bash
 node scripts/check-server-modules.js ../server
 ```
 
-which lists the modules the server loads and fails when one no longer resolves.
+which counts the detected imports, lists any unresolved imports and fails when one
+no longer resolves. Without a server checkout, it reports that nothing was checked.
 
 ## Codecs
 
