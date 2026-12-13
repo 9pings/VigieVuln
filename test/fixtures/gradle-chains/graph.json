@@ -1,0 +1,10 @@
+{
+  "example:app:1.0": ["example:middle:1.0", "example:shared:1.0"],
+  "example:alternate:1.0": ["example:shared:1.0"],
+  "example:test-root:1.0": ["example:test-leaf:1.0"],
+  "example:middle:1.0": ["org.apache.logging.log4j:log4j-core:2.14.1", "example:leaf:1.0"],
+  "example:shared:1.0": ["example:app:1.0"],
+  "example:test-leaf:1.0": [],
+  "org.apache.logging.log4j:log4j-core:2.14.1": [],
+  "example:leaf:1.0": []
+}

@@ -1,0 +1,149 @@
+{
+  "description": "Exact-version samples from PyPI release advisory metadata, fetched 2026-12-13; not a complete vulnerability database.",
+  "records": [
+    {
+      "id": "GHSA-q2x7-8rv6-6q7h",
+      "aliases": [
+        "CVE-2024-56326",
+        "PYSEC-2026-1475"
+      ],
+      "affected": [
+        {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "jinja2"
+          },
+          "versions": [
+            "3.1.4"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "type": "EVIDENCE",
+          "url": "https://pypi.org/pypi/jinja2/3.1.4/json"
+        }
+      ]
+    },
+    {
+      "id": "GHSA-9548-qrrj-x5pj",
+      "aliases": [
+        "CVE-2025-53643",
+        "PYSEC-2026-1104"
+      ],
+      "affected": [
+        {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "aiohttp"
+          },
+          "versions": [
+            "3.11.18"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "type": "EVIDENCE",
+          "url": "https://pypi.org/pypi/aiohttp/3.11.18/json"
+        }
+      ]
+    },
+    {
+      "id": "GHSA-9hjg-9r4m-mvj7",
+      "aliases": [
+        "CVE-2024-47081",
+        "PYSEC-2026-1872"
+      ],
+      "affected": [
+        {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "requests"
+          },
+          "versions": [
+            "2.32.3"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "type": "EVIDENCE",
+          "url": "https://pypi.org/pypi/requests/2.32.3/json"
+        }
+      ]
+    },
+    {
+      "id": "GHSA-2c2j-9gv5-cj73",
+      "aliases": [
+        "CVE-2025-54121",
+        "PYSEC-2026-1941"
+      ],
+      "affected": [
+        {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "starlette"
+          },
+          "versions": [
+            "0.46.2"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "type": "EVIDENCE",
+          "url": "https://pypi.org/pypi/starlette/0.46.2/json"
+        }
+      ]
+    },
+    {
+      "id": "GHSA-pq67-6m6q-mj2v",
+      "aliases": [
+        "CVE-2025-50181",
+        "PYSEC-2026-1999"
+      ],
+      "affected": [
+        {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "urllib3"
+          },
+          "versions": [
+            "1.26.20"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "type": "EVIDENCE",
+          "url": "https://pypi.org/pypi/urllib3/1.26.20/json"
+        }
+      ]
+    },
+    {
+      "id": "GHSA-v845-jxx5-vc9f",
+      "aliases": [
+        "CVE-2023-43804",
+        "PYSEC-2023-192"
+      ],
+      "affected": [
+        {
+          "package": {
+            "ecosystem": "PyPI",
+            "name": "urllib3"
+          },
+          "versions": [
+            "2.0.4"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "type": "EVIDENCE",
+          "url": "https://pypi.org/pypi/urllib3/2.0.4/json"
+        }
+      ]
+    }
+  ]
+}

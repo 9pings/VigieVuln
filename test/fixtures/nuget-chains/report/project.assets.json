@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "targets": {
+    ".NETFramework,Version=v4.7.2": {
+      "Microsoft.AspNet.WebApi.Client/5.2.7": {
+        "type": "package",
+        "dependencies": { "Newtonsoft.Json": "6.0.4" }
+      },
+      "Newtonsoft.Json/12.0.1": { "type": "package" }
+    }
+  },
+  "projectFileDependencyGroups": {
+    ".NETFramework,Version=v4.7.2": ["Microsoft.AspNet.WebApi.Client >= 5.2.7"]
+  }
+}

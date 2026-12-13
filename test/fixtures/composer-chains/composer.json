@@ -1,0 +1,4 @@
+{
+  "require": { "acme/site": "^1.0" },
+  "require-dev": { "acme/tests": "^1.0" }
+}

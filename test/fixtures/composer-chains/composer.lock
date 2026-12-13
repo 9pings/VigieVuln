@@ -1,0 +1,11 @@
+{
+  "packages": [
+    { "name": "acme/site", "version": "1.0.0", "require": { "acme/templates": "^1.0" } },
+    { "name": "acme/templates", "version": "1.0.0", "require": { "twig/twig": "^3.0" } },
+    { "name": "twig/twig", "version": "v3.20.0", "require": { "php": ">=8.1" } }
+  ],
+  "packages-dev": [
+    { "name": "acme/tests", "version": "1.0.0", "require": { "acme/assert": "^1.0", "twig/twig": "^3.0" } },
+    { "name": "acme/assert", "version": "1.0.0" }
+  ]
+}

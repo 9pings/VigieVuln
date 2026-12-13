@@ -121,7 +121,7 @@ test("go codec merges go.sum transitives for a pre-1.17 module", async () => {
 	assert.equal(deps.get("go:ex.com/direct").scope, "compile");
 	assert.ok(deps.has("go:ex.com/transitive"), "go.sum-only transitive merged");
 	assert.equal(deps.get("go:ex.com/transitive").scope, "transitive");
-	assert.equal(warnings.filter(w => w.type === 'go-coverage').length, 1);
+	assert.equal(warnings.filter(w => w.reason === 'module-graph-not-resolved').length, 1);
 	assert.match(warnings.find(w => w.type === 'go-coverage').message, /checksums rather than selected build dependencies/);
 	fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -175,4 +175,24 @@ test("parseGoSum still keeps the highest version when several were downloaded", 
 		"example.com/lib v1.4.0 h1:bbb=",
 	].join("\n");
 	assert.equal(parseGoSum(sum).deps[0].version, "1.4.0");
+});
+
+test("duplicate requirements converging through replace keep the direct scope in either order", () => {
+	for (const reqs of [
+		"require example.com/old v1.0.0 // indirect\nrequire example.com/c v1.0.0\n",
+		"require example.com/c v1.0.0\nrequire example.com/old v1.0.0 // indirect\n",
+	]) {
+		const result = parseGoMod("module example.com/app\ngo 1.21\n" + reqs + "replace example.com/old => example.com/c v1.0.0\n");
+		assert.equal(result.deps.length, 1);
+		assert.equal(result.deps[0].scope, "compile");
+		assert.equal(result.deps[0].version, "1.0.0");
+	}
+});
+
+test("relationship parsing can inspect original requirements without changing inventory parsing", () => {
+	const text = "module example.com/app\nrequire example.com/a v1.0.0\nreplace example.com/a => ./local\n";
+	assert.equal(parseGoMod(text).deps.length, 0);
+	const raw = parseGoMod(text, { ignoreReplacements: true });
+	assert.equal(raw.deps[0].name, "example.com/a");
+	assert.equal(raw.deps[0].scope, "compile");
 });

@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "file": "public-small/packages.lock.json",
+      "url": "https://raw.githubusercontent.com/bpwhelan/Jimakufin/1d5a2f679824a7988a73e4c053e9aa166f591567/packages.lock.json",
+      "commit": "1d5a2f679824a7988a73e4c053e9aa166f591567",
+      "retrieved": "2026-12-13",
+      "sha256": "854540c5a06c3f08d2cb70586e631afc783704f419777dffb081a0ca18d2a3df"
+    },
+    {
+      "file": "public-large/packages.lock.json",
+      "url": "https://raw.githubusercontent.com/bitwarden/server/98d3ed2bdcdba92612674ea048b3d8a64c9ca890/src/Api/packages.lock.json",
+      "commit": "98d3ed2bdcdba92612674ea048b3d8a64c9ca890",
+      "retrieved": "2026-12-13",
+      "sha256": "f1a149830a67421ae0ab7fbc3e4f3db128dd7d791da03bb649c31bc023b34f32"
+    },
+    {
+      "file": "GHSA-5crp-9r3c-p9vr.json",
+      "url": "https://raw.githubusercontent.com/github/advisory-database/main/advisories/github-reviewed/2022/06/GHSA-5crp-9r3c-p9vr/GHSA-5crp-9r3c-p9vr.json",
+      "retrieved": "2026-12-13",
+      "sha256": "74c80938726c08def5c15319d38cc152d682fcd6695694b0820296f64b3d5294"
+    }
+  ],
+  "notes": [
+    "Public lockfiles are unmodified snapshots. TEST-NUGET advisories in the tests are exact-version probes, not vulnerability claims about these projects.",
+    "The report directory is a synthetic graph fixture. The report test uses an explicit affected-version projection (Newtonsoft.Json 12.0.1) of the fetched GHSA, because the shared matcher leaves NuGet ECOSYSTEM ranges indeterminate."
+  ]
+}

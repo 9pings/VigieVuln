@@ -1,0 +1,21 @@
+# example.com/a v1.0.0
+## explicit; go 1.21
+example.com/a
+# example.com/b v1.0.0
+## explicit; go 1.21
+example.com/b
+# example.com/c v1.0.0
+## explicit; go 1.21
+example.com/c
+# example.com/d v1.0.0
+## explicit; go 1.21
+example.com/d
+# example.com/e v1.0.0
+## explicit; go 1.21
+example.com/e
+# example.com/f v1.0.0
+## explicit; go 1.21
+example.com/f
+# example.com/g v1.0.0
+## explicit; go 1.21
+example.com/g

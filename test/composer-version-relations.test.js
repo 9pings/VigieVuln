@@ -34,7 +34,7 @@ test("Composer: direct and transitive versions stay separate when production win
 	assert.deepEqual(dep.versions, ["2.0.0", "1.0.0"]);
 	assert.equal(dep.isDev, false);
 	assert.equal(dep.scope, "prod");
-	assert.deepEqual(dep.versionScopes, { "2.0.0": ["dev"], "1.0.0": ["prod"] });
+	assert.deepEqual(dep.versionScopes, { "2.0.0": ["dev"], "1.0.0": ["transitive"] });
 	assert.deepEqual(dep.versionPaths, {
 		"2.0.0": [path.join(dir, "a/composer.lock")],
 		"1.0.0": [path.join(dir, "b/composer.lock")],
@@ -83,7 +83,7 @@ for (const isDev of [false, true]) {
 		assert.deepEqual(deps.get("composer:acme/leaf").versionRelations, { "1.0.0": ["transitive"] });
 		for (const dep of deps.values()) {
 			assert.equal(dep.isDev, isDev);
-			assert.equal(dep.scope, isDev ? "dev" : "prod");
+			assert.equal(dep.scope, dep.name === "leaf" ? "transitive" : isDev ? "dev" : "prod");
 		}
 	});
 }
@@ -100,7 +100,8 @@ for (const malformed of [false, true]) {
 		const { deps, warnings } = await composer.collect(dir);
 		assert.equal(deps.size, 2);
 		for (const dep of deps.values()) assert.deepEqual(dep.versionRelations, { "1.0.0": ["unknown"] });
-		assert.equal(warnings.length, malformed ? 1 : 0);
+		assert.equal(warnings.length, malformed ? 2 : 1);
+		assert.equal(warnings.at(-1).reason, "composer-graph-incomplete");
 		if (malformed) assert.equal(warnings[0].type, "parse-error");
 	});
 }

@@ -1,0 +1,97 @@
+{
+  "actionpack": [
+    {
+      "id": "CVE-2024-54133",
+      "file": "gems/actionpack/CVE-2024-54133.yml",
+      "aliases": [
+        "GHSA-vfm5-rmrh-j26v"
+      ],
+      "url": "https://github.com/rails/rails/security/advisories/GHSA-vfm5-rmrh-j26v",
+      "related": [],
+      "score": 2.3,
+      "patched": [
+        "~> 7.0.8, >= 7.0.8.7",
+        "~> 7.1.5, >= 7.1.5.1",
+        "~> 7.2.2, >= 7.2.2.1",
+        ">= 8.0.0.1"
+      ],
+      "unaffected": [
+        "< 5.2.0"
+      ]
+    }
+  ],
+  "net-imap": [
+    {
+      "id": "CVE-2025-43857",
+      "file": "gems/net-imap/CVE-2025-43857.yml",
+      "aliases": [
+        "GHSA-j3g3-5qv5-52mj"
+      ],
+      "url": "https://github.com/ruby/net-imap/security/advisories/GHSA-j3g3-5qv5-52mj",
+      "related": [],
+      "score": 6,
+      "patched": [
+        "~> 0.2.5",
+        "~> 0.3.9",
+        "~> 0.4.20",
+        ">= 0.5.7"
+      ],
+      "unaffected": []
+    }
+  ],
+  "rexml": [
+    {
+      "id": "CVE-2024-35176",
+      "file": "gems/rexml/CVE-2024-35176.yml",
+      "aliases": [
+        "GHSA-vg3r-rm7w-2xgh"
+      ],
+      "url": "https://github.com/ruby/rexml/security/advisories/GHSA-vg3r-rm7w-2xgh",
+      "related": [],
+      "score": 5.3,
+      "patched": [
+        ">= 3.2.7"
+      ],
+      "unaffected": []
+    }
+  ],
+  "uri": [
+    {
+      "id": "CVE-2025-27221",
+      "file": "gems/uri/CVE-2025-27221.yml",
+      "aliases": [
+        "GHSA-22h5-pq3x-2gf2"
+      ],
+      "url": "https://www.cve.org/CVERecord?id=CVE-2025-27221",
+      "related": [],
+      "score": 2.1,
+      "patched": [
+        "~> 0.11.3",
+        "~> 0.12.4",
+        "~> 0.13.2",
+        ">= 1.0.3"
+      ],
+      "unaffected": []
+    }
+  ],
+  "rack": [
+    {
+      "id": "CVE-2022-30122",
+      "file": "gems/rack/CVE-2022-30122.yml",
+      "aliases": [
+        "GHSA-hxqx-xwvh-44m2"
+      ],
+      "url": "https://groups.google.com/g/ruby-security-ann/c/L2Axto442qk",
+      "related": [],
+      "score": 7.5,
+      "patched": [
+        "~> 2.0.9, >= 2.0.9.1",
+        "~> 2.1.4, >= 2.1.4.1",
+        ">= 2.2.3.1"
+      ],
+      "unaffected": [
+        "< 1.2"
+      ]
+    }
+  ]
+}

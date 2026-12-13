@@ -1,0 +1,31 @@
+{
+  "twig/twig": [
+    {
+      "advisoryId": "PKSA-yd6k-t2gh-1m43",
+      "packageName": "twig/twig",
+      "remoteId": "twig/twig/CVE-2026-46636.yaml",
+      "title": "Sandbox filter, tag and function allow-list bypass when sandbox state changes between renders",
+      "link": "https://symfony.com/blog/cve-2026-46636-sandbox-filter-tag-and-function-allow-list-bypass-when-sandbox-state-changes-between-renders",
+      "cve": "CVE-2026-46636",
+      "affectedVersions": ">=1.0.0,<2.0.0|>=2.0.0,<3.0.0|>=3.0.0,<3.27.0",
+      "source": "FriendsOfPHP/security-advisories",
+      "reportedAt": "2026-05-27 15:00:00",
+      "composerRepository": "https://packagist.org",
+      "severity": "high",
+      "sources": [
+        {
+          "name": "GitHub",
+          "remoteId": "GHSA-529h-vh3j-85hq"
+        },
+        {
+          "name": "GitHubRepository",
+          "remoteId": "GHSA-529h-vh3j-85hq"
+        },
+        {
+          "name": "FriendsOfPHP/security-advisories",
+          "remoteId": "twig/twig/CVE-2026-46636.yaml"
+        }
+      ]
+    }
+  ]
+}
