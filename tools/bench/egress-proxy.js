@@ -110,7 +110,7 @@ function clientHelloHost(data) {
   if (!host) throw Error('missing-sni');
   return host;
 }
-function createProxy({ tool, allow, log, lookup, connect = net.connect, maxConnections = 512,
+function createProxy({ tool, allow, log, lookup, connect = net.connect, maxConnections = 4096,
   denied = localNetworks(), headerMs = 10000, idleMs = 120000, tunnelMs = 600000 } = {}) {
   const sockets = new Set(); let sequence = 0;
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: headerMs, requestTimeout: headerMs }, (request, response) => {
