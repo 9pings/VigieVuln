@@ -97,6 +97,23 @@ vigievuln scan . --ecosystem cargo
 vigievuln scan . -d cargo                 # disable Rust dependency discovery
 ```
 
+## Collect a live Windows inventory
+
+From an elevated Windows terminal, run `vigievuln system collect -o inventory.json`.
+The default input is the system volume from `%SystemRoot%`. Add application roots
+with `--root C:\Apps` and opt into user profiles and loaded user hive exports with
+`--include-users`. Defaults are Program Files, Program Files (x86) and ProgramData;
+`--exclude-path` prunes additional directories. Choose TEMP/TMP outside all selected
+roots, especially when Users is included.
+
+Collection uses the system's `reg.exe save` and Windows PowerShell for private
+staging and filesystem attributes. Raw hives are deleted after collection, including
+on failure; the JSON retains `live-export` provenance and coverage gaps. Reparse
+points and cloud content are skipped, with counts and incomplete coverage. Transfer
+the JSON to the auditor for `vigievuln system scan inventory.json`.
+See [live Windows collection](IMAGES.md#collect-a-live-windows-host) for rights,
+exported hives, cleanup, scope and consistency limits.
+
 ## Ecosystem selection
 
 ```bash

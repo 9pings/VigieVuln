@@ -75,6 +75,61 @@ cannot be built during online preparation. An absent or invalid required invento
 prevents a successful image-cache preparation; other incomplete advisory coverage is
 reported separately.
 
+## Collect a live Windows host
+
+Run `vigievuln system collect` from an elevated terminal (Run as administrator).
+With no input, Windows uses the volume containing `%SystemRoot%`, even when the
+current directory is on another drive. An explicit input equal to that volume
+also selects live collection; an extracted image continues to use its hive files.
+
+```powershell
+vigievuln system collect -o C:\Audit\inventory.json
+vigievuln system collect C:\ --root C:\Apps --include-users -o C:\Audit\inventory.json
+```
+
+Live collection runs the host's `%SystemRoot%\System32\reg.exe save` for
+`HKLM\SOFTWARE` and `HKLM\SYSTEM`. With `--include-users` it queries HKU and saves
+the hives of loaded user profiles; service accounts and unloaded profiles are
+excluded. It does not load profile hives. The existing image hive reader reads
+the exported SOFTWARE file. No native addon or read of an in-use hive is needed.
+The executable is invoked by its absolute path with argument arrays and no shell.
+Windows PowerShell, also by absolute system path and without profiles, creates the
+private staging directory with a current-user-only DACL, enumerates filesystem
+attributes, and checks elevation when a registry command is refused. No inspected
+application or script is executed and no host settings are changed.
+
+The temporary directory must be outside all selected application roots. Choose
+`TEMP` and `TMP` accordingly, especially when including Users (the usual user
+TEMP lies inside Users). For example, create `C:\AuditTemp` and set both variables
+to it before collecting. Exports contain sensitive registry data: they stay local
+and are deleted at the end, including when export or collection fails. Forced
+process termination can prevent cleanup. Only the derived inventory is transferred.
+Its `metadata.windowsCollection.registry` records `live-export`, start/end times,
+exported hive labels and completeness, without SIDs or temporary filenames.
+A failed user export leaves successful machine evidence usable and collection
+incomplete. An elevation refusal produces one instruction to run elevated; file
+collection continues without falling back to locked hives or guessing identity.
+
+Default file roots are `Program Files`, `Program Files (x86)` and `ProgramData`.
+`--root` adds directories on the same volume; `--projects` adds its directory and
+limits image-declaration discovery. `--include-users` adds Users. Other volumes
+and network shares are not traversed. The actual SystemRoot directory, collector
+installation, output file and `--exclude-path` entries are excluded. All walkers
+share the attribute inventory: reparse points (including junctions, symbolic links
+and mount points), offline/recall placeholders, known sync directories immediately
+under user profiles and sync roots identified by OneDrive environment variables
+are skipped before content reads. A directory merely named Nextcloud or Box inside
+an application remains eligible. Skips, unreadable paths and existing depth/entry
+limits are counted; gaps are retained in coverage and produce exit code 2.
+If the attribute helper fails, file collection is skipped and reported incomplete.
+
+These are sequential live observations, not a registry/filesystem snapshot.
+They do not prove running patch state or reboot status; files may change during
+collection. Registry-installed program lists, unloaded users and software within
+SystemRoot are not inventoried. Native Windows tests cover real exports when
+elevated and filesystem attributes; Linux fixtures cannot prove cloud-filter
+behavior or eliminate races with concurrent filesystem changes.
+
 ## Collect evidence on a production Linux host
 
 On Alpine x86_64, extract the full `vigievuln-linux-x64-musl-v<VERSION>.tar.gz` archive
