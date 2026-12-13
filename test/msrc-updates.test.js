@@ -97,7 +97,9 @@ test('default cap limits unknown-build discovery to 36 documents and keeps uncer
 test('malformed documents are reported individually, never silently clean',async()=>{
  const records=fixtures();records.find(r=>r.entry.ID==='2026-Nov').document={error:'broken'};
  const r=await assessWindowsUpdates(distribution(9625),source(records).options);assert.equal(r.status,'unavailable');assert.equal(r.coverage[0].execution,'partial');assert.match(r.warnings[0].message,/2026-Nov.*Invalid MSRC/);assert.equal(r.consulted.documents.length,3);assert.equal(r.consulted.documents[1].status,'unavailable');
- const broken=fixture('2026-Nov');broken.Vulnerability[0].Remediations.find(r=>r.FixedBuild==='10.0.17763.9487').FixedBuild='not-a-build';assert.equal(projectDocument(broken).Projection.skippedVulnerabilities,1);
+ const broken=fixture('2026-Nov');broken.Vulnerability[0].Remediations.find(r=>r.FixedBuild==='10.0.17763.9487').FixedBuild='1.000';
+ // A fix whose "build" is not one (Microsoft writes "1.000" for some rollups) names no build: the record is kept without it.
+ const kept=projectDocument(broken);assert.equal(kept.Projection.skippedVulnerabilities,0);assert.ok(!JSON.stringify(kept.Vulnerability[0]).includes('1.000'));
  for(const d of [{}, {...fixture('2026-Oct'),Vulnerability:{}}, {...fixture('2026-Oct'),ProductTree:{} }])assert.throws(()=>projectDocument(d));
 });
 test('offline replay uses only projected repository entries, and absent cache is unavailable',async()=>{
@@ -146,7 +148,7 @@ test('empty Microsoft metadata, unspecified dates, advisory IDs and global scope
 });
 test('malformed records are counted while good evidence and omission warnings survive cached replay',async()=>{
  const good=vulnerability('CVE-2026-1000',[remediation('10.0.17763.9400')]);
- const bad=[null,{...good,CVE:''},{...good,ReleaseDate:'not-a-date'},{...good,CWE:[{}]},{...good,Title:{Value:42}},{...good,Remediations:[remediation('broken')]},{...good,Threats:[{Type:1,ProductID:'p'}]},{...good,CVSSScoreSets:[{BaseScore:11,Vector:'bad'}]},{...good,Remediations:[{Type:2,FixedBuild:'10.0.17763.9400'}]}];
+ const bad=[null,{...good,CVE:''},{...good,ReleaseDate:'not-a-date'},{...good,CWE:[{}]},{...good,Title:{Value:42}},{...good,Threats:[{Type:1,ProductID:'p'}]},{...good,CVSSScoreSets:[{BaseScore:11,Vector:'bad'}]},{...good,Remediations:[{Type:2,FixedBuild:'10.0.17763.9400'}]}];
  const record=synthetic('mixed','2026-11-10T00:00:00Z',[product()],[...bad,good]),p=projectDocument(record.document);
  assert.equal(p.Vulnerability.length,1);assert.equal(p.Projection.skippedVulnerabilities,bad.length);assert.deepEqual(projectDocument(p),p);
  const s=source([record]),r=await assessWindowsUpdates(distribution(),s.options);assert.equal(r.matches.length,1);assert.equal(r.status,'missing-updates');assert.equal(r.coverage[0].execution,'partial');assert.equal(r.consulted.documents[0].status,'partial');assert.equal(r.consulted.documents[0].skippedVulnerabilities,bad.length);
@@ -168,4 +170,14 @@ test('global metadata applies without overwriting explicit product scopes, and c
  const record=synthetic('scoped','2026-11-10T00:00:00Z',[product(),product('q','Windows Server 2019 (Server Core installation)')],[v]);
  const p=projectDocument(record.document);assert.equal(p.Vulnerability[0].Remediations.length,1);assert.deepEqual(p.Vulnerability[0].Remediations[0].ProductID,['p','q']);
  for(const [type,exploited,score] of [['Server',false,5],['Server Core',true,9]]){const r=await assessWindowsUpdates(distribution(9300,type),source([record]).options);assert.equal(r.matches[0].exploited,exploited);assert.equal(r.matches[0].publiclyDisclosed,true);assert.equal(r.matches[0].cvss.baseScore,score);}
+});
+test('a CVE that a guide lists twice is one vulnerability; an update is dated by the guide carrying most of its fixes',async()=>{
+ const twice=[vulnerability('CVE-2026-2000',[remediation('10.0.17763.9400')]),{...vulnerability('CVE-2026-2000',[remediation('10.0.17763.9400')]),Title:{Value:'The same, under another title'}},vulnerability('CVE-2026-2001',[remediation('10.0.17763.9400')])];
+ const p=projectDocument(synthetic('twice','2026-11-10T00:00:00Z',[product()],twice).document);
+ assert.equal(p.Projection.skippedVulnerabilities,0);assert.deepEqual(p.Vulnerability.map(v=>v.CVE),['CVE-2026-2000','CVE-2026-2001']);assert.equal(p.Vulnerability[0].Remediations.length,1);
+ // The October guide names the November update for one late fix: the update is still dated November.
+ const records=[synthetic('nov','2026-11-10T00:00:00Z',[product()],[vulnerability('CVE-2026-2100',[remediation('10.0.17763.9400')]),vulnerability('CVE-2026-2101',[remediation('10.0.17763.9400')])]),
+  synthetic('oct','2026-10-13T00:00:00Z',[product()],[vulnerability('CVE-2026-2102',[remediation('10.0.17763.9400')])])];
+ const r=await assessWindowsUpdates(distribution(),source(records).options);
+ assert.equal(r.missingUpdates.length,1);assert.equal(r.missingUpdates[0].cves,3);assert.equal(r.missingUpdates[0].released,'2026-11-10T00:00:00Z');assert.equal('guides' in r.missingUpdates[0],false);
 });

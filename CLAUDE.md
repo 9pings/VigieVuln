@@ -19,8 +19,14 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   inventory. Coverage depends on the available content and supported formats.
 - A Windows image or system drive is identified from its registry hives (base hive and
   layer delta hives, read with hivex compiled to WebAssembly; nothing is executed) and its
-  `Windows/` directory is attributed to the system. Windows security updates and the
-  programs recorded in the registry are not assessed: the report says so and is incomplete.
+  `Windows/` directory is attributed to the system. Security updates are assessed against
+  Microsoft MSRC guides using the full build and installation type. All missing CVEs
+  belong to one direct OS component; cumulative updates have a compact table and one
+  update action. A clean result names the dates and number of guides read. Missing or
+  partial evidence keeps the report incomplete. Nano Server uses the same-build Server
+  Core product with an explicit approximation notice. Cached guides support offline
+  replay; large Windows reports use the normal 100-advisory detail limit. Programs
+  recorded in the registry are not inventoried yet.
 - The binary codec uses hash lookups and also extracts bounded PE/ELF metadata and Go
   build information where available, including extensionless ELF executables. Metadata
   is evidence, not a guarantee of package identity.

@@ -6,7 +6,8 @@ const {inventoryTarget,acquireInventories,assessInventories,writeSnapshot,readSn
 const {collectSystemTarget}=require('../lib/cli-collect');
 const {isBlocking,publication}=require('../lib/scan/reliability');
 const fixtures=path.join(__dirname,'fixtures/windows-registry');
-const message='Windows security updates are not assessed: this report does not say which Microsoft fixes Windows Server 2019 10.0.17763.100 lacks.';
+const message='Windows security updates could not be assessed: MSRC index: No MSRC index cached for offline assessment';
+const disabled='Windows security updates are not assessed: Distribution advisory sources are disabled.';
 function setup(t,windows='Windows') {
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-windows-system-')),root=path.join(dir,'root'),cacheDir=path.join(dir,'cache');
  const put=(name,body)=>{const file=path.join(root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,body);};
@@ -38,7 +39,7 @@ function applications(f,windows='Windows') {
 }
 function gap(result,expected=message) {
  const records=result.artifacts[0].coverage.filter(c=>c.collector==='windows-security-updates');
- assert.deepEqual(records,[{artifactTargetId:result.artifacts[0].id,capability:'advisories',collector:'windows-security-updates',execution:'not-run',result:'indeterminate',reason:'Windows security updates are not assessed.'}]);
+ assert.equal(records.length,1);assert.equal(records[0].execution,'not-run');assert.equal(records[0].result,'indeterminate');
  const warnings=result.warnings.filter(w=>/Windows security updates|windows-security-updates/.test(w.message));
  assert.equal(warnings.length,1,JSON.stringify(result.warnings));assert.equal(warnings[0].message,expected);assert.ok(isBlocking(warnings[0]));
  assert.doesNotMatch(JSON.stringify(result),/os-release|package database/);
@@ -102,7 +103,7 @@ test('one blocking Windows advisory gap survives inventory replay and every sour
  const replay=await acquireInventories(file,{...f.options,inventory:true});
  assert.deepEqual(replay[0].distribution,target.distribution);assert.deepEqual(replay[0].metadata.systemDirectories,['Windows']);
  for(const targets of [[target],replay])for(const options of [{},{osv:false},{distroAdvisories:false},{osv:false,distroAdvisories:false}]) {
-  const result=await assessInventories(targets,{...f.options,...options});const warning=gap(result);
+  const result=await assessInventories(targets,{...f.options,...options});const expected=options.distroAdvisories===false?disabled:message;const warning=gap(result,expected);
   assert.equal(result.warnings.filter(isBlocking).length,1,JSON.stringify(result.warnings));
   assert.equal(result.notices.filter(w=>w.message==='2 native binaries have no authenticated package/version identity.').length,1);
   assert.equal(publication(result.warnings,{inventoryCount:2}).incomplete,true);
@@ -110,15 +111,14 @@ test('one blocking Windows advisory gap survives inventory replay and every sour
   const doc=require('../lib/reports/json-export').buildFindings({...result,projectInfo:{artifacts:result.artifacts}});
   assert.equal(doc.summary.scanReliable,false);
   const repeated=structuredClone(target);repeated.warnings.push(warning,warning);repeated.coverage.push(...result.artifacts[0].coverage.filter(c=>c.collector==='windows-security-updates'));
-  gap(await assessInventories([repeated],{...f.options,...options}));
+  gap(await assessInventories([repeated],{...f.options,...options}),expected);
  }
  for(const distribution of [{id:'windows'},{id:'windows',name:'Windows Server'},{id:'windows',versionId:'10.0'}]) {
-  const identity=[distribution.name,distribution.versionId].filter(Boolean).join(' ');
-  gap(await assessInventories([{...target,distribution}],f.options),`Windows security updates are not assessed: this report does not say which Microsoft fixes ${identity||'this system'} lacks.`);
+  gap(await assessInventories([{...target,distribution}],f.options),'Windows security updates are not assessed: An exact Windows version including its update revision is required.');
  }
  // An inventory taken from a publisher SBOM has no system identity: the platform of the image says it is Windows.
  const fromSbom={...target,evidence:'sbom',distribution:null,metadata:{...target.metadata,platform:{os:'windows',architecture:'amd64','os.version':'10.0.17763.9625'}}};
- gap(await assessInventories([fromSbom],f.options),'Windows security updates are not assessed: this report does not say which Microsoft fixes 10.0.17763.9625 lacks.');
+ gap(await assessInventories([fromSbom],f.options),'Windows security updates are not assessed: A publisher SBOM does not establish the installed Windows build.');
  const {applyComponentScope}=require('../lib/artifacts/inventory-scope');
  assert.ok(!applyComponentScope({...fromSbom,metadata:{platform:fromSbom.metadata.platform},deps:[],warnings:[],coverage:[]}).warnings.some(w=>/predates system directory/.test(w.message)),'an SBOM inventory never walked the system');
  assert.ok(applyComponentScope({...fromSbom,evidence:'content-inventory',metadata:{platform:fromSbom.metadata.platform},deps:[],warnings:[],coverage:[]}).warnings.some(w=>/predates system directory/.test(w.message)));
@@ -137,7 +137,7 @@ test('system collect exports directory attribution; system scan publishes incomp
  for(const input of [f.root,file])for(const extra of [[],['--no-osv','--no-distro-advisories']]) {
   const scanned=run(['scan',input,...common,...extra]);assert.equal(scanned.status,0,scanned.stderr+scanned.stdout);
   const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.equal(doc.summary.scanReliable,false);
-  assert.equal(doc.warnings.filter(w=>w.message===message).length,1);assert.equal(doc.artifacts[0].coverage.filter(c=>c.collector==='windows-security-updates').length,1);
+  assert.equal(doc.warnings.filter(w=>w.message===(extra.length?disabled:message)).length,1);assert.equal(doc.artifacts[0].coverage.filter(c=>c.collector==='windows-security-updates').length,1);
   const strict=run(['scan',input,...common,...extra,'--fail-on-incomplete']);assert.equal(strict.status,2,strict.stderr+strict.stdout);
  }
  const nested=path.join(f.dir,'nested.json');
@@ -145,7 +145,7 @@ test('system collect exports directory attribution; system scan publishes incomp
  assert.deepEqual(readSnapshot(nested)[0].metadata.declarations || [],[]);
 });
 
-test('HTML and Word show Windows identity, ownership and unassessed empty states in both languages',async t=>{
+test('HTML and Word show Windows identity, ownership and unavailable assessment states in both languages',async t=>{
  const f=setup(t),target=await collectSystemTarget(f.target,f.options);
  const result=await assessInventories([target],f.options),artifact=result.artifacts[0];artifact.distribution.configuredVersion='10.0.17763.50';
  const {generateHtmlReport,generateWordReport}=require('../lib/reports/cve-report');
@@ -155,7 +155,7 @@ test('HTML and Word show Windows identity, ownership and unassessed empty states
   const text=DomUtils.textContent(parseDocument(render({...result,locale,projectInfo:{name:'Windows fixture',artifacts:[a]}})));
   assert.match(text,/Windows Server 2019 \(Server Core\) 10\.0\.17763\.100/);
   assert.ok(text.includes(locale==='fr'?'configuration de l’image : 10.0.17763.50':'image configuration: 10.0.17763.50'));
-  assert.ok(text.includes(locale==='fr'?'Les mises à jour de sécurité Windows n’ont pas été évaluées.':'Windows security updates were not assessed.'));
+  assert.ok(text.includes(locale==='fr'?'Les mises à jour de sécurité Windows n’ont pas pu être évaluées :':'Windows security updates could not be assessed:'));
   assert.ok(text.includes(locale==='fr'?'Répertoires attribués au système':'Directories attributed to the operating system'));
   assert.doesNotMatch(text,/No CVEs detected|No vulnerability identified in host dependencies|Aucune vulnérabilité identifiée dans les dépendances du système/);
  }

@@ -523,8 +523,30 @@ an update layer: the revision of the update is only in that layer's delta hive.
   listed as components, nor are the files elsewhere on the drive that are hard links to
   its component store (`Windows/WinSxS`). Applications, runtimes and libraries elsewhere on the drive are
   inventoried and assessed as in any image.
-- **Not assessed yet.** Windows security updates are not assessed: the report says so and
-  is marked incomplete. Programs recorded in the registry are not listed.
+- **Security updates.** The full build, installation type and architecture are compared
+  with Microsoft's MSRC Security Update Guide (CVRF API), through the configured
+  direct or proxy/relay route. All missing CVEs belong to one direct operating-system
+  component. The report starts with the installed build, the newest build found in the
+  guides read and one row per missing cumulative update: linked KB, fixed build, date,
+  CVE count, Microsoft severity and exploitation count. The update-advice chapter gives
+  one action: install the newest cumulative update or rebuild on a base image at that
+  build; it includes the earlier fixes. CVSS determines CVE severity when supplied;
+  Microsoft's severity and exploitation statements remain visible separately from CISA KEV.
+- **Meaning of “up to date”.** No missing security update was found in the guides read;
+  the report states their month range and count. It is not a claim about guides that were
+  not read. Failed reads, partial guides and indeterminate servicing fixes are blocking
+  gaps with their actual reason, even when definite missing updates are also listed.
+  Disabled distribution sources, an incomplete identity or a publisher SBOM are labelled
+  “not assessed”. Microsoft is a US operator and is excluded by an EU-only source profile.
+- **Nano Server.** Microsoft publishes no separate list for Nano Server. The fixes of
+  the Server Core product at the same build are used, with a notice naming that product;
+  a fix may concern a component that Nano Server does not contain.
+- **Offline and volume.** MSRC indexes and projected guides are cached in the selected
+  cache directory. Prepare the cache online, then use `--offline` with the image or a
+  saved inventory; an absent guide is a gap, never evidence of a current system. Forced
+  refresh reconsults the source online. A system a few months behind can have thousands
+  of missing CVEs: the normal [large-report limits](USAGE.md#large-reports) apply, while
+  exports retain every finding. Programs recorded in the registry are not listed yet.
 - **Other inputs.** A directory or archive of a Windows system drive (it holds
   `Windows/System32/config/SOFTWARE`) is identified the same way, from that hive alone.
 - **Several Windows versions under one tag**: see `--platform` above.
@@ -584,8 +606,9 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   several thousand findings needs about 1.5 GB of memory.
 - **Collection without root** cannot read every directory: the report gives the number of
   unreadable paths and is marked incomplete.
-- **Windows.** The system is identified and its own directory left out; its security
-  updates and the programs recorded in its registry are not assessed (see
+- **Windows.** The system is identified and its own directory left out of application
+  inventory. Security updates are assessed from MSRC guides; programs recorded in the
+  registry are not inventoried yet (see
   [Windows images](#windows-images)).
 
 Installed application and binary collectors inspect supported metadata without

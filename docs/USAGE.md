@@ -469,6 +469,23 @@ vigievuln scan . --fail-on critical                # malware blocks even below '
 
 ## Large reports
 
+A Windows system contributes one direct operating-system component, even when it lacks
+thousands of CVEs. `system scan` compares its full build and installation type with
+Microsoft MSRC security-update guides. Before inventory, the report lists the cumulative
+updates (KB, build, date, CVE count, Microsoft severity and exploitation count); the
+update-advice chapter has one action to install the newest cumulative update or rebuild
+on a base image at that build. The newest update includes the earlier fixes.
+
+“Up to date” means no missing security update in the guides read, whose month range and
+count are stated in the report. Unreachable sources, incomplete guides and indeterminate
+fixes keep the scan incomplete with their reason. Nano Server uses the same-build Server
+Core product's fixes because Microsoft publishes no Nano Server list; the report names
+the product and warns that some fixes may concern absent components. The distribution
+source switch and source region apply (Microsoft is a US operator). MSRC uses the
+configured proxy/relay and cache directory. Prepare the cache online to replay an image
+or saved inventory with `--offline`; missing cached evidence never means “up to date”.
+See [Windows images](IMAGES.md#windows-images) for the assessment scope.
+
 A component with thousands of advisories (a kernel package carries more than 9 000), or
 one advisory repeated for each of the forty packages built from the same source, would
 bury every other finding. Findings are therefore grouped: a system source package and the
