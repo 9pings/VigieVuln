@@ -104,7 +104,11 @@ test('registry components with no update revision do not claim a completed Windo
  const result=await require('../lib/artifacts/scan').assessInventories([inventory],{cacheDir:path.join(target.root,'cache'),offline:true,eol:false,enrich:[],publisherAdvisories:false,disableCveProject:true,disableGcve:true,nvd:false,fetcher:()=>assert.fail('network')});
  const artifact=result.artifacts[0];assert.equal(artifact.windowsUpdates.status,'not-assessed');
  const entries=artifact.productInventory.entries.filter(e=>e.registryEvidence?.kind==='windows-component');
- assert.equal(entries.length,2);
+ assert.equal(entries.length,1);
+ // .NET Framework has its own updates: the comparison of the system's build never covers it.
+ const framework=artifact.productInventory.entries.find(e=>e.registryEvidence?.kind==='separately-updated-component');
+ assert.equal(framework.advisoryCheck,'not-assessed');assert.match(framework.reason,/separate from the Windows cumulative updates/);
+ assert.doesNotMatch(require('../lib/artifacts/report').productAssessmentLabel(framework,'en'),/Covered by/);
  for(const entry of entries) {
   assert.equal(entry.advisoryCheck,'not-assessed');
   assert.match(entry.reason,/update revision/);

@@ -656,10 +656,12 @@ an update layer: the revision of the update is only in that layer's delta hive.
   “unknown to the consulted sources”. These two outcomes await an identity-establishing source.
   An empty NVD version query does not establish product identity. No CPE or package coordinate is inferred from a registry
   display name: such programs currently say “not assessed: no source identifies this
-  program by its registry name”. `.NET Framework` (`NDP\v4\Full`, including `Release`)
-  and IIS (`InetStp`) are direct Windows components covered by the system's Windows
-  security-update assessment only when it completed; otherwise they show that assessment's
-  not-assessed or incomplete state and reason. They have no independent verdict.
+  program by its registry name”. IIS (`InetStp`) is a role of Windows, fixed by the Windows cumulative
+  updates: it is covered by the system's Windows security-update assessment when that
+  assessment completed, and otherwise shows its not-assessed or incomplete state and reason.
+  `.NET Framework` (`NDP\v4\Full`, including `Release`) is listed with its version, but it
+  receives its own security updates, separate from the Windows cumulative updates: they are
+  not compared, and the row says "not assessed".
 - **Native file presentation.** Unidentified Windows native files have one HTML/Word
   row per software folder. The longest containing registry install location wins;
   otherwise the folder is the first directory below the drive root, or below
