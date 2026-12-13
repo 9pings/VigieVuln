@@ -456,6 +456,34 @@ Indeterminate comparisons from available advisory data are listed in scan contex
 
 Report subsections with no results are omitted, and the remaining ones are numbered in order. CMS/framework CVEs appear first under CVE when present; application inventory and coverage remain in scan context even when no advisory matches. The six root chapters remain visible.
 
+Chapter 5, **Fix Recommendations** (chapter 6 when a separate Images chapter is present),
+is a dispatch tree: manifest/project, CMS or framework instance with its core and extensions,
+container image with its declarations, or host system. Each owner has one row per direct
+change, ordered by known exploitation, worst severity, then distinct CVE count. Transitive
+components and advisory-specific candidates are folded under the action. System packages
+form one batch per host; Windows uses one cumulative-update action. Custom modules retain
+their own manifest work beneath the instance.
+
+Targets have three states: **verified for these findings**, **latest known; fix unverified**,
+or **unknown**. A registry release or an individual advisory boundary does not certify a
+safe dependency graph or image. Windows verification is limited to the known findings and
+requires complete, non-approximate servicing evidence. Missing roots, uncertain ownership,
+and absent published fixes in the available evidence remain explicit exceptions. Non-dev
+embedded and vendored findings without a known direct update remain exceptions too.
+Suppressed and CPE-filtered findings and source dev/test findings are outside this plan;
+image inventory lanes are kept together as in the CVE chapter.
+
+The counts describe exposure, not fixes achieved. CVE identifiers are distinct within each
+row; shared findings can appear under several owners or roots, so row counts must not be
+summed to get the report total. Advisories without CVE identifiers remain in the evidence
+with a zero CVE count. Copying an action table gives complete ticket rows: owner, location,
+component, installed version, target, target status, distinct CVE count, worst severity,
+and known exploitation. JSON adds a `remediation` object with owners, changes, exceptions,
+component evidence and finding references; Excel adds the **Remediation** sheet using those
+same records. Existing export fields keep their meaning. When an original finding has no
+ID, its remediation reference is a deterministic ID accompanied by the advisory, component,
+version and location needed to trace it.
+
 ## Outputs
 
 Every output has its own `--report-<type>` flag, each taking an **optional** path. Give a path to write there; omit the path to use a default name under `--report-output` (default dir `./vigievuln-report`). **If you pass no `--report-*` flag, HTML + `findings.json` are written by default**; pass `--no-report` to write nothing (gate-only / CI). Selecting any `--report-*` flag writes exactly that set — e.g. `--report-sbom` alone writes only the SBOM, no HTML.

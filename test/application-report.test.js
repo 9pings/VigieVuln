@@ -298,10 +298,10 @@ test("fix recommendations carry no orphan 7.0 numbering", () => {
 	for (const render of [generateHtmlReport, generateWordReport]) {
 		const report = render({ cveMatches: [direct], projectInfo });
 		assert.doesNotMatch(report, /7\.0/, "no section 7.0 may appear — the report has no section 7");
-		assert.match(report, /5\.1 Direct deps to update/);
+		assert.match(report, /Project \/ module/);
 	}
 	const fr = generateHtmlReport({ cveMatches: [direct], projectInfo, locale: "fr" });
-	assert.match(fr, /Dépendances directes à mettre à jour/);
+	assert.match(fr, /Projet \/ module/);
 	assert.doesNotMatch(fr, /Deps directes/);
 });
 

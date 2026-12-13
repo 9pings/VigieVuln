@@ -23,7 +23,7 @@ for (const scope of ['prod', 'transitive']) {
     assert.equal(vulnVerdict('3.0.0', a, 'npm'), true, 'the numeric maximum reintroduces another matched advisory');
     const html = report(matches), actions = html.slice(html.indexOf('id="ch8"'));
     assert.match(html, /Advisory-specific candidate/);
-    assert.match(actions, /manual triage/);
+    assert.match(actions, /Target unknown/);
     assert.doesNotMatch(actions, /class="fix-recipe"|&quot;overrides&quot;|&quot;resolutions&quot;/);
     assert.doesNotMatch(html, /Pin demo ≥|Pin to ≥/);
     const json = buildFindings({ cveMatches: matches, projectInfo: { name: 'scope-test' } });
@@ -42,6 +42,6 @@ test('an advisory affecting only the target version prevents inferring safety fr
   assert.equal(finding.cve.fixVersion, '2.0.0');
   const html = report([finding]), actions = html.slice(html.indexOf('id="ch8"'));
   assert.match(html, /Package-wide safety has not been verified/);
-  assert.match(actions, /manual triage/);
+  assert.match(actions, /Target unknown/);
   assert.doesNotMatch(actions, /class="fix-recipe"/);
 });

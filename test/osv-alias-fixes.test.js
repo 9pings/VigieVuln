@@ -64,7 +64,7 @@ test('Express path-to-regexp aliases cannot merge into a fix still affected by a
       const html = generateHtmlReport({ cveMatches: raw, devCveMatches: [], embeddedMatches: [], retireMatches: [],
         eolResults: [], obsoleteResults: [], outdatedResults: [], resolvedDeps: new Map([[dep.coordKey, dep]]),
         projectInfo: { name: 'fixture' }, warnings: [] });
-      assert.match(html, /manual triage/);
+      assert.match(html, /Target unknown/);
       assert.doesNotMatch(html, /0\.1\.10/, 'the report must not revive an unsafe upgrade while merging duplicate rows');
     });
   }

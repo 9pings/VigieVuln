@@ -362,7 +362,7 @@ test('system remediation keeps the candidate with the exact advisory and install
   const payload=fixture();
   payload.cveMatches[0].cve.fixVersion='1.2.1';
   const chapter=byId(parseDocument(generateHtmlReport(payload)),'ch8');
-  const candidates=DomUtils.findOne(n=>n.name==='details' && n.children.some(c=>c.name==='summary' && contents(c).includes('Versions correctives par avis')),chapter.children);
+  const candidates=DomUtils.findOne(n=>n.name==='details' && contents(n).includes('CVE-2026-1000') && n.children.some(c=>c.name==='summary' && contents(c).includes('Composants et éléments de preuve')),chapter.children);
   assert.ok(candidates);
   assert.match(contents(candidates),/CVE-2026-1000 · 1.0 → 1.2.1/);
 });
