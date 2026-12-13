@@ -2973,7 +2973,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		try {
 			const { writeCycloneDx } = require("./lib/reports/sbom-export");
 			await ensureDir(out.sbom);
-			writeCycloneDx(resolved, cveMatches, out.sbom, { projectInfo, toolVersion: pkg.version, timestamp: projectInfo.generatedAt, licenseResults });
+			writeCycloneDx(resolved, cveMatches, out.sbom, { projectInfo, toolVersion: pkg.version, timestamp: projectInfo.generatedAt, licenseResults,
+				applications: appState.applications, applicationInventory: appState.inventory });
 			wrote.push(["CycloneDX SBOM", out.sbom]);
 		} catch (err) { exportFailed = true; ui.warn(`SBOM export failed: ${err.message}`); }
 	}

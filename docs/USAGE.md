@@ -530,11 +530,17 @@ Every output has its own `--report-<type>` flag, each taking an **optional** pat
 | `--report-html [file]` | `cve-report.html` | The self-contained HTML report (inline CSS, no external assets). |
 | `--report-doc [file]` | `cve-report.doc` | The same report as a Word-compatible `.doc`. |
 | `--report-xlsx [file]` | `findings.xlsx` | Excel workbook with a summary and one sheet per populated category, including application ownership, coverage, warnings, provenance and diff when present. Text is stored as text, never evaluated as a formula; an explicit path must end in `.xlsx`. |
-| `--report-sbom [file]` | `sbom.cdx.json` | A **CycloneDX 1.6** SBOM with `vulnerabilities` inline (a VDR). Maven, npm and PyPI records export each known scanned version as a separate component; findings refer to their affected version. Coverage and scope depend on the input evidence. Components carry purls and detected licenses; vulnerabilities carry available CVSS, CWE and priority evidence. |
+| `--report-sbom [file]` | `sbom.cdx.json` | A **CycloneDX 1.6** SBOM with `vulnerabilities` inline (a VDR). Maven, npm and PyPI records export each known scanned version as a separate component; findings refer to their affected version. Every inventoried CMS/framework core and extension is included even without a finding, reusing matching dependency components. Application properties retain the report's component ID, application ID and evidence paths. Unknown versions are omitted and marked `fad:version-status=unknown`; purls are included only for established package identities. Coverage and scope depend on the input evidence. Components carry detected licenses; vulnerabilities carry available CVSS, CWE and priority evidence. |
 | `--report-csaf [file]` | `csaf-vex.json` | A **CSAF 2.0 VEX** (`csaf_vex`) document: a `product_tree` of every dep (purl-identified) plus per-CVE `product_status.known_affected`, `cvss_v3` scores, a KEV `exploited` flag, and prioritization notes. |
 | `--report-json [file]` | `findings.json` | A flat **findings JSON** (fad's own format): every chapter (CVE/EOL/obsolete/outdated/licenses/vendored) + an `unmanaged` array (native-binary inventory with identity/integrity/signals, `contentMismatch` for an executable under a name that announces other content), a `hiddenText` object (`examined`, `findings`, `notExamined`: runs of invisible characters in text files; `null` when the check did not run), an `embedded` array (every JAR/WAR/EAR coordinate, vuln or not, with `vulnCount`/`maxSeverity`), EOL entries carrying their `productSlug`/`via`/`viaKey` origin + `status`/`cycle`/`support` and, for grouped frameworks, `anchor`/`components[]` (each component with its own `manifestPaths`, or `scope:"transitive"` + `via` chain), + a summary, easy to diff between audits and post-process. |
 | `--report-sarif [file]` | `fad.sarif` | A **SARIF 2.1.0** log for GitHub Code Scanning / GitLab: one rule per CVE with `security-severity` (drives GitHub's severity), KEV tags, and the manifest (or embedding jar) as the result location. |
 | `--report-output <dir>` | `./vigievuln-report` | Base directory for any output left at its default name. |
+
+The findings JSON already includes every inventoried application component in
+`applicationInventory`, and the XLSX **Components** sheet contains that same inventory,
+including components without findings. The project descriptor (`fad-deps/2`) contains
+resolved dependencies, not the application inventory; a CMS component appears there
+only if it is also a resolved dependency. Its dependency-only scope is unchanged.
 
 In the findings JSON, `summary.coverageIncomplete` counts incomplete application
 capabilities plus warnings about dependency or source coverage and freshness. It is

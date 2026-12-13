@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Include every inventoried CMS/framework component in CycloneDX, even without findings. Retain application identity and local evidence, omit unproven package URLs, mark unknown versions explicitly, and reuse matching dependency and advisory components without merging distinct Composer installations.
+
+- Inventory Drupal 7 `.info` extensions when the installation is the scan root, including contributed modules under `sites/all/modules`; a lockless `composer.json` does not change the Drupal 7 layout. Include the `.info` basename in component IDs so modules sharing a directory retain distinct CycloneDX and advisory references. Unsupported-branch advisory coverage is unchanged.
+
 - Refresh CVEProject data with the bundled streaming ZIP decoder, without external `unzip` or PowerShell. Bound entry counts and extracted sizes, reject unsafe paths and links, and verify ZIP/ZIP64 structure and CRCs. Extract aside and publish native CVEs, lookup projections and freshness in one SQLite transaction; failed refreshes remain explicit and preserve previous data.
 
 - Identify embedded archives lacking `pom.properties` coordinates by their exact SHA-1 through Maven Central, the provider cache and relay. A unique answer supplies the group/artifact/version and retains manifest/file-name disagreements; ambiguous or absent matches keep the existing fallback. Failed lookups, including offline cache misses, remain explicit identity-coverage gaps. Nested archives reuse already-read bytes; metadata-group exclusions prevent the new lookup.

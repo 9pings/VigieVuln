@@ -8,6 +8,30 @@ const drupal = require("../lib/applications/plugins/drupal");
 const { runApplicationPlugins } = require("../lib/applications/plugins/runner");
 const { buildApplicationRelations, expandComposerFindings } = require("../lib/applications/inventory");
 
+for (const nested of [false, true]) for (const withComposer of [false, true]) {
+	test(`Drupal 7 inventories System and Views at ${nested ? "site/" : "scan root"}, Composer ${withComposer}`, async () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "fad-drupal7-release-"));
+		try {
+			const site = nested ? path.join(root, "site") : root;
+			require("./helpers/drupal7-tree")(site, { composer: withComposer });
+			const { deps } = await composer.collect(root);
+			const result = await runApplicationPlugins(root, { plugins: [drupal], selection: "drupal",
+				resolvedDeps: deps, activeCodecIds: ["composer"], offline: true });
+			assert.deepEqual(result.applications.map(a => [a.root, a.layout]), [[nested ? "site" : ".", "drupal7"]]);
+			assert.deepEqual(result.inventory.map(c => [c.name, c.version, c.coord]), [
+				["Drupal", "7.101", "drupal/core"], ["System", "7.101", "drupal/drupal"], ["Views", "7.x-3.20", "drupal/views"],
+			]);
+			const views = result.inventory.find(c => c.name === "Views");
+			assert.equal(views.kind, "module");
+			assert.equal(views.coreVersionRequirement, "7.x");
+			assert.equal(views.identityStatus, "probable");
+			assert.equal(views.evidence[0].path, `${nested ? "site/" : ""}sites/all/modules/views/views.info`);
+			assert.equal(result.findings.length, 0);
+			assert.ok(result.diagnostics.some(d => d.code === "CMS_UNSUPPORTED_BRANCH"));
+		} finally { fs.rmSync(root, { recursive: true, force: true }); }
+	});
+}
+
 test("Drupal local advisory snapshot assesses core while keeping a custom module separate", async () => {
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fad-drupal-feed-"));
 	try {
