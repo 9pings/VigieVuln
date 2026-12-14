@@ -387,3 +387,14 @@ test('a prepared project archive carries the record-lane rows its targets read: 
     assert.equal(recordCheck(php).result, 'indeterminate');
   }
 });
+
+test("Red Hat's early records naming the fixed release as the affected one decide nothing", () => {
+  const { recordVerdict } = require('../lib/advisories/product-records');
+  const entry = (name, defaultStatus) => [{ id: 'CVE-2017-2629', container: { kind: 'cna', name }, entry: 0, vendor: 'CURL', product: 'curl',
+    defaultStatus, versions: [{ status: 'affected', version: '7.53.0' }], identities: ['pair:curl:curl'] }];
+  assert.equal(recordVerdict('7.53.0', entry('redhat', null)).verdict, null);
+  assert.equal(recordVerdict('7.52.1', entry('redhat', null)).verdict, null);
+  // Another CNA's exact statement, or Red Hat's with a default status, keeps its meaning.
+  assert.equal(recordVerdict('7.53.0', entry('curl', null)).verdict, true);
+  assert.equal(recordVerdict('7.53.0', entry('redhat', 'unaffected')).verdict, true);
+});
