@@ -1,5 +1,5 @@
 // A lock file sitting directly in a directory pruned as build output or scratch space
-// (tools/build/composer.lock) is a manifest: it is read. Nothing else in that directory is,
+// (tools/build/composer.lock, a Go module's go.mod and go.sum) is a manifest: it is read. Nothing else in that directory is,
 // nor a lock deeper in it, nor one inside a package store, nor one the user excluded; a
 // byte-identical copy of a lock read elsewhere is read once.
 require("./helpers/isolated-cache")("lock-in-excluded-directory");
@@ -54,6 +54,30 @@ const ECOSYSTEMS = [
 		content: name => `version = 4\n\n[[package]]\nname = "${name}"\nversion = "1.0.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "${"a".repeat(64)}"\n`,
 		pruned: ["dist", "out", "target"], stores: ["node_modules", "vendor"],
 		other: ["Cargo.toml", `[package]\nname = "alone"\nversion = "0.1.0"\n\n[dependencies]\nalone-dep = "=1.0.0"\n`],
+	},
+	{
+		id: "go", codec: require("../lib/codecs/go.codec"), lock: "go.mod",
+		content: name => `module example.com/app\n\ngo 1.22\n\nrequire ${name} v1.0.0\n`,
+		pruned: ["build", "dist", "out", "target"], stores: ["node_modules", "vendor"],
+		other: null,
+	},
+	{
+		id: "nuget", codec: require("../lib/codecs/nuget.codec"), lock: "packages.lock.json",
+		content: name => JSON.stringify({ version: 1, dependencies: { "net8.0": { [name]: { type: "Direct", requested: "[1.0.0, )", resolved: "1.0.0" } } } }),
+		pruned: ["build", "dist", "out", "bin", "obj", "target"], stores: ["node_modules", "packages"],
+		other: ["app.csproj", `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="alone-dep" Version="1.0.0" /></ItemGroup></Project>`],
+	},
+	{
+		id: "gradle", codec: require("../lib/codecs/gradle.codec"), lock: "gradle.lockfile",
+		content: name => `# Gradle lockfile\ncom.acme:${name}:1.0.0=compileClasspath,runtimeClasspath\nempty=\n`,
+		pruned: ["build", "dist", "out", "target", "bin"], stores: ["node_modules", ".gradle"],
+		other: ["build.gradle", "dependencies {\n  implementation 'com.acme:alone-dep:1.0.0'\n}\n"],
+	},
+	{
+		id: "cpp", codec: require("../lib/codecs/cpp.codec"), lock: "conan.lock",
+		content: name => JSON.stringify({ version: "0.5", requires: [`${name}/1.0.0`], build_requires: [], python_requires: [] }),
+		pruned: ["build", "dist", "out", "target"], stores: ["node_modules", "vendor"],
+		other: ["conanfile.txt", "[requires]\nalone-dep/1.0.0\n"],
 	},
 ];
 
@@ -299,4 +323,59 @@ globalThis.fetch = async () => { throw Error('Unexpected network request'); };
 	assert.strictEqual(excluded.doc.summary.dependencies, 1);
 	assert.deepStrictEqual(excluded.doc.excludedDirs.map(e => e.reason), ["default-exclude (build)", "default-exclude (vendor)"]);
 	assert.doesNotMatch(excluded.html, /tooling-pkg|lock file read/);
+});
+
+test("go: go.mod and go.sum of a pruned build directory are read as the codec reads them; its vendor tree is not", async () => {
+	const eco = ECOSYSTEMS.find(e => e.id === "go");
+	const copy = (from, to) => Object.fromEntries(fs.readdirSync(path.join(FIXTURES, from), { recursive: true })
+		.filter(rel => fs.statSync(path.join(FIXTURES, from, rel)).isFile()).map(rel => [`${to}/${rel}`, fixture(`${from}/${rel}`)]));
+	const old = `module example.com/old\n\ngo 1.16\n\nrequire direct-pkg v1.0.0\n`;
+	const root = tmpTree({
+		...copy("go-chains", "tools/build"),
+		"tools/dist/go.mod": old, "tools/dist/go.sum": "sum-only-pkg v1.2.0 h1:x=\nsum-only-pkg v1.2.0/go.mod h1:y=\n",
+		"tools/out/go.sum": "alone-pkg v2.0.0 h1:x=\n",
+	});
+	const got = await collect(eco, root);
+	assert.deepStrictEqual(got.files, ["tools/build/go.mod", "tools/dist/go.mod", "tools/dist/go.sum", "tools/out/go.sum"]);
+	for (const name of ["direct-pkg", "sum-only-pkg", "alone-pkg"]) assert.ok(got.names.has(name), name);
+	// The module of go-chains has the same components as in an ordinary directory, without the chains that only its
+	// vendored imports prove.
+	const plain = await collect(eco, path.join(FIXTURES, "go-chains"));
+	for (const name of plain.names) assert.ok(got.names.has(name), name);
+	const viaVendor = [...plain.deps.values()].filter(d => d.via);
+	assert.ok(viaVendor.length, "the fixture's vendored imports prove chains");
+	for (const dep of viaVendor) assert.strictEqual(got.deps.get(dep.coordKey)?.via, undefined, dep.name);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("nuget: neither the project file nor the restore graph beside a kept lock is read", async () => {
+	const eco = ECOSYSTEMS.find(e => e.id === "nuget");
+	const root = tmpTree({
+		"tools/build/packages.lock.json": eco.content("tooling-pkg"),
+		"tools/build/app.csproj": eco.other[1],
+		"tools/build/project.assets.json": "{ not read",
+		"tools/build/obj/project.assets.json": "{ not read",
+	});
+	const got = await collect(eco, root);
+	assert.deepStrictEqual(got.files, ["tools/build/packages.lock.json"]);
+	assert.deepStrictEqual([...got.names], ["tooling-pkg"]);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("gradle: a kept lockfile is read without the build script beside it; directness stays unknown", async () => {
+	const eco = ECOSYSTEMS.find(e => e.id === "gradle");
+	const root = tmpTree({
+		"tools/build/gradle.lockfile": fixture("gradle-groovy-lockfile/gradle.lockfile"),
+		"tools/build/build.gradle": fixture("gradle-groovy-lockfile/build.gradle"),
+	});
+	const got = await collect(eco, root);
+	assert.deepStrictEqual(got.files, ["tools/build/gradle.lockfile"]);
+	const plain = await collect(eco, path.join(FIXTURES, "gradle-groovy-lockfile"));
+	const locked = name => [...got.deps.values()].find(d => d.name === name);
+	for (const dep of plain.deps.values()) {
+		if (!dep.manifestPaths.some(f => f.endsWith("gradle.lockfile"))) continue;
+		assert.deepStrictEqual(locked(dep.name)?.versions, dep.versions, dep.name);
+		assert.deepStrictEqual(Object.values(locked(dep.name).versionRelations).flat(), ["unknown"], dep.name);
+	}
+	fs.rmSync(root, { recursive: true, force: true });
 });
