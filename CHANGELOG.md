@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Distroless and other Debian images whose `/etc/os-release` gives `VERSION_ID` without `VERSION_CODENAME` get their codename from the Debian release number, so the Debian security tracker and Freexian are consulted for them. On Google's distroless base image for Debian 11, the scan goes from 20 to 103 CVE; the 32 findings Trivy and Grype both reported and VigieVuln did not (glibc, OpenSSL) are found.
+- Online scans of Ubuntu systems no longer run out of memory: the targeted OSV queries kept every advisory of a batch whole, and Ubuntu's kernel records list hundreds of kernel flavours. Each record is kept with the entries of the packages asked. On the Ubuntu 24.04 minimal cloud image the heap stays under 200 MB where it reached its 2 GB limit.
+
 - Android: the security patch level of Android 9 to 17 (SDK 28 to 37) is assessed against the OSV-published feed of the device's own SDK level; only Android 14 was before. Every feed of that list was read with the same projection on 2026-12-14, none rejected; an Android 15 system image of the comparison bench had 608 components and no assessment.
 
 - Node.js in images: the Node.js CNA's records name, per release line, the latest release when a flaw was reported (`version 22.21.1, lessThanOrEqual 22.21.1`, sometimes `lessThan 24.12.0`). They are now read as that line up to that release; the later releases of the line stay undecided, never clean. Checked against the Node.js security working group's vulnerable and patched ranges for every published release of the lines it assesses: 7,762 agreements and no release stated affected that the working group states patched or unaffected. Before, the releases before the one named were undecided and the later ones were wrongly stated not affected (CVE-2026-21637 on 22.22.1, 24.13–24.14.0 and 25.3–25.8.1).
