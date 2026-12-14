@@ -2081,9 +2081,14 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const st = progress.start("NVD products (ConanCenter)");
 		try {
 			// The CVE record lane reads the local CVE list: refreshed here when the scan may (online, without a relay).
-			const refreshCveList = offline || options.cveOffline || options.disableCveProject || require("./lib/providers").hasProxyRoute() ? undefined
-				: () => require("./lib/providers/cveproject/download").ensureCveIndex({ force: !!options.forceUpdate, offline: false,
-					ttlMs: options.advisoryQueryTtlMs ?? 4 * 3600000, cacheDir: options.cacheDir || require("./lib/cache/directory").getCacheDir() });
+			// Through a relay, the relay answers the records of the products assessed (there is no local list).
+			const cveListDir = options.cacheDir || require("./lib/cache/directory").getCacheDir();
+			const refreshCveList = offline || options.cveOffline || options.disableCveProject ? undefined
+				: require("./lib/providers").hasProxyRoute()
+					? products => require("./lib/providers/cveproject/product-records-proxy").importProductRecordsFromRelay(products,
+						{ cacheDir: cveListDir, ttlMs: options.advisoryQueryTtlMs ?? 4 * 3600000 })
+					: () => require("./lib/providers/cveproject/download").ensureCveIndex({ force: !!options.forceUpdate, offline: false,
+						ttlMs: options.advisoryQueryTtlMs ?? 4 * 3600000, cacheDir: cveListDir });
 			const products = await conanProductScanner.scan(publicAdvisoryDeps, { ...options, verbose, offline, onConsulted: discoveryCoverage.consulted,
 				refreshCveList, onProgress: (p, t) => st.tick(p, t), onWarning: w => scanWarnings.push(w) });
 			const before = cveMatches.length;

@@ -409,7 +409,8 @@ test('an answer of more than one NVD page, or a relay that does not know the pro
  }});
  try{
   const relay=await assessProductAdvisories(target,{cacheDir:path.join(cacheDir,'relay'),sleep:()=>assert.fail('a relay applies its own limits')});
-  assert.deepEqual(asked,[{catalog:'image',product:'php',cpe:'php:php'}]);
+  // The CVE-record lane asks the same relay for its records (refused here too).
+  assert.deepEqual(asked.filter(p=>p.catalog),[{catalog:'image',product:'php',cpe:'php:php'}]);
   assert.deepEqual([relay.coverage[0].execution,relay.coverage[0].result],['not-run','indeterminate']);
   assert.match(relay.coverage[0].reason,/relay does not support the product-wide NVD consultation/);
   assert.equal(relay.matches.length,0);

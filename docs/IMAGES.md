@@ -776,8 +776,10 @@ evaluates the version as not affected. The product row says how many records
 concern the product, how many establish it affected or not, and how many stay
 undetermined. The check reads the local CVE list. When that list is missing, was
 indexed by an older version or is older than the advisory TTL, an online scan
-refreshes it once (stage "CVE list preparation"; not offline, not through a hosted
-relay). When it is still missing, outdated, partial or stale (offline, or the
+refreshes it once (stage "CVE list preparation"; not offline). Through a hosted
+relay there is no local list: the relay is asked for the records naming the identities
+of the products to assess (`github/cve-product-records`), kept as a list scoped to those
+products. When it is still missing, outdated, partial or stale (offline, or the
 refresh failed), the check says so and the product is not presented as assessed
 by it. A prepared project archive carries the list's rows for the products its
 preparation read: offline, those products get the online verdicts, others stay

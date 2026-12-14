@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Through a hosted relay, the CVE-record check of runtimes, services and ConanCenter packages asks the relay for the records naming the products assessed (new operation `github/cve-product-records`, needs a relay of this release) and reads them as a list scoped to those products. Before, it could not run behind a relay and those reports were marked incomplete. Such scoped rows are never taken for a fresh full CVE list by a later scan without relay.
+
 - Distroless and other Debian images whose `/etc/os-release` gives `VERSION_ID` without `VERSION_CODENAME` get their codename from the Debian release number, so the Debian security tracker and Freexian are consulted for them. On Google's distroless base image for Debian 11, the scan goes from 20 to 103 CVE; the 32 findings Trivy and Grype both reported and VigieVuln did not (glibc, OpenSSL) are found.
 - Online scans of Ubuntu systems no longer run out of memory: the targeted OSV queries kept every advisory of a batch whole, and Ubuntu's kernel records list hundreds of kernel flavours. Each record is kept with the entries of the packages asked. On the Ubuntu 24.04 minimal cloud image the heap stays under 200 MB where it reached its 2 GB limit.
 

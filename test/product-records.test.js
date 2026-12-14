@@ -334,7 +334,7 @@ test('a list built by an older index version or without a catalogue identity is 
   }
 });
 
-test('no refresh offline, under the EU profile or through a hosted relay; a failed refresh keeps the lane not run', async t => {
+test('no refresh offline or under the EU profile; a relay is asked instead of the CVE list; a failed refresh keeps the lane not run', async t => {
   const target = { id: 't', packages: [], deps: [binary('node', '22.14.0')] };
   const cacheDir = path.join(temp(t), 'cache'), calls = fakeRelease(t, 'cve-archive');
   const offline = await assessProductAdvisories(target, { cacheDir, nvd: false, offline: true });
@@ -344,8 +344,10 @@ test('no refresh offline, under the EU profile or through a hosted relay; a fail
   require('../lib/providers').hasProxyRoute.mock.mockImplementation(() => true);
   const relay = await assessProductAdvisories(target, { cacheDir, nvd: false });
   assert.equal(recordCheck(relay).execution, 'not-run');
-  assert.doesNotMatch(recordCheck(relay).reason, /Refreshing/);
-  assert.deepEqual(calls, []);
+  // Through a relay the records are asked of the relay (this fake does not answer it), never the CVE list archive.
+  assert.match(recordCheck(relay).reason, /Refreshing the CVE list failed/);
+  assert.deepEqual(calls, ['cve-product-records']);
+  calls.length = 0;
   require('../lib/providers').hasProxyRoute.mock.mockImplementation(() => false);
   const options = { cacheDir, nvd: false };
   const failed = await assessProductAdvisories(target, options);
