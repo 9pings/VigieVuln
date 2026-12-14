@@ -405,6 +405,63 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.deepEqual([r.common, r.missedByVigieVuln], [2, 0]);
   });
 
+  test('what is absent from VigieVuln is split: noted with its reason, reported by one reference, by several', () => {
+    const deb = { id: 'deb', kind: 'image', system: 'debian', platform: 'linux/amd64' };
+    const headers = { name: 'linux-libc-dev', version: '6.1.115-1', ecosystem: 'system', packageType: 'deb' };
+    const own = norm('vigievuln', { schema: 'fad-findings/1', cve: [], summary: { scanReliable: true }, artifacts: [{ advisoryObservations: [
+      { dep: headers, cveId: 'CVE-2023-1', status: 'source-package-only', reason: 'Kernel headers.', evidence: { code: 'kernel-headers-source-association' } },
+      { id: 'CVE-2023-2', status: 'unknown', source: 'tracker', packages: ['busybox', 'not-installed'] }, { status: 'unknown' }] }] },
+    { components: [{ name: 'busybox', version: '1.35.0-r13', purl: 'pkg:deb/debian/busybox@1.35.0-r13' }] }, deb);
+    assert.deepEqual(own.observations.map(o => [o.component, o.version, o.identifier, o.code]),
+      [['linux-libc-dev', '6.1.115-1', 'CVE-2023-1', 'kernel-headers-source-association'], ['busybox', '1.35.0-r13', 'CVE-2023-2', null]]);
+    const report = (tool, ids) => norm('trivy', { SchemaVersion: 2, ArtifactName: 'x', Results: [{ Type: 'debian', Target: 't', Packages: [],
+      Vulnerabilities: ids.map(([name, version, id]) => ({ VulnerabilityID: id, PkgName: name, InstalledVersion: version })) }] }, null, deb);
+    const trivy = report('trivy', [['linux-libc-dev', '6.1.115-1', 'DEBIAN-CVE-2023-1'], ['busybox', '1.35.0-r13', 'CVE-2023-2'],
+      ['busybox', '1.35.0-r13', 'CVE-2023-3'], ['busybox', '1.35.0-r13', 'CVE-2023-4']]);
+    const second = { ...report('trivy', [['busybox', '1.35.0-r13', 'CVE-2023-4']]), tool: 'grype' };
+    for (const f of second.findings) f.tool = 'grype';
+    const r = cmp(canon([own, trivy, second]).documents, { vigievuln: 'completed', trivy: 'completed', grype: 'completed' });
+    assert.deepEqual([r.missedByVigieVuln, r.absentNoted, r.absentOneReference, r.absentSeveralReferences, r.missedByAllReferences], [4, 2, 1, 1, 1]);
+    assert.deepEqual(r.references, ['trivy', 'grype']);
+    const noted = r.differences.find(d => d.identifier === 'CVE-2023-1');
+    assert.deepEqual(noted.notedByVigieVuln, { status: 'source-package-only', code: 'kernel-headers-source-association', reason: 'Kernel headers.', source: null });
+    assert.equal(r.differences.find(d => d.identifier === 'CVE-2023-3').notedByVigieVuln, undefined);
+    // A finding VigieVuln reports is common whatever it also noted; a report without observations splits in two parts only.
+    const plain = result([vv([]), osv(source, [{ package: { name: 'a', version: '1.0.0', ecosystem: 'npm' }, vulnerabilities: [{ id: 'CVE-2024-3' }] }])]);
+    assert.deepEqual([plain.absentNoted, plain.absentOneReference, plain.absentSeveralReferences], [0, 1, 0]);
+  });
+
+  test('the summary names each point of a verdict once and gives a line per project with each tool', () => {
+    const { summarize } = require('./summary');
+    const input = { id: 'project', kind: 'source', repository: 'public/example', commit: 'a'.repeat(40) };
+    const disk = { id: 'disk', kind: 'file', url: 'https://example.invalid/disk.img', sha256: 'b'.repeat(64) };
+    const absent = mode => ({ reason: 'absent-from-vigievuln-all-references', input: 'project', mode, identifier: 'CVE-2026-1', component: 'lib', version: '1', references: ['grype'] });
+    const text = summarize({ run: { id: 'run', startedAt: '2026-12-13T00:00:00Z', inputs: [input, disk], modes: ['recommended', 'offline'],
+      worktree: { head: 'c'.repeat(40), status: '?? node_modules\n' }, versions: {} },
+    perimeter: [{ id: 'npm', label: 'npm', inputs: ['project'], proven: true, lanes: { recommended: { scanned: 1, incomplete: 1, components: 3, findings: 2, common: 1, onlyVigieVuln: 1, absentNoted: 4, absentOneReference: 5, absentSeveralReferences: 6 } } },
+      { id: 'vm', label: 'VM disks', inputs: ['disk'], proven: false, missing: [{ input: 'disk', reason: 'scan failed (failed)' }], lanes: {} }],
+    rows: [{ input: 'project', mode: 'recommended', comparable: true, statuses: { vigievuln: 'partial', trivy: 'failed', grype: 'completed', 'osv-scanner': 'empty-inventory' },
+      inventories: [{ tool: 'vigievuln', components: 3, canonicalCount: 2 }, { tool: 'grype', components: 3, canonicalCount: 7 }],
+      common: 1, onlyVigieVuln: 1, absentNoted: 4, absentOneReference: 5, absentSeveralReferences: 6 },
+    { input: 'disk', mode: 'recommended', comparable: false, statuses: { vigievuln: 'failed', trivy: 'not-supported', constructor: 'x' }, inventories: [] }],
+    baseline: [], verdict: { exitCode: 1, reasons: [
+      { reason: 'perimeter-not-proven', perimeter: 'vm', missing: [{ input: 'disk', reason: 'scan failed (failed)' }] },
+      { reason: 'broken-expectation', input: 'disk', mode: 'recommended', expectation: 'report', expected: { components: 1 }, actual: 'failed' },
+      { reason: 'broken-expectation', input: 'project', mode: 'recommended', expectation: 'incomplete', expected: true, actual: false },
+      { reason: 'broken-expectation', input: 'project', mode: 'offline', expectation: 'incomplete', expected: true, actual: false },
+      absent('recommended'), absent('offline')] } });
+    assert.match(text, /## Verdict: fail, 3 points to look at/);
+    assert.match(text, /\| Perimeter not proven \| VM disks \| disk: scan failed \(failed\) \|/);
+    assert.match(text, /\| Expectation not met \| project \| incomplete: expected true, got false \(recommended, offline\) \|/);
+    assert.match(text, /\| project \| CVE-2026-1 on lib 1, reported by grype \|/);
+    assert.match(text, /6 entries/);
+    assert.doesNotMatch(text, /with local changes/);
+    assert.match(text, /\| npm \| yes \| 1\/1 \(1†\) \| 3 \| 2 \| 1 \| 1 \| 4 \| 5 \| 6 \|/);
+    assert.match(text, /\| project \| public\/example @ aaaaaaaaaaaa \| 3 \| 2† \| failed \| 7 \| nothing read \| 1 \| 1 \| 4 \| 5 \| 6 \|/);
+    assert.match(text, /\| disk \| disk\.img @ sha256:bbbbbbbbbbbb \| — \| failed \| not supported \| not run \| not run \| — \| — \| — \| — \| — \|/);
+    assert.match(summarize({ run: { id: 'r', startedAt: '2026', inputs: [], modes: ['recommended'], worktree: { status: ' M lib/x.js\n' } }, verdict: { exitCode: 0, reasons: [] } }), /with local changes\.[\s\S]*## Verdict: pass/);
+  });
+
   test('an incomplete VigieVuln report takes part and is flagged; a failed one does not', () => {
     const own = vv([{ id: 'CVE-2024-1', aliases: [], dep: { purl: 'pkg:npm/a@1.0.0' } }]);
     const theirs = osv(source, [{ package: { name: 'a', version: '1.0.0', ecosystem: 'npm' }, vulnerabilities: [{ id: 'CVE-2024-1' }, { id: 'CVE-2024-3' }] }]);

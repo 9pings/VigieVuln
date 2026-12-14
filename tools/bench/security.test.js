@@ -622,7 +622,14 @@ test('summary escapes hostile metadata and refuses linked destinations', () => {
   const payload = '<img src=x onerror=alert(1)>[click](file:///etc/passwd)\u202e';
   const comparison = { run: { id: payload, startedAt: payload, inputs: [], modes: [payload],
     worktree: { head: payload }, versions: { trivy: { version: payload } }, isolation: { image: payload } },
-    perimeter: [], baseline: [], verdict: { exitCode: 1, reasons: [] }, expectations: [] };
+    perimeter: [{ id: payload, label: payload, inputs: [payload], proven: false, missing: [{ input: payload, reason: payload }], lanes: {} }],
+    rows: [{ input: payload, mode: payload, comparable: true, statuses: { vigievuln: payload, trivy: payload }, inventories: [],
+      common: payload, onlyVigieVuln: payload, absentNoted: payload, absentOneReference: payload, absentSeveralReferences: payload }],
+    baseline: [], expectations: [], verdict: { exitCode: 1, reasons: [
+      { reason: 'perimeter-not-proven', perimeter: payload, missing: [{ input: payload, reason: payload }] },
+      { reason: 'broken-expectation', input: payload, mode: payload, expectation: payload, expected: payload, actual: payload },
+      { reason: 'absent-from-vigievuln-all-references', input: payload, mode: payload, identifier: payload, component: payload, version: payload, references: [payload] }] } };
+  comparison.run.corpusInputs = [{ id: payload, kind: 'image', repository: payload, tag: payload, digest: payload }];
   const text = summary.write(comparison, dir);
   assert.doesNotMatch(text, /<img|\[click\]|\u202e/);
   const sentinel = path.join(dir, 'sentinel'); fs.writeFileSync(sentinel, 'unchanged');

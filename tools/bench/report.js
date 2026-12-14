@@ -11,7 +11,8 @@ const { canonicalize, compare } = require('./normalize');
 const visible = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 const escape = s => visible(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cell = s => visible(s ?? 'N/A').replace(/[&<>\[\]`*_\\|]/g, c => `&#${c.charCodeAt(0)};`).replace(/[\x00-\x1f\x7f]/g, ' ');
-const COUNTS = ['common', 'commonAll', 'onlyVigieVuln', 'missedByVigieVuln', 'missedByAllReferences'];
+const BY_ECOSYSTEM = ['common', 'commonAll', 'onlyVigieVuln', 'missedByVigieVuln', 'missedByAllReferences'];
+const COUNTS = ['common', 'commonAll', 'onlyVigieVuln', 'missedByVigieVuln', 'missedByAllReferences', 'absentNoted', 'absentOneReference', 'absentSeveralReferences'];
 
 function regressionSections(proof, baseline, broken, outcome) {
   const sections = [];
@@ -66,8 +67,8 @@ function render(run, results, aliases, adjudication, runDir, options = {}) {
     const byEcosystem = Object.create(null), pairwise = Object.create(null);
     for (const row of eligible) {
       for (const [eco, counts] of Object.entries(row.byEcosystem)) {
-        byEcosystem[eco] ||= Object.fromEntries(COUNTS.map(k => [k, 0]));
-        for (const key of COUNTS) byEcosystem[eco][key] += counts[key] || 0;
+        byEcosystem[eco] ||= Object.fromEntries(BY_ECOSYSTEM.map(k => [k, 0]));
+        for (const key of BY_ECOSYSTEM) byEcosystem[eco][key] += counts[key] || 0;
       }
       for (const [tool, counts] of Object.entries(row.pairwise)) {
         pairwise[tool] ||= { inputs: 0, both: 0, onlyVigieVuln: 0, onlyReference: 0 };
@@ -93,8 +94,8 @@ function render(run, results, aliases, adjudication, runDir, options = {}) {
   const limits = 'This bench does not measure exploitability, report usefulness, false-positive rates or true recall. Human adjudication is required. Native parsers, development scopes and default advisory sources differ. The offline lane runs inside a hardened container with --network none. Failure to establish containment prevents execution; there is no host fallback.';
   const notes = run.notes || [];
   const md = ['# VigieVuln reference comparison', '', `Run: ${cell(run.id)}. Worktree: ${cell(run.worktree?.head || 'unknown')}.`, '', intro, '', ...notes.flatMap(note => [cell(note), '']), ...sections.md, '## Against the reference tools', '',
-    '| Input | Lane | Participants | Common | VigieVuln only | Absent from VigieVuln | …by all references | Errata apart (per tool) |', '| --- | --- | --- | ---: | ---: | ---: | ---: | --- |',
-    ...rows.map(r => `| ${cell(r.input)} | ${cell(r.mode)} | ${cell(r.comparable ? r.participants.map(t => t === 'vigievuln' && r.vigievulnIncomplete ? t + '†' : t).join(', ') : 'not comparable: ' + Object.entries(r.statuses).filter(([, s]) => s !== 'completed').map(([t, s]) => `${t} ${s}`).join(', '))} | ${cell(r.common)} | ${cell(r.onlyVigieVuln)} | ${cell(r.missedByVigieVuln)} | ${cell(r.missedByAllReferences)} | ${r.comparable ? cell(Object.entries(r.errata).filter(([, n]) => n).map(([t, n]) => `${t} ${n}`).join(', ') || '—') : 'N/A'} |`), '',
+    '| Input | Lane | Participants | Common | VigieVuln only | Absent from VigieVuln | …noted by VigieVuln | …by one reference | …by several | …by all references | Errata apart (per tool) |', '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+    ...rows.map(r => `| ${cell(r.input)} | ${cell(r.mode)} | ${cell(r.comparable ? r.participants.map(t => t === 'vigievuln' && r.vigievulnIncomplete ? t + '†' : t).join(', ') : 'not comparable: ' + Object.entries(r.statuses).filter(([, s]) => s !== 'completed').map(([t, s]) => `${t} ${s}`).join(', '))} | ${cell(r.common)} | ${cell(r.onlyVigieVuln)} | ${cell(r.missedByVigieVuln)} | ${cell(r.absentNoted)} | ${cell(r.absentOneReference)} | ${cell(r.absentSeveralReferences)} | ${cell(r.missedByAllReferences)} | ${r.comparable ? cell(Object.entries(r.errata).filter(([, n]) => n).map(([t, n]) => `${t} ${n}`).join(', ') || '—') : 'N/A'} |`), '',
     '## Totals by lane, reference and ecosystem', ''];
   for (const [mode, total] of Object.entries(totals)) {
     md.push(`### ${cell(mode)}: ${total.comparableInputs} comparable inputs (${total.incompleteVigieVulnInputs} with an incomplete VigieVuln report), ${total.excludedInputs} excluded`, '',

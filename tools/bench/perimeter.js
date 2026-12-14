@@ -14,7 +14,7 @@ function provePerimeter(run, results, comparisons, perimeter, aliases = []) {
         components: reports.length ? reports.reduce((n, r) => n + r.normalized.components.length, 0) : null,
         findings: reports.length ? reports.reduce((n, r) => n + (comparisons.find(c => c.input === r.input && c.mode === mode)?.inventories?.find(i => i.tool === 'vigievuln')?.canonicalCount ?? canonicalize([r.normalized], aliases).documents[0].findings.length), 0) : null,
         compared: compared.length, notCompared: inputs.length - compared.length,
-        ...Object.fromEntries(['common', 'onlyVigieVuln', 'missedByVigieVuln', 'missedByAllReferences']
+        ...Object.fromEntries(['common', 'onlyVigieVuln', 'missedByVigieVuln', 'missedByAllReferences', 'absentNoted', 'absentOneReference', 'absentSeveralReferences']
           .map(k => [k, compared.length ? compared.reduce((n, r) => n + r[k], 0) : null])) }];
     }));
     const provenInputs = inputs.filter(id => results.some(r => r.input === id && r.mode === 'recommended' &&

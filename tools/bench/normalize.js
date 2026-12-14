@@ -44,7 +44,7 @@ const findingKey = row => JSON.stringify([row.input, row.target, row.ecosystem, 
 
 function normalize(tool, raw, inventory, input) {
   require('./container').checkData(raw); require('./container').checkData(inventory);
-  const findings = [], components = [], notes = [];
+  const findings = [], components = [], notes = [], observations = [];
   const component = pkg => {
     if (components.length >= 100000) throw Error('Normalized component limit');
     const row = identity(pkg, input); components.push(row); return row;
@@ -72,6 +72,20 @@ function normalize(tool, raw, inventory, input) {
       for (const name of f.distributionStatus?.packages || []) {
         const sibling = name !== f.dep?.coord && installed.get(name);
         if (sibling) add({ name: sibling.name, version: sibling.version, purl: sibling.purl }, f.id, f.aliases, { ...detail, statedWith: f.dep?.coord });
+      }
+    }
+    // What VigieVuln read about an advisory and did not count as a finding, with the status and reason it states
+    // (kernel headers, a status the distribution has not decided…). A reference may report the same pair as a finding.
+    for (const artifact of Array.isArray(raw.artifacts) ? raw.artifacts : []) for (const o of artifact.advisoryObservations || []) {
+      const identifier = o.cveId || o.id;
+      if (typeof identifier !== 'string') continue;
+      const packages = o.dep ? [o.dep] : (Array.isArray(o.packages) ? o.packages : []).map(name => installed.get(name)).filter(Boolean)
+        .map(c => ({ name: c.name, version: c.version, purl: c.purl }));
+      for (const pkg of packages) {
+        if (observations.length >= 200000) throw Error('Normalized observation limit');
+        const row = identity(pkg, input);
+        observations.push({ input: row.input, target: row.target, ecosystem: row.ecosystem, component: row.component, version: row.version,
+          identifier, status: o.status || null, code: o.evidence?.code || null, reason: o.reason || null, source: o.source || null });
       }
     }
   } else if (tool === 'trivy') {
@@ -111,7 +125,7 @@ function normalize(tool, raw, inventory, input) {
     else for (const c of inventory.components) component(c);
   }
   const unique = [...new Map(components.map(c => [componentKey(c), c])).values()];
-  return { tool, findings, components: unique, inventoryComplete, notes,
+  return { tool, findings, components: unique, inventoryComplete, notes, ...(tool === 'vigievuln' ? { observations } : {}),
     scanReliable: tool === 'vigievuln' ? raw.summary?.scanReliable ?? null : null,
     coverage: raw.warnings || [], databaseEvidence: raw.provenance || raw.descriptor?.db || raw.Metadata?.DB || null };
 }
@@ -175,7 +189,10 @@ function canonicalize(documents, osvRecords = []) {
       if (!sets.has(key)) sets.set(key, { ...row, observations: [] });
       sets.get(key).observations.push({ identifier: row.rawIdentifier, severity: row.severity, fix: row.fix, source: row.source });
     }
-    return { ...doc, rawCount: doc.statedCount, findings: [...sets.values()], duplicateCount: rows.length - sets.size };
+    const observations = (doc.observations || []).map(o => { const id = aliasId(o.identifier);
+      return { ...o, identifier: canonical.get(componentKey(o) + '\n' + id) || id }; });
+    return { ...doc, rawCount: doc.statedCount, findings: [...sets.values()], duplicateCount: rows.length - sets.size,
+      ...(doc.observations ? { observations } : {}) };
   });
   return { documents: normalized, unresolved };
 }
@@ -186,13 +203,16 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
   const vv = eligible.find(d => d.tool === 'vigievuln');
   const refs = eligible.filter(d => d.tool !== 'vigievuln');
   if (!vv || !refs.length) return { comparable: false, reason: 'Requires a VigieVuln report and at least one completed reference scan',
-    common: null, commonAll: null, onlyVigieVuln: null, missedByVigieVuln: null, differences: [], byEcosystem: {}, pairwise: {}, errata: {} };
+    common: null, commonAll: null, onlyVigieVuln: null, missedByVigieVuln: null, absentNoted: null, absentOneReference: null,
+    absentSeveralReferences: null, differences: [], byEcosystem: {}, pairwise: {}, errata: {} };
   const errata = Object.fromEntries(eligible.map(d => [d.tool, d.findings.filter(f => f.erratum).length]));
   const sets = new Map(eligible.map(d => [d.tool, new Map(d.findings.filter(f => !f.erratum).map(f => [findingKey(f), f]))]));
   const union = new Map(refs.flatMap(d => [...sets.get(d.tool)]));
   const inventories = new Map(eligible.map(d => [d.tool, { exact: new Set(d.components.map(componentKey)),
     names: new Set(d.components.map(c => JSON.stringify([c.ecosystem, c.component]))) }]));
   const own = sets.get('vigievuln'), differences = [], byEcosystem = Object.create(null);
+  const noted = new Map((vv.observations || []).map(o => [findingKey(o), o]));
+  const absent = { absentNoted: 0, absentOneReference: 0, absentSeveralReferences: 0 };
   const count = (eco, key) => { byEcosystem[eco] ||= { common: 0, commonAll: 0, onlyVigieVuln: 0, missedByVigieVuln: 0, missedByAllReferences: 0 }; byEcosystem[eco][key]++; };
   let commonAll = 0, common = 0, missedByAllReferences = 0;
   for (const [key, row] of new Map([...own, ...union])) {
@@ -203,9 +223,13 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
     if (!direction) continue;
     count(row.ecosystem, direction);
     if (direction === 'missedByVigieVuln' && present.length === refs.length) { missedByAllReferences++; count(row.ecosystem, 'missedByAllReferences'); }
-    const absent = eligible.filter(d => !present.includes(d.tool));
+    // Absent from VigieVuln's findings is one of three things: VigieVuln read the advisory and states why it is not a
+    // finding; one reference alone reports it; several references report it.
+    const observation = direction === 'missedByVigieVuln' ? noted.get(key) : null;
+    if (direction === 'missedByVigieVuln') absent[observation ? 'absentNoted' : present.length > 1 ? 'absentSeveralReferences' : 'absentOneReference']++;
+    const silent = eligible.filter(d => !present.includes(d.tool));
     const causes = [];
-    for (const d of absent) {
+    for (const d of silent) {
       const inventoried = inventories.get(d.tool).exact.has(componentKey(row));
       const otherVersion = !inventoried && inventories.get(d.tool).names.has(JSON.stringify([row.ecosystem, row.component]));
       if (!inventoried) causes.push({ cause: otherVersion ? 'component inventoried at another version' : 'component not inventoried', tool: d.tool,
@@ -217,7 +241,8 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
     if (row.withdrawn || row.disputed) causes.push({ cause: 'withdrawn or disputed record', evidence: { withdrawn: row.withdrawn, disputed: row.disputed } });
     if (row.observations?.length > 1) causes.push({ cause: 'duplicate identifiers', evidence: row.observations.map(o => o.identifier) });
     const id = digest(key);
-    differences.push({ id, direction, ...row, present, absent: absent.map(d => d.tool), causes,
+    differences.push({ id, direction, ...row, present, absent: silent.map(d => d.tool), causes,
+      ...(observation ? { notedByVigieVuln: { status: observation.status, code: observation.code, reason: observation.reason, source: observation.source } } : {}),
       verdict: adjudication.verdicts?.[id] || { verdict: 'unreviewed' } });
   }
   // One line per reference: what both report, what only one of the two reports.
@@ -226,7 +251,8 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
     return [d.tool, { both, onlyVigieVuln: own.size - both, onlyReference: theirs.size - both }]; }));
   return { comparable: true, participants: eligible.map(d => d.tool), vigievulnIncomplete: statuses.vigievuln === 'partial', common, commonAll,
     allFourCompleted: eligible.length === 4, onlyVigieVuln: differences.filter(d => d.direction === 'onlyVigieVuln').length,
-    missedByVigieVuln: differences.filter(d => d.direction === 'missedByVigieVuln').length, missedByAllReferences, differences, byEcosystem, pairwise, errata };
+    missedByVigieVuln: differences.filter(d => d.direction === 'missedByVigieVuln').length, missedByAllReferences, ...absent,
+    references: refs.map(d => d.tool), differences, byEcosystem, pairwise, errata };
 }
 
 module.exports = { identity, componentKey, findingKey, normalize, canonicalize, compare };

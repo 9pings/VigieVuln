@@ -220,11 +220,28 @@ status file and are scanned on resume.
 
 ## Summary
 
-Every run writes `summary.md` beside its report: one line per row of the perimeter (proven
-or not, inputs scanned, components, findings, common / VigieVuln only / absent against the
-reference tools, and what changed since the previous run at the same pins). `--summary-out
-docs/BENCH.md` also writes it to a file kept in the repository, so that a diff of that file
-shows what a change of the scanner broke or gained.
+Every run writes `summary.md` beside its report. `--summary-out docs/BENCH.md` also writes
+it to a file kept in the repository, so that a diff of that file shows what a change of the
+scanner broke or gained. It holds:
+
+- the verdict in plain words: one line per point to look at (a row of the perimeter left
+  unproven, an expectation not met, a scan worse than before, a finding lost, a finding
+  every reference that read the input reports and VigieVuln does not), where `verdict.json`
+  has one entry per lane and advisory;
+- one line per row of the perimeter: proven or not, inputs scanned, components, findings,
+  common / VigieVuln only / absent, and what changed since the previous run at the same pins;
+- one line per project, with its pin and what each of the four tools reported on it. A tool
+  that could not read an input is named as such (`failed`, `nothing read`, `not supported`),
+  never counted as zero.
+
+What is absent from VigieVuln's findings is counted in three parts. **Noted**: VigieVuln's
+own report lists the advisory for that package as an observation, with the status and
+reason it states (`advisoryObservations`: a kernel advisory attached to a package of header
+files, a status the distribution has not decided); the bench reads that from the report, it
+holds no list of its own. **One reference**: a single reference reports it. **Several**:
+two or more do. `comparison.json` carries the same three counts per input
+(`absentNoted`, `absentOneReference`, `absentSeveralReferences`) and, on each difference
+VigieVuln noted, `notedByVigieVuln`.
 
 ### Checking the isolation on a machine
 
