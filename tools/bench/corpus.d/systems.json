@@ -716,27 +716,25 @@
       ]
     },
     {
-      "id": "ubuntu-server-qcow2-old",
+      "id": "debian-genericcloud-qcow2-old",
       "kind": "file",
       "fileType": "disk",
       "diskFormat": "qcow2",
-      "url": "https://cloud-images.ubuntu.com/releases/noble/release-20251001/ubuntu-24.04-server-cloudimg-amd64.img",
-      "sha256": "02dc186dc491514254df58df29a5877c93ca90ac790cc91a164ea90ed3a0bb05",
-      "checksumUrl": "https://cloud-images.ubuntu.com/releases/noble/release-20251001/SHA256SUMS",
-      "originUrl": "https://cloud-images.ubuntu.com/releases/noble/release-20251001/",
-      "pinDate": "2025-10-02",
-      "licence": "Per-package Ubuntu free-software licences",
-      "licenceUrl": "https://ubuntu.com/legal/intellectual-property-policy",
-      "system": "ubuntu",
+      "url": "https://cloud.debian.org/images/cloud/bookworm/20251006-2257/debian-12-genericcloud-amd64-20251006-2257.qcow2",
+      "sha256": "5743e30058c69926050a2742e65f804c7fe58f9a27c9b3dba8fd5f36d6f86a99",
+      "checksumUrl": "https://cloud.debian.org/images/cloud/bookworm/20251006-2257/SHA512SUMS",
+      "originUrl": "https://cloud.debian.org/images/cloud/bookworm/20251006-2257/",
+      "pinDate": "2025-10-06",
+      "licence": "Per-package Debian free-software licences",
+      "licenceUrl": "https://www.debian.org/legal/licenses/",
+      "system": "debian",
       "platform": "linux/amd64",
       "ecosystems": [
-        "ubuntu"
+        "debian"
       ],
-      "why": "Larger fixed October 2025 cloud disk: manifest lists OpenSSL 3.0.13-0ubuntu3.6, below USN-7980-1 fixed 3.0.13-0ubuntu3.7. Kernel and server inventory complement minimal.",
-      "sizeBytes": null,
-      "sizeBasis": "Publisher directory lists 592 MiB; 650 MB hard ceiling. Expanded ceiling is a conservative 3 GB logical filesystem allowance; no disk was downloaded.",
-      "downloadCeilingBytes": 650000000,
-      "expandedCeilingBytes": 3000000000,
+      "sizeBytes": 347799552,
+      "downloadCeilingBytes": 400000000,
+      "expandedCeilingBytes": 4000000000,
       "quick": false,
       "covers": [
         "vm-disk"
@@ -745,9 +743,10 @@
         "components": 200,
         "findings": 1
       },
+      "why": "Debian 12 generic cloud image built on 2025-10-06: a VM disk more than a year old, whose installed packages have published fixes. Replaces the Ubuntu 24.04 server image of 2025-10-01, which Ubuntu moved to an archive host served over plain HTTP only; Debian keeps every dated build on HTTPS.",
+      "sizeBasis": "Exact size of the published file, checked against the publisher's SHA512SUMS on 2026-12-14; the SHA-256 pinned here was computed from the same bytes.",
       "evidence": [
-        "https://cloud-images.ubuntu.com/releases/noble/release-20251001/ubuntu-24.04-server-cloudimg-amd64.manifest (dpkg, base-files, libc6, OpenSSL and linux-image versions).",
-        "https://cloud-images.ubuntu.com/releases/noble/release-20251001/SHA256SUMS",
+        "https://cloud.debian.org/images/cloud/bookworm/20251006-2257/SHA512SUMS (publisher checksum of the file)",
         "Expected etc/os-release and var/lib/dpkg/status within the disk."
       ],
       "pin": "fixed"
