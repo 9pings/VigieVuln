@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scans that share a cache no longer end with "database is locked" when another scan writes for more than five seconds: a writer now waits up to two minutes.
+
 - CVE list refresh: processes that share a cache no longer each download and unpack the archive (700 MB, several GB unpacked) side by side; the first refreshes, the others wait and use its result. Staging directories left by a refresh that was killed are removed at the next refresh instead of accumulating.
 
 - SBOM scans: a Go component whose package URL carries a subpath (`pkg:golang/go.opentelemetry.io/otel/exporters@v1.37.0#otlp/otlptrace`) is also assessed under the module paths that subpath can mean (`…/exporters/otlp/otlptrace`), and a finding states the module path that matched. Such components were assessed under the truncated name only, which advisories do not name.
