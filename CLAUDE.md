@@ -62,6 +62,8 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   dependencies. See `docs/USAGE.md` and `docs/ARCHITECTURE.md`.
 - Without a Python lockfile, requirements and project manifests are parsed best-effort;
   the scanner does not run pip or resolve a complete Python dependency graph.
+- A `Gemfile` without `Gemfile.lock` is read as text, never executed: only gems pinned to
+  one exact version are inventoried, and a `no-lockfile` warning marks the report incomplete.
 - CycloneDX exports retain each known version for Maven, npm and PyPI coordinate records;
   an export is limited by the evidence the scan collected.
 

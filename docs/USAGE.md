@@ -270,6 +270,13 @@ Native files over 512 MiB and unreadable files produce a coverage warning with t
 > skipped. The scanner does not execute pip or resolve the transitive Python dependency
 > graph. Use a supported resolved lockfile or independently inspect the installed environment.
 
+> **Ruby without a lockfile**: a `Gemfile` lacking a sibling `Gemfile.lock` is read as
+> text, never executed. Only a literal `gem "name", "x.y.z"` with one exact version is
+> checked; ranges, gems without a version, `git:`/`path:`/other-source gems, `gemspec`
+> and declarations the reader does not understand are counted and skipped, and a
+> `no-lockfile` warning marks the report incomplete. Development groups are not
+> established. Run `bundle lock` and scan again for the resolved gems.
+
 > **Gradle:** reads `gradle.lockfile`, version catalogs and supported Groovy/Kotlin
 > declarations. Literal variables and supported BOMs supply managed versions;
 > unresolved versions are reported and excluded from CVE matching. Findings use Maven
