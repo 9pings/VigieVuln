@@ -1,0 +1,32 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "caddy",
+      "version": "v2.10.2"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "go.opentelemetry.io/otel/exporters",
+      "version": "v1.37.0",
+      "purl": "pkg:golang/go.opentelemetry.io/otel/exporters@v1.37.0#otlp/otlptrace"
+    },
+    {
+      "type": "library",
+      "name": "go.opentelemetry.io/otel/exporters",
+      "version": "v1.37.0",
+      "purl": "pkg:golang/go.opentelemetry.io/otel/exporters@v1.37.0#otlp/otlptrace/otlptracegrpc"
+    },
+    {
+      "type": "library",
+      "name": "go.opentelemetry.io/otel/sdk",
+      "version": "v1.37.0",
+      "purl": "pkg:golang/go.opentelemetry.io/otel/sdk@v1.37.0"
+    }
+  ]
+}
