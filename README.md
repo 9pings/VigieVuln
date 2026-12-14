@@ -2,6 +2,9 @@
 <img src="docs/assets/VigieVuln_Logo_sm.png" alt="VigieVuln" height="200">
 </h1>
 
+<p align="center">
+Audit them all - One shot - The pro way
+</p>
 
 [![npm version](https://img.shields.io/npm/v/vigievuln.svg)](https://www.npmjs.com/package/vigievuln)
 [![npm downloads](https://img.shields.io/npm/dm/vigievuln.svg)](https://www.npmjs.com/package/vigievuln)
@@ -10,12 +13,73 @@
 [![CI](https://github.com/9pings/VigieVuln/actions/workflows/ci.yml/badge.svg)](https://github.com/9pings/VigieVuln/actions/workflows/ci.yml)
 
 
-**VigieVuln** is a fully autonomous polyglot CVE scanner built for professional audits: audit them all, one shot, the pro way.
+**VigieVuln** is a fully autonomous polyglot CVE scanner built for professional audits.
 
-It scans dependencies of **10 ecosystems + 11 CMS/frameworks + systems/dockers images** in one pass without build tools, supports **air-gapped** workflows, detects private packages, binaries and certificates, and produces HTML, JSON and other reports.
-
+It scans dependencies of **12 ecosystems, 11 CMS/frameworks, OS/dockers images** in one pass without any build tools, supports **air-gapped** workflows, detects private packages, binaries and certificates, and produces HTML, JSON and other reports.
 
 🌐 **[Project site & docs →](https://9pings.github.io/VigieVuln/)**
+
+
+<table>
+<tr><th></th><th align="left">Proven</th><th align="left">Release candidate<br>or known gaps</th></tr>
+<tr><th align="left">Ecosystems</th>
+<td>
+<img src="docs/assets/icons/maven.svg" width="40" height="40" alt="Maven" title="Maven">
+<img src="docs/assets/icons/gradle.svg" width="40" height="40" alt="Gradle" title="Gradle">
+<img src="docs/assets/icons/npm.svg" width="40" height="40" alt="npm" title="npm">
+<img src="docs/assets/icons/yarn.svg" width="40" height="40" alt="Yarn" title="Yarn">
+<img src="docs/assets/icons/pnpm.svg" width="40" height="40" alt="pnpm" title="pnpm">
+<img src="docs/assets/icons/composer.svg" width="40" height="40" alt="Composer" title="Composer (PHP)">
+<img src="docs/assets/icons/python.svg" width="40" height="40" alt="PyPI" title="PyPI (Python)">
+<img src="docs/assets/icons/nuget.svg" width="40" height="40" alt="NuGet" title="NuGet (.NET)">
+<img src="docs/assets/icons/go.svg" width="40" height="40" alt="Go" title="Go modules">
+<img src="docs/assets/icons/rubygems.svg" width="40" height="40" alt="RubyGems" title="RubyGems / Bundler">
+</td>
+<td>
+<img src="docs/assets/icons/rust.svg" width="40" height="40" alt="Rust" title="Rust / Cargo">
+<img src="docs/assets/icons/cplusplus.svg" width="40" height="40" alt="C/C++" title="C/C++ (Conan, Meson wraps, git submodules)">
+</td></tr>
+<tr><th align="left">CMS,<br>frameworks</th>
+<td>
+<img src="docs/assets/icons/wordpress.svg" width="40" height="40" alt="WordPress" title="WordPress">
+<img src="docs/assets/icons/drupal.svg" width="40" height="40" alt="Drupal" title="Drupal">
+<img src="docs/assets/icons/symfony.svg" width="40" height="40" alt="Symfony" title="Symfony">
+<img src="docs/assets/icons/laravel.svg" width="40" height="40" alt="Laravel" title="Laravel">
+<img src="docs/assets/icons/typo3.svg" width="40" height="40" alt="TYPO3" title="TYPO3">
+<img src="docs/assets/icons/spip.svg" width="40" height="40" alt="SPIP" title="SPIP">
+<img src="docs/assets/icons/joomla.svg" width="40" height="40" alt="Joomla" title="Joomla">
+<img src="docs/assets/icons/magento.svg" width="40" height="40" alt="Magento" title="Magento (Adobe Commerce)">
+<img src="docs/assets/icons/ghost.svg" width="40" height="40" alt="Ghost" title="Ghost">
+</td>
+<td>
+<img src="docs/assets/icons/prestashop.svg" width="40" height="40" alt="PrestaShop" title="PrestaShop">
+<img src="docs/assets/icons/redmine.svg" width="40" height="40" alt="Redmine" title="Redmine">
+</td></tr>
+<tr><th align="left">Systems,<br>images</th>
+<td>
+<img src="docs/assets/icons/docker.svg" width="40" height="40" alt="Docker/OCI" title="Docker / OCI images">
+<img src="docs/assets/icons/debian.svg" width="40" height="40" alt="Debian" title="Debian">
+<img src="docs/assets/icons/ubuntu.svg" width="40" height="40" alt="Ubuntu" title="Ubuntu">
+<img src="docs/assets/icons/alpine.svg" width="40" height="40" alt="Alpine" title="Alpine Linux">
+<img src="docs/assets/icons/redhat.svg" width="40" height="40" alt="Red Hat" title="Red Hat (RHEL, UBI)">
+<img src="docs/assets/icons/suse.svg" width="40" height="40" alt="SUSE" title="SUSE">
+<img src="docs/assets/icons/opensuse.svg" width="40" height="40" alt="openSUSE" title="openSUSE">
+<img src="docs/assets/icons/chainguard.svg" width="40" height="40" alt="Wolfi/Chainguard" title="Wolfi / Chainguard">
+</td>
+<td>
+<img src="docs/assets/icons/almalinux.svg" width="40" height="40" alt="AlmaLinux" title="AlmaLinux">
+<img src="docs/assets/icons/rockylinux.svg" width="40" height="40" alt="Rocky Linux" title="Rocky Linux">
+<img src="docs/assets/icons/azurelinux.svg" width="40" height="40" alt="Azure Linux" title="Azure Linux / CBL-Mariner">
+<img src="docs/assets/icons/distroless.svg" width="40" height="40" alt="Distroless" title="Distroless images"><br>
+<img src="docs/assets/icons/windows.svg" width="40" height="40" alt="Windows" title="Windows">
+<img src="docs/assets/icons/android.svg" width="40" height="40" alt="Android" title="Android">
+<img src="docs/assets/icons/vmdisk.svg" width="40" height="40" alt="VM disks" title="VM disks (RAW, QCOW2, VHD/VHDX, VMDK, VDI)">
+<img src="docs/assets/icons/sbom.svg" width="40" height="40" alt="SBOM" title="Publisher SBOMs (SPDX, CycloneDX)">
+</td></tr>
+</table>
+
+<sub>Left: released, and in the [bench](docs/BENCH.md) no finding reported by several of Trivy, Grype and OSV-Scanner is absent from VigieVuln. Right: first supported in the next release, or an open point in the bench. Inputs and limits: [coverage](docs/COVERAGE.md). Logos: [sources and trademarks](docs/assets/icons/SOURCES.md).</sub> 
+
 
 *Terminal demo recorded with VigieVuln 1.4.0.*
 
