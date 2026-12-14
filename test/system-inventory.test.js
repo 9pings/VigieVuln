@@ -182,6 +182,8 @@ test('distroless dpkg status.d control files are installed packages; md5sums are
  let inv=await collectSystemInventory(dir);const dpkg=inv.coverage.find(c=>c.collector==='dpkg');
  assert.deepEqual(inv.packages.map(p=>[p.name,p.version,p.sourceName,p.sourceVersion,p.manifestPath]),[['libssl3','3.0.11-1~deb12u2','openssl','3.0.11-1~deb12u2','/var/lib/dpkg/status.d/libssl3'],['tzdata','2024a-0+deb12u1','tzdata','2024a-0+deb12u1','/var/lib/dpkg/status.d/tzdata']]);
  assert.deepEqual(dpkg,{collector:'dpkg',status:'complete',count:2});assert.deepEqual(inv.warnings,[]);
+ // No VERSION_CODENAME in a distroless os-release: the Debian release number names it.
+ assert.equal(inv.distribution.codename,'bookworm');
  put(dir,'var/lib/dpkg/status','Package: libssl3\nStatus: install ok installed\nVersion: 3.0.11-1~deb12u2\nArchitecture: amd64\nSource: openssl\n\nPackage: base-files\nStatus: install ok installed\nVersion: 12.4\nArchitecture: amd64\n');
  put(dir,'var/lib/dpkg/status.d/broken','Package: broken\n');
  inv=await collectSystemInventory(dir);
@@ -240,4 +242,12 @@ test('an RPM module-stream erratum applies only to packages of that stream',asyn
  const errno=version=>({...pkg('perl-Errno','1.28-421.el8','perl'),sourceVersion:version,sourceEpochUnknown:true});
  assert.deepEqual(await ids([errno('5.26.3-421.el8')]),[],'4:5.26.3-421 is past the fix 4:5.26.3-419');
  assert.deepEqual(await ids([errno('5.26.3-416.el8')]),['RLSA-2099:0004'],'4:5.26.3-416 is before the fix');
+});
+
+test('a Debian codename is derived only from a stable release number of Debian itself',async t=>{
+ for(const [text,codename] of [['ID=debian\nVERSION_ID="11"\nPRETTY_NAME="Distroless"\n','bullseye'],['ID=debian\nVERSION_ID=12\nVERSION_CODENAME=bookworm\n','bookworm'],
+  ['ID=debian\nPRETTY_NAME="Debian GNU/Linux trixie/sid"\n',null],['ID=debian\nVERSION_ID=99\n',null],['ID=ubuntu\nVERSION_ID=12\n',null],['ID=debian\nVERSION_ID=12.5\n',null]]){
+  const dir=root(t);put(dir,'etc/os-release',text);put(dir,'var/lib/dpkg/status','Package: base-files\nStatus: install ok installed\nVersion: 1\nArchitecture: amd64\n');
+  assert.equal((await collectSystemInventory(dir)).distribution.codename,codename,text);
+ }
 });
