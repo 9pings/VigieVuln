@@ -4,20 +4,25 @@
  * support table).
  *
  * DEV-TIME ONLY, no network, no dependency. Every icon is the same tile (a white rounded
- * square with a thin grey outline, the way a mobile application icon is drawn) with one
- * mark centred in it:
- *   - a Simple Icons glyph vendored byte for byte in docs/assets/coverage/ (see its
- *     SOURCES.md), placed from its real bounding box and filled with the brand colour
- *     recorded by Simple Icons at the pinned commit;
- *   - or, where Simple Icons has no mark, an original pictogram or lettering drawn here,
- *     in one neutral colour. These are not brand logos.
+ * square with a thin grey outline, the way a mobile application icon is drawn) with the
+ * product's own logo, in its own colours, centred in it. The logo is the vector content of
+ * an upstream SVG file vendored byte for byte in docs/assets/icons/upstream/ (checked
+ * against the SHA-256 recorded below), nested unchanged in a group that scales and centres
+ * it. Its identifiers are prefixed with the icon name, so that every icon file is
+ * self-contained. The sources, in order of preference:
+ *   - devicon, the full-colour `original` variant (MIT);
+ *   - the logo file the project publishes itself, under the licence it is published with;
+ *   - a Simple Icons glyph vendored in docs/assets/coverage/, filled with one colour, for a
+ *     logo that is one flat colour;
+ *   - for what is not a brand (or has no usable logo), an original drawing defined here.
  *
  * The output is deterministic: running the script twice gives byte-identical files. It
  * also writes docs/assets/icons/SOURCES.md and copies the Simple Icons licence.
  *
  * Usage:  node scripts/gen-support-icons.js [--check] [--sizes]
- *   --check  write nothing; exit 1 when a committed file differs from what would be written.
- *   --sizes  also print the size each brand mark takes in the tile.
+ *   --check  write nothing; exit 1 when a generated file differs from what would be written
+ *            or a vendored file differs from its recorded checksum.
+ *   --sizes  also print the size each logo takes in the tile.
  */
 const fs = require("fs");
 const path = require("path");
@@ -26,160 +31,402 @@ const crypto = require("crypto");
 const ROOT = path.join(__dirname, "..");
 const GLYPHS = path.join(ROOT, "docs", "assets", "coverage");
 const OUT = path.join(ROOT, "docs", "assets", "icons");
+const UPSTREAM = path.join(OUT, "upstream");
 
 const SI_VERSION = "16.0.0";
 const SI_COMMIT = "28241d80f8422eaed317ef968ad1e40b6d0d9163";
 const SI_RAW = `https://raw.githubusercontent.com/simple-icons/simple-icons/${SI_COMMIT}`;
+const DEVICON_COMMIT = "32fe1d3b3f36ad11f90ab94f7db59738139c2bf6";
+const DEVICON_RAW = `https://raw.githubusercontent.com/devicons/devicon/${DEVICON_COMMIT}`;
+const JOOMLA_COMMIT = "4e499c2ce3fcab9055e081c42420068e1f2cff1d";
+const SPIP_COMMIT = "bb0538e83ecf58dfcd2bd0005042397cea30846d";
+const REDMINE_COMMIT = "2afe855c4e9cd955b648972d09cc20d76dabbf4c";
 
 // ── The tile: decided once, applied to every icon ────────────────────────────────────
 const SIZE = 96;
 const TILE = { inset: 1, radius: 21, fill: "#ffffff", stroke: "#d0d7de", strokeWidth: 2 };
-// The bounding box of a mark fits the central BOX × BOX square (inner margin (96 − BOX) / 2).
-// A mark that fills its bounding box (a disc, a square) is drawn smaller, so that every mark
+// The bounding box of a logo fits the central BOX × BOX square (inner margin (96 − BOX) / 2).
+// A logo that fills its bounding box (a disc, a square) is drawn smaller, so that every logo
 // carries about the same amount of ink: its scale is the smallest of the two limits below,
-// then corrected by the mark's own `adjust` when the eye disagrees with the rule.
+// then corrected by the logo's own `adjust` when the eye disagrees with the rule. The box is
+// the box of the ink: shapes painted white (invisible on the white tile) do not count.
 const BOX = 60;      // longest side of the bounding box, in tile units
 const AREA = 50;     // side of the square whose area the bounding box may not exceed
-const NEUTRAL = "#57606a"; // original pictograms and letterings
 
-// ── Brand marks: file name → vendored glyph, colour (Simple Icons `hex`), tuning ─────
-// `adjust` corrects the optical weight of a mark the two limits misjudge (a solid square
-// looks heavier than a thin line drawing of the same box); `dx`/`dy` nudge a mark whose
-// visual centre is not the centre of its bounding box. `license` is the licence Simple
-// Icons records for the mark itself, when it records one.
-const BRANDS = [
-	// ecosystems
-	{ name: "maven", title: "Maven", glyph: "apachemaven", hex: "C71A36", license: "Apache-2.0" },
-	{ name: "gradle", title: "Gradle", glyph: "gradle", hex: "02303A" },
-	{ name: "npm", title: "npm", glyph: "npm", hex: "CB3837", adjust: 0.9 },
-	{ name: "yarn", title: "Yarn", glyph: "yarn", hex: "2C8EBB", license: "CC-BY-4.0", adjust: 0.96 },
-	{ name: "pnpm", title: "pnpm", glyph: "pnpm", hex: "F69220", adjust: 0.9 },
-	{ name: "composer", title: "Composer (PHP)", glyph: "composer", hex: "885630", adjust: 1.08 },
-	{ name: "python", title: "PyPI (Python)", glyph: "python", hex: "3776AB" },
-	{ name: "nuget", title: "NuGet (.NET)", glyph: "nuget", hex: "004880" },
-	{ name: "go", title: "Go modules", glyph: "go", hex: "00ADD8", adjust: 1.1 },
-	{ name: "rubygems", title: "RubyGems / Bundler", glyph: "rubygems", hex: "E9573F" },
-	{ name: "rust", title: "Rust / Cargo", glyph: "rust", hex: "000000", license: "CC-BY-SA-4.0" },
-	{ name: "cplusplus", title: "C/C++ (Conan, Meson wraps, git submodules)", glyph: "cplusplus", hex: "00599C" },
-	// CMS and frameworks
-	{ name: "wordpress", title: "WordPress", glyph: "wordpress", hex: "21759B" },
-	{ name: "drupal", title: "Drupal", glyph: "drupal", hex: "0678BE" },
-	{ name: "symfony", title: "Symfony", glyph: "symfony", hex: "000000", adjust: 0.94 },
-	{ name: "laravel", title: "Laravel", glyph: "laravel", hex: "FF2D20", adjust: 1.1 },
-	{ name: "prestashop", title: "PrestaShop", glyph: "prestashop", hex: "DF0067" },
-	{ name: "typo3", title: "TYPO3", glyph: "typo3", hex: "FF8700" },
-	{ name: "joomla", title: "Joomla", glyph: "joomla", hex: "5091CD" },
-	{ name: "ghost", title: "Ghost", glyph: "ghost", hex: "15171A" },
-	{ name: "redmine", title: "Redmine", glyph: "redmine", hex: "B32024", license: "CC-BY-SA-2.5" },
-	// systems and images
-	{ name: "docker", title: "Docker / OCI images", glyph: "docker", hex: "2496ED" },
-	{ name: "debian", title: "Debian", glyph: "debian", hex: "A81D33", license: "CC-BY-SA-3.0", adjust: 1.06 },
-	{ name: "ubuntu", title: "Ubuntu", glyph: "ubuntu", hex: "E95420" },
-	{ name: "alpine", title: "Alpine Linux", glyph: "alpinelinux", hex: "0D597F" },
-	{ name: "redhat", title: "Red Hat (RHEL, UBI)", glyph: "redhat", hex: "EE0000" },
-	{ name: "almalinux", title: "AlmaLinux", glyph: "almalinux", hex: "000000" },
-	{ name: "rockylinux", title: "Rocky Linux", glyph: "rockylinux", hex: "10B981", license: "CC-BY-SA-4.0" },
-	{ name: "suse", title: "SUSE", glyph: "suse", hex: "0C322C", adjust: 1.05 },
-	{ name: "opensuse", title: "openSUSE", glyph: "opensuse", hex: "73BA25" },
-	{ name: "chainguard", title: "Wolfi / Chainguard", glyph: "chainguard", hex: "4445E7" },
-	{ name: "android", title: "Android", glyph: "android", hex: "3DDC84", license: "CC-BY-3.0", adjust: 1.05 },
+// ── Vendored upstream files (docs/assets/icons/upstream/) ────────────────────────────
+// `file` is the path under upstream/, `url` the exact origin at a pinned commit.
+const deviconFile = (name, variant, sha256) => ({
+	file: `devicon/${name}-${variant}.svg`, url: `${DEVICON_RAW}/icons/${name}/${name}-${variant}.svg`, licence: "MIT", sha256,
+});
+const VENDORED = [
+	deviconFile("maven", "original", "eb546e1cfd7c0df769193160d2a03e1ec5243ae68eef48c70934a24ece6bbe31"),
+	deviconFile("gradle", "original", "2caf72625f88b8062f38ee4bed0193f5fe910b6ec73951e239584d55c1bde55a"),
+	deviconFile("npm", "original", "348709a9c0ed8fc6663413bfb9984360ec12d747183177d1a78eb795f89c5cc3"),
+	deviconFile("yarn", "original", "98f289573da1bdde48ed718babc1fb2ca8bbdeef66b56cd60d64dba72b20d7f6"),
+	deviconFile("pnpm", "original", "92032f79684805a7ee223dfc833a13e903632c1ca259fe39b6e69e0e4b3c38b4"),
+	deviconFile("composer", "original", "146892e50267d38ca99b406d70b7ad5bd0da8a968763116bbc4d610ade115e92"),
+	deviconFile("python", "original", "71493b4a732f0532b3a03a7a95da3ee11a65766367c8303b901ffbe7bf91a3a2"),
+	deviconFile("nuget", "original", "c4480a073e9c51666f1f419f5fc67b25c875224dbe99fa8be8ad8a8c25e86227"),
+	deviconFile("go", "original", "2d4558b96d3ec71d0d922a62668cb2ea5a5d83ed7d4caf6b0479b3266f795a2f"),
+	deviconFile("rust", "original", "16c6c6a98e990944fc5e1cc64cc8fc7b8be3a662ec4ee7951b7995d2e52f5e12"),
+	deviconFile("cplusplus", "original", "7ff8253551235e3a6b002a7c2bd6e3190d85113a64fcb40f2254473caeb025d4"),
+	deviconFile("drupal", "original", "1fdbb906efb26f93bf62c53b1cee93f99fbf8f663a6596b0c52bb7c264b18960"),
+	deviconFile("symfony", "original", "9efe9dd777673188b8ee15afad54c0f097ad73ecaf9510ff2acc17a40ce80004"),
+	deviconFile("laravel", "original", "b293960cd642537d2b19a1442168a396f25bdd31eb10f4f92447623cfc5730df"),
+	deviconFile("typo3", "original", "38c1d24cf980964d0ef12ab62f3e709d81959fdc781f51a91ce51fb40279dd93"),
+	deviconFile("magento", "original", "24c228541199247cfdedbce632e6d80116825fe97d912d686e5fa0759259e80e"),
+	deviconFile("ghost", "original", "4ab9622f4a9c5d0435d5fed74b370ac02e2dcc1f3ba2e9a18c833ce8a4c33491"),
+	deviconFile("prestashop", "original", "e3009717cf82b049bbd62edb4bad9922a148d744e481948b0803c77e8301284a"),
+	deviconFile("docker", "original", "3fd830ea69431ed7a0b8d068cd5b34ad3f00a1a78195d50f13ff56713f2462e1"),
+	deviconFile("debian", "original", "09b14c9813a322b58b11aa5390fb1a2b4e9bfd02868321482f1a19534a66ec54"),
+	deviconFile("ubuntu", "original", "af8ddf6c709f61d1b7ac00d5417cf389ad23db2258f0776e0c7854f37105caed"),
+	deviconFile("redhat", "original", "c7ec409610e7c222191166a5fe7bd52b57e6d057cb8e51ee44d12a2743401e21"),
+	deviconFile("opensuse", "original", "f23084ff594f24042a64d096f255e4ce865695c713c23ea64ff9d4454cc0dd9c"),
+	deviconFile("almalinux", "original", "bc82554bde812764d0c9a919ed57d1848111cbba48a65d49fb5aa4b82d82f99b"),
+	deviconFile("rockylinux", "original", "748f3c1ab46ef03a01b9f315fee680e660366e4d7eaec4dc54c215187b208e13"),
+	deviconFile("azure", "original", "7923db83e3f9755bd412241a683fa996fb7a9d0259b5084de449e6be92f7ca20"),
+	deviconFile("windows11", "original", "11ac9b1e84c8c36c21629d03f26ce699b7d2e56bf702ea2e8eb2637cd2271c56"),
+	deviconFile("android", "original", "d6c8aa6c2b94c90ff02c1b7e89f9cf863d54db59b459b8b287c19bfb8e664c41"),
+	{ file: "devicon/LICENSE", url: `${DEVICON_RAW}/LICENSE`, licence: "MIT", sha256: "121194741d4a915b9f5890fdd6dd95121f9b1f816517c792358d72d7c838d664" },
+	{
+		file: "joomla/login.svg", licence: "GPL-2.0-or-later",
+		url: `https://raw.githubusercontent.com/joomla/joomla-cms/${JOOMLA_COMMIT}/build/media_source/templates/administrator/atum/images/logos/login.svg`,
+		sha256: "187c83de959a3683aa94f5fa243e327c2a0b1ae96175a3612047ed926190a300",
+	},
+	{ file: "joomla/LICENSE.txt", url: `https://raw.githubusercontent.com/joomla/joomla-cms/${JOOMLA_COMMIT}/LICENSE.txt`, licence: "GPL-2.0-or-later", sha256: "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643" },
+	{ file: "spip/spip.svg", url: `https://git.spip.net/spip/spip/-/raw/${SPIP_COMMIT}/spip.svg`, licence: "GPL-3.0-or-later", sha256: "98dac2e3f86aed0313e26ea84755476c89ab0fbb41664d7fea942cc4ce15e159" },
+	{ file: "spip/LICENSE", url: `https://git.spip.net/spip/spip/-/raw/${SPIP_COMMIT}/LICENSE`, licence: "GPL-3.0-or-later", sha256: "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903" },
+	{ file: "redmine/redmine_logo.svg", url: `https://raw.githubusercontent.com/edavis10/redmine_logo/${REDMINE_COMMIT}/redmine_logo.svg`, licence: "CC-BY-SA-2.5", sha256: "ed9792f7e43bcfdd6a97217bd5effe477fe20aa074904bd6a44e036815d5d6c2" },
+	{ file: "redmine/COPYRIGHT", url: `https://raw.githubusercontent.com/edavis10/redmine_logo/${REDMINE_COMMIT}/COPYRIGHT`, licence: "CC-BY-SA-2.5", sha256: "60a607a2aa8cf4770b57feb972e53a1e0d408bf8788dda2f286fe8c1a9321800" },
 ];
 
-// ── Original pictograms and letterings (no Simple Icons mark at the pinned commit) ───
-// Drawn on the 96 × 96 canvas with strokes of one width; `body` is the SVG fragment.
-const STROKE = 5;
-const line = (d, width = STROKE, dash = "") =>
-	`<path fill="none" stroke="${NEUTRAL}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash && ` stroke-dasharray="${dash}"`} d="${d}"/>`;
-const solid = (d) => `<path fill="${NEUTRAL}" d="${d}"/>`;
-const circle = (cx, cy, r) => `M${cx} ${cy - r}a${r} ${r} 0 1 0 0 ${2 * r}a${r} ${r} 0 1 0 0 ${-2 * r}z`;
-
-// A monoline alphabet of the few capitals needed, on a 10-unit cap height; `w` is the
-// advance of the centre line. Drawn for this set: no font is read or embedded.
-const LETTERS = {
-	A: { w: 7.4, d: "M0 10L3.7 0L7.4 10M1.33 6.4H6.07" },
-	E: { w: 5.4, d: "M5.4 0H0V10H5.4M0 5H4.6" },
-	G: { w: 7.6, d: "M6.71 1.79A3.8 5 0 1 0 7.6 5H4.5" },
-	I: { w: 0, d: "M0 0V10" },
-	L: { w: 5.2, d: "M0 0V10H5.2" },
-	M: { w: 8, d: "M0 10V0L4 6L8 0V10" },
-	P: { w: 6, d: "M0 10V0H3.1A2.9 2.9 0 0 1 3.1 5.8H0" },
-	S: { w: 6, d: "M5.7 2.3C5.3 .9 4.3 0 3 0C1.4 0 .3 1.1 .3 2.6C.3 4.1 1.5 4.6 3 5C4.6 5.4 5.8 6 5.8 7.5C5.8 9 4.6 10 3 10C1.6 10 .6 9.2 .2 7.8" },
-	Z: { w: 6.4, d: "M0 0H6.4L0 10H6.4" },
+// ── Original drawings (not brands), on a 64 × 64 design canvas ───────────────────────
+// They go through the same parser and the same placement as the upstream logos.
+const DRAWINGS = {
+	// Layers of an image: the top one is there, solid; the ones a distribution would bring
+	// are dotted. A dash of 0.1 with round caps is a dot; eight gaps make one chevron.
+	distroless: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">`
+		+ `<path fill="#4f8ef7" d="M6 18L32 5L58 18L32 31Z"/>`
+		+ `<path fill="#2563c9" d="M6 18L32 31V39L6 26Z"/>`
+		+ `<path fill="#1a4fa8" d="M58 18L32 31V39L58 26Z"/>`
+		+ `<path fill="none" stroke="#5b8ff0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0.1 7.167" d="M6 35L32 48L58 35M6 46L32 59L58 46"/>`
+		+ `</svg>`,
+	// A disk drive: case, platter, hub and spindle, the head arm on its pivot, an activity light.
+	vmdisk: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">`
+		+ `<rect x="10" y="4" width="44" height="56" rx="7" fill="#3e5c8a"/>`
+		+ `<circle cx="32" cy="27" r="16.5" fill="#e6ecf3"/>`
+		+ `<circle cx="32" cy="27" r="5" fill="#93a3b8"/>`
+		+ `<circle cx="32" cy="27" r="2" fill="#3e5c8a"/>`
+		+ `<path fill="none" stroke="#f5a623" stroke-width="4" stroke-linecap="round" d="M46.5 51.5L37 35.5"/>`
+		+ `<circle cx="46.5" cy="51.5" r="4.5" fill="#f5a623"/>`
+		+ `<rect x="15" y="51" width="9" height="3.5" rx="1.75" fill="#7bd88f"/>`
+		+ `</svg>`,
+	// A bill of materials: a sheet with a folded corner and a list of three components.
+	sbom: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">`
+		+ `<path fill="#13957b" d="M16 4H40L52 16V56A4 4 0 0 1 48 60H16A4 4 0 0 1 12 56V8A4 4 0 0 1 16 4Z"/>`
+		+ `<path fill="#8edbc6" d="M40 4V12A4 4 0 0 0 44 16H52Z"/>`
+		+ `<rect x="18" y="24" width="7" height="7" rx="1.5" fill="#ffc83d"/>`
+		+ `<rect x="18" y="35" width="7" height="7" rx="1.5" fill="#ff7a59"/>`
+		+ `<rect x="18" y="46" width="7" height="7" rx="1.5" fill="#7cc6ff"/>`
+		+ `<rect x="29" y="25.5" width="17" height="4" rx="2" fill="#ffffff"/>`
+		+ `<rect x="29" y="36.5" width="17" height="4" rx="2" fill="#ffffff"/>`
+		+ `<rect x="29" y="47.5" width="13" height="4" rx="2" fill="#ffffff"/>`
+		+ `</svg>`,
 };
 
-/** A letter path (absolute M, L, H, V, C and unrotated A only) moved and scaled into tile units. */
-function place(d, ox, oy, sx, sy) {
-	const X = (v) => round(ox + v * sx, 2), Y = (v) => round(oy + v * sy, 2);
-	return parsePath(d).map(({ cmd, args: a }) => {
-		if (cmd === "M" || cmd === "L" || cmd === "C") return cmd + a.map((v, k) => (k % 2 ? Y(v) : X(v))).join(" ");
-		if (cmd === "H") return `H${X(a[0])}`;
-		if (cmd === "V") return `V${Y(a[0])}`;
-		if (cmd === "A" && a[2] === 0) return `A${round(a[0] * sx, 2)} ${round(a[1] * sy, 2)} 0 ${a[3]} ${a[4]} ${X(a[5])} ${Y(a[6])}`;
-		throw new Error(`lettering: unsupported command ${cmd}`);
-	}).join("");
-}
+// ── The icons ─────────────────────────────────────────────────────────────────────────
+// `from`: where the logo comes from (see the helpers). `adjust` corrects the optical weight
+// of a logo the two limits misjudge; `dx`/`dy` nudge a logo whose visual centre is not the
+// centre of its box (tile units). `note` is written in SOURCES.md.
+const devicon = (name, variant = "original") => ({ kind: "devicon", file: `devicon/${name}-${variant}.svg`, variant });
+const owner = (file, extra) => ({ kind: "owner", file, ...extra });
+const glyph = (slug, hex, why, extra) => ({ kind: "glyph", slug, hex, why, ...extra });
+const drawing = (what) => ({ kind: "drawing", what });
 
-/** A word of LETTERS as one stroked path centred in the tile; `width` and `cap` measure the centre lines. */
-function lettering(word, { width, cap, gap = 3.3, weight = STROKE }) {
-	const letters = [...word].map((c) => LETTERS[c]);
-	const units = letters.reduce((sum, l) => sum + l.w, 0) + gap * (letters.length - 1);
-	const sx = width / units, sy = cap / 10;
-	let x = 0, d = "";
-	for (const l of letters) {
-		d += place(l.d, (SIZE - width) / 2 + x * sx, (SIZE - cap) / 2, sx, sy);
-		x += l.w + gap;
-	}
-	return line(d, weight);
-}
-
-const ORIGINALS = [
+const ICONS = [
+	// ecosystems
+	{ name: "maven", title: "Maven", from: devicon("maven") },
+	{ name: "gradle", title: "Gradle", from: devicon("gradle") },
+	{ name: "npm", title: "npm", from: devicon("npm"), adjust: 0.92 },
+	{ name: "yarn", title: "Yarn", from: devicon("yarn") },
+	{ name: "pnpm", title: "pnpm", from: devicon("pnpm"), adjust: 0.92 },
+	{ name: "composer", title: "Composer (PHP)", from: devicon("composer") },
+	// the box counts the faint shadow under the logo: the visible logo is lowered back to the centre
+	{ name: "python", title: "PyPI (Python)", from: devicon("python"), dy: 1.4 },
+	{ name: "nuget", title: "NuGet (.NET)", from: devicon("nuget") },
+	{ name: "go", title: "Go modules", from: devicon("go") },
 	{
-		name: "spip", title: "SPIP", what: "lettering “SPIP”",
-		body: lettering("SPIP", { width: 57, cap: 22 }),
+		name: "rubygems", title: "RubyGems / Bundler",
+		from: glyph("rubygems", "E9573F", "devicon has Ruby but not RubyGems; the RubyGems logo is one flat red"),
 	},
+	{ name: "rust", title: "Rust / Cargo", from: devicon("rust") },
+	{ name: "cplusplus", title: "C/C++ (Conan, Meson wraps, git submodules)", from: devicon("cplusplus") },
+	// CMS and frameworks
 	{
-		name: "magento", title: "Magento (Adobe Commerce)", what: "lettering “MAGE”",
-		body: lettering("MAGE", { width: 62, cap: 20, gap: 3.4, weight: 4.5 }),
+		name: "wordpress", title: "WordPress",
+		from: glyph("wordpress", "21759B", "devicon's colour WordPress logo carries the wordmark and its `plain` mark is grey; the W mark is one flat colour, WordPress blue"),
 	},
+	{ name: "drupal", title: "Drupal", from: devicon("drupal") },
+	{ name: "symfony", title: "Symfony", from: devicon("symfony") },
+	{ name: "laravel", title: "Laravel", from: devicon("laravel"), adjust: 1.12 },
+	{ name: "typo3", title: "TYPO3", from: devicon("typo3") },
 	{
-		name: "azurelinux", title: "Azure Linux / CBL-Mariner", what: "lettering “AZL”",
-		body: lettering("AZL", { width: 54, cap: 22, gap: 3.6 }),
+		name: "spip", title: "SPIP",
+		from: owner("spip/spip.svg", {
+			colour: "e00d6f",
+			what: "the whole logo; the file draws it in `currentColor`, given here the magenta `#e00d6f` of the logo on www.spip.net",
+		}),
 	},
+	{ name: "joomla", title: "Joomla", from: owner("joomla/login.svg", { what: "the whole file: the four-colour Joomla mark" }) },
+	{ name: "magento", title: "Magento (Adobe Commerce)", from: devicon("magento") },
+	{ name: "ghost", title: "Ghost", from: devicon("ghost"), adjust: 1.08 },
+	{ name: "prestashop", title: "PrestaShop", from: devicon("prestashop") },
 	{
-		// A house window: frame, cross bars and a sill. Not the four-squares logo of a publisher.
-		name: "windows", title: "Windows", what: "pictogram of a window (frame, cross bars, sill)",
-		body: line("M27 23.5h42a2 2 0 0 1 2 2V66H25V25.5a2 2 0 0 1 2-2zM48 23.5V66M25 44.75h46") + line("M20 71.5h56", 6),
+		name: "redmine", title: "Redmine",
+		from: owner("redmine/redmine_logo.svg", {
+			// the arch only: its seven coloured polygons. Left out: the wordmark (text in an
+			// embedded font, with its style element) and the grey copies drawn under the arch.
+			keep: (el) => el.name === "polygon" && el.attr.fill !== "#4D4D4D",
+			what: "the arch: the seven polygons in four reds; the wordmark (text in an embedded font) and the grey copies under the arch are left out",
+		}),
 	},
+	// systems and images
+	{ name: "docker", title: "Docker / OCI images", from: devicon("docker") },
+	{ name: "debian", title: "Debian", from: devicon("debian"), adjust: 1.06 },
+	{ name: "ubuntu", title: "Ubuntu", from: devicon("ubuntu"), adjust: 0.9 },
 	{
-		// Layers of an image: the top one is there, the ones a distribution would bring are dotted.
-		// A dash of 0.1 with round caps is a dot; three gaps of 9.69 make one side of a layer.
-		name: "distroless", title: "Distroless images", what: "pictogram of image layers, the lower ones dotted",
-		body: solid("M48 19a3 3 0 0 1 1.34.32l24 12a3 3 0 0 1 0 5.36l-24 12a3 3 0 0 1-2.68 0l-24-12a3 3 0 0 1 0-5.36l24-12A3 3 0 0 1 48 19z")
-			+ line("M22 48l26 13l26-13M22 61l26 13l26-13", STROKE, "0.1 9.59"),
+		name: "alpine", title: "Alpine Linux",
+		from: glyph("alpinelinux", "0D597F", "devicon has no Alpine Linux; the Alpine Linux mark is one flat blue"),
 	},
+	{ name: "redhat", title: "Red Hat (RHEL, UBI)", from: devicon("redhat") },
 	{
-		// A disk drive: case, platter, spindle, and the head arm on its pivot. The arm passes
-		// beside the spindle: pointed at the centre, it reads as a magnifying glass.
-		name: "vmdisk", title: "VM disks (RAW, QCOW2, VHD/VHDX, VMDK, VDI)", what: "pictogram of a disk drive",
-		body: line("M30 20.5h36a6 6 0 0 1 6 6v43a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6v-43a6 6 0 0 1 6-6z")
-			+ line(circle(48, 43, 13.5) + "M62.5 65.5L41 52.5", 4.5)
-			+ solid(circle(48, 43, 3.5) + circle(62.5, 65.5, 4)),
+		name: "suse", title: "SUSE",
+		from: glyph("suse", "30BA78", "devicon has openSUSE only; the SUSE chameleon is one flat colour, the jungle green `#30BA78` it is drawn in on www.suse.com (Simple Icons records the darker pine green `#0C322C`)"),
 	},
+	{ name: "opensuse", title: "openSUSE", from: devicon("opensuse") },
 	{
-		// A bill of materials: a sheet with a folded corner and a list.
-		name: "sbom", title: "Publisher SBOMs (SPDX, CycloneDX)", what: "pictogram of a document holding a list",
-		body: line("M31 20.5h22.5l15 15V72a3.5 3.5 0 0 1-3.5 3.5H31a3.5 3.5 0 0 1-3.5-3.5V24a3.5 3.5 0 0 1 3.5-3.5zM53.5 20.5v15h15")
-			+ line("M46.5 49h13M46.5 62h13", 4.5)
-			+ solid(circle(37.5, 49, 2.8) + circle(37.5, 62, 2.8)),
+		name: "chainguard", title: "Wolfi / Chainguard",
+		from: glyph("chainguard", "4445E7", "devicon has neither Chainguard nor Wolfi; the Chainguard logo is one flat colour (it is drawn in one colour on www.chainguard.dev)"),
 	},
+	{ name: "almalinux", title: "AlmaLinux", from: devicon("almalinux") },
+	{ name: "rockylinux", title: "Rocky Linux", from: devicon("rockylinux") },
+	{ name: "azurelinux", title: "Azure Linux / CBL-Mariner", from: devicon("azure") },
+	{ name: "distroless", title: "Distroless images", from: drawing("image layers: the top one solid, the lower ones dotted") },
+	{ name: "windows", title: "Windows", from: devicon("windows11"), adjust: 0.92 },
+	{ name: "android", title: "Android", from: devicon("android") },
+	{ name: "vmdisk", title: "VM disks (RAW, QCOW2, VHD/VHDX, VMDK, VDI)", from: drawing("a disk drive: case, platter, head arm, activity light") },
+	{ name: "sbom", title: "Publisher SBOMs (SPDX, CycloneDX)", from: drawing("a sheet with a folded corner holding a list of three components") },
 ];
 
-// ── Geometry of an SVG path: its bounding box ───────────────────────────────────────
+// ── A small XML reader: enough for the SVG files above ───────────────────────────────
+
+/** Parse an XML document into { name, attrs: [[k, v]…], attr: {k: v}, children } nodes; text as { text }. */
+function parseXml(text, label) {
+	const doc = { name: "#document", attrs: [], attr: {}, children: [] };
+	const stack = [doc];
+	const ATTR = /\s*([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/y;
+	const NAME = /<([A-Za-z_][\w:.-]*)/y;
+	let i = 0;
+	const fail = (why) => { throw new Error(`${label}: ${why} at ${i}`); };
+	while (i < text.length) {
+		const top = stack[stack.length - 1];
+		if (text.startsWith("<!--", i)) { const j = text.indexOf("-->", i); if (j < 0) fail("open comment"); i = j + 3; continue; }
+		if (text.startsWith("<![CDATA[", i)) {
+			const j = text.indexOf("]]>", i);
+			if (j < 0) fail("open CDATA");
+			top.children.push({ text: text.slice(i + 9, j), cdata: true });
+			i = j + 3;
+			continue;
+		}
+		if (text.startsWith("<?", i)) { const j = text.indexOf("?>", i); if (j < 0) fail("open declaration"); i = j + 2; continue; }
+		if (text.startsWith("<!", i)) {
+			// DOCTYPE, with its internal subset
+			let depth = 0, j = i;
+			for (; j < text.length; j++) {
+				if (text[j] === "[") depth++;
+				else if (text[j] === "]") depth--;
+				else if (text[j] === ">" && depth === 0) break;
+			}
+			i = j + 1;
+			continue;
+		}
+		if (text.startsWith("</", i)) {
+			const j = text.indexOf(">", i);
+			const name = text.slice(i + 2, j).trim();
+			const el = stack.pop();
+			if (!el || el.name !== name) fail(`</${name}> does not close <${el && el.name}>`);
+			i = j + 1;
+			continue;
+		}
+		if (text[i] === "<") {
+			NAME.lastIndex = i;
+			const m = NAME.exec(text);
+			if (!m) fail("tag name expected");
+			let j = i + m[0].length;
+			const attrs = [];
+			let selfClosing = false;
+			for (;;) {
+				while (/\s/.test(text[j])) j++;
+				if (text.startsWith("/>", j)) { selfClosing = true; j += 2; break; }
+				if (text[j] === ">") { j++; break; }
+				ATTR.lastIndex = j;
+				const a = ATTR.exec(text);
+				if (!a) { i = j; fail("attribute expected"); }
+				attrs.push([a[1], a[2] !== undefined ? a[2] : a[3]]);
+				j = ATTR.lastIndex;
+			}
+			const el = { name: m[1], attrs, attr: Object.fromEntries(attrs), children: [] };
+			top.children.push(el);
+			if (!selfClosing) stack.push(el);
+			i = j;
+			continue;
+		}
+		const j = text.indexOf("<", i);
+		const end = j < 0 ? text.length : j;
+		top.children.push({ text: text.slice(i, end) });
+		i = end;
+	}
+	if (stack.length !== 1) throw new Error(`${label}: <${stack[stack.length - 1].name}> is not closed`);
+	const svgs = doc.children.filter((c) => c.name === "svg");
+	if (svgs.length !== 1) throw new Error(`${label}: one root <svg> expected`);
+	return svgs[0];
+}
+
+const isText = (node) => "text" in node;
+const walk = (node, fn) => { fn(node); if (!isText(node)) for (const c of node.children) walk(c, fn); };
+
+// Elements that carry no drawing and are left out; elements that must never be copied.
+const DROPPED = new Set(["title", "desc", "metadata", "sodipodi:namedview"]);
+const FORBIDDEN = new Set(["script", "image", "foreignObject", "a", "iframe", "audio", "video", "animate", "set", "animateTransform", "animateMotion"]);
+// Presentation attributes of the root <svg> that its content inherits.
+const INHERITED = ["fill", "fill-rule", "fill-opacity", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "clip-rule", "color", "opacity"];
+
+/**
+ * The content of an upstream root <svg>, cleaned: no comment, title or editor metadata, no
+ * whitespace-only text, identifiers prefixed with `prefix`. A <style> element is accepted only
+ * when nothing kept uses it (an @font-face for left-out text): resolving class rules is not
+ * needed by any file here, so a file that would need it is refused rather than half-rendered.
+ */
+function cleanContent(svg, prefix, keep, label) {
+	let children = svg.children.filter((c) => !isText(c) || c.text.trim() !== "");
+	if (keep) children = children.filter((c) => !isText(c) && keep(c));
+	const kept = { name: "#content", attrs: [], attr: {}, children };
+	const styles = [];
+	const ids = new Set();
+	const strip = (node) => {
+		node.children = node.children.filter((c) => {
+			if (isText(c)) {
+				if (c.text.trim() === "") return false;
+				throw new Error(`${label}: text content in <${node.name}> is not supported`);
+			}
+			if (FORBIDDEN.has(c.name)) throw new Error(`${label}: <${c.name}> is not allowed`);
+			if (c.name === "text" || c.name === "tspan") throw new Error(`${label}: <text> would need a font`);
+			if (c.name === "style") { styles.push(c); return false; }
+			return !DROPPED.has(c.name);
+		});
+		for (const c of node.children) strip(c);
+	};
+	strip(kept);
+	walk(kept, (n) => {
+		if (isText(n)) return;
+		if (n.attr.id) ids.add(n.attr.id);
+		if (n.attr.class && styles.length) throw new Error(`${label}: class "${n.attr.class}" would need its <style> resolved`);
+		for (const [k, v] of n.attrs) if (/^on/i.test(k) || /javascript:/i.test(v)) throw new Error(`${label}: script in attribute ${k}`);
+	});
+	for (const s of styles) {
+		const css = s.children.map((c) => c.text || "").join("");
+		if (css.replace(/@font-face\s*\{[^}]*\}/g, "").trim() !== "") throw new Error(`${label}: a <style> with rules is not supported`);
+	}
+	// prefix the identifiers and every reference to them; refuse any external reference
+	const ref = (id) => {
+		if (!ids.has(id)) throw new Error(`${label}: reference to an unknown id #${id}`);
+		return `${prefix}-${id}`;
+	};
+	walk(kept, (n) => {
+		if (isText(n)) return;
+		n.attrs = n.attrs
+			.filter(([k]) => !/^(inkscape|sodipodi):/.test(k) && !/^data-/.test(k) && k !== "xml:space")
+			.map(([k, v]) => {
+				if (k === "id") return [k, `${prefix}-${v}`];
+				if (k === "href" || k === "xlink:href") {
+					if (!v.startsWith("#")) throw new Error(`${label}: external reference ${v}`);
+					return [k, `#${ref(v.slice(1))}`];
+				}
+				if (/url\(/.test(v)) {
+					return [k, v.replace(/url\(\s*(['"]?)([^)'"]*)\1\s*\)/g, (_, q, target) => {
+						if (!target.startsWith("#")) throw new Error(`${label}: external reference ${target}`);
+						return `url(#${ref(target.slice(1))})`;
+					})];
+				}
+				return [k, v];
+			});
+		n.attr = Object.fromEntries(n.attrs);
+	});
+	return kept.children;
+}
+
+function serialise(node) {
+	if (isText(node)) throw new Error("text node left in the output");
+	const attrs = node.attrs.map(([k, v]) => ` ${k}="${v.replace(/[\t\n\r]+/g, " ").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"`).join("");
+	const inner = node.children.map(serialise).join("");
+	return inner ? `<${node.name}${attrs}>${inner}</${node.name}>` : `<${node.name}${attrs}/>`;
+}
+
+// ── Geometry: the box of the ink of an SVG fragment ──────────────────────────────────
 
 function round(value, digits) {
 	const f = 10 ** digits;
 	const r = Math.round(value * f) / f;
 	return Object.is(r, -0) ? 0 : r;
+}
+
+const ID = [1, 0, 0, 1, 0, 0];
+/** m · n: apply n, then m. */
+const mul = (m, n) => [
+	m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+	m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+	m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
+];
+const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+const NUMBER = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
+const numbers = (s) => (s.match(NUMBER) || []).map(Number);
+
+function parseTransform(s) {
+	let m = ID;
+	if (!s) return m;
+	for (const [, fn, args] of s.matchAll(/(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g)) {
+		const a = numbers(args);
+		let t;
+		if (fn === "matrix") t = a;
+		else if (fn === "translate") t = [1, 0, 0, 1, a[0], a[1] || 0];
+		else if (fn === "scale") t = [a[0], 0, 0, a.length > 1 ? a[1] : a[0], 0, 0];
+		else if (fn === "rotate") {
+			const r = (a[0] * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
+			t = [c, sn, -sn, c, 0, 0];
+			if (a.length === 3) t = mul(mul([1, 0, 0, 1, a[1], a[2]], t), [1, 0, 0, 1, -a[1], -a[2]]);
+		} else if (fn === "skewX") t = [1, 0, Math.tan((a[0] * Math.PI) / 180), 1, 0, 0];
+		else t = [1, Math.tan((a[0] * Math.PI) / 180), 0, 1, 0, 0];
+		m = mul(m, t);
+	}
+	return m;
+}
+
+const emptyBox = () => ({ x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
+const isEmpty = (b) => !(b.x1 >= b.x0 && b.y1 >= b.y0);
+function addPoint(box, x, y) {
+	if (x < box.x0) box.x0 = x;
+	if (x > box.x1) box.x1 = x;
+	if (y < box.y0) box.y0 = y;
+	if (y > box.y1) box.y1 = y;
+}
+function union(a, b) {
+	if (isEmpty(b)) return a;
+	if (isEmpty(a)) return { ...b };
+	return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+}
+function intersect(a, b) {
+	const r = { x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) };
+	return isEmpty(r) ? emptyBox() : r;
 }
 
 /** Split a path into commands, reading the two flags of an arc as single characters. */
@@ -269,20 +516,16 @@ function arcPoints(x1, y1, rx, ry, phiDeg, fa, fs2, x2, y2) {
 	return pts;
 }
 
-/** Bounding box { x0, y0, x1, y1 } of a filled path. */
-function pathBox(d) {
+/** Bounding box of a path drawn through the affine matrix m (an affine image of a Bézier is the Bézier of the images). */
+function pathBox(d, m = ID) {
 	let x = 0, y = 0, sx = 0, sy = 0, px = null, py = null, prev = "";
-	const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-	const add = (ax, ay) => {
-		if (ax < box.x0) box.x0 = ax;
-		if (ax > box.x1) box.x1 = ax;
-		if (ay < box.y0) box.y0 = ay;
-		if (ay > box.y1) box.y1 = ay;
-	};
-	// the extremes of a Bézier curve: only the extreme coordinate of each axis matters
+	const box = emptyBox();
+	const add = (ax, ay) => { const [tx, ty] = apply(m, ax, ay); addPoint(box, tx, ty); };
+	// an extreme widens one axis; it is added with the start point's other coordinate, already in the box
 	const curve = (x1, y1, x2, y2, x3, y3) => {
-		for (const ex of cubicExtrema(x, x1, x2, x3)) { if (ex < box.x0) box.x0 = ex; if (ex > box.x1) box.x1 = ex; }
-		for (const ey of cubicExtrema(y, y1, y2, y3)) { if (ey < box.y0) box.y0 = ey; if (ey > box.y1) box.y1 = ey; }
+		const [a0, b0] = apply(m, x, y), [a1, b1] = apply(m, x1, y1), [a2, b2] = apply(m, x2, y2), [a3, b3] = apply(m, x3, y3);
+		for (const ex of cubicExtrema(a0, a1, a2, a3)) addPoint(box, ex, b0);
+		for (const ey of cubicExtrema(b0, b1, b2, b3)) addPoint(box, a0, ey);
 		x = x3; y = y3; add(x, y);
 	};
 	for (const { cmd, args } of parsePath(d)) {
@@ -323,82 +566,263 @@ function pathBox(d) {
 	return box;
 }
 
+const ellipsePath = (cx, cy, rx, ry) => `M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`;
+const NOT_RENDERED = new Set(["defs", "clipPath", "mask", "linearGradient", "radialGradient", "pattern", "filter", "symbol", "marker", "style"]);
+const WHITE = /^(#fff|#ffffff|white)$/i;
+
+/** Paint and visibility of an element, inherited from its parent. */
+function paintOf(el, parent) {
+	const css = {};
+	if (el.attr.style) for (const decl of el.attr.style.split(";")) {
+		const k = decl.indexOf(":");
+		if (k > 0) css[decl.slice(0, k).trim()] = decl.slice(k + 1).trim();
+	}
+	const get = (p) => (css[p] !== undefined ? css[p] : el.attr[p]);
+	const sw = get("stroke-width");
+	return {
+		fill: get("fill") !== undefined ? get("fill") : parent.fill,
+		stroke: get("stroke") !== undefined ? get("stroke") : parent.stroke,
+		strokeWidth: sw !== undefined ? parseFloat(sw) : parent.strokeWidth,
+		hidden: parent.hidden || get("display") === "none" || get("visibility") === "hidden" || get("opacity") === "0",
+		clip: get("clip-path"), mask: get("mask"),
+	};
+}
+const inks = (paint) => paint && paint !== "none" && !WHITE.test(paint) && paint !== "transparent";
+
+/**
+ * Box of the ink of `nodes` drawn through m. `geometry` (inside a clip path or a mask)
+ * counts every shape whatever its paint. `byId` resolves <use>, clip-path and mask.
+ */
+function inkBox(nodes, m, parent, byId, geometry, label) {
+	let box = emptyBox();
+	for (const el of nodes) {
+		if (isText(el) || NOT_RENDERED.has(el.name)) continue;
+		const paint = paintOf(el, parent);
+		if (paint.hidden) continue;
+		const mt = mul(m, parseTransform(el.attr.transform));
+		const a = el.attr;
+		const num = (k) => (a[k] === undefined ? 0 : parseFloat(a[k]));
+		let local = emptyBox();
+		if (el.name === "g" || el.name === "switch") {
+			local = inkBox(el.children, mt, paint, byId, geometry, label);
+		} else if (el.name === "use") {
+			const href = a.href || a["xlink:href"];
+			const target = href && byId.get(href.slice(1));
+			if (!target) throw new Error(`${label}: <use> of an unknown element ${href}`);
+			const mu = mul(mt, [1, 0, 0, 1, num("x"), num("y")]);
+			local = inkBox(target.name === "symbol" ? target.children : [target], mu, paint, byId, geometry, label);
+		} else {
+			const fillInk = geometry || inks(paint.fill);
+			const strokeInk = !geometry && inks(paint.stroke);
+			if (!fillInk && !strokeInk) continue;
+			let d = null;
+			if (el.name === "path") d = a.d || "";
+			else if (el.name === "rect") {
+				const w = num("width"), h = num("height");
+				if (w > 0 && h > 0) d = `M${num("x")} ${num("y")}h${w}v${h}h${-w}z`;
+			} else if (el.name === "circle") { if (num("r") > 0) d = ellipsePath(num("cx"), num("cy"), num("r"), num("r")); }
+			else if (el.name === "ellipse") { if (num("rx") > 0 && num("ry") > 0) d = ellipsePath(num("cx"), num("cy"), num("rx"), num("ry")); }
+			else if (el.name === "line") d = `M${num("x1")} ${num("y1")}L${num("x2")} ${num("y2")}`;
+			else if (el.name === "polygon" || el.name === "polyline") {
+				const p = numbers(a.points || "");
+				if (p.length >= 4) d = `M${p.join(" ")}`;
+			} else throw new Error(`${label}: <${el.name}> is not supported`);
+			if (!d) continue;
+			local = pathBox(d, mt);
+			if (strokeInk) {
+				const half = ((paint.strokeWidth === undefined ? 1 : paint.strokeWidth) / 2) * Math.sqrt(Math.abs(mt[0] * mt[3] - mt[1] * mt[2]));
+				local = { x0: local.x0 - half, y0: local.y0 - half, x1: local.x1 + half, y1: local.y1 + half };
+			}
+		}
+		// a clip path or a mask limits the ink to the box of its own content
+		for (const prop of ["clip", "mask"]) {
+			const v = paint[prop];
+			if (!v || v === "none" || isEmpty(local)) continue;
+			const id = /url\(#([^)]+)\)/.exec(v);
+			const target = id && byId.get(id[1]);
+			if (!target) throw new Error(`${label}: unknown ${prop} ${v}`);
+			local = intersect(local, inkBox(target.children, mt, { fill: "#000" }, byId, true, label));
+		}
+		box = union(box, local);
+	}
+	return box;
+}
+
+// ── Reading the sources ──────────────────────────────────────────────────────────────
+
+function sha256(bytes) {
+	return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+function readVendored(file) {
+	const entry = VENDORED.find((v) => v.file === file);
+	if (!entry) throw new Error(`upstream/${file}: not recorded in VENDORED`);
+	const bytes = fs.readFileSync(path.join(UPSTREAM, file));
+	if (sha256(bytes) !== entry.sha256) throw new Error(`upstream/${file}: not the file recorded (SHA-256 differs)`);
+	return { text: bytes.toString("utf8"), entry };
+}
+
+/** SHA-256 recorded for each vendored glyph in docs/assets/coverage/SOURCES.md. */
+function recordedGlyphs() {
+	const text = fs.readFileSync(path.join(GLYPHS, "SOURCES.md"), "utf8");
+	return new Map([...text.matchAll(/^\| `([^`]+)` \|.*\| `([0-9a-f]{64})` \|$/gm)].map((m) => [m[1], m[2]]));
+}
+
+function readGlyph(slug, recorded) {
+	const bytes = fs.readFileSync(path.join(GLYPHS, `${slug}.svg`));
+	const sum = sha256(bytes);
+	if (recorded.get(`${slug}.svg`) !== sum) throw new Error(`${slug}.svg: not the file recorded in docs/assets/coverage/SOURCES.md`);
+	return { text: bytes.toString("utf8"), sha256: sum };
+}
+
+/** The user space of a root <svg>: its viewBox, or its width and height. */
+function viewBoxOf(svg, label) {
+	const v = svg.attr.viewBox ? numbers(svg.attr.viewBox) : [0, 0, parseFloat(svg.attr.width), parseFloat(svg.attr.height)];
+	if (v.length !== 4 || !v.every(Number.isFinite)) throw new Error(`${label}: no usable viewBox`);
+	return { x0: v[0], y0: v[1], x1: v[0] + v[2], y1: v[1] + v[3] };
+}
+
 // ── Assembly ───────────────────────────────────────────────────────────────────────
+
+function escapeXml(s) {
+	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 
 function tile(title, body) {
 	const { inset, radius, fill, stroke, strokeWidth } = TILE;
 	const side = SIZE - 2 * inset;
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="${escapeXml(title)}">`
+	const xlink = /\bxlink:href=/.test(body) ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : "";
+	return `<svg xmlns="http://www.w3.org/2000/svg"${xlink} width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="${escapeXml(title)}">`
 		+ `<title>${escapeXml(title)}</title>`
 		+ `<rect x="${inset}" y="${inset}" width="${side}" height="${side}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`
 		+ body
 		+ "</svg>\n";
 }
 
-function escapeXml(s) {
-	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-/** SHA-256 recorded for each vendored glyph in docs/assets/coverage/SOURCES.md. */
-function recordedChecksums() {
-	const text = fs.readFileSync(path.join(GLYPHS, "SOURCES.md"), "utf8");
-	return new Map([...text.matchAll(/^\| `([^`]+)` \|.*\| `([0-9a-f]{64})` \|$/gm)].map((m) => [m[1], m[2]]));
-}
-
-function readGlyph(glyph, recorded) {
-	const file = path.join(GLYPHS, `${glyph}.svg`);
-	const bytes = fs.readFileSync(file);
-	const svg = bytes.toString("utf8");
-	const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
-	if (recorded.get(`${glyph}.svg`) !== sha256) throw new Error(`${glyph}.svg: not the file recorded in docs/assets/coverage/SOURCES.md`);
-	if (!/viewBox="0 0 24 24"/.test(svg)) throw new Error(`${glyph}.svg: a 24 × 24 viewBox is expected`);
-	const paths = [...svg.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
-	if (paths.length !== 1) throw new Error(`${glyph}.svg: one path is expected, found ${paths.length}`);
-	return { d: paths[0], sha256 };
-}
-
-function brandIcon(brand, recorded) {
-	const { d, sha256 } = readGlyph(brand.glyph, recorded);
-	const box = pathBox(d);
+/** One icon: the logo of `svgText` centred in the tile; `wrap` adds attributes to the placing group. */
+function placeLogo(icon, svgText, label, { keep, wrap = [] } = {}) {
+	const svg = parseXml(svgText, label);
+	const view = viewBoxOf(svg, label);
+	const content = cleanContent(svg, icon.name, keep, label);
+	const byId = new Map(); // by prefixed identifier, as the references now read
+	walk({ children: content, attrs: [], attr: {} }, (n) => { if (!isText(n) && n.attr.id) byId.set(n.attr.id, n); });
+	const root = { fill: "#000", stroke: "none", strokeWidth: 1, hidden: false };
+	const inherited = INHERITED.filter((k) => svg.attr[k] !== undefined).map((k) => [k, svg.attr[k]]);
+	for (const [k, v] of [...inherited, ...wrap]) {
+		if (k === "fill") root.fill = v;
+		if (k === "stroke") root.stroke = v;
+		if (k === "stroke-width") root.strokeWidth = parseFloat(v);
+	}
+	let box = inkBox(content, ID, root, byId, false, label);
+	if (isEmpty(box)) throw new Error(`${label}: no ink found`);
+	// The upstream root clips its content to its viewBox; the nesting group does not. A spill
+	// of a fraction of a unit (an edge on the border) is invisible: the box is cut to the
+	// viewBox. A real spill would need a clip and is refused.
+	if (svg.attr.overflow !== "visible") {
+		const slack = 0.005 * Math.max(view.x1 - view.x0, view.y1 - view.y0);
+		if (box.x0 < view.x0 - slack || box.y0 < view.y0 - slack || box.x1 > view.x1 + slack || box.y1 > view.y1 + slack) {
+			throw new Error(`${label}: ink outside the viewBox would need a clip (${JSON.stringify(box)})`);
+		}
+		box = intersect(box, view);
+	}
 	const w = box.x1 - box.x0, h = box.y1 - box.y0;
 	const fit = Math.min(BOX / w, BOX / h, AREA / Math.sqrt(w * h));
-	const scale = round(fit * (brand.adjust || 1), 3);
-	const tx = round(SIZE / 2 - scale * (box.x0 + w / 2) + (brand.dx || 0), 2);
-	const ty = round(SIZE / 2 - scale * (box.y0 + h / 2) + (brand.dy || 0), 2);
-	const body = `<path fill="#${brand.hex}" transform="translate(${tx} ${ty}) scale(${scale})" d="${d}"/>`;
-	return { svg: tile(brand.title, body), sha256, placed: { w: round(w * scale, 1), h: round(h * scale, 1) } };
+	const scale = round(fit * (icon.adjust || 1), 4);
+	const tx = round(SIZE / 2 - scale * (box.x0 + w / 2) + (icon.dx || 0), 2);
+	const ty = round(SIZE / 2 - scale * (box.y0 + h / 2) + (icon.dy || 0), 2);
+	const attrs = [["transform", `translate(${tx} ${ty}) scale(${scale})`], ...inherited.filter(([k]) => !wrap.some(([w2]) => w2 === k)), ...wrap];
+	const group = { name: "g", attrs, attr: Object.fromEntries(attrs), children: content };
+	return { svg: tile(icon.title, serialise(group)), placed: { w: round(w * scale, 1), h: round(h * scale, 1) } };
 }
 
-function sourcesDocument(brandRows, licenceSha) {
+function buildIcon(icon, recorded) {
+	const from = icon.from;
+	if (from.kind === "devicon" || from.kind === "owner") {
+		const { text, entry } = readVendored(from.file);
+		const wrap = from.colour ? [["color", `#${from.colour}`]] : [];
+		return { ...placeLogo(icon, text, `upstream/${from.file}`, { keep: from.keep, wrap }), entry };
+	}
+	if (from.kind === "glyph") {
+		const { text, sha256: sum } = readGlyph(from.slug, recorded);
+		return { ...placeLogo(icon, text, `coverage/${from.slug}.svg`, { wrap: [["fill", `#${from.hex}`]] }), sha256: sum };
+	}
+	return placeLogo(icon, DRAWINGS[icon.name], `drawing ${icon.name}`);
+}
+
+// ── SOURCES.md ─────────────────────────────────────────────────────────────────────
+
+function sourcesDocument(rows, licenceSha) {
+	const link = (entry) => `[\`${path.posix.basename(entry.file)}\`](${entry.url})`;
+	const local = (entry) => `[\`upstream/${entry.file}\`](upstream/${entry.file})`;
+	const of = (kind) => rows.filter((r) => r.from.kind === kind);
 	const lines = [
 		"# Support-table icon sources",
 		"",
 		"Names and logos are trademarks of their respective owners, shown only to indicate compatibility. No endorsement is implied.",
 		"",
 		"Generated by `scripts/gen-support-icons.js`; do not edit by hand. Every icon is a 96 × 96 SVG: the same white rounded tile (corner radius "
-			+ `${TILE.radius}, ${TILE.strokeWidth}-unit outline \`${TILE.stroke}\`) with one mark centred in it. No raster image, font, script or external reference.`,
+			+ `${TILE.radius}, ${TILE.strokeWidth}-unit outline \`${TILE.stroke}\`) with the product's logo, in its own colours, centred in it. `
+			+ "The logo is the vector content of an upstream SVG file, unchanged (gradients, masks and clip paths included) and nested in a group that scales and centres it; "
+			+ "its identifiers are prefixed with the icon name so that every file is self-contained. No raster image, font, script or external reference.",
 		"",
-		"## Marks taken from Simple Icons",
+		"The upstream files are stored byte for byte in [`upstream/`](upstream/), with their licences; the generator refuses a file whose SHA-256 differs from the one below. "
+			+ "Each icon is distributed under the licence of the logo it contains.",
 		"",
-		`The marks below are the [Simple Icons](https://github.com/simple-icons/simple-icons) glyphs vendored byte for byte in [\`../coverage/\`](../coverage/SOURCES.md), version **${SI_VERSION}**, commit \`${SI_COMMIT}\`. `
-			+ "The glyph path is unchanged; it is scaled and centred from its bounding box and filled with the colour Simple Icons records for the brand at that commit (`data/simple-icons.json`). "
-			+ "The collection is released under CC0-1.0 ([LICENSE-SIMPLE-ICONS.txt](LICENSE-SIMPLE-ICONS.txt)), which grants no trademark right. "
-			+ "The last column gives the licence Simple Icons records for the logo itself (`license` in its data file) when it records one; it applies to that mark, whatever the licence of the collection. "
-			+ "No artwork comes from any other site or collection.",
+		"## Logos from devicon",
 		"",
-		"| Icon | Shown as | Upstream glyph at the pinned commit | Colour | SHA-256 of the upstream glyph | Collection licence | Licence of the logo recorded by Simple Icons |",
+		`[devicon](https://github.com/devicons/devicon), commit \`${DEVICON_COMMIT}\`, MIT licence (${local(VENDORED.find((v) => v.file === "devicon/LICENSE"))}). `
+			+ "Every logo below is the `original` variant, devicon's full-colour logo without a separate wordmark (see the notes under the table). "
+			+ "Some of these logos are one flat colour in reality (Gradle, NuGet, Yarn, Rust, Symfony, Laravel, TYPO3, Magento, Ghost, Debian, openSUSE, Rocky Linux, Windows): devicon draws them so.",
+		"",
+		"| Icon | Shown as | Upstream file at the pinned commit | Vendored as | SHA-256 | Licence |",
+		"| --- | --- | --- | --- | --- | --- |",
+		...of("devicon").map((r) => `| \`${r.name}.svg\` | ${r.title} | ${link(r.entry)} | ${local(r.entry)} | \`${r.entry.sha256}\` | MIT |`),
+		"",
+		"Notes. `azurelinux.svg` shows the Azure logo: devicon has no Azure Linux, and the Azure Linux penguin icon is published by Microsoft only as a 48-pixel PNG "
+			+ "([microsoft/azurelinux](https://github.com/microsoft/azurelinux/tree/3.0/assets)), under its trademark guidelines. "
+			+ "`redhat.svg` is devicon's Red Hat logo, the hat with the Shadowman that Red Hat used until 2019. "
+			+ "`go.svg` is devicon's `original` Go logo, the gopher; the Go brand logo is the cyan “GO” wordmark. "
+			+ "`composer.svg`: Composer's logo is an illustration that includes the word “Composer”; devicon has no colour variant without it.",
+		"",
+		"## Logo files published by the projects",
+		"",
+		"devicon has no logo for SPIP, Joomla or Redmine. These icons use the logo file the project publishes itself, under the licence it is published with.",
+		"",
+		"| Icon | Shown as | Upstream file at the pinned commit | Vendored as | What is used | SHA-256 | Licence |",
 		"| --- | --- | --- | --- | --- | --- | --- |",
-		...brandRows.map((r) => `| \`${r.name}.svg\` | ${r.title} | [\`${r.glyph}.svg\`](${SI_RAW}/icons/${r.glyph}.svg) | \`#${r.hex}\` | \`${r.sha256}\` | CC0-1.0 | ${r.license || "—"} |`),
-		`| \`LICENSE-SIMPLE-ICONS.txt\` | — | [Simple Icons ${SI_VERSION} licence](${SI_RAW}/LICENSE.md) | — | \`${licenceSha}\` | CC0-1.0 | — |`,
+		...of("owner").map((r) => `| \`${r.name}.svg\` | ${r.title} | ${link(r.entry)} | ${local(r.entry)} | ${r.from.what} | \`${r.entry.sha256}\` | ${r.entry.licence} |`),
 		"",
-		"## Original pictograms and letterings",
+		`Origins. SPIP: \`spip.svg\` at the root of the SPIP repository (\`spip/spip\` on git.spip.net, commit \`${SPIP_COMMIT}\`), whose licence is GPL-3.0-or-later (${local(VENDORED.find((v) => v.file === "spip/LICENSE"))}). `
+			+ `Joomla: the logo of the administrator login page in the Joomla repository (\`joomla/joomla-cms\`, branch 5.4-dev, commit \`${JOOMLA_COMMIT}\`), whose licence is GPL-2.0-or-later (${local(VENDORED.find((v) => v.file === "joomla/LICENSE.txt"))}). `
+			+ `Redmine: the logo repository the [Redmine logo page](https://www.redmine.org/projects/redmine/wiki/Logo) points to (\`edavis10/redmine_logo\`, commit \`${REDMINE_COMMIT}\`); `
+			+ `“Redmine Logo is Copyright (C) 2009 Martin Herr and is licensed under the Creative Commons Attribution-Share Alike 2.5 Generic license” (${local(VENDORED.find((v) => v.file === "redmine/COPYRIGHT"))}). `
+			+ "`spip.svg` and `joomla.svg` are distributed under the GPL licence of their logo, `redmine.svg` under CC-BY-SA-2.5.",
 		"",
-		`Simple Icons ${SI_VERSION} has no mark for SPIP, Magento, Azure Linux, Windows or distroless images; VM disks and publisher SBOMs are not brands. Their icons are original drawings made for this project, defined in the generator, in one neutral colour (\`${NEUTRAL}\`). `
-			+ "They are generic pictograms, or the name in a monoline lettering drawn for this set (no font is used); none reproduces or imitates a logo. They are distributed under the licence of this repository.",
+		"## One-colour logos from Simple Icons",
+		"",
+		"These logos are one flat colour in reality, and devicon has no colour version of them. The mark is the "
+			+ `[Simple Icons](https://github.com/simple-icons/simple-icons) glyph vendored byte for byte in [\`../coverage/\`](../coverage/SOURCES.md), version **${SI_VERSION}**, commit \`${SI_COMMIT}\`, `
+			+ "filled with the colour of the logo. The collection is released under CC0-1.0 ([LICENSE-SIMPLE-ICONS.txt](LICENSE-SIMPLE-ICONS.txt)), which grants no trademark right.",
+		"",
+		"| Icon | Shown as | Upstream glyph at the pinned commit | Colour | Why one colour | SHA-256 of the upstream glyph | Collection licence |",
+		"| --- | --- | --- | --- | --- | --- | --- |",
+		...of("glyph").map((r) => `| \`${r.name}.svg\` | ${r.title} | [\`${r.from.slug}.svg\`](${SI_RAW}/icons/${r.from.slug}.svg) | \`#${r.from.hex}\` | ${r.from.why} | \`${r.sha256}\` | CC0-1.0 |`),
+		"",
+		"## Original drawings",
+		"",
+		"VM disks, publisher SBOMs and distroless images have no logo of their own. Their icons are original drawings made for this project, defined in the generator, "
+			+ "in colour; none reproduces or imitates a logo. They are distributed under the licence of this repository (Apache-2.0).",
 		"",
 		"| Icon | Shown as | Drawing |",
 		"| --- | --- | --- |",
-		...ORIGINALS.map((o) => `| \`${o.name}.svg\` | ${o.title} | ${o.what} |`),
+		...of("drawing").map((r) => `| \`${r.name}.svg\` | ${r.title} | ${r.from.what} |`),
+		"",
+		"## Licence files",
+		"",
+		"| File | Origin at the pinned commit | SHA-256 | Licence |",
+		"| --- | --- | --- | --- |",
+		...VENDORED.filter((v) => !v.file.endsWith(".svg")).map((v) => `| ${local(v)} | [${v.file.split("/")[0]}](${v.url}) | \`${v.sha256}\` | ${v.licence} |`),
+		`| [\`LICENSE-SIMPLE-ICONS.txt\`](LICENSE-SIMPLE-ICONS.txt) | [Simple Icons ${SI_VERSION}](${SI_RAW}/LICENSE.md) | \`${licenceSha}\` | CC0-1.0 |`,
 		"",
 	];
 	return lines.join("\n");
@@ -408,23 +832,33 @@ function main() {
 	const check = process.argv.includes("--check");
 	const files = new Map();
 	const names = new Set();
-	const claim = (name) => { if (names.has(name)) throw new Error(`duplicate icon name ${name}`); names.add(name); };
+	const rows = [];
+	const recorded = recordedGlyphs();
+	let problems = 0;
 
-	const brandRows = [];
-	const recorded = recordedChecksums();
-	for (const brand of BRANDS) {
-		claim(brand.name);
-		const { svg, sha256, placed } = brandIcon(brand, recorded);
-		files.set(`${brand.name}.svg`, svg);
-		brandRows.push({ ...brand, sha256, placed });
+	// every vendored file is the one recorded, and nothing else lies in upstream/
+	for (const v of VENDORED) readVendored(v.file);
+	const vendoredFiles = new Set(VENDORED.map((v) => v.file));
+	const listed = (dir, rel = "") => fs.readdirSync(dir, { withFileTypes: true })
+		.flatMap((e) => (e.isDirectory() ? listed(path.join(dir, e.name), `${rel}${e.name}/`) : [`${rel}${e.name}`]));
+	for (const f of fs.existsSync(UPSTREAM) ? listed(UPSTREAM) : []) {
+		if (!vendoredFiles.has(f)) { console.error(`not recorded: docs/assets/icons/upstream/${f}`); problems++; }
 	}
-	for (const original of ORIGINALS) {
-		claim(original.name);
-		files.set(`${original.name}.svg`, tile(original.title, original.body));
+
+	for (const icon of ICONS) {
+		if (names.has(icon.name)) throw new Error(`duplicate icon name ${icon.name}`);
+		names.add(icon.name);
+		const built = buildIcon(icon, recorded);
+		files.set(`${icon.name}.svg`, built.svg);
+		rows.push({ ...icon, entry: built.entry, sha256: built.sha256, placed: built.placed });
+	}
+	const used = new Set(rows.filter((r) => r.entry).map((r) => r.entry.file));
+	for (const v of VENDORED) {
+		if (v.file.endsWith(".svg") && !used.has(v.file)) { console.error(`vendored but unused: upstream/${v.file}`); problems++; }
 	}
 	const licence = fs.readFileSync(path.join(GLYPHS, "LICENSE-SIMPLE-ICONS.txt"));
 	files.set("LICENSE-SIMPLE-ICONS.txt", licence);
-	files.set("SOURCES.md", sourcesDocument(brandRows, crypto.createHash("sha256").update(licence).digest("hex")));
+	files.set("SOURCES.md", sourcesDocument(rows, sha256(licence)));
 
 	let stale = 0;
 	if (!check) fs.mkdirSync(OUT, { recursive: true });
@@ -437,11 +871,11 @@ function main() {
 		if (check) console.error(`stale: docs/assets/icons/${name}`);
 		else fs.writeFileSync(target, wanted);
 	}
-	const extra = fs.existsSync(OUT) ? fs.readdirSync(OUT).filter((f) => !files.has(f)) : [];
+	const extra = fs.readdirSync(OUT).filter((f) => f !== "upstream" && !files.has(f));
 	for (const f of extra) console.error(`not generated: docs/assets/icons/${f}`);
-	if (process.argv.includes("--sizes")) for (const r of brandRows) console.log(`${r.name}\t${r.placed.w} × ${r.placed.h}`);
+	if (process.argv.includes("--sizes")) for (const r of rows) console.log(`${r.name}\t${r.placed.w} × ${r.placed.h}`);
 	console.log(`${files.size} files, ${stale} ${check ? "stale" : "written"} (docs/assets/icons/)`);
-	if (check && (stale || extra.length)) process.exit(1);
+	if (problems || (check && (stale || extra.length))) process.exit(1);
 }
 
 main();
