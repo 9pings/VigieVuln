@@ -159,7 +159,7 @@ test('both lanes add up: one finding per CVE, the disagreement kept in its evide
   const cacheDir = await localList(t);
   const repo = require('../lib/cache/repository').createCacheRepository(cacheDir);
   // NVD: CVE-2025-27210 affected, CVE-2026-123873 evaluated as not affected.
-  repo.put('image-product-nvd/2', JSON.stringify(['nodejs:node.js', '22.14.0']), {
+  repo.put('image-product-nvd/3', JSON.stringify(['nodejs:node.js', '22.14.0']), {
     records: [{ id: 'CVE-2025-27210', description: 'NVD', configurations: [] }, { id: 'CVE-2024-27982', description: 'NVD', configurations: [] }],
     unknown: ['CVE-2025-55130'], unaffected: ['CVE-2026-123873'] }, { fetchedAt: Date.now() });
   const target = { packages: [], deps: [binary('node', '22.14.0')] };

@@ -145,7 +145,8 @@ test('NVD uses product identity and version, replays offline, respects ownership
   let calls = 0;
   const fetcher = async (url) => {
     calls++;
-    assert.match(new URL(url).searchParams.get('virtualMatchString'), /^cpe:2.3:a:php:php:8\.3\.[12]$/);
+    // Every record of the product: a match string with a version misses the range records.
+    assert.equal(new URL(url).searchParams.get('virtualMatchString'), 'cpe:2.3:a:php:php');
     return Response.json({
       startIndex: 0,
       totalResults: 1,
@@ -320,8 +321,8 @@ test('product lookups retry HTTP 429 with fresh per-attempt deadlines and retain
  assert.notEqual(signals[0],signals[1]);assert.notEqual(signals[1],signals[2]);
  const repository=require('../lib/cache/repository').createCacheRepository(cacheDir);
  const key=JSON.stringify(['php:php','8.3.1']);
- const old=repository.get('image-product-nvd/2',key);
- repository.put('image-product-nvd/2',key,old.value,{fetchedAt:Date.now()-86400000});
+ const old=repository.get('image-product-nvd/3',key);
+ repository.put('image-product-nvd/3',key,old.value,{fetchedAt:Date.now()-86400000});
  const replay=await assessProductAdvisories(target,{cacheDir,offline:true,fetcher:()=>assert.fail('offline network')});
  assert.equal(replay.coverage[0].execution,'completed');assert.deepEqual(replay.matches,[]);
 });
@@ -364,4 +365,53 @@ test('product cache from the previous environment policy cannot hide newly inclu
  assert.equal(requests,1);assert.equal(result.matches.length,1);assert.equal(result.coverage[0].unknown,0);
  const replay=await assessProductAdvisories(target,{cacheDir,offline:true,fetcher:()=>assert.fail('offline network')});
  assert.deepEqual(replay.matches.map(m=>m.cve.id),['CVE-2025-12345']);
+});
+
+test('every NVD record of a product is read once per run and evaluated locally at each version found',async t=>{
+ const cacheDir=temp(t),repo=require('../lib/cache/repository').createCacheRepository(cacheDir);
+ // A verdict saved from the versioned query (which missed range records) is not replayed.
+ repo.put('image-product-nvd/2',JSON.stringify(['nodejs:node.js','22.14.0']),{records:[],unknown:[],unaffected:[]},{fetchedAt:Date.now()});
+ const leaf=(criteria,bounds={})=>({vulnerable:true,criteria:'cpe:2.3:a:nodejs:node.js:'+criteria+':*:*:*:*:*:*:*',...bounds});
+ const record=(id,cpeMatch)=>({cve:{id,published:'2025-01-01T00:00:00Z',lastModified:'2025-01-02T00:00:00Z',
+  descriptions:[{lang:'en',value:id}],references:[],configurations:[{nodes:[{operator:'OR',cpeMatch}]}]}});
+ const answer=[
+  // Ranges covering one line each (CVE-2025-23166 as NVD configures it).
+  record('CVE-2025-23166',[leaf('*',{versionStartIncluding:'20.0.0',versionEndExcluding:'20.19.2'}),leaf('*',{versionStartIncluding:'22.0.0',versionEndExcluding:'22.15.1'})]),
+  // An old record naming other releases, one of them with an update field: decided, not undetermined.
+  record('CVE-2016-2086',[leaf('0.10.0'),{vulnerable:true,criteria:'cpe:2.3:a:nodejs:node.js:4.0.0:rc1:*:*:*:*:*:*'}]),
+  // A pin this rule does not read stays undetermined.
+  record('CVE-2016-9999',[leaf('4.0b2')]),
+ ];
+ const deps=['22.14.0','20.19.2'].map(version=>({name:'node',ecosystem:'binary',version,binaryEvidence:{product:'node'},artifactPath:'opt/node-'+version+'/bin/node'}));
+ const urls=[];
+ const result=await assessProductAdvisories({packages:[],deps},{cacheDir,disableCveProject:true,fetcher:async url=>{
+  urls.push(String(url));
+  return Response.json({startIndex:0,totalResults:answer.length,resultsPerPage:answer.length,vulnerabilities:answer});
+ }});
+ assert.equal(urls.length,1);
+ assert.equal(new URL(urls[0]).searchParams.get('virtualMatchString'),'cpe:2.3:a:nodejs:node.js');
+ const nvd=result.coverage.filter(c=>c.collector==='nvd-image-product');
+ assert.deepEqual(result.matches.map(m=>[m.dep.version,m.cve.id]),[['22.14.0','CVE-2025-23166']]);
+ assert.deepEqual(nvd.map(c=>[c.version,c.result,c.undecidableIds]),[['22.14.0','affected',['CVE-2016-9999']],['20.19.2','indeterminate',['CVE-2016-9999']]]);
+});
+
+test('an answer of more than one NVD page, or a relay that does not know the product-wide request, gives no verdict',async t=>{
+ const cacheDir=temp(t);
+ const target={packages:[],deps:[{name:'php',ecosystem:'binary',version:'8.3.1',binaryEvidence:{product:'php'},artifactPath:'usr/local/bin/php'}]};
+ const page=await assessProductAdvisories(target,{cacheDir,fetcher:async()=>Response.json({startIndex:0,totalResults:2001,resultsPerPage:0,vulnerabilities:[]})});
+ assert.deepEqual([page.coverage[0].execution,page.coverage[0].result,page.matches.length],['not-run','indeterminate',0]);
+ assert.match(page.coverage[0].reason,/NVD/);
+ const {configureResourceRoute}=require('../lib/providers'),asked=[];
+ // The refusal of a relay whose nvd/image-product schema knows the ConanCenter catalog only.
+ configureResourceRoute({proxyUrl:'https://relay.example',hosted:false,store:null,health:null,fetcher:async(url,init)=>{
+  asked.push(JSON.parse(init.body).params);
+  return Response.json({error:'params.catalog: expected one of conancenter'},{status:400});
+ }});
+ try{
+  const relay=await assessProductAdvisories(target,{cacheDir:path.join(cacheDir,'relay'),sleep:()=>assert.fail('a relay applies its own limits')});
+  assert.deepEqual(asked,[{catalog:'image',product:'php',cpe:'php:php'}]);
+  assert.deepEqual([relay.coverage[0].execution,relay.coverage[0].result],['not-run','indeterminate']);
+  assert.match(relay.coverage[0].reason,/relay does not support the product-wide NVD consultation/);
+  assert.equal(relay.matches.length,0);
+ }finally{configureResourceRoute({proxyUrl:null,hosted:false,store:null,health:null,fetcher:null});}
 });

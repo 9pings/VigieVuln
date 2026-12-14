@@ -107,7 +107,12 @@ test('the NVD operation only builds requests for pairs of a shipped catalog', ()
 		{ catalog: 'other', product: 'zlib', cpe: 'zlib:zlib' },
 		{ catalog: null, product: 'php', cpe: 'php:php', version: '8.3.1' },
 	]) assert.throws(() => nvd.build('image-product', params), /Unknown ConanCenter product CPE/, JSON.stringify(params));
-	// The image catalog is unchanged: its products, its versions, its key.
+	// The image catalog asks every record of one of its products, without a version.
+	assert.equal(nvd.build('image-product', { catalog: 'image', product: 'php', cpe: 'php:php' }).url, nvdUrl('php:php'));
+	for (const params of [{ catalog: 'image', product: 'php', cpe: 'php:php', version: '8.3.1' }, { catalog: 'image', product: 'zlib', cpe: 'zlib:zlib' },
+		{ catalog: 'image', product: 'php', cpe: 'python:python' }])
+		assert.throws(() => nvd.build('image-product', params), /Unknown image product CPE/, JSON.stringify(params));
+	// The versioned form of earlier clients is still built: its products, its versions, its key.
 	assert.match(nvd.build('image-product', { product: 'php', cpe: 'php:php', version: '8.3.1' }).url, /virtualMatchString=cpe%3A2\.3%3Aa%3Aphp%3Aphp%3A8\.3\.1&/);
 	assert.throws(() => nvd.build('image-product', { product: 'zlib', cpe: 'zlib:zlib', version: '1.2.11' }), /Unknown image product CPE/);
 	assert.throws(() => nvd.build('image-product', { product: 'php', cpe: 'php:php', version: '8.3.1t' }), /Invalid image product version/);

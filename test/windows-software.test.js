@@ -154,7 +154,7 @@ test('a cached empty NVD version consultation stays incomplete on Windows replay
  const target=setup(t),cacheDir=path.join(target.root,'cache');
  t.after(()=>require('../lib/cache/db').closeCacheDbs());
  const repo=require('../lib/cache/repository').createCacheRepository(cacheDir);
- repo.put('image-product-nvd/2',JSON.stringify(['php:php','8.3.1']),{records:[],unknown:[]},{fetchedAt:Date.now()});
+ repo.put('image-product-nvd/3',JSON.stringify(['php:php','8.3.1']),{records:[],unknown:[]},{fetchedAt:Date.now()});
  const dep={coordKey:'php',artifactTargetId:'windows',name:'php.exe',ecosystem:'binary',version:'8.3.1',binaryEvidence:{product:'php'},artifactPath:'PHP/php.exe'};
  const inventory={id:'windows',distribution:{id:'windows'},packages:[],deps:[dep]};
  const assessment=await require('../lib/artifacts/product-advisories').assessProductAdvisories(inventory,{cacheDir,offline:true,fetcher:()=>assert.fail('offline network')});

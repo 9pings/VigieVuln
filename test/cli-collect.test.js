@@ -214,7 +214,7 @@ test('Ghost themes, Redmine core and installed Ruby libraries retain their ident
   assert.ok(!replay.deps.some(d=>d.name==='phantom'));
   assert.ok(replay.deps.some(d=>d.name==='sample'));
   const cacheDir=path.join(scratch,'cache');
-  require('../lib/cache/repository').createCacheRepository(cacheDir).put('image-product-nvd/2',
+  require('../lib/cache/repository').createCacheRepository(cacheDir).put('image-product-nvd/3',
     JSON.stringify(['redmine:redmine','6.1.6']),{records:[{id:'CVE-2099-1234'}],unknown:[]});
   const assessment=await require('../lib/artifacts/product-advisories').assessProductAdvisories(replay,{cacheDir,offline:true});
   assert.equal(assessment.matches.length,1);

@@ -737,10 +737,16 @@ uncompressed RCDATA, one level deep. Custom wrappers, stripped builds, packed
 resources and other architectures can leave the exact runtime unknown.
 
 For OS packages the scanner uses distribution advisories. For identified upstream
-executables with a supported version and CPE it queries NVD by product/version,
-then checks the vulnerable CPE and version constraints. Platform constraints it
-cannot establish remain indeterminate. Offline scans replay prior consultations.
-A proxy needs support for the typed `nvd/image-product` operation. A missing
+executables with a supported version and CPE it asks NVD for every record naming
+the product (one request per product CPE and scan, whatever the number of versions
+found), then checks the vulnerable CPE and version constraints at each version. A
+query that carries the version returns the records pinning it but not those whose
+configuration is a version range covering it, which is why the product is asked
+whole. A criterion naming another release is not applicable, whatever its update
+field; a version or bound the scanner does not read, and platform constraints it
+cannot establish, remain indeterminate. An answer larger than one NVD page (2000
+records) gives no verdict. Offline scans replay prior consultations. A proxy needs
+support for the typed `nvd/image-product` operation with the `image` catalog. A missing
 consultation, unsupported fingerprint or disabled source cannot establish absence
 of CVEs. Reacquire inventories made before this collector to obtain binary evidence.
 

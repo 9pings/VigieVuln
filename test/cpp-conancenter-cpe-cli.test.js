@@ -102,7 +102,11 @@ test('the bundled relay accepts the ConanCenter catalog of nvd/image-product and
 	]) assert.throws(() => ask(params), refusal, JSON.stringify(params));
 	// The provider refuses a pair that is not in the table even when the schema passes.
 	assert.throws(() => require('../lib/providers/nvd').build('image-product', ask({ catalog: 'conancenter', product: 'zlib', cpe: 'openssl:openssl' }).params), /Unknown ConanCenter product CPE/);
-	// The image catalog keeps its own schema.
+	// The image catalog asks a whole product, without a version, for one of its own products only.
+	assert.deepEqual(ask({ catalog: 'image', product: 'php', cpe: 'php:php' }).params, { catalog: 'image', product: 'php', cpe: 'php:php' });
+	assert.throws(() => ask({ catalog: 'image', product: 'php', cpe: 'php:php', version: '8.3.1' }), /params\.version: unexpected field/);
+	assert.throws(() => ask({ catalog: 'image', product: 'zlib', cpe: 'zlib:zlib' }), /params\.product: one of /);
+	// The versioned form of earlier clients keeps its own schema.
 	assert.deepEqual(ask({ product: 'php', cpe: 'php:php', version: '8.3.1' }).params, { product: 'php', cpe: 'php:php', version: '8.3.1' });
 	assert.throws(() => ask({ product: 'php', cpe: 'php:php' }), /params\.version: required/);
 });
