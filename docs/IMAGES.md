@@ -976,6 +976,12 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   (`linux`), at the image's own version.
 - **RPM epochs.** A package built at its source's own version-release shares the source
   epoch. A subpackage carrying its own version leaves the source version unknown.
+- **RPM package names in advisories.** An installed package is read under its source
+  package's name and its own. Azure Linux, CBL-Mariner, SUSE, openSUSE, Mageia and openEuler
+  file their OSV records under the source package (`ncurses`, not `ncurses-libs`): when OSV is
+  asked per package (through a hosted relay, or after the archive when it leaves a package
+  undetermined), it is asked that name only. AlmaLinux and Rocky Linux are asked both names.
+  A package whose source is not recorded stays undetermined.
 - **RPM module streams.** An erratum built for a module stream (`php:7.4`) applies to
   packages of that stream, identified by their modularity label. It is not applied to
   a non-modular package of the same name or to another stream.

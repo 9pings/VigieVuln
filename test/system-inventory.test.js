@@ -155,6 +155,52 @@ test('targeted per-version consultations transfer through cache bundles',async t
  const {exportCache,importCache}=require('../lib/cache/archive');await exportCache(archive,{sourceDir:source});await importCache(archive,{targetDir:target});
  const result=await assessTargetedSystemInventory(inv,{cacheDir:target,offline:true,fetcher:()=>{throw Error('network')}});assert.equal(result.coverage[0].status,'complete');assert.equal(result.matches.length,0);
 });
+// A fake OSV answering from real records (excerpts of the OSV archives of 2026-12-14): a query gets the
+// records with an entry for its (ecosystem, name); the names asked are logged.
+function osvFrom(records,asked){return async(url,init)=>{
+ if(String(url).endsWith('/querybatch'))return Response.json({results:JSON.parse(init.body).queries.map(q=>{asked.push(q.package.name);const vulns=records.filter(r=>r.affected.some(a=>a.package.ecosystem===q.package.ecosystem && a.package.name===q.package.name)).map(r=>({id:r.id}));return vulns.length?{vulns}:{};})});
+ const record=records.find(r=>r.id===decodeURIComponent(String(url).split('/').pop()));if(record)return Response.json(record);throw Error('unexpected endpoint '+url);
+};}
+const found=result=>result.matches.map(m=>`${m.dep.name} ${m.cve.sourceAdvisoryId}`).sort();
+test('targeted CBL-Mariner consultations ask the source package its records name, as the bulk path reads them',async t=>{
+ const dir=root(t),distribution={id:'mariner',versionId:'2.0'},asked=[];
+ const records=[
+  {id:'AZL-67997',summary:'CVE-2025-9230 affecting package openssl for versions less than 1.1.1k-37',upstream:['CVE-2025-9230'],affected:[{package:{name:'openssl',ecosystem:'Azure Linux:2',purl:'pkg:rpm/azure-linux/openssl'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1.1.1k-37'}]}]}]},
+  {id:'AZL-31332',summary:'CVE-2023-44487 affecting package nghttp2 for versions less than  1.57.0-1',upstream:['CVE-2023-44487'],affected:[{package:{name:'nghttp2',ecosystem:'Azure Linux:2',purl:'pkg:rpm/azure-linux/nghttp2'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:' 1.57.0-1'}]}]}]},
+ ];
+ const packages=[{manager:'rpm',name:'openssl-libs',version:'1.1.1k-36.cm2',architecture:'x86_64',sourceName:'openssl',sourceVersion:'1.1.1k-36.cm2'},{manager:'rpm',name:'nghttp2',version:'1.57.0-2.cm2',architecture:'x86_64',sourceName:'nghttp2',sourceVersion:'1.57.0-2.cm2'}];
+ const {assessTargetedSystemInventory}=require('../lib/system-inventory');
+ const targeted=await assessTargetedSystemInventory({distribution,packages},{cacheDir:dir,fetcher:osvFrom(records,asked)});
+ // Asked under `openssl-libs`, OSV answers nothing: Azure Linux files its records under the source package.
+ assert.deepEqual(asked.sort(),['nghttp2','openssl']);
+ const bulk=await assessSystemInventory({distribution,packages},{records,complete:true});
+ assert.deepEqual(found(targeted),['openssl-libs AZL-67997']);assert.deepEqual(found(targeted),found(bulk));
+ // The bound published as " 1.57.0-1" is read as the bulk path reads it: nghttp2 1.57.0-2 is not affected, not undetermined.
+ assert.equal(targeted.coverage[0].status,'complete');assert.equal(targeted.coverage[0].unknown,0);assert.equal(targeted.assessedPackages.length,2);
+ const offline=await assessTargetedSystemInventory({distribution,packages},{cacheDir:dir,offline:true,fetcher:()=>{throw Error('network')}});assert.deepEqual(found(offline),found(bulk));
+ // Without the source package, nothing can be asked: undetermined, never clean.
+ const unsourced=await assessTargetedSystemInventory({distribution,packages:[{...packages[0],sourceName:null,sourceVersion:null}]},{cacheDir:dir,fetcher:osvFrom(records,asked)});
+ assert.equal(unsourced.coverage[0].status,'incomplete');assert.equal(unsourced.coverage[0].result,'indeterminate');assert.ok(unsourced.coverage[0].unknown>=1);assert.equal(unsourced.assessedPackages.length,0);assert.deepEqual(asked.sort(),['nghttp2','openssl']);
+});
+test('targeted Rocky Linux and AlmaLinux consultations ask the source and the binary name, without counting a record twice',async t=>{
+ const dir=root(t),asked=[];
+ // Rocky Linux named the source package only until 2025 and lists every binary package since 2026.
+ const rocky=[
+  {id:'RLSA-2024:6783',summary:'Moderate: openssl security update',upstream:['CVE-2024-6119'],affected:[{package:{name:'openssl',ecosystem:'Rocky Linux:9',purl:'pkg:rpm/rocky-linux/openssl?distro=rocky-linux-9&epoch=1'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1:3.0.7-28.el9_4'}]}]}]},
+  {id:'RLSA-2026:98484',summary:'Moderate: openssl security, bug fix, and enhancement update',upstream:['CVE-2026-35189'],affected:['openssl','openssl-libs'].map(name=>({package:{name,ecosystem:'Rocky Linux:9',purl:`pkg:rpm/rocky-linux/${name}?distro=rocky-linux-9&epoch=1`},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1:3.5.9-1.el9_9'}]}]}))},
+ ];
+ const {assessTargetedSystemInventory}=require('../lib/system-inventory');
+ let inv={distribution:{id:'rocky',versionId:'9.4'},packages:[{manager:'rpm',name:'openssl-libs',version:'1:3.0.7-24.el9',architecture:'x86_64',sourceName:'openssl',sourceVersion:'1:3.0.7-24.el9'}]};
+ let targeted=await assessTargetedSystemInventory(inv,{cacheDir:dir,fetcher:osvFrom(rocky,asked)}),bulk=await assessSystemInventory(inv,{records:rocky,complete:true});
+ assert.deepEqual(asked.sort(),['openssl','openssl-libs']);assert.equal(targeted.coverage[0].status,'complete');
+ // Both answers hold RLSA-2026:98484: its two entries are read once each, as the bulk path reads them.
+ assert.deepEqual(found(targeted),found(bulk));assert.deepEqual([...new Set(found(targeted))],['openssl-libs RLSA-2024:6783','openssl-libs RLSA-2026:98484']);
+ // AlmaLinux lists binary packages, not always all of them: ALSA-2026:95618 lists glibc, not glibc-common.
+ const alma=[{id:'ALSA-2026:95618',summary:'Moderate: glibc security update',upstream:['CVE-2026-8674'],affected:['glibc','glibc-minimal-langpack'].map(name=>({package:{name,ecosystem:'AlmaLinux:9',purl:'pkg:rpm/almalinux/'+name},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'2.34-284.el9_8.4'}]}]}))}];
+ inv={distribution:{id:'almalinux',versionId:'9.6'},packages:[{manager:'rpm',name:'glibc-common',version:'2.34-168.el9_6.24',architecture:'x86_64',sourceName:'glibc',sourceVersion:'2.34-168.el9_6.24'}]};asked.length=0;
+ targeted=await assessTargetedSystemInventory(inv,{cacheDir:dir,fetcher:osvFrom(alma,asked)});bulk=await assessSystemInventory(inv,{records:alma,complete:true});
+ assert.deepEqual(asked.sort(),['glibc','glibc-common']);assert.deepEqual(found(targeted),['glibc-common ALSA-2026:95618']);assert.deepEqual(found(targeted),found(bulk));
+});
 test('Debian advisory keeps dated upstream and related evidence distinct from aliases',async()=>{
  const distribution={id:'debian',versionId:'11'},dep={name:'curl',sourceName:'curl',sourceVersion:'1-1',version:'1-1',manager:'dpkg'};
  const record={id:'DLA-3951-1',summary:'curl - security update',published:'2024-11-14T00:00:00Z',modified:'2026-03-09T01:21:26Z',upstream:['CVE-2024-8096','CVE-2024-9999'],related:['DEBIAN-CVE-2024-8096'],affected:[{package:{name:'curl',ecosystem:'Debian:11',purl:'pkg:deb/debian/curl?arch=source'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'2-1'}]}],database_specific:{source:'https://storage.googleapis.com/debian-osv/dla-osv/DLA-3951-1.json'}}]};
