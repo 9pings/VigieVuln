@@ -1,0 +1,35 @@
+source 'https://rubygems.org'
+
+ruby '>= 3.2.0', '< 4.1.0'
+
+gem 'rails', '8.1.4'
+gem 'rouge', '~> 5.0'
+gem 'mini_mime', '~> 1.1.0'
+gem "actionpack-xml_parser"
+gem 'rack', '>= 3.1.3'
+gem "bcrypt", require: false
+
+# Database adapters are chosen from config/database.yml: this file is Ruby code.
+require 'erb'
+require 'yaml'
+database_file = File.join(File.dirname(__FILE__), "config/database.yml")
+if File.exist?(database_file)
+  database_config = YAML::load(ERB.new(IO.read(database_file)).result)
+  adapters = database_config.values.filter_map {|c| c['adapter']}.uniq
+  adapters.each do |adapter|
+    case adapter
+    when 'mysql2'
+      gem 'mysql2', '~> 0.5.0'
+    when /postgresql/
+      gem 'pg', '~> 1.5.3'
+    else
+      warn("Unknown database adapter `#{adapter}` found in config/database.yml")
+    end
+  end
+end
+
+group :development, :test do
+  gem 'debug'
+end
+
+gem 'tzinfo-data', platforms: [:windows, :jruby]
