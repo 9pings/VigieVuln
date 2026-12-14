@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Android: the security patch level of Android 9 to 17 (SDK 28 to 37) is assessed against the OSV-published feed of the device's own SDK level; only Android 14 was before. Every feed of that list was read with the same projection on 2026-12-14, none rejected; an Android 15 system image of the comparison bench had 608 components and no assessment.
+
 - Node.js in images: the Node.js CNA's records name, per release line, the latest release when a flaw was reported (`version 22.21.1, lessThanOrEqual 22.21.1`, sometimes `lessThan 24.12.0`). They are now read as that line up to that release; the later releases of the line stay undecided, never clean. Checked against the Node.js security working group's vulnerable and patched ranges for every published release of the lines it assesses: 7,762 agreements and no release stated affected that the working group states patched or unaffected. Before, the releases before the one named were undecided and the later ones were wrongly stated not affected (CVE-2026-21637 on 22.22.1, 24.13–24.14.0 and 25.3–25.8.1).
 
 - Scans that share a cache no longer end with "database is locked" when another scan writes for more than five seconds: a writer now waits up to two minutes.

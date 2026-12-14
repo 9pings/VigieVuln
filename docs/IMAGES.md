@@ -42,8 +42,8 @@ files do not add one software row per system file. The readers bound directory
 entries, manifest expansion and aggregate metadata; failures retain coverage gaps.
 No APK library or application-CVE coverage is inferred from package identity.
 
-The official SDK feed is initially assessed only for stable Android 14 / SDK 34,
-with coherent release, `REL` codename and valid system patch evidence. Other SDKs,
+The official SDK feed of the image's own SDK level is assessed for stable Android 9 to 17
+(SDK 28 to 37), with coherent release, `REL` codename and valid system patch evidence. Other SDKs,
 conflicting/missing evidence and source failures remain indeterminate. Fixes newer
 than the declared system patch level are exposed as missing security-update
 coverage with their CVEs, not confirmed exploitable vulnerabilities. Equality covers

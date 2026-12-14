@@ -113,8 +113,18 @@ test('bounded feed reads and strict public relay descriptor',async()=>{
  let cancelled=false;const response=new Response(new ReadableStream({pull(c){c.enqueue(new Uint8Array(32));},cancel(){cancelled=true;}}));
  await assert.rejects(readFeed(response,16),/byte limit/);assert.equal(cancelled,true);
  await assert.rejects(readFeed(new Response('{}',{headers:{'content-length':'100'}}),16),/byte limit/);
- for(const body of [{sdk:'34'},{sdk:35},{sdk:34,url:'https://evil.example'},{sdk:34,extra:true},{}]){
+ for(const body of [{sdk:'34'},{sdk:27},{sdk:38},{sdk:34,url:'https://evil.example'},{sdk:34,extra:true},{}]){
   assert.throws(()=>provider.build('sdk-feed',body));assert.throws(()=>validateResource({provider:'android',type:'sdk-feed',params:body}));
  }
  assert.equal(validateResource({provider:'android',type:'sdk-feed',params:{sdk:34},revalidate:true}).params.sdk,34);
+});
+
+test('every SDK level with a published feed is assessed against its own feed, only for its own release',async t=>{
+ const {RELEASES}=require('../lib/providers/android');
+ for(const [sdk,release] of [[28,'9'],[32,'12'],[35,'15'],[36,'16'],[37,'17']]){
+  const cacheDir=cache(t),calls=[],d=identity();
+  const evidence=d.android.evidence.map(e=>e.key.endsWith('.sdk')?{...e,value:String(sdk)}:e.key.endsWith('.release')?{...e,value:release}:e);
+  const r=await assessAndroidUpdates({...d,versionId:release,android:{...d.android,sdk,evidence}},{cacheDir,fetcher:async url=>{calls.push(url);return Response.json(fixture());}});
+  assert.equal(RELEASES[sdk],release);assert.deepEqual(calls,[`https://android-api.osv.dev/v1/android_sdk_${sdk}.json`]);assert.notEqual(r.status,'indeterminate',`SDK ${sdk}`);
+ }
 });

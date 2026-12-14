@@ -134,7 +134,7 @@ test('empty mixed Windows and Android image scans retain both assessment pointer
 test('unavailable feed, unsupported SDK and indeterminate identity never render as clean',async t=>{
  const f=setup(t);
  const cases=[['unavailable','14','34','2025-05-05',/Assessment unavailable/,/Évaluation indisponible/],
-  ['unsupported','15','35','2025-05-05',/Unsupported or uncertain/,/non prise en charge ou incertaine/],
+  ['unsupported','8.1.0','27','2025-05-05',/Unsupported or uncertain/,/non prise en charge ou incertaine/],
   ['indeterminate','14','34','',/Assessment indeterminate/,/Évaluation indéterminée/]];
  for(const [state,release,sdk,patch,en,fr] of cases){
   f.put('system/build.prop',`ro.build.version.release=${release}\nro.build.version.sdk=${sdk}\nro.build.version.codename=REL\nro.build.version.security_patch=${patch}\n`);
