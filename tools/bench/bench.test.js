@@ -481,3 +481,22 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.equal(result([own, theirs], { vigievuln: 'failed' }).comparable, false);
   });
 }
+
+test('cache observation: an entry another scan removes while it is listed is counted as vanished', () => {
+  const runners = require('./runners');
+  const tool = 'fixture-cache-' + process.pid, dir = core.mkdir(path.join(core.ROOT, 'caches', tool, 'state'));
+  try {
+    fs.writeFileSync(path.join(dir, 'kept.json'), '{}');
+    fs.writeFileSync(path.join(dir, 'staging.json'), '{}');
+    core.mkdir(path.join(dir, 'staging-dir'));
+    const lstat = fs.lstatSync;
+    fs.lstatSync = (file, ...rest) => { if (/staging/.test(String(file))) throw Object.assign(Error('ENOENT: no such file or directory, lstat'), { code: 'ENOENT' }); return lstat(file, ...rest); };
+    let observed;
+    try { observed = runners.databaseMetadata(tool); } finally { fs.lstatSync = lstat; }
+    const text = JSON.stringify(observed);
+    assert.match(text, /"vanished":2/); assert.match(text, /kept\.json/); assert.doesNotMatch(text, /staging/);
+    // Anything else than a vanished entry is still a fault.
+    fs.lstatSync = (file, ...rest) => { if (/kept/.test(String(file))) throw Object.assign(Error('EACCES'), { code: 'EACCES' }); return lstat(file, ...rest); };
+    try { assert.throws(() => runners.databaseMetadata(tool), /EACCES/); } finally { fs.lstatSync = lstat; }
+  } finally { fs.rmSync(path.join(core.ROOT, 'caches', tool), { recursive: true, force: true }); }
+});

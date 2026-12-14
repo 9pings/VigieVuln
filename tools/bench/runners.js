@@ -110,17 +110,24 @@ function databaseMetadata(tool) {
   // every entry is still checked (regular files and directories only, no hard link).
   const LISTED = 200, LISTED_DEPTH = 3, SAFETY = 5_000_000;
   const roots = [path.join(ROOT, 'caches', tool), path.join(ROOT, 'homes', tool)];
-  const files = [], totals = { files: 0, bytes: 0, newest: null }; let visited = 0, truncated = false;
+  const files = [], totals = { files: 0, bytes: 0, newest: null, vanished: 0 }; let visited = 0, truncated = false;
+  // Scans run in parallel on one cache: an entry listed here can be a temporary file another scan removes before it
+  // is examined (VigieVuln stages a CVE list refresh there). It is counted as vanished, not taken for a fault.
+  const gone = (error) => { if (error.code !== 'ENOENT') throw error; totals.vanished++; return null; };
   function walk(dir, depth = 0) {
-    if (!fs.existsSync(dir)) return;
-    if (depth > 64 || !fs.lstatSync(dir).isDirectory()) throw Error('Unsafe cache metadata tree');
-    for (const entry of require('./container').directoryEntries(dir, SAFETY - visited)) {
+    let listing;
+    try {
+      if (depth > 64 || !fs.lstatSync(dir).isDirectory()) throw Error('Unsafe cache metadata tree');
+      listing = require('./container').directoryEntries(dir, SAFETY - visited);
+    } catch (error) { if (depth === 0 && error.code === 'ENOENT') return; gone(error); return; }
+    for (const entry of listing) {
       if (++visited > SAFETY) throw Error('Cache entry limit');
       const file = path.join(dir, entry.name);
       if (!entry.isFile() && !entry.isDirectory()) throw Error('Non-regular cache entry');
       if (entry.isDirectory()) walk(file, depth + 1);
       else {
-        const stat = fs.lstatSync(file);
+        let stat;
+        try { stat = fs.lstatSync(file); } catch (error) { gone(error); continue; }
         if (stat.nlink !== 1) throw Error('Hard-linked cache entry');
         totals.files++; totals.bytes += stat.size;
         const mtime = stat.mtime.toISOString(); if (!totals.newest || mtime > totals.newest) totals.newest = mtime;
