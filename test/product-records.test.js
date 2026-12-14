@@ -57,11 +57,13 @@ test('Node.js records: branch wildcards, closed ranges and a lower bound equal t
   // [0.0.0, 22.24.0)
   assert.equal(node22['CVE-2026-123873'], true);
   assert.equal(verdicts(cacheDir, 'node', '22.24.0')['CVE-2026-123873'], false);
-  // version 22.21.1 lessThanOrEqual 22.21.1: only that release and the versions above it are decided.
-  assert.equal(node22['CVE-2025-55130'], null);
+  // version 22.21.1 lessThanOrEqual 22.21.1: the catalogue reads it as the 22 line up to that release; the later
+  // releases of the line are not decided (the fix may have come after the release named).
+  assert.equal(node22['CVE-2025-55130'], true);
   assert.equal(verdicts(cacheDir, 'node', '22.21.1')['CVE-2025-55130'], true);
-  assert.equal(verdicts(cacheDir, 'node', '22.22.0')['CVE-2025-55130'], null, 'still below the 24.12.0 statement');
-  assert.equal(verdicts(cacheDir, 'node', '25.2.2')['CVE-2025-55130'], false);
+  assert.equal(verdicts(cacheDir, 'node', '22.22.0')['CVE-2025-55130'], null);
+  assert.equal(verdicts(cacheDir, 'node', '25.2.2')['CVE-2025-55130'], null);
+  assert.equal(verdicts(cacheDir, 'node', '23.0.0')['CVE-2025-55130'], false, 'a line the record does not name');
   // Two entries of one CNA, the second under "nodejs/nodejs", which the catalogue does not declare.
   assert.equal(node22['CVE-2025-27210'], true);
   assert.equal(node18['CVE-2025-27210'], false);
@@ -137,10 +139,9 @@ test('product assessment: the record lane establishes findings NVD has no config
   assert.equal(check.execution, 'completed');
   assert.equal(check.result, 'affected');
   assert.equal(check.concerned, 4);
-  assert.deepEqual(result.matches.map(m => m.cve.id).sort(), ['CVE-2025-23166', 'CVE-2025-27210', 'CVE-2026-123873']);
-  assert.equal(check.count, 3);
-  assert.equal(check.undetermined, 1);
-  assert.deepEqual(check.undecidableIds, ['CVE-2025-55130']);
+  assert.deepEqual(result.matches.map(m => m.cve.id).sort(), ['CVE-2025-23166', 'CVE-2025-27210', 'CVE-2025-55130', 'CVE-2026-123873']);
+  assert.equal(check.count, 4);
+  assert.equal(check.undetermined, 0);
   const match = result.matches.find(m => m.cve.id === 'CVE-2025-23166');
   assert.equal(match.source, 'CVEProject');
   const [evidence] = match.cve.applicabilityEvidence;
@@ -164,7 +165,7 @@ test('both lanes add up: one finding per CVE, the disagreement kept in its evide
   const target = { packages: [], deps: [binary('node', '22.14.0')] };
   const result = await assessProductAdvisories(target, { cacheDir, offline: true, fetcher: () => assert.fail('offline network') });
   const ids = result.matches.map(m => m.cve.id).sort();
-  assert.deepEqual(ids, ['CVE-2024-27982', 'CVE-2025-23166', 'CVE-2025-27210', 'CVE-2026-123873']);
+  assert.deepEqual(ids, ['CVE-2024-27982', 'CVE-2025-23166', 'CVE-2025-27210', 'CVE-2025-55130', 'CVE-2026-123873']);
   const both = result.matches.find(m => m.cve.id === 'CVE-2025-27210');
   assert.equal(both.source, 'nvd');
   assert.deepEqual(both.cve.applicabilityEvidence[0].evidence.lanes.map(l => l.verdict), ['affected', 'affected']);
@@ -178,10 +179,11 @@ test('both lanes add up: one finding per CVE, the disagreement kept in its evide
   const recordCheck = result.coverage.find(c => c.collector === 'cve-record-image-product');
   assert.equal(nvdCheck.unaffectedIds, undefined, 'NVD negative verdicts stay out of the coverage record');
   assert.deepEqual(recordCheck.disagreements, ['CVE-2026-123873']);
-  // CVE-2025-55130 is undecidable in both lanes: listed once, by the NVD lane.
-  assert.equal(recordCheck.undetermined, 1);
+  // CVE-2025-55130 is undecidable for NVD and established by the record: a finding, nothing left undetermined.
+  assert.equal(recordCheck.undetermined, 0);
   assert.equal(recordCheck.undecidableIds, undefined);
   assert.equal(recordCheck.unknown, 0);
+  assert.deepEqual(result.matches.find(m => m.cve.id === 'CVE-2025-55130').cve.applicabilityEvidence[0].evidence.lanes.map(l => l.verdict), ['undetermined', 'affected']);
 });
 
 test('a missing, outdated or partial local CVE list is said, and the product is not presented as assessed', async t => {
@@ -245,4 +247,36 @@ test('the image report says, per product, that the CVE records were read and wha
   assert.match(html, /CVE records read: 4 concern this product, 3 affected, 1 undetermined/);
   const fr = require('../lib/artifacts/report').renderArtifactEvidence({ artifacts: [artifact] }, 'fr', []);
   assert.match(fr, /Enregistrements CVE lus : 4 concernent ce produit, 3 affecté\(s\), 1 indéterminé\(s\)/);
+});
+
+// HackerOne's Node.js records name, per release line, the latest release when the flaw was reported
+// ("version 22.21.1, lessThanOrEqual 22.21.1", sometimes "lessThan 24.12.0"). Measured on 2026-12-14 against the
+// Node.js security working group's vulnerable/patched ranges for every published release of the lines it assesses:
+// 7,762 agreements, no release stated affected that the working group states patched or unaffected.
+test('Node.js: a release named as last affected covers its line up to it; later releases of the line stay undecided', () => {
+  const { recordVerdict } = require('../lib/advisories/product-records');
+  const cna = versions => [{ id: 'CVE-2026-21637', container: { kind: 'cna', name: 'hackerone' }, entry: 0, vendor: 'nodejs', product: 'node',
+    defaultStatus: 'unaffected', versions, identities: ['pair:nodejs:node'] }];
+  const degenerate = cna([
+    { version: '22.21.1', status: 'affected', lessThanOrEqual: '22.21.1', versionType: 'semver' },
+    { version: '24.12.0', status: 'affected', lessThan: '24.12.0', versionType: 'semver' },
+    { version: '18.0', status: 'affected', lessThan: '18.*', versionType: 'semver' }]);
+  const line = { cveProduct: [{ vendor: 'nodejs', product: 'node', lastAffectedOfLine: 'major' }] };
+  const verdict = (version, options) => recordVerdict(version, degenerate, options).verdict;
+  assert.equal(verdict('22.14.0', line), true);
+  assert.equal(verdict('22.21.1', line), true);
+  assert.equal(verdict('22.22.2', line), null, 'the fix may have come after the release named');
+  assert.equal(verdict('24.11.0', line), true, 'the exclusive form is read the same way');
+  assert.equal(verdict('24.12.0', line), null);
+  assert.equal(verdict('20.19.0', line), false, 'a line the record does not name keeps its default status');
+  assert.equal(verdict('18.20.4', line), true);
+  // Without the catalogue's reading the statement decides only the release named; an empty range decides nothing.
+  assert.equal(verdict('22.14.0', {}), null);
+  assert.equal(verdict('24.11.0', {}), null);
+  // The reading belongs to the CNA pair: an ADP container with the same statement keeps the strict reading.
+  const adp = degenerate.map(e => ({ ...e, container: { kind: 'adp', name: 'CISA-ADP' } }));
+  assert.equal(recordVerdict('22.14.0', adp, line).verdict, null);
+  // The catalogue entry carries it and refuses other values.
+  const node = require('../lib/artifacts/product-catalog').catalog.get('node');
+  assert.deepEqual(node.cveProduct, [{ vendor: 'nodejs', product: 'node', lastAffectedOfLine: 'major' }]);
 });

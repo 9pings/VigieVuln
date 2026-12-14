@@ -9,7 +9,8 @@
   "cveProduct": [
     {
       "vendor": "nodejs",
-      "product": "node"
+      "product": "node",
+      "lastAffectedOfLine": "major"
     }
   ],
   "elfBanner": "\\0node\\.js\\/v(\\d+\\.\\d+\\.\\d+)(?=\\0)",
