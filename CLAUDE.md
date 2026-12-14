@@ -45,7 +45,10 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   partitions, EROFS and payload.bin are refused by name. No real device was tested.
 - Rust (`Cargo.lock`/`Cargo.toml`) and a first C/C++ support (Conan, Meson wraps, git
   submodules) are codecs like the others; C/C++ coverage is limited to what those files
-  declare.
+  declare. ConanCenter packages listed in a curated recipe-to-CPE table
+  (`data/conancenter-cpe.json`) are assessed against NVD by product name and version;
+  recipe patches are not interpreted, packages outside the table are not assessed that way,
+  and CVE records without an NVD configuration (most recent ones) are not found by that lane.
 - The update-advice chapter, the JSON `remediation` collection and the XLSX sheet are
   three renderings of one model (`lib/findings/remediation-plan.js`): owners (projects,
   CMS instances, images, systems) with the direct changes to make, and explicit exceptions.

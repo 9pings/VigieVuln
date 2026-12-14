@@ -183,3 +183,126 @@ The study's curl conversion discrepancy is outside this new lane; the existing
 OSV matcher was not changed. The 43/224 comparison counts were not reproduced or
 used as expected totals. The new lane materially improves assessed identities
 where evidence exists; it does not solve all Conan vulnerabilities.
+
+## Product lane: recipe names to NVD products (2026-12-14)
+
+This section supersedes two statements above: “no name-to-CPE fallback” and
+“adding a second name/CPE dictionary is not justified”. The comparison bench on
+two real projects showed that the repository lane assesses almost nothing
+(0 of 7 Conan components of a `conanfile.txt`, 3 findings-bearing components of a
+90-component lock), because ConanCenter removes old versions from its recipe
+files and most sources are tarballs on the project's own site. The maintainer
+decided to add a curated correspondence table and to assess those packages
+against NVD by product and version. The repository lane is unchanged.
+
+### The table (`data/conancenter-cpe.json`, loaded by `products.js`)
+
+Recipe name → `{ cpe, aliases?, versionScheme?, evidence }`. Rules:
+
+- ConanCenter is one curated namespace: its `openssl` recipe builds OpenSSL. An
+  entry exists only when the recipe is unambiguously the upstream product that
+  NVD names. `evidence` is the homepage the recipe's `conanfile.py` declares.
+- No pair is invented or derived from a name: each `vendor:product` was asked to
+  NVD (`virtualMatchString=cpe:2.3:a:<vendor>:<product>`) and has CVE
+  configurations naming it. The answers (URL, date, count, SHA-256) are recorded
+  in `test/fixtures/conancenter-cpe/verification.json`, which a test checks
+  against the table. A pair that only exists in the CPE dictionary, without any
+  CVE configuration, was not added: it could only ever answer “no finding”.
+- A pair of the same product name that NVD uses for something else is left out,
+  whatever its name suggests: `cmake_project:cmake` is an npm package,
+  `bzip2_project:bzip2` a Rust crate, `alsa-project:alsa` covers ALSA plugins
+  and utilities rather than `alsa-lib`.
+- Recipes that build a part of a larger NVD product are left out (`libpq` and
+  PostgreSQL, `libmysqlclient` and MySQL, `tensorflow-lite` and TensorFlow), and
+  so are products whose CPE needs characters the request validation refuses
+  (`crypto\+\+`, `xerces-c\+\+`).
+- A recipe name without an entry stays exactly as before.
+
+### The assessment (`lib/codecs/cpp/conancenter-products.js`)
+
+Registered as the `product` native scanner of the `cpp` codec. For a Conan
+component that passes the provenance check of the repository lane
+(`eligibility()`), has an entry and an exact version the entry's scheme
+understands:
+
+1. NVD is asked once per product CPE for **every** record naming the product
+   (`nvd/image-product` with `catalog: "conancenter"`, no version). NVD does not
+   evaluate version ranges for a match string that carries a version (measured:
+   `virtualMatchString=cpe:2.3:a:zlib:zlib:1.2.11` returns the four records that
+   pin some other release and none of the four range records that cover 1.2.11),
+   so the version is never part of the request.
+2. Each configuration is evaluated at the declared version by
+   `evaluateConfiguration` of `lib/artifacts/product-advisories.js`, the code of
+   the system-scan product lane, with two rules that lane does not use: a
+   criterion whose version or bounds exclude the assessed version does not apply
+   whatever its update field says (otherwise every pre-release pin of the product's
+   history would be undetermined), and a criterion whose target software is a
+   language binding (`google:flatbuffers` for Rust) names another packaging.
+3. A record whose version fields are not understood gives no finding and is
+   listed as undetermined in a blocking notice. Findings are `nvd`/`probable`
+   with a `product-version` applicability proof; the merge joins them with the
+   repository lane's findings on the same CVE and component.
+
+Limit of the source: NVD no longer writes a CPE configuration for most recent
+CVE records (status `Deferred` or `Awaiting Analysis`, `configurations` absent).
+Such a record does not appear in the answer for a product and cannot be found by
+this lane, whatever the version. The measure below counts them per component.
+Reading the CVE records' own `affected` entries is another lane's work.
+
+Versions: dotted numeric by default; `letter-suffix` (OpenSSL before 3.0) only
+for entries that declare it. `cci.*`, `*.cci*` and `system` are not upstream
+versions and are not assessed. No other scheme is guessed.
+
+Patches: the recipe's patch list for the version, when the recipe file still has
+the version, is attached to each finding (`patches`, with a statement) and one
+notice per component says the patches may already fix some findings. The code
+has no status for a finding whose applicability is possible but not established
+in source scans (the `possible` status of distribution packages belongs to the
+system-scan observations), so findings stay `probable` and the notice carries the
+doubt.
+
+Consultations are saved per CPE and version (`conancenter-product-nvd/1` in the
+cache repository) and replayed offline. Direct requests follow NVD's public
+limit (five per thirty seconds without an API key, fifty with one).
+
+### Relay
+
+The request is the existing `nvd/image-product` operation with a `catalog`
+field. `lib/providers/nvd/index.js` only builds a URL for a pair of the shipped
+table. A relay validates parameters in `lib/cache/resource/validate.js` before
+calling the provider: its `nvd/image-product` schema must accept
+`{catalog, product, cpe}`. A relay whose schema does not know the catalog answers
+HTTP 400 `params.catalog: unexpected field`, which the lane reports as
+`conancenter-product-relay-operation-unsupported` with the instruction to update
+the relay. Nothing bypasses a configured relay.
+
+### Measure on the two bench projects (2026-12-14)
+
+The lane was run on the component lists of the two projects of the comparison
+bench (names and versions only; no project was downloaded or scanned), with the
+recipe files and NVD answers of that day. "Before" is the repository/OSV lane
+alone, as the bench recorded it. Grype 0.122.1 matches by product name and is
+not a reference of truth; its list says which identifiers another tool reports.
+
+| | `conanfile.txt`, 7 Conan requirements | Conan 2 lock, 89 Conan components |
+|---|---:|---:|
+| Components with a table entry | 5 | 51 |
+| Components assessed, before → after | 1 → 6 | 11 → 56 |
+| Findings, before → after | 0 → 60 | 12 → 244 |
+| Grype identifiers on the same components | 43 | 224 |
+| In common | 37 | 202 |
+| Ours only | 23 | 42 |
+| Grype's only | 6 | 22 |
+| … of which NVD publishes no configuration | 4 | 21 |
+| Components with undetermined records (records) | 1 (2) | 18 (67) |
+
+Every identifier that only Grype reports was looked up in NVD: 25 of 28 have no
+CPE configuration at all (status `Awaiting Analysis`, `Deferred` or `Received`)
+and cannot be found by product; 2 are OpenSSL records whose configuration
+excludes 1.1.1t (one pins the bare release `1.1.1`, one names 3.x and 4.x only);
+1 is a PulseAudio record whose version is `-`, kept undetermined. "Ours only"
+are records whose NVD range covers the version (SQLite 3.40.1: 17, yasm 1.3.0:
+21, zlib 1.2.13: 2 in `contrib/`), plus one known false positive: NVD files a
+Python-only flaw under `google:protobuf` without target software, and
+`protobuf` 3.21.12 receives it. Undetermined records are old pins and bounds in
+formats no scheme reads (`0.59r`, `2021-04-07`, `1.3.0.55.g101bc`, `-`).

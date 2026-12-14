@@ -200,19 +200,83 @@ user/channel packages, foreign or unresolved remotes, conflicting selectors,
 different upstream release numbering and **all listed patches** remain
 unassessed with specific reasons. A patch described as a build fix is not assumed
 security-neutral. Recipe revisions are never upstream commits; current
-ConanCenter metadata does not verify a historical recipe revision. Package names
-never select a CPE. The existing binary/image product catalogue supplies no
-proven CPE binding for the measured libraries, so no NVD product verdict is added.
-There is no candidate lane.
+ConanCenter metadata does not verify a historical recipe revision. These gaps
+concern the repository/OSV lane only: a component can still be assessed by the
+product lane below.
+
+**ConanCenter packages assessed by NVD product and version.** A curated table
+(`data/conancenter-cpe.json`) says which ConanCenter recipe names are products
+NVD publishes configurations for (`openssl` → `openssl:openssl`, `zlib` →
+`zlib:zlib` and `gnu:zlib`…). ConanCenter is one curated namespace, so a recipe
+name identifies one upstream project; every `vendor:product` of the table was
+checked in NVD and no pair is derived from a name at run time. For a Conan
+component with an entry, an exact version, no user/channel and no foreign remote,
+the scan asks NVD once per product CPE for every record naming the product and
+evaluates each configuration at the declared version, with the rules of the
+system-scan product lane: only the product's own vulnerable criteria and their
+version bounds decide, platform conditions are assumed met. Findings carry the
+source `nvd`, confidence `probable` and a `product-version` applicability proof
+(table entry, CPE, version, consultation date, patch list). A CVE found by both
+lanes is one finding with both proofs.
+
+- **Limits.** The verdict is NVD's product/version statement, not a proof about
+  the built binary: build options, unused modules and the consuming code are not
+  considered. Packages outside the table are not assessed by this lane.
+  **Recent CVEs are mostly missed**: NVD no longer writes a CPE configuration for
+  most recent CVE records (status `Deferred` or `Awaiting Analysis`, no
+  configuration), and a record without configuration cannot be found by product:
+  this lane reads NVD configurations only, so a result without finding says
+  nothing about such records. NVD
+  configurations that pin a bare release instead of a range (for example
+  `1.1.1` for a flaw present up to `1.1.1u`) do not cover the later letter
+  releases, and the lane does not extend them. A product that NVD names for
+  several language implementations at once (Protocol Buffers) can receive a
+  finding that concerns another implementation.
+- **Versions.** Dotted numeric versions are compared numerically. The release
+  letters of OpenSSL before 3.0 (`1.1.1t` < `1.1.1u`, `1.0.2z` < `1.0.2za`) are
+  compared only for entries that declare `versionScheme: "letter-suffix"`. A
+  version that is not an upstream release (`cci.20231129`, `0.0.0.cci20250710`,
+  `system`) or that the entry's scheme does not understand (`9f`) is not assessed
+  and says so. A record whose version fields are not understood gives no finding
+  and is listed as undetermined in a blocking notice: it is never counted as clean.
+- **Patches are not interpreted.** A ConanCenter patch is usually a build fix and
+  sometimes a security backport. A patched recipe is assessed at its upstream
+  version; each finding carries the recipe's patch list and one notice per
+  component says that the patches may already fix some of the findings. When the
+  recipe file no longer lists the version, the notice says its patches are unknown.
+- **Notices.** A component assessed by product is no longer reported as not
+  matchable for a repository-lane reason (recipe or version entry missing,
+  repository unmapped, version alias unverified, patched source); an
+  informational notice keeps the reason and says how the component was assessed.
+  Those reasons remain blocking for components no lane assessed.
+- **Missing evidence.** `--no-nvd` and the `eu` source profile exclude the lane;
+  offline, only a saved consultation of the same product and version is replayed
+  (with its date); an NVD outage, a failed refresh or a relay that does not know
+  the catalog leave the component not assessed (or its saved findings marked
+  stale) with a blocking reason. None of these becomes a clean result.
+- **Cost.** Without an NVD API key the public limit is five requests per thirty
+  seconds: a first scan of a large lock takes minutes. Consultations are saved
+  per product CPE and version and reused for four hours. Through a relay, the
+  relay's `nvd/image-product` schema must know the catalog; one that does not is
+  named in a blocking notice.
+
+Build and test requirements keep the treatment the report already gives them:
+the lock or manifest section sets the scope (`build_requires`, `tool_requires`,
+`python_requires` → `build`; `test_requires` → `test`), such a component is a
+development dependency, and its findings are listed in the development-dependency
+chapter with a `dev` mark, apart from the findings on linked libraries and outside
+update advice. A build tool with a table entry (CMake, NASM, pkgconf…) is assessed
+like any other component.
 
 Weak identities, failed reads and missing consultations are reported as
 **not matchable/unknown**, never clean. Cached ConanCenter metadata, complete exact
 OSV consultations and advisory details replay offline; arbitrary Git ancestry is
 not evaluated locally. A dated offline recipe remains usable with an age notice;
 a failed online refresh leaves identity assessment incomplete.
-An empty response does not prove safety or resolve an earlier finding. OSV is the
-only new advisory lane, so the existing requirement for a second assessing source
-still marks C/C++ coverage incomplete. If no component has any assessing source,
+An empty response does not prove safety or resolve an earlier finding. Advisory
+coverage requires OSV and a second source for every package: a component assessed
+by one lane only (NVD product without an OSV repository consultation, or the
+reverse) keeps C/C++ coverage incomplete. If no component has any assessing source,
 the existing publication policy intentionally cancels the report and prints the
 components, gaps and next actions. Retry online to warm both the recipe evidence
 and OSV consultations, then transfer/reuse the cache offline. If the recipe is
@@ -230,8 +294,9 @@ anonymized descriptor does not carry this source contract yet: warm exact querie
 with a source scan, then transfer the cache for offline replay.
 
 This is not general C/C++ coverage. vcpkg, CMake/CPM (including `find_package`),
-Bazel, SwiftPM, vendored source recognition, the NVD product lane and images are
-outside this codec. Source discovery respects path exclusions and default skipped
+Bazel, SwiftPM, vendored source recognition and images are outside this codec.
+The NVD product lane covers ConanCenter packages of the curated table only: Meson
+wraps and git submodules are assessed by repository. Source discovery respects path exclusions and default skipped
 directories; it does not configure or build a project.
 
 > **Embedded JARs**: committed `.jar`/`.war`/`.ear` archives (vendored libs, Spring-Boot fat-jars, shaded uber-jars) are unzipped in-memory and their Maven coordinates — read from `META-INF/maven/.../pom.properties`, then `MANIFEST.MF`, then the file name — are reported in their own **Embedded binaries** section, grouped by containing archive. The section inventories every discovered embedded coordinate within the archive parsing limits — vulnerable or not (the JAR counterpart of the native-binary and vendored-JS inventories) — with a CVE-status column per coord and the full CVE detail for vulnerable ones. So a committed fat-jar shows up even when nothing inside it is currently vulnerable. Auto when archives are present; `--no-jars` disables it. Archives with no resolvable coordinate are listed in chapter 0.
