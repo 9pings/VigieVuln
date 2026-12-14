@@ -224,3 +224,25 @@ test('--no-nvd keeps the CVE list lane; the EU profile excludes it as it exclude
   assert.equal(lane.expected, false);
   assert.deepEqual(eu.matches, []);
 });
+
+test('the image report says, per product, that the CVE records were read and what they established', async t => {
+  const cacheDir = await localList(t);
+  const root = path.join(temp(t), 'root');
+  fs.mkdirSync(root);
+  const elf = Buffer.alloc(1024);
+  elf.set([127, 69, 76, 70, 2, 1, 1]);
+  elf.writeUInt16LE(3, 16); elf.writeUInt16LE(62, 18); elf.writeBigUInt64LE(64n, 32); elf.writeUInt16LE(56, 54);
+  elf.writeUInt16LE(1, 56); elf.writeUInt32LE(1, 64); elf.writeUInt32LE(4, 68); elf.writeBigUInt64LE(960n, 96);
+  elf.write('\0X-Powered-By: PHP/8.3.13\0', 321, 'latin1');
+  fs.writeFileSync(path.join(root, 'php'), elf);
+  const { acquireInventories, assessInventories } = require('../lib/artifacts/scan');
+  const [target] = await acquireInventories(root, { offline: true });
+  const assessed = await assessInventories([target], { cacheDir, offline: true, nativeSources: [], enrich: [], fetcher: () => assert.fail('offline request') });
+  const [artifact] = assessed.artifacts;
+  assert.deepEqual(assessed.cveMatches.map(m => m.cve.id).sort(), ['CVE-2024-11233', 'CVE-2026-115560', 'CVE-2026-14355']);
+  assert.equal(artifact.productInventory.entries.find(e => e.id === 'php').advisoryCheck, 'affected');
+  const html = require('../lib/artifacts/report').renderArtifactEvidence({ artifacts: [artifact] }, 'en', []);
+  assert.match(html, /CVE records read: 4 concern this product, 3 affected, 1 undetermined/);
+  const fr = require('../lib/artifacts/report').renderArtifactEvidence({ artifacts: [artifact] }, 'fr', []);
+  assert.match(fr, /Enregistrements CVE lus : 4 concernent ce produit, 3 affecté\(s\), 1 indéterminé\(s\)/);
+});

@@ -52,6 +52,10 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
 - The binary codec uses hash lookups and also extracts bounded PE/ELF metadata and Go
   build information where available, including extensionless ELF executables. Metadata
   is evidence, not a guarantee of package identity.
+- Catalogued runtimes and services found outside the package manager are assessed against
+  NVD CPE configurations and against the CVE records' own affected entries from the local
+  CVE list (`lib/advisories/product-records.js`): exact CPE or declared vendor/product
+  identity only; a statement that cannot be evaluated stays undetermined.
 - Two concealment facts are reported in source scans, never as a malware verdict and never
   in the `--fail-on` gate: a native executable under a name that announces other content
   (`contentMismatch`, `lib/codecs/binary/`), and runs of at least 8 invisible Unicode

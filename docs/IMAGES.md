@@ -717,7 +717,10 @@ or `data/fingerprints/services/`, grouped by family. To add one, register its
 literal import in `data/fingerprints/index.js`. Schema version 1 records an ID,
 label, category and anchored executable and OS package patterns. Optional fields
 describe an ELF banner with version captures, a library name, a structured ELF
-reader, a Go main module, PE VERSIONINFO identity fields and an upstream CPE.
+reader, a Go main module, PE VERSIONINFO identity fields, an upstream CPE and the
+vendor/product pairs (`cveProduct`) under which the product's CNA names it in CVE
+records. A pair is declared only when real records show it, never with a
+placeholder vendor such as `n/a`.
 These rules use product evidence independently of executable hashes. An exact
 filename alone is shown as a candidate with unknown version.
 
@@ -738,6 +741,39 @@ cannot establish remain indeterminate. Offline scans replay prior consultations.
 A proxy needs support for the typed `nvd/image-product` operation. A missing
 consultation, unsupported fingerprint or disabled source cannot establish absence
 of CVEs. Reacquire inventories made before this collector to obtain binary evidence.
+
+NVD no longer writes CPE configurations for most recent CVEs, so the same products
+are also assessed against what the CVE records themselves state as affected, read
+from the local CVE list (collector `cve-record-image-product`). An `affected` entry
+of the CNA or of an ADP (CISA Vulnrichment and others) concerns the product only
+through an exact identity: a CPE 2.3 name of its `cpes` whose part, vendor and
+product equal the catalogued CPE or an alias, or its vendor/product pair equal to
+a declared `cveProduct` pair, compared without case. A product name alone, or under
+another vendor, never matches. Version statements follow the CVE record format:
+`version` with `lessThan` or `lessThanOrEqual`, branch wildcards such as `4.*`,
+`status`, `changes` and `defaultStatus` (missing means unknown). Bounds are dotted
+numbers, optionally with a pre-release marker (`3.15.0a6`, `7.4-rc1`); GitHub's
+constraint lists (`>= 7.0.0, < 7.2.6`) are read as written. A statement the scanner
+cannot evaluate gives no finding and leaves the CVE undetermined, never clean, and
+so do three ambiguous shapes met in real records: an inclusive upper bound equal to
+the lower bound (below that release), a default status `affected` while a range of
+the record ends at or below the version, and a status change to the status already
+in force (before that change). Platforms named by an entry are kept in the evidence;
+like NVD platform conditions, they do not decide applicability.
+
+Both checks add up: one finding per CVE and component, whose evidence
+(`applicabilityEvidence`, kind `product-applicability`) names the check(s) that
+established it, the CNA or ADP container, and a disagreement when one check
+evaluates the version as not affected. The product row says how many records
+concern the product, how many establish it affected or not, and how many stay
+undetermined. The check needs no network: it reads the local CVE list. When that
+list is missing, was indexed by an older version, is partial (a project archive)
+or is older than the advisory TTL on an online scan, the check says so and the
+product is not presented as assessed by it. `--no-nvd` leaves this check in place;
+the `eu` source profile excludes it, as it excludes CVEProject data elsewhere.
+Products with a CPE but no declared pair (PostgreSQL, whose CNA writes the vendor
+`n/a`, Bash, Lua, LuaJIT, Julia, Guile, Fish, Zsh, Tcl, Racket, PowerShell, WPE
+WebKit) are matched by CVE record `cpes` only.
 
 ### Optional RetireJS image scan
 
