@@ -979,6 +979,15 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   Azure Linux and CBL-Mariner records never state an epoch (their OVAL files write `0:` for
   every bound), also for builds Microsoft publishes with one: there a bound takes the
   installed package's epoch, so krb5 `1:1.19.4-4.cm2` is before the fix `1.19.4-5`.
+- **Azure Linux and CBL-Mariner release tags.** Microsoft's records name a build by its
+  version-release without the tag the build carries: `last_affected 2.38-21` states glibc
+  `2.38-21.azl3`, the build Microsoft ships, affected without a fix (the CBL-Mariner 2.0 OVAL
+  file writes the same statements with the tag, `0:0.112-32.cm2`). Bounds are compared without
+  the release's tag (`.cm2`, `.azl3`), when OSV is asked per package too, and such a finding
+  carries the distribution status "No patch available". When another record of the CVE names a
+  fix for the package, the status is not claimed; when Microsoft's OVAL file names one, the
+  finding names that fix instead; when the OVAL file states the installed build fixed, the
+  finding stays, without that status.
 - **RPM package names in advisories.** An installed package is read under its source
   package's name and its own. Azure Linux, CBL-Mariner, SUSE, openSUSE, Mageia and openEuler
   file their OSV records under the source package (`ncurses`, not `ncurses-libs`): when OSV is

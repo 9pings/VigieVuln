@@ -226,9 +226,69 @@ test('targeted Azure Linux consultations ask a package with an epoch without it,
  const packages=[rpmPackage('krb5','1:1.19.4-4.cm2')];
  const {assessTargetedSystemInventory}=require('../lib/system-inventory');
  const targeted=await assessTargetedSystemInventory({distribution,packages},{cacheDir:dir,fetcher});
- assert.deepEqual(asked,['krb5 1.19.4-4.cm2']);
+ // Without the release tag either (next test).
+ assert.deepEqual(asked,['krb5 1.19.4-4']);
  assert.deepEqual(found(targeted),['krb5 AZL-74862']);assert.deepEqual(found(targeted),found(await assessSystemInventory({distribution,packages},{records:KRB5,complete:true})));
  assert.equal(targeted.matches[0].cve.fixVersion,'1.19.4-5');assert.equal(targeted.coverage[0].status,'complete');
+});
+// Records of the Azure Linux OSV archive of 2026-12-14, unchanged but for details and references.
+// An unfixed vulnerability is stated "last_affected" up to the version-release of the build Microsoft
+// ships, without the build's release tag: packages.microsoft.com publishes slang 2.3.2-4 only as
+// 2.3.2-4.cm2 and glibc 2.38-21 as 2.38-21.azl3 (changelog entry "- 2.38-21"), both the latest builds
+// on that day, and Microsoft's 2.0 OVAL file states pesign CVE-2022-3560 (definition 13293) "less
+// than or equal 0:0.112-32.cm2", "No patch is available currently".
+const AZL_UNFIXED=[
+ {id:'AZL-37140',published:'2024-03-27T04:15:10Z',modified:'2026-04-21T04:28:13.892404Z',upstream:['CVE-2023-45927'],summary:'CVE-2023-45927 affecting package slang 2.3.2-4',affected:[{package:{name:'slang',ecosystem:'Azure Linux:2',purl:'pkg:rpm/azure-linux/slang'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{last_affected:'2.3.2-4'}]}]}]},
+ {id:'AZL-78203',published:'2026-02-18T04:16:01Z',modified:'2026-04-21T04:34:22.727856Z',upstream:['CVE-2026-27171'],summary:'CVE-2026-27171 affecting package zlib 1.2.13-2',affected:[{package:{name:'zlib',ecosystem:'Azure Linux:2',purl:'pkg:rpm/azure-linux/zlib'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{last_affected:'1.2.13-2'}]}]}]},
+ {id:'AZL-13293',published:'2023-02-02T21:22:38Z',modified:'2026-04-21T04:22:47.769257Z',upstream:['CVE-2022-3560'],summary:'CVE-2022-3560 affecting package pesign 0.112-32',affected:[{package:{name:'pesign',ecosystem:'Azure Linux:2',purl:'pkg:rpm/azure-linux/pesign'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{last_affected:'0.112-32'}]}]}]},
+ {id:'AZL-27649',published:'2023-07-17T22:15:09Z',modified:'2026-04-21T04:24:29.014193Z',upstream:['CVE-2023-3724'],summary:'CVE-2023-3724 affecting package mariadb for versions less than 10.6.9-3.cm2',affected:[{package:{name:'mariadb',ecosystem:'Azure Linux:2',purl:'pkg:rpm/azure-linux/mariadb'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'10.6.9-3.cm2'}]}]}]},
+ {id:'AZL-100019',published:'2026-09-11T02:18:35Z',modified:'2026-12-14T05:31:35Z',upstream:['CVE-2026-89092'],summary:'CVE-2026-89092 affecting package glibc 2.38-21',affected:[{package:{name:'glibc',ecosystem:'Azure Linux:3',purl:'pkg:rpm/azure-linux/glibc'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{last_affected:'2.38-21'}]}]}]},
+ {id:'AZL-99756',published:'2026-09-06T18:17:22Z',modified:'2026-09-08T12:40:54.159770Z',upstream:['CVE-2026-82208'],summary:'CVE-2026-82208 affecting package curl 8.11.1-11',affected:[{package:{name:'curl',ecosystem:'Azure Linux:3',purl:'pkg:rpm/azure-linux/curl'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{last_affected:'8.11.1-11'}]}]}]},
+ {id:'AZL-116282',published:'2026-11-24T12:17:25Z',modified:'2026-12-14T05:31:35Z',upstream:['CVE-2026-84785'],summary:'CVE-2026-84785 affecting package openssl 3.3.7-9',affected:[{package:{name:'openssl',ecosystem:'Azure Linux:3',purl:'pkg:rpm/azure-linux/openssl'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{last_affected:'3.3.7-9'}]}]}]},
+ {id:'AZL-71960',published:'2025-12-02T19:15:51Z',modified:'2026-04-21T04:48:37.281845Z',upstream:['CVE-2025-61729'],summary:'CVE-2025-61729 affecting package golang for versions less than 1.25.5-1',affected:[{package:{name:'golang',ecosystem:'Azure Linux:3',purl:'pkg:rpm/azure-linux/golang'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1.25.5-1'}]}]}]},
+ {id:'AZL-78931',published:'2025-12-02T19:15:51Z',modified:'2026-04-21T04:34:32.533534Z',upstream:['CVE-2025-61729'],summary:'CVE-2025-61729 affecting package golang 1.25.7-1',affected:[{package:{name:'golang',ecosystem:'Azure Linux:3',purl:'pkg:rpm/azure-linux/golang'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{last_affected:'1.25.7-1'}]}]}]},
+];
+test('Azure Linux and CBL-Mariner records state a vulnerability unfixed up to the build they name without its release tag',async()=>{
+ const found=async(distribution,packages)=>(await assessSystemInventory({distribution,packages},{records:AZL_UNFIXED,complete:true})).matches
+  .map(m=>`${m.dep.name} ${m.dep.version} ${m.cve.sourceAdvisoryId} ${m.cve.fixVersion}${m.cve.distributionStatus ? ` [${m.cve.distributionStatus.source} · ${m.cve.distributionStatus.release} · ${m.cve.distributionStatus.state}]` : ''}`).sort();
+ const mariner={id:'mariner',versionId:'2.0'},azure={id:'azurelinux',versionId:'3.0'};
+ // The bench's CBL-Mariner 2.0 image: slang 2.3.2-4.cm2 and zlib 1.2.13-2.cm2 sort above the bounds as written.
+ assert.deepEqual(await found(mariner,[rpmPackage('slang','2.3.2-4.cm2'),rpmPackage('zlib','1.2.13-2.cm2'),rpmPackage('pesign','0.112-32.cm2')]),[
+  'pesign 0.112-32.cm2 AZL-13293 null [Azure Linux · Azure Linux:2 · No patch available]',
+  'slang 2.3.2-4.cm2 AZL-37140 null [Azure Linux · Azure Linux:2 · No patch available]',
+  'zlib 1.2.13-2.cm2 AZL-78203 null [Azure Linux · Azure Linux:2 · No patch available]']);
+ // A bound that carries the tag names the same build: mariadb 10.6.9-3.cm2 is the fix, as before.
+ assert.deepEqual(await found(mariner,[rpmPackage('mariadb','10.6.9-3.cm2'),rpmPackage('mariadb','10.6.9-2.cm2')]),['mariadb 10.6.9-2.cm2 AZL-27649 10.6.9-3.cm2']);
+ // The bench's Azure Linux 3.0 image: glibc 2.38-21.azl3 is affected; curl 8.11.1-12.azl3 is past the
+ // build AZL-99756 names, 8.11.1-11.azl3 is not; openssl 3.3.7-7.azl3 was found before and is now marked.
+ assert.deepEqual(await found(azure,[rpmPackage('glibc','2.38-21.azl3'),rpmPackage('curl','8.11.1-12.azl3'),rpmPackage('curl','8.11.1-11.azl3'),rpmPackage('openssl-libs','3.3.7-7.azl3','openssl')]),[
+  'curl 8.11.1-11.azl3 AZL-99756 null [Azure Linux · Azure Linux:3 · No patch available]',
+  'glibc 2.38-21.azl3 AZL-100019 null [Azure Linux · Azure Linux:3 · No patch available]',
+  'openssl-libs 3.3.7-7.azl3 AZL-116282 null [Azure Linux · Azure Linux:3 · No patch available]']);
+ // Another record of the same CVE names a fix for the package: no record states it without one.
+ assert.deepEqual(await found(azure,[rpmPackage('golang','1.22.5-1.azl3')]),['golang 1.22.5-1.azl3 AZL-71960 1.25.5-1','golang 1.22.5-1.azl3 AZL-78931 null']);
+ // The tag is the release's own; other distributions have none.
+ const {scope}=require('../lib/system-inventory/advisories');
+ assert.deepEqual([scope(mariner).tag,scope(azure).tag,scope({id:'mariner',versionId:'1.0'}).tag,scope({id:'rocky',versionId:'9.4'}).tag,scope({id:'rocky',versionId:'9.4'}).unfixed],['.cm2','.azl3','.cm1',undefined,undefined]);
+ assert.deepEqual(['2.38-21.azl3','1:2.38-21.azl3','3.2.0.azl3-2.azl3','1.0.azl3','2.38-21.cm2'].map(v=>versions.untagged(v,'.azl3')),['2.38-21','1:2.38-21','3.2.0.azl3-2','1.0.azl3','2.38-21.cm2']);
+ assert.equal(versions.withoutTag(versions.rpm,undefined),versions.rpm);
+});
+test('targeted Azure Linux consultations ask a package without its release tag, as OSV compares the records',async t=>{
+ const dir=root(t),distribution={id:'azurelinux',versionId:'3.0'},asked=[];
+ // Like OSV (checked on 2026-12-14: glibc at "2.38-21.azl3" gets no record, at "2.38-21" 28 records, AZL-100019 among them),
+ // the fake answers the records whose range holds the version asked, compared as RPM versions.
+ const {verdict}=require('../lib/system-inventory/advisories');
+ const fetcher=async(url,init)=>{
+  if(String(url).endsWith('/querybatch'))return Response.json({results:JSON.parse(init.body).queries.map(q=>{asked.push(`${q.package.name} ${q.version}`);
+   const vulns=AZL_UNFIXED.filter(r=>r.affected.some(a=>a.package.ecosystem===q.package.ecosystem && a.package.name===q.package.name && verdict(q.version,a,versions.rpm))).map(r=>({id:r.id}));return vulns.length?{vulns}:{};})});
+  const record=AZL_UNFIXED.find(r=>r.id===decodeURIComponent(String(url).split('/').pop()));if(record)return Response.json(record);throw Error('unexpected endpoint '+url);
+ };
+ const packages=[rpmPackage('glibc','2.38-21.azl3'),rpmPackage('curl','8.11.1-12.azl3')];
+ const {assessTargetedSystemInventory}=require('../lib/system-inventory');
+ const targeted=await assessTargetedSystemInventory({distribution,packages},{cacheDir:dir,fetcher});
+ assert.deepEqual(asked.sort(),['curl 8.11.1-12','glibc 2.38-21']);
+ assert.deepEqual(found(targeted),['glibc AZL-100019']);assert.deepEqual(found(targeted),found(await assessSystemInventory({distribution,packages},{records:AZL_UNFIXED,complete:true})));
+ assert.equal(targeted.matches[0].cve.distributionStatus.state,'No patch available');assert.equal(targeted.coverage[0].status,'complete');
 });
 test('targeted Rocky Linux and AlmaLinux consultations ask the source and the binary name, without counting a record twice',async t=>{
  const dir=root(t),asked=[];

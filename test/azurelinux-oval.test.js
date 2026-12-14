@@ -60,6 +60,7 @@ test('CBL-Mariner 2.0: the fixes Microsoft states in its OVAL file and not in it
 		['kubernetes-client', '1.28.4-24.cm2', 'CVE-2025-58190', '1.28.4-25.cm2', 'MEDIUM'],
 		// No patch is available: affected up to the current version, no fix to name.
 		['pesign', '0.112-32.cm2', 'CVE-2022-3560', null, 'MEDIUM']]);
+	assert.deepEqual(result.matches.map(m => m.cve.distributionStatus || null).filter(Boolean), [{ source: 'Microsoft', release: 'CBL-Mariner 2.0', state: 'No patch available' }]);
 	const libarchive = result.matches[0];
 	assert.deepEqual([libarchive.source, libarchive.cve.sourceAdvisoryId, libarchive.cve.distributionAdvisory, libarchive.cve.published, libarchive.cve.osvRefs[0].url], ['azurelinux-oval',
 		'CBL-Mariner 2.0 OVAL definition 79884', { source: 'Microsoft', release: 'CBL-Mariner 2.0' }, '2026-03-18', 'https://github.com/microsoft/AzureLinuxVulnerabilityData/blob/main/cbl-mariner-2.0-oval.xml']);
@@ -90,6 +91,26 @@ test('the "0:" of every OVAL bound states no epoch: krb5 1:1.19.4-4.cm2 is earli
 		['krb5', '1:1.19.4-4.cm2', 'CVE-2025-24528', '1.19.4-5.cm2'],
 		['krb5-devel', '1.19.4-2.cm2', 'CVE-2025-24528', '1.19.4-5.cm2'], ['krb5-devel', '1.19.4-2.cm2', 'CVE-2025-3576', '1.19.4-4.cm2']]);
 	assert.deepEqual([result.coverage[0].result, result.coverage[0].unknown, result.warnings], ['affected', undefined, []]);
+});
+
+test('a CVE the OSV records state unfixed takes the fix the OVAL file names, and no status when the file states the build fixed', async t => {
+	// AZL-75348 and definition 75348 of the 2.0 file, unchanged: the OSV record states openssl affected up to
+	// 1.1.1k-38 with no fix, the OVAL file fixed in 1.1.1k-38.cm2, whose changelog lists "Ensure ASN1 types are
+	// checked before use in s_client, PKCS12, and PKCS7". Trivy reports 1.1.1k-36.cm2 fixed in 1.1.1k-38.cm2.
+	const OPENSSL = fixture('cbl-mariner-2.0-openssl.oval.xml');
+	const records = [{ schema_version: '1.7.5', id: 'AZL-75348', published: '2026-01-27T16:16:35Z', modified: '2026-04-21T04:38:54.530701Z', upstream: ['CVE-2026-22796'],
+		summary: 'CVE-2026-22796 affecting package openssl 1.1.1k-38', affected: [{ package: { name: 'openssl', ecosystem: 'Azure Linux:2', purl: 'pkg:rpm/azure-linux/openssl' },
+			ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { last_affected: '1.1.1k-38' }] }] }] }];
+	const inventory = { distribution: DISTRIBUTION, packages: [rpm('openssl-libs', '1.1.1k-36.cm2', { sourceName: 'openssl' }), rpm('openssl', '1.1.1k-38.cm2')] };
+	const confirmedMatches = (await assessSystemInventory(inventory, { records, complete: true })).matches;
+	assert.deepEqual(confirmedMatches.map(m => [m.dep.version, m.cve.fixVersion, m.cve.distributionStatus?.state]), [['1.1.1k-36.cm2', null, 'No patch available'], ['1.1.1k-38.cm2', null, 'No patch available']]);
+	const result = await assessAzureLinuxOval(inventory, { cacheDir: cache(t), fetcher: async () => new Response(OPENSSL), confirmedMatches });
+	assert.deepEqual(result.matches, []);
+	// The findings stay; one names the fix, the other claims no status, Microsoft's two statements disagreeing.
+	assert.deepEqual(confirmedMatches.map(m => [m.dep.version, m.cve.fixVersion, m.cve.distributionStatus?.state, m.cve.osvRefs.map(r => r.url)]), [
+		['1.1.1k-36.cm2', '1.1.1k-38.cm2', undefined, ['https://github.com/microsoft/AzureLinuxVulnerabilityData/blob/main/cbl-mariner-2.0-oval.xml']],
+		['1.1.1k-38.cm2', null, undefined, []]]);
+	assert.deepEqual([result.coverage[0].alreadyReported, result.coverage[0].fixesCompleted, result.coverage[0].disagreements], [2, 1, 1]);
 });
 
 test('a bound that cannot be compared leaves the version undetermined, never clean', async t => {
