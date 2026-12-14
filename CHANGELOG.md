@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CVE list refresh: processes that share a cache no longer each download and unpack the archive (700 MB, several GB unpacked) side by side; the first refreshes, the others wait and use its result. Staging directories left by a refresh that was killed are removed at the next refresh instead of accumulating.
+
 - SBOM scans: a Go component whose package URL carries a subpath (`pkg:golang/go.opentelemetry.io/otel/exporters@v1.37.0#otlp/otlptrace`) is also assessed under the module paths that subpath can mean (`…/exporters/otlp/otlptrace`), and a finding states the module path that matched. Such components were assessed under the truncated name only, which advisories do not name.
 
 - Fix VM disk scans of real Linux images, which never ended or failed: a file whose name holds a backslash (systemd ships `system-systemd\x2dcryptsetup.slice`) is read instead of stopping the listing, an error met while listing now ends the scan with its message, and the two names of a hard link (`perl`, `perl5.38.2`) are read as two files instead of failing the whole filesystem. A name this system cannot create (a control character; on Windows also a backslash or a reserved name) is left out and reported.

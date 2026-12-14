@@ -107,3 +107,38 @@ test("refresh failures remain explicit source warnings with previous advisories 
 	assert.match(result.warnings[0].message, /cveproject refresh failed: fixture cve-archive failure/);
 	assertPrevious(root, before);
 });
+
+test("a refresh waits for the one another process is running, then uses its result instead of downloading again", async t => {
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock");
+	let archives = 0;
+	t.mock.method(providers, "getResource", async (_provider, type) => {
+		if (type === "cve-release") return Response.json({ tag_name: "previous", assets: [{ name: "all.zip.zip", browser_download_url: "https://github.com/CVEProject/cvelistV5/releases/download/previous/all.zip.zip" }] });
+		archives++; return new Response(zip);
+	});
+	// The index on disk is not complete for the release: a refresh is due. Another process holds the lock, then
+	// finishes and leaves a complete index of that release.
+	getCacheDb(root).prepare("UPDATE cache_snapshots SET stale=1 WHERE namespace='cve_lookup'").run();
+	fs.writeFileSync(lock, "1");
+	const progress = [];
+	setTimeout(() => { getCacheDb(root).prepare("UPDATE cache_snapshots SET stale=0 WHERE namespace='cve_lookup'").run(); fs.unlinkSync(lock); }, 120);
+	const result = await cve.downloadCveData({ cacheDir: root, revalidate: true, onProgress: m => progress.push(m), refreshLock: { pollMs: 20 } });
+	assert.equal(result.meta.releaseTag, "previous");
+	assert.equal(archives, 0);
+	assert.ok(progress.includes("Waiting for a refresh started by another process"));
+	assert.equal(fs.existsSync(lock), false);
+});
+
+test("an abandoned refresh lock and the staging directories of killed refreshes do not block or accumulate", async t => {
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock");
+	mockRelease(t);
+	fs.writeFileSync(lock, "1"); const old = new Date(Date.now() - 3600 * 1000); fs.utimesSync(lock, old, old);
+	fs.mkdirSync(path.join(root, ".cve-refresh-killed/extracted"), { recursive: true });
+	fs.writeFileSync(path.join(root, ".cve-refresh-killed/cves.zip"), "left by a killed process");
+	const result = await cve.downloadCveData({ cacheDir: root, force: true, refreshLock: { pollMs: 20 } });
+	assert.equal(result.meta.releaseTag, "new-release");
+	assert.deepEqual(fs.readdirSync(root).filter(n => n.startsWith(".cve-refresh")), []);
+	// A failed refresh releases the lock too.
+	mockRelease(t, zip, "cve-archive");
+	await assert.rejects(cve.downloadCveData({ cacheDir: root, force: true }), /fixture cve-archive failure/);
+	assert.deepEqual(fs.readdirSync(root).filter(n => n.startsWith(".cve-refresh")), []);
+});
