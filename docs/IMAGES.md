@@ -986,8 +986,11 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   the release's tag (`.cm2`, `.azl3`), when OSV is asked per package too, and such a finding
   carries the distribution status "No patch available". When another record of the CVE names a
   fix for the package, the status is not claimed; when Microsoft's OVAL file names one, the
-  finding names that fix instead; when the OVAL file states the installed build fixed, the
-  finding stays, without that status.
+  finding names that fix instead. When the OVAL file states the installed build fixed, by a
+  fix it already includes, the OVAL file is followed: the finding is withdrawn and listed among
+  the additional advisory evidence ("Fixed according to source") with both statements. A
+  definition that cannot be evaluated, or another one stating the build affected, leaves the
+  OSV verdict.
 - **RPM package names in advisories.** An installed package is read under its source
   package's name and its own. Azure Linux, CBL-Mariner, SUSE, openSUSE, Mageia and openEuler
   file their OSV records under the source package (`ncurses`, not `ncurses-libs`): when OSV is

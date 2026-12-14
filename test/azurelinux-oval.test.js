@@ -93,24 +93,54 @@ test('the "0:" of every OVAL bound states no epoch: krb5 1:1.19.4-4.cm2 is earli
 	assert.deepEqual([result.coverage[0].result, result.coverage[0].unknown, result.warnings], ['affected', undefined, []]);
 });
 
-test('a CVE the OSV records state unfixed takes the fix the OVAL file names, and no status when the file states the build fixed', async t => {
-	// AZL-75348 and definition 75348 of the 2.0 file, unchanged: the OSV record states openssl affected up to
-	// 1.1.1k-38 with no fix, the OVAL file fixed in 1.1.1k-38.cm2, whose changelog lists "Ensure ASN1 types are
-	// checked before use in s_client, PKCS12, and PKCS7". Trivy reports 1.1.1k-36.cm2 fixed in 1.1.1k-38.cm2.
-	const OPENSSL = fixture('cbl-mariner-2.0-openssl.oval.xml');
-	const records = [{ schema_version: '1.7.5', id: 'AZL-75348', published: '2026-01-27T16:16:35Z', modified: '2026-04-21T04:38:54.530701Z', upstream: ['CVE-2026-22796'],
-		summary: 'CVE-2026-22796 affecting package openssl 1.1.1k-38', affected: [{ package: { name: 'openssl', ecosystem: 'Azure Linux:2', purl: 'pkg:rpm/azure-linux/openssl' },
-			ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { last_affected: '1.1.1k-38' }] }] }] }];
+// AZL-75348 and definition 75348 of the 2.0 file, unchanged: the OSV record states openssl affected up to
+// 1.1.1k-38 with no fix, the OVAL file fixed in 1.1.1k-38.cm2, whose changelog lists "Ensure ASN1 types are
+// checked before use in s_client, PKCS12, and PKCS7". Trivy reports 1.1.1k-36.cm2 fixed in 1.1.1k-38.cm2.
+const OPENSSL = fixture('cbl-mariner-2.0-openssl.oval.xml');
+const OPENSSL_RECORDS = [{ schema_version: '1.7.5', id: 'AZL-75348', published: '2026-01-27T16:16:35Z', modified: '2026-04-21T04:38:54.530701Z', upstream: ['CVE-2026-22796'],
+	summary: 'CVE-2026-22796 affecting package openssl 1.1.1k-38', affected: [{ package: { name: 'openssl', ecosystem: 'Azure Linux:2', purl: 'pkg:rpm/azure-linux/openssl' },
+		ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { last_affected: '1.1.1k-38' }] }] }] }];
+const OPENSSL_REASON = "Microsoft's OVAL definition 75348 states the fix in 1.1.1k-38.cm2; the OSV record's last affected bound (AZL-75348, 1.1.1k-38) is older than that statement.";
+
+test('a CVE the OSV records state unfixed takes the fix the OVAL file names; a build the file states fixed is withdrawn and observed', async t => {
 	const inventory = { distribution: DISTRIBUTION, packages: [rpm('openssl-libs', '1.1.1k-36.cm2', { sourceName: 'openssl' }), rpm('openssl', '1.1.1k-38.cm2')] };
-	const confirmedMatches = (await assessSystemInventory(inventory, { records, complete: true })).matches;
-	assert.deepEqual(confirmedMatches.map(m => [m.dep.version, m.cve.fixVersion, m.cve.distributionStatus?.state]), [['1.1.1k-36.cm2', null, 'No patch available'], ['1.1.1k-38.cm2', null, 'No patch available']]);
+	const confirmedMatches = (await assessSystemInventory(inventory, { records: OPENSSL_RECORDS, complete: true })).matches;
+	assert.deepEqual(confirmedMatches.map(m => [m.dep.version, m.cve.fixVersion, m.cve.distributionStatus?.state, m.cve.lastAffected]),
+		[['1.1.1k-36.cm2', null, 'No patch available', '1.1.1k-38'], ['1.1.1k-38.cm2', null, 'No patch available', '1.1.1k-38']]);
 	const result = await assessAzureLinuxOval(inventory, { cacheDir: cache(t), fetcher: async () => new Response(OPENSSL), confirmedMatches });
 	assert.deepEqual(result.matches, []);
-	// The findings stay; one names the fix, the other claims no status, Microsoft's two statements disagreeing.
-	assert.deepEqual(confirmedMatches.map(m => [m.dep.version, m.cve.fixVersion, m.cve.distributionStatus?.state, m.cve.osvRefs.map(r => r.url)]), [
-		['1.1.1k-36.cm2', '1.1.1k-38.cm2', undefined, ['https://github.com/microsoft/AzureLinuxVulnerabilityData/blob/main/cbl-mariner-2.0-oval.xml']],
-		['1.1.1k-38.cm2', null, undefined, []]]);
-	assert.deepEqual([result.coverage[0].alreadyReported, result.coverage[0].fixesCompleted, result.coverage[0].disagreements], [2, 1, 1]);
+	// 1.1.1k-36.cm2 stays affected and names the fix; 1.1.1k-38.cm2 is the fixing build: its finding is withdrawn.
+	assert.deepEqual([confirmedMatches[0].cve.fixVersion, confirmedMatches[0].cve.distributionStatus, confirmedMatches[0].cve.osvRefs.map(r => r.url)],
+		['1.1.1k-38.cm2', undefined, ['https://github.com/microsoft/AzureLinuxVulnerabilityData/blob/main/cbl-mariner-2.0-oval.xml']]);
+	assert.deepEqual(result.withdrawn, [confirmedMatches[1]]);
+	assert.deepEqual(result.observations.map(o => [o.dep.name, o.dep.version, o.cveId, o.source, o.status, o.reason, o.evidence]), [['openssl', '1.1.1k-38.cm2', 'CVE-2026-22796', 'azurelinux-oval', 'fixed', OPENSSL_REASON,
+		{ release: 'CBL-Mariner 2.0', definition: '75348', fixedIn: '1.1.1k-38.cm2', osvRecord: 'AZL-75348', lastAffected: '1.1.1k-38' }]]);
+	assert.deepEqual([result.coverage[0].alreadyReported, result.coverage[0].fixesCompleted, result.coverage[0].withdrawn], [2, 1, 1]);
+	// Without a definition for the package, the OSV verdict and its status stand.
+	const kept = (await assessSystemInventory(inventory, { records: OPENSSL_RECORDS, complete: true })).matches;
+	const none = await assessAzureLinuxOval(inventory, { cacheDir: cache(t), fetcher: async () => new Response(MARINER2), confirmedMatches: kept });
+	assert.deepEqual([none.withdrawn, kept.map(m => m.cve.distributionStatus?.state)], [[], ['No patch available', 'No patch available']]);
+	// Nor with a definition that cannot be evaluated: golang CVE-2022-41717, AZL-79004 "last_affected 1.25.7-1"
+	// against definition 34750 "less than 0:1.17.13-2,1.18.8-2,1.21.6-1.azl3".
+	const golang = { distribution: { id: 'azurelinux', versionId: '3.0' }, packages: [rpm('golang', '1.25.7-1.azl3')] };
+	const records = [{ schema_version: '1.7.5', id: 'AZL-79004', published: '2022-12-08T20:15:10Z', modified: '2026-04-21T04:34:34.827146Z', upstream: ['CVE-2022-41717'],
+		summary: 'CVE-2022-41717 affecting package golang 1.25.7-1', affected: [{ package: { name: 'golang', ecosystem: 'Azure Linux:3', purl: 'pkg:rpm/azure-linux/golang' },
+			ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { last_affected: '1.25.7-1' }] }] }] }];
+	const stated = (await assessSystemInventory(golang, { records, complete: true })).matches;
+	const unread = await assessAzureLinuxOval(golang, { cacheDir: cache(t), fetcher: async () => new Response(AZL3), confirmedMatches: stated });
+	assert.deepEqual([unread.withdrawn, unread.observations, stated.map(m => m.cve.distributionStatus?.state)], [[], [], ['No patch available']]);
+});
+
+test('in a system scan, a finding Microsoft\'s OVAL file states fixed leaves the findings and stays as an observation', async t => {
+	const cacheDir = cache(t);
+	await importSystemAdvisories(OPENSSL_RECORDS, { cacheDir, distribution: DISTRIBUTION, complete: true });
+	const packages = [rpm('openssl', '1.1.1k-38.cm2'), rpm('openssl-libs', '1.1.1k-36.cm2', { sourceName: 'openssl' })].map(p => ({ ...p, manifestPath: '/var/lib/rpm/rpmdb.sqlite' }));
+	await assessAzureLinuxOval({ distribution: DISTRIBUTION, packages }, { cacheDir, fetcher: async () => new Response(OPENSSL) });
+	const { assessInventories, systemDep } = require('../lib/artifacts/scan');
+	const target = { id: 'img', kind: 'rootfs', metadata: {}, distribution: DISTRIBUTION, packages, deps: packages.map(p => systemDep(p, 'img', DISTRIBUTION)), coverage: [], warnings: [] };
+	const result = await assessInventories([target], { cacheDir, offline: true, disableCveProject: true, disableGcve: true, enrich: [] });
+	assert.deepEqual(result.cveMatches.map(m => [m.dep.name, m.dep.version, m.cve.id, m.cve.fixVersion, m.source]), [['openssl-libs', '1.1.1k-36.cm2', 'AZL-75348', '1.1.1k-38.cm2', 'osv']]);
+	assert.deepEqual(result.artifacts[0].advisoryObservations.map(o => [o.dep.name, o.dep.version, o.cveId, o.status, o.reason]), [['openssl', '1.1.1k-38.cm2', 'CVE-2026-22796', 'fixed', OPENSSL_REASON]]);
 });
 
 test('a bound that cannot be compared leaves the version undetermined, never clean', async t => {
