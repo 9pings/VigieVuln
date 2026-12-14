@@ -64,13 +64,13 @@ It scans dependencies of **12 ecosystems, 11 CMS/frameworks, OS/dockers images**
 <img src="docs/assets/icons/suse.svg" width="40" height="40" alt="SUSE" title="SUSE">
 <img src="docs/assets/icons/opensuse.svg" width="40" height="40" alt="openSUSE" title="openSUSE">
 <img src="docs/assets/icons/chainguard.svg" width="40" height="40" alt="Wolfi/Chainguard" title="Wolfi / Chainguard">
+<img src="docs/assets/icons/distroless.svg" width="40" height="40" alt="Distroless" title="Distroless images"><br>
 <img src="docs/assets/icons/sbom.svg" width="40" height="40" alt="SBOM" title="Publisher SBOMs (SPDX, CycloneDX)">
 </td>
 <td>
 <img src="docs/assets/icons/almalinux.svg" width="40" height="40" alt="AlmaLinux" title="AlmaLinux">
 <img src="docs/assets/icons/rockylinux.svg" width="40" height="40" alt="Rocky Linux" title="Rocky Linux">
 <img src="docs/assets/icons/azurelinux.svg" width="40" height="40" alt="Azure Linux" title="Azure Linux / CBL-Mariner">
-<img src="docs/assets/icons/distroless.svg" width="40" height="40" alt="Distroless" title="Distroless images"><br>
 <img src="docs/assets/icons/windows.svg" width="40" height="40" alt="Windows" title="Windows">
 <img src="docs/assets/icons/android.svg" width="40" height="40" alt="Android" title="Android">
 <img src="docs/assets/icons/vmdisk.svg" width="40" height="40" alt="VM disks" title="VM disks (RAW, QCOW2, VHD/VHDX, VMDK, VDI)">
