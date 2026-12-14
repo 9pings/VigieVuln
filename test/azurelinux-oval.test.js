@@ -78,6 +78,20 @@ test('CBL-Mariner 2.0: the fixes Microsoft states in its OVAL file and not in it
 	assert.equal(failed.coverage[0].execution, 'failed'); assert.match(failed.warnings[0].message, /Azure Linux OVAL: Azure Linux OVAL HTTP 503/);
 });
 
+test('the "0:" of every OVAL bound states no epoch: krb5 1:1.19.4-4.cm2 is earlier than "0:1.19.4-5.cm2"', async t => {
+	// Three krb5 definitions of the 2.0 file, unchanged. packages.microsoft.com publishes 1.19.4-1 and -2 at
+	// epoch 0, then 1.21.3-1 and -2, then 1.19.4-3, -4 and -5 at epoch 1 only; the changelog of
+	// 1:1.19.4-5.cm2 reads "Patch for CVE-2025-24528".
+	const KRB5 = fixture('cbl-mariner-2.0-krb5.oval.xml');
+	assert.deepEqual(readOval(KRB5).packages.krb5.map(s => [s.cve, s.criteria]), [['CVE-2025-24528', [['<', '0:1.19.4-5.cm2']]], ['CVE-2025-3576', [['<', '0:1.19.4-4.cm2']]], ['CVE-2022-42898', [['<', '0:1.19.4-1.cm2']]]]);
+	const inventory = { distribution: DISTRIBUTION, packages: [rpm('krb5', '1:1.19.4-4.cm2'), rpm('krb5', '1:1.19.4-5.cm2'), rpm('krb5-devel', '1.19.4-2.cm2', { sourceName: 'krb5' })] };
+	const result = await assessAzureLinuxOval(inventory, { cacheDir: cache(t), fetcher: async () => new Response(KRB5) });
+	assert.deepEqual(result.matches.map(m => [m.dep.name, m.dep.version, m.cve.id, m.cve.fixVersion]), [
+		['krb5', '1:1.19.4-4.cm2', 'CVE-2025-24528', '1.19.4-5.cm2'],
+		['krb5-devel', '1.19.4-2.cm2', 'CVE-2025-24528', '1.19.4-5.cm2'], ['krb5-devel', '1.19.4-2.cm2', 'CVE-2025-3576', '1.19.4-4.cm2']]);
+	assert.deepEqual([result.coverage[0].result, result.coverage[0].unknown, result.warnings], ['affected', undefined, []]);
+});
+
 test('a bound that cannot be compared leaves the version undetermined, never clean', async t => {
 	const inventory = { distribution: { id: 'azurelinux', versionId: '3.0' }, packages: [rpm('golang', '1.21.6-1.azl3'), rpm('libarchive', '3.7.7-4.azl3'), rpm('bsdtar', '3.7.7-4.azl3', { sourceName: 'libarchive' })] };
 	const result = await assessAzureLinuxOval(inventory, { cacheDir: cache(t), fetcher: async url => { assert.match(String(url), /\/azurelinux-3\.0-oval\.xml$/); return new Response(AZL3); } });

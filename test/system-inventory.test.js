@@ -182,6 +182,54 @@ test('targeted CBL-Mariner consultations ask the source package its records name
  const unsourced=await assessTargetedSystemInventory({distribution,packages:[{...packages[0],sourceName:null,sourceVersion:null}]},{cacheDir:dir,fetcher:osvFrom(records,asked)});
  assert.equal(unsourced.coverage[0].status,'incomplete');assert.equal(unsourced.coverage[0].result,'indeterminate');assert.ok(unsourced.coverage[0].unknown>=1);assert.equal(unsourced.assessedPackages.length,0);assert.deepEqual(asked.sort(),['nghttp2','openssl']);
 });
+// Azure Linux records of the OSV archive of 2026-12-14 (details and references left out). None of
+// Microsoft's records states an epoch, while packages.microsoft.com publishes krb5 1.19.4-3 to -5 as
+// 1:…cm2 (after 0:1.21.3-2), perl only at epoch 4, mariadb from 10.11.15-1 at epoch 3, and
+// mariadb-errmsg 10.11.11-1.azl3 twice, at epoch 0 and 3.
+const azl=(id,release,name,fixed,cve)=>({id,summary:`${cve} affecting package ${name} for versions less than ${fixed}`,upstream:[cve],
+ affected:[{package:{name,ecosystem:'Azure Linux:'+release,purl:'pkg:rpm/azure-linux/'+name},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed}]}]}]});
+const KRB5=[azl('AZL-74862',2,'krb5','1.19.4-5','CVE-2025-24528'),azl('AZL-60928',2,'krb5','1.19.4-4','CVE-2025-3576'),azl('AZL-12133',2,'krb5','1.19.4-1','CVE-2022-42898')];
+const rpmPackage=(name,version,sourceName=name,extra={})=>({manager:'rpm',name,version,architecture:'x86_64',sourceName,sourceVersion:version,...extra});
+test('Azure Linux and CBL-Mariner bounds, written without epoch, name the version-release of an installed package that has one',async()=>{
+ const found=async(distribution,packages,records)=>(await assessSystemInventory({distribution,packages},{records,complete:true})).matches.map(m=>`${m.dep.name} ${m.dep.version} ${m.cve.sourceAdvisoryId} ${m.cve.fixVersion}`).sort();
+ // krb5 of the bench's CBL-Mariner 2.0 image: 1:1.19.4-5.cm2 is the build that patches CVE-2025-24528 (its changelog says so).
+ const mariner={id:'mariner',versionId:'2.0'};
+ assert.deepEqual(await found(mariner,[rpmPackage('krb5','1:1.19.4-4.cm2')],KRB5),['krb5 1:1.19.4-4.cm2 AZL-74862 1.19.4-5']);
+ assert.deepEqual(await found(mariner,[rpmPackage('krb5','1:1.19.4-5.cm2'),rpmPackage('krb5-devel','1.19.4-2.cm2','krb5')],KRB5),
+  ['krb5-devel 1.19.4-2.cm2 AZL-60928 1.19.4-4','krb5-devel 1.19.4-2.cm2 AZL-74862 1.19.4-5']);
+ const azure={id:'azurelinux',versionId:'3.0'};
+ const records=[azl('AZL-87357',3,'perl','5.38.2-512','CVE-2026-8376'),azl('AZL-62069',3,'perl','5.38.2-509','CVE-2025-40909'),
+  azl('AZL-79550',3,'mariadb','10.11.16-1','CVE-2026-3494'),azl('AZL-58074',3,'mariadb','10.11.15-1','CVE-2023-52970'),azl('AZL-58079',3,'mariadb','10.11.11-1','CVE-2023-52971')];
+ assert.deepEqual(await found(azure,[rpmPackage('perl','4:5.38.2-511.azl3'),rpmPackage('mariadb','3:10.11.15-1.azl3'),rpmPackage('mariadb-errmsg','10.11.11-1.azl3','mariadb'),rpmPackage('mariadb-errmsg','3:10.11.11-1.azl3','mariadb')],records),[
+  'mariadb 3:10.11.15-1.azl3 AZL-79550 10.11.16-1',
+  'mariadb-errmsg 10.11.11-1.azl3 AZL-58074 10.11.15-1','mariadb-errmsg 10.11.11-1.azl3 AZL-79550 10.11.16-1',
+  'mariadb-errmsg 3:10.11.11-1.azl3 AZL-58074 10.11.15-1','mariadb-errmsg 3:10.11.11-1.azl3 AZL-79550 10.11.16-1',
+  'perl 4:5.38.2-511.azl3 AZL-87357 5.38.2-512']);
+ // A subpackage with its own version is judged at its source's, as before.
+ assert.deepEqual(await found(azure,[rpmPackage('perl-Errno','1.37-511.azl3','perl',{sourceVersion:'5.38.2-511.azl3',sourceEpochUnknown:true})],records),['perl-Errno 1.37-511.azl3 AZL-87357 5.38.2-512']);
+ // A bound that states an epoch keeps it; other distributions compare epochs as RPM does.
+ assert.equal(versions.installedEpoch(versions.rpm,'1:1.19.4-4.cm2')('1:1.19.4-4.cm2','2:1.0-1'),-1);
+ assert.equal(versions.installedEpoch(versions.rpm,'1.19.4-4.cm2'),versions.rpm);
+ const rocky=[{id:'RLSA-2099:0005',summary:'Moderate: krb5 security update',upstream:['CVE-2099-0005'],affected:[{package:{name:'krb5',ecosystem:'Rocky Linux:9'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1.19.4-5.el9'}]}]}]}];
+ assert.deepEqual(await found({id:'rocky',versionId:'9.4'},[rpmPackage('krb5','1:1.19.4-4.el9')],rocky),[]);
+});
+test('targeted Azure Linux consultations ask a package with an epoch without it, as OSV compares the records',async t=>{
+ const dir=root(t),distribution={id:'mariner',versionId:'2.0'},asked=[];
+ // Like OSV (checked on 2026-12-14: krb5 at "1:1.19.4-4.cm2" gets no record, at "1.19.4-4.cm2" AZL-74862), the fake
+ // answers the records whose range holds the version asked, compared as RPM versions.
+ const {verdict}=require('../lib/system-inventory/advisories');
+ const fetcher=async(url,init)=>{
+  if(String(url).endsWith('/querybatch'))return Response.json({results:JSON.parse(init.body).queries.map(q=>{asked.push(`${q.package.name} ${q.version}`);
+   const vulns=KRB5.filter(r=>r.affected.some(a=>a.package.ecosystem===q.package.ecosystem && a.package.name===q.package.name && verdict(q.version,a,versions.rpm))).map(r=>({id:r.id}));return vulns.length?{vulns}:{};})});
+  const record=KRB5.find(r=>r.id===decodeURIComponent(String(url).split('/').pop()));if(record)return Response.json(record);throw Error('unexpected endpoint '+url);
+ };
+ const packages=[rpmPackage('krb5','1:1.19.4-4.cm2')];
+ const {assessTargetedSystemInventory}=require('../lib/system-inventory');
+ const targeted=await assessTargetedSystemInventory({distribution,packages},{cacheDir:dir,fetcher});
+ assert.deepEqual(asked,['krb5 1.19.4-4.cm2']);
+ assert.deepEqual(found(targeted),['krb5 AZL-74862']);assert.deepEqual(found(targeted),found(await assessSystemInventory({distribution,packages},{records:KRB5,complete:true})));
+ assert.equal(targeted.matches[0].cve.fixVersion,'1.19.4-5');assert.equal(targeted.coverage[0].status,'complete');
+});
 test('targeted Rocky Linux and AlmaLinux consultations ask the source and the binary name, without counting a record twice',async t=>{
  const dir=root(t),asked=[];
  // Rocky Linux named the source package only until 2025 and lists every binary package since 2026.

@@ -976,6 +976,9 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   (`linux`), at the image's own version.
 - **RPM epochs.** A package built at its source's own version-release shares the source
   epoch. A subpackage carrying its own version leaves the source version unknown.
+  Azure Linux and CBL-Mariner records never state an epoch (their OVAL files write `0:` for
+  every bound), also for builds Microsoft publishes with one: there a bound takes the
+  installed package's epoch, so krb5 `1:1.19.4-4.cm2` is before the fix `1.19.4-5`.
 - **RPM package names in advisories.** An installed package is read under its source
   package's name and its own. Azure Linux, CBL-Mariner, SUSE, openSUSE, Mageia and openEuler
   file their OSV records under the source package (`ncurses`, not `ncurses-libs`): when OSV is
