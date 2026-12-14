@@ -134,9 +134,13 @@ test("an abandoned refresh lock and the staging directories of killed refreshes 
 	fs.writeFileSync(lock, "1"); const old = new Date(Date.now() - 3600 * 1000); fs.utimesSync(lock, old, old);
 	fs.mkdirSync(path.join(root, ".cve-refresh-killed/extracted"), { recursive: true });
 	fs.writeFileSync(path.join(root, ".cve-refresh-killed/cves.zip"), "left by a killed process");
+	fs.utimesSync(path.join(root, ".cve-refresh-killed"), old, old);
+	// A staging directory written a moment ago may belong to a refresh still running: it is left alone.
+	fs.mkdirSync(path.join(root, ".cve-refresh-running"));
 	const result = await cve.downloadCveData({ cacheDir: root, force: true, refreshLock: { pollMs: 20 } });
 	assert.equal(result.meta.releaseTag, "new-release");
-	assert.deepEqual(fs.readdirSync(root).filter(n => n.startsWith(".cve-refresh")), []);
+	assert.deepEqual(fs.readdirSync(root).filter(n => n.startsWith(".cve-refresh")), [".cve-refresh-running"]);
+	fs.rmdirSync(path.join(root, ".cve-refresh-running"));
 	// A failed refresh releases the lock too.
 	mockRelease(t, zip, "cve-archive");
 	await assert.rejects(cve.downloadCveData({ cacheDir: root, force: true }), /fixture cve-archive failure/);
