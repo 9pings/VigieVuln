@@ -8,6 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const records = require('../lib/advisories/product-records');
 const { catalog } = require('../lib/artifacts/product-catalog');
+const { assessProductAdvisories } = require('../lib/artifacts/product-advisories');
 const download = require('../lib/providers/cveproject/download');
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'product-records');
@@ -33,6 +34,8 @@ function verdicts(cacheDir, id, version) {
   const index = download.loadCveIndex(cacheDir);
   return Object.fromEntries(records.assessProductRecords(index, catalog.get(id), version).map(r => [r.id, r.verdict]));
 }
+const binary = (product, version) => ({ coordKey: product + '@' + version, artifactTargetId: 't', name: product, ecosystem: 'binary',
+  version, binaryEvidence: { product }, artifactPath: 'usr/local/bin/' + product });
 
 test('the existing CVE range code gives no verdict for the shapes runtime CNAs write', () => {
   // Why the lane has its own evaluation: these real statements are left undecidable by the Maven/npm code.
@@ -124,4 +127,100 @@ test('the index keeps only catalogued identities, under keys no Maven artifact c
   assert.ok(keys.includes('cve-record:cpe:a:php:php'));
   assert.ok(keys.every(key => key.includes(':') && records.catalogueIdentityKeys().includes(key)));
   assert.deepEqual(index.byProduct.node, [], 'a Maven product lookup never sees the record lane');
+});
+
+test('product assessment: the record lane establishes findings NVD has no configuration for', async t => {
+  const cacheDir = await localList(t);
+  const target = { id: 't', packages: [], deps: [binary('node', '22.14.0')] };
+  const result = await assessProductAdvisories(target, { cacheDir, offline: true, fetcher: () => assert.fail('offline network') });
+  const check = result.coverage.find(c => c.collector === 'cve-record-image-product');
+  assert.equal(check.execution, 'completed');
+  assert.equal(check.result, 'affected');
+  assert.equal(check.concerned, 4);
+  assert.deepEqual(result.matches.map(m => m.cve.id).sort(), ['CVE-2025-23166', 'CVE-2025-27210', 'CVE-2026-123873']);
+  assert.equal(check.count, 3);
+  assert.equal(check.undetermined, 1);
+  assert.deepEqual(check.undecidableIds, ['CVE-2025-55130']);
+  const match = result.matches.find(m => m.cve.id === 'CVE-2025-23166');
+  assert.equal(match.source, 'CVEProject');
+  const [evidence] = match.cve.applicabilityEvidence;
+  assert.equal(evidence.kind, 'product-applicability');
+  assert.equal(evidence.evidence.lanes[0].lane, 'nvd-configuration');
+  assert.equal(evidence.evidence.lanes[1].verdict, 'affected');
+  assert.equal(evidence.evidence.lanes[1].containers[0].container, 'cna');
+  assert.equal(evidence.evidence.lanes[1].containers[0].provider, 'hackerone');
+  // The NVD lane had no cached consultation offline: the product is not presented as clean.
+  const report = require('../lib/artifacts/image-products').productCoverage(target, result.coverage, new Set(), result.matches);
+  assert.equal(report.entries[0].advisoryCheck, 'affected');
+});
+
+test('both lanes add up: one finding per CVE, the disagreement kept in its evidence', async t => {
+  const cacheDir = await localList(t);
+  const repo = require('../lib/cache/repository').createCacheRepository(cacheDir);
+  // NVD: CVE-2025-27210 affected, CVE-2026-123873 evaluated as not affected.
+  repo.put('image-product-nvd/2', JSON.stringify(['nodejs:node.js', '22.14.0']), {
+    records: [{ id: 'CVE-2025-27210', description: 'NVD', configurations: [] }, { id: 'CVE-2024-27982', description: 'NVD', configurations: [] }],
+    unknown: ['CVE-2025-55130'], unaffected: ['CVE-2026-123873'] }, { fetchedAt: Date.now() });
+  const target = { packages: [], deps: [binary('node', '22.14.0')] };
+  const result = await assessProductAdvisories(target, { cacheDir, offline: true, fetcher: () => assert.fail('offline network') });
+  const ids = result.matches.map(m => m.cve.id).sort();
+  assert.deepEqual(ids, ['CVE-2024-27982', 'CVE-2025-23166', 'CVE-2025-27210', 'CVE-2026-123873']);
+  const both = result.matches.find(m => m.cve.id === 'CVE-2025-27210');
+  assert.equal(both.source, 'nvd');
+  assert.deepEqual(both.cve.applicabilityEvidence[0].evidence.lanes.map(l => l.verdict), ['affected', 'affected']);
+  const nvdOnly = result.matches.find(m => m.cve.id === 'CVE-2024-27982');
+  assert.equal(nvdOnly.cve.applicabilityEvidence[0].evidence.lanes[1].verdict, 'no-affected-entry');
+  const disputed = result.matches.find(m => m.cve.id === 'CVE-2026-123873');
+  assert.equal(disputed.source, 'CVEProject');
+  assert.equal(disputed.cve.applicabilityEvidence[0].evidence.lanes[0].verdict, 'not-affected');
+  assert.equal(disputed.cve.applicabilityEvidence[0].evidence.disagreement, true);
+  const nvdCheck = result.coverage.find(c => c.collector === 'nvd-image-product');
+  const recordCheck = result.coverage.find(c => c.collector === 'cve-record-image-product');
+  assert.equal(nvdCheck.unaffectedIds, undefined, 'NVD negative verdicts stay out of the coverage record');
+  assert.deepEqual(recordCheck.disagreements, ['CVE-2026-123873']);
+  // CVE-2025-55130 is undecidable in both lanes: listed once, by the NVD lane.
+  assert.equal(recordCheck.undetermined, 1);
+  assert.equal(recordCheck.undecidableIds, undefined);
+  assert.equal(recordCheck.unknown, 0);
+});
+
+test('a missing, outdated or partial local CVE list is said, and the product is not presented as assessed', async t => {
+  const target = { id: 't', packages: [], deps: [binary('php', '8.3.13')] };
+  const empty = path.join(temp(t), 'cache');
+  const missing = await assessProductAdvisories(target, { cacheDir: empty, offline: true });
+  const check = missing.coverage.find(c => c.collector === 'cve-record-image-product');
+  assert.equal(check.execution, 'not-run');
+  assert.match(check.reason, /No local CVE list/);
+  const report = require('../lib/artifacts/image-products').productCoverage(target, missing.coverage, new Set(), missing.matches);
+  assert.equal(report.entries[0].advisoryCheck, 'indeterminate');
+
+  const outdated = path.join(temp(t), 'cache');
+  require('../lib/cache/db').getCacheDb(outdated).prepare('INSERT INTO cache_snapshots(namespace,fetched_at,complete,stale,record_count,metadata_json) VALUES (?,?,?,?,?,?)')
+    .run('cve_lookup', Date.now(), 1, 0, 0, JSON.stringify({ indexVersion: 6, builtAt: new Date().toISOString(), fullArchive: true }));
+  const old = (await assessProductAdvisories(target, { cacheDir: outdated, offline: true })).coverage.find(c => c.collector === 'cve-record-image-product');
+  assert.equal(old.execution, 'not-run');
+  assert.match(old.reason, /indexed without this product/);
+
+  const partial = await localList(t, { fullArchive: false });
+  const result = await assessProductAdvisories(target, { cacheDir: partial, offline: true });
+  const lane = result.coverage.find(c => c.collector === 'cve-record-image-product');
+  assert.equal(lane.execution, 'partial');
+  assert.equal(lane.result, 'affected');
+  assert.ok(result.matches.length >= 3);
+});
+
+test('--no-nvd keeps the CVE list lane; the EU profile excludes it as it excludes CVEProject data', async t => {
+  const cacheDir = await localList(t);
+  const target = { packages: [], deps: [binary('python', '3.14.10')] };
+  const noNvd = await assessProductAdvisories(target, { cacheDir, nvd: false, offline: true });
+  assert.equal(noNvd.coverage.find(c => c.collector === 'nvd-image-product').result, 'not-consulted');
+  assert.equal(noNvd.coverage.find(c => c.collector === 'cve-record-image-product').execution, 'completed');
+  assert.deepEqual(noNvd.matches.map(m => m.cve.id).sort(), ['CVE-2026-119170', 'CVE-2026-124249']);
+  assert.equal(noNvd.matches[0].cve.applicabilityEvidence[0].evidence.lanes[0].verdict, 'not-consulted');
+  const { options } = require('../lib/scan/source-profile').applySourceProfile({ sourceProfile: 'eu' });
+  const eu = await assessProductAdvisories(target, { ...options, cacheDir, offline: true });
+  const lane = eu.coverage.find(c => c.collector === 'cve-record-image-product');
+  assert.equal(lane.result, 'not-consulted');
+  assert.equal(lane.expected, false);
+  assert.deepEqual(eu.matches, []);
 });

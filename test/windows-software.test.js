@@ -160,8 +160,11 @@ test('a cached empty NVD version consultation stays incomplete on Windows replay
  const assessment=await require('../lib/artifacts/product-advisories').assessProductAdvisories(inventory,{cacheDir,offline:true,fetcher:()=>assert.fail('offline network')});
  assert.equal(assessment.coverage[0].execution,'completed');assert.equal(assessment.coverage[0].identityRecognition,'unresolved');
  const report=require('../lib/artifacts/image-products').productCoverage(inventory,assessment.coverage,new Set(),[]);
- assert.equal(report.entries[0].advisoryCheck,'assessment-incomplete');assert.deepEqual(report.entries[0].sources,['nvd']);
+ assert.equal(report.entries[0].advisoryCheck,'assessment-incomplete');
+ // The CVE records are the product's second source; without a local CVE list they were not read.
+ assert.deepEqual(report.entries[0].sources,['nvd','cveproject']);
  assert.equal(report.entries[0].sourceChecks[0].identityLookup,'not-run');
+ assert.equal(report.entries[0].sourceChecks[1].execution,'not-run');
  const label=require('../lib/artifacts/report').productAssessmentLabel(report.entries[0],'en');
- assert.match(label,/Assessment incomplete.*empty version query.*Sources: nvd/);
+ assert.match(label,/Assessment incomplete.*No local CVE list.*Sources: nvd, cveproject/);
 });
