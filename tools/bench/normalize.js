@@ -22,6 +22,9 @@ function identity(pkg, input) {
   }
   // VigieVuln writes a Conan requirement as a generic package URL in its C/C++ ecosystem; the references call it conan.
   if (pkg.ecosystem === 'cpp' && pkg.packageMetadata?.cpp?.package?.manager === 'conan') { eco = 'conan'; name = pkg.packageMetadata.cpp.package.name || name; }
+  // A runtime or service identified from its binary (node, php, redis…) is VigieVuln's "binary" component named by
+  // its product; the references list the same binary as a generic package of that name.
+  if (pkg.ecosystem === 'binary' && typeof pkg.binaryEvidence?.product === 'string' && !purl) { eco = 'generic'; name = pkg.binaryEvidence.product; }
   eco = (Object.hasOwn(ECOS, eco.split(':')[0]) ? ECOS[eco.split(':')[0]] : null) || eco || 'unknown';
   if (eco === 'system' && input.system) eco = (Object.hasOwn(ECOS, input.system) ? ECOS[input.system] : null) || input.system;
   if (eco === 'pypi') name = name.toLowerCase().replace(/[-_.]+/g, '-');

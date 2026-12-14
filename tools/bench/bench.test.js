@@ -453,7 +453,7 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.match(text, /## Verdict: fail, 3 points to look at/);
     assert.match(text, /\| Perimeter not proven \| VM disks \| disk: scan failed \(failed\) \|/);
     assert.match(text, /\| Expectation not met \| project \| incomplete: expected true, got false \(recommended, offline\) \|/);
-    assert.match(text, /\| project \| CVE-2026-1 on lib 1, reported by grype \|/);
+    assert.match(text, /\| project \| CVE-2026-1 on lib 1, reported by grype \(recommended, offline\) \|/);
     assert.match(text, /6 entries/);
     assert.doesNotMatch(text, /with local changes/);
     assert.match(text, /\| npm \| yes \| 1\/1 \(1†\) \| 3 \| 2 \| 1 \| 1 \| 4 \| 5 \| 6 \|/);
@@ -480,6 +480,13 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.deepEqual([r.common, r.onlyVigieVuln, r.missedByVigieVuln], [1, 0, 0]);
     // A C/C++ component that is not a Conan requirement keeps its own identity.
     assert.equal(require('./normalize').identity({ ecosystem: 'cpp', coord: 'trantor', version: '1', purl: 'pkg:generic/trantor@1' }, source).ecosystem, 'generic');
+  });
+
+  test('a runtime identified from its binary is the same component as the generic package a reference names', () => {
+    const own = vv([{ id: 'CVE-2025-1', aliases: [], dep: { ecosystem: 'binary', coord: 'node', version: '22.14.0', binaryEvidence: { product: 'node' } } }]);
+    const grype = norm('grype', { descriptor: {}, matches: [{ artifact: { name: 'node', version: '22.14.0', type: 'binary', purl: 'pkg:generic/node@22.14.0' }, vulnerability: { id: 'CVE-2025-1' } }] }, { components: [] }, source);
+    const r = cmp(canon([own, grype]).documents, { vigievuln: 'completed', grype: 'completed' });
+    assert.deepEqual([r.common, r.onlyVigieVuln, r.missedByVigieVuln], [1, 0, 0]);
   });
 
   test('an incomplete VigieVuln report takes part and is flagged; a failed one does not', () => {

@@ -37,7 +37,14 @@ function points(verdict, perimeter) {
     `${rows[0].before} → ${rows[0].after} (${modes(rows)})`]);
   for (const rows of grouped('broken-expectation', r => r.input + '\n' + r.expectation)) if (!(rows[0].expectation === 'report' && unproven.has(rows[0].input))) out.push(['Expectation not met', rows[0].input,
     `${rows[0].expectation}: expected ${JSON.stringify(rows[0].expected)}, got ${JSON.stringify(rows[0].actual)} (${modes(rows)})`]);
-  const findings = (title, reason, detail) => { for (const rows of grouped(reason, r => r.input)) {
+  // The lanes of one input are told apart when they do not hold the same findings (an offline lane without evidence).
+  const sameFindings = (reason) => { const perLane = new Map();
+    for (const r of reasons.filter(r => r.reason === reason)) { const k = r.input + '\n' + r.mode; if (!perLane.has(k)) perLane.set(k, []); perLane.get(k).push(r); }
+    const sets = new Map();
+    for (const rows of perLane.values()) { const k = rows[0].input + '\n' + rows.map(r => `${r.component}\n${r.version}\n${r.identifier}`).sort().join('\n');
+      if (!sets.has(k)) sets.set(k, []); sets.get(k).push(...rows); }
+    return [...sets.values()]; };
+  const findings = (title, reason, detail) => { for (const rows of sameFindings(reason)) {
     const ids = new Set(rows.map(r => `${r.component}\n${r.version}\n${r.identifier}`));
     const components = [...new Set(rows.map(r => `${r.component} ${r.version}`))];
     const one = ids.size === 1 ? `${rows[0].identifier} on ${components[0]}` :
@@ -46,7 +53,7 @@ function points(verdict, perimeter) {
   } };
   findings('Finding lost since the previous run', 'finding-lost', rows => ` (${modes(rows)})`);
   findings('Absent from VigieVuln, reported by every reference that read the input', 'absent-from-vigievuln-all-references',
-    rows => `, reported by ${[...new Set(rows.flatMap(r => r.references || []))].join(', ')}`);
+    rows => `, reported by ${[...new Set(rows.flatMap(r => r.references || []))].join(', ')} (${modes(rows)})`);
   return out;
 }
 
