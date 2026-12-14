@@ -128,6 +128,25 @@ test("a refresh waits for the one another process is running, then uses its resu
 	assert.equal(fs.existsSync(lock), false);
 });
 
+test("a scan starting while another process refreshes the CVE list leaves its lock and staging directory alone", async t => {
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock");
+	const { prepareScopedCache } = require("../lib/cache/startup");
+	// Every CLI start purges the cache root (lib/cache/startup.js). Parallel scans share that root: a scan starting
+	// during the download or the extraction of another one's refresh must neither remove its staging files nor
+	// release its lock, or each newcomer starts a refresh of its own and the others fail with ENOENT.
+	const starts = [];
+	const scanStarts = () => { prepareScopedCache(root); starts.push(fs.existsSync(lock)); };
+	t.mock.method(providers, "getResource", async (_provider, type) => {
+		if (type === "cve-release") return Response.json({ tag_name: "new-release", assets: [{ name: "all.zip.zip", browser_download_url: "https://github.com/CVEProject/cvelistV5/releases/download/new-release/all.zip.zip" }] });
+		scanStarts(); return new Response(zip);
+	});
+	const result = await cve.downloadCveData({ cacheDir: root, force: true,
+		onProgress: m => { if (m === "Extracting archive") scanStarts(); } });
+	assert.equal(result.meta.releaseTag, "new-release");
+	assert.deepEqual(starts, [true, true]);
+	assert.deepEqual(fs.readdirSync(root).filter(n => n.startsWith(".cve-refresh")), []);
+});
+
 test("an abandoned refresh lock and the staging directories of killed refreshes do not block or accumulate", async t => {
 	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock");
 	mockRelease(t);

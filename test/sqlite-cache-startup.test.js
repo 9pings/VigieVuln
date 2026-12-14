@@ -13,7 +13,11 @@ test('SQLite startup discards legacy cache contents while preserving configurati
  fs.writeFileSync(path.join(current,'cache.sqlite'),'new database');
  fs.mkdirSync(path.join(current,'advisory-store'));fs.writeFileSync(path.join(current,'advisory-store','events.jsonl'),'old journal');
  fs.writeFileSync(session,'account token');
+ // A CVE list refresh of another process sharing the cache owns these until it removes them itself.
+ fs.writeFileSync(path.join(current,'.cve-refresh.lock'),'1');fs.mkdirSync(path.join(current,'.cve-refresh-AbC123','extracted'),{recursive:true});
  prepareDirectCache({homeDir:home});
+ assert.deepEqual(fs.readdirSync(current).filter(name=>name.startsWith('.cve-refresh')).sort(),['.cve-refresh-AbC123','.cve-refresh.lock']);
+ assert.ok(fs.existsSync(path.join(current,'.cve-refresh-AbC123','extracted')));
  assert.equal(fs.readFileSync(path.join(current,'config.json'),'utf8'),'current private key');
  assert.equal(fs.readFileSync(path.join(current,'cache.sqlite'),'utf8'),'new database');
  assert.equal(fs.readFileSync(session,'utf8'),'account token');

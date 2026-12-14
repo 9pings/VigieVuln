@@ -23,6 +23,7 @@
 - System scans: the version of a `redis-server` built from source (official Redis images) is read from its build-id literal, so Redis is assessed instead of being listed without a version.
 
 - CVE list refresh: processes that share a cache no longer each download and unpack the archive (700 MB, several GB unpacked) side by side; the first refreshes, the others wait and use its result. Staging directories left by a refresh that was killed are removed at the next refresh instead of accumulating.
+- Parallel scans sharing a cache no longer break each other's CVE list refresh: the cache purge done at every start removed the lock and the staging directory of a refresh running in another process (ENOENT on `.cve-refresh-*`, or ENOTEMPTY when the start itself failed), so each newcomer started a refresh of its own. The purge now leaves them to the refresh.
 
 - SBOM scans: a Go component whose package URL carries a subpath (`pkg:golang/go.opentelemetry.io/otel/exporters@v1.37.0#otlp/otlptrace`) is also assessed under the module paths that subpath can mean (`…/exporters/otlp/otlptrace`), and a finding states the module path that matched. Such components were assessed under the truncated name only, which advisories do not name.
 
