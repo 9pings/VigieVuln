@@ -14,6 +14,9 @@ async function fixture(t){
 }
 const flags=['--cve-offline','--no-gcve','--no-nvd','--no-euvd','--no-certfr','--no-epss','--no-kev','--no-eol','--no-retire','--no-binaries','--no-jars','--no-certs','--no-transitive','--no-all-libs','--retries','0'];
 const imageFlags=[...flags,'--images'];
+// The fixture image is Debian 12 (bookworm): a source scan consults its distribution trackers and release lifecycle
+// as for any Debian release. The fixture's fetch refuses them; they are the only requests allowed beside the registry.
+const DISTRIBUTION_TRACKERS=/^https:\/\/(?:endoflife\.date\/api\/debian\.json|deb\.freexian\.com\/|security-tracker\.debian\.org\/)/;
 const cancelled=require('./helpers/cancelled-scan');
 const incomplete=require('./helpers/incomplete-scan');
 const ok=r=>assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
@@ -27,7 +30,7 @@ test('source image descriptor prepares cache online and replays real project off
  // incomplete (no second source for the image package); the offline replay must
  // reproduce the online image finding from the prepared cache.
  const gap=doc=>doc.warnings.some(w=>w.code==='package-advisory-coverage'&&w.fatal===false&&w.items.some(i=>i.id==='foo@1.0-1'&&i.detail==='a second advisory source'));
- result=run(['scan',src,'--report-json',report,...imageFlags],online);const live=incomplete(result,report).doc;assert.match(result.stdout,/Image inventories: 1 image/);assert.match(result.stdout,/Image vulnerability analysis: 1 image/);assert.ok(result.calls.some(x=>x.includes('example.test')));assert.ok(result.calls.every(x=>x.includes('example.test')));
+ result=run(['scan',src,'--report-json',report,...imageFlags],online);const live=incomplete(result,report).doc;assert.match(result.stdout,/Image inventories: 1 image/);assert.match(result.stdout,/Image vulnerability analysis: 1 image/);assert.ok(result.calls.some(x=>x.includes('example.test')));assert.ok(result.calls.every(x=>x.includes('example.test')||DISTRIBUTION_TRACKERS.test(x)),result.calls.join(' '));
  assert.deepEqual(live.cve.map(c=>c.id),['CVE-2024-12345']);assert.equal(live.artifacts.length,1);assert.ok(gap(live),JSON.stringify(live.warnings));
  result=run(['cache','prepare',descriptor,'--output',bundle,...imageFlags],online);ok(result);assert.ok(fs.existsSync(bundle));assert.ok(result.calls.some(url=>url.includes('/manifests/')));assert.ok(!result.calls.some(url=>url.includes('/blobs/')),'cache prepare reuses the unchanged image inventory');
  result=run(['--import-cache',bundle],offline,true);ok(result);assert.deepEqual(result.calls,[]);
