@@ -190,3 +190,39 @@ test('compressed GPT keeps readable partitions and unsupported-partition warning
     assert.deepEqual(await inventory(qcow),expected);
   });
 });
+
+// Found on a real Ubuntu cloud image: systemd ships unit files whose name holds a backslash. The reader refused the
+// name from inside the decoder's output callback, which does not stop the decoder: the scan never ended. The same
+// image holds hard links, which the decoder tried to recreate and reported as a failed extraction.
+test('a file named with a backslash and both names of a hard link are read, a control character in a name is left out and said so', {skip:(process.platform === 'win32' || !mkfs) && 'mke2fs unavailable'}, async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'disk-names-test-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const root=path.join(dir,'tree');tree(root,{files:20,filesPerDirectory:20});
+  const units=path.join(root,'usr/lib/systemd/system');fs.mkdirSync(units,{recursive:true});
+  fs.writeFileSync(path.join(units,'system-systemd\\x2dcryptsetup.slice'),'[Slice]\n');
+  fs.writeFileSync(path.join(units,'plain.service'),'[Service]\n');
+  fs.mkdirSync(path.join(root,'srv'),{recursive:true});
+  fs.writeFileSync(path.join(root,'srv/odd\x01name'),'x');
+  fs.writeFileSync(path.join(root,'srv/kept.txt'),'kept');
+  // Two names of one inode, as /usr/bin/perl and /usr/bin/perl5.38.2 are: both are read as files.
+  fs.mkdirSync(path.join(root,'usr/bin'),{recursive:true});
+  fs.writeFileSync(path.join(root,'usr/bin/tool5.38'),'#!tool\n');fs.linkSync(path.join(root,'usr/bin/tool5.38'),path.join(root,'usr/bin/tool'));
+  const raw=path.join(dir,'disk.raw');ext4(root,raw);
+  const verify=async file=>{
+    const disk=await openDisk(file,{artifactLimits:{maxDiskReadMs:60000}});
+    try {
+      const target=disk.targets[0];
+      assert.equal(fs.readFileSync(path.join(target.root,'usr/lib/systemd/system/system-systemd\\x2dcryptsetup.slice'),'utf8'),'[Slice]\n');
+      assert.equal(fs.readFileSync(path.join(target.root,'usr/lib/systemd/system/plain.service'),'utf8'),'[Service]\n');
+      assert.equal(fs.readFileSync(path.join(target.root,'srv/kept.txt'),'utf8'),'kept');
+      for(const name of ['tool','tool5.38'])assert.equal(fs.readFileSync(path.join(target.root,'usr/bin',name),'utf8'),'#!tool\n');
+      assert.deepEqual(fs.readdirSync(path.join(target.root,'srv')).sort(),['app','kept.txt']);
+      assert.deepEqual(target.metadata.warnings,['1 files have names this system cannot create and were not read']);
+    } finally {await disk.cleanup();}
+  };
+  await verify(raw);
+  await t.test('compressed QCOW2', {skip:!qemu && 'qemu-img unavailable'}, async()=>{
+    const qcow=path.join(dir,'disk.qcow2');execFileSync('qemu-img',['convert','-c','-f','raw','-O','qcow2',raw,qcow]);
+    await verify(qcow);
+  });
+});
