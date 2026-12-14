@@ -9,6 +9,13 @@ const { catalog, imageProduct } = require('../lib/artifacts/product-catalog');
 const { assessProductAdvisories, evaluateConfiguration } = require('../lib/artifacts/product-advisories');
 const { renderImageCves, renderArtifactEvidence } = require('../lib/artifacts/report');
 
+// These tests are about the NVD lane. The refresh of the local CVE list that an online product assessment starts for
+// the record lane (tested in product-records.test.js) finds its source unreachable here: that lane stays not run.
+const providers = require('../lib/providers');
+const getResource = providers.getResource;
+test.mock.method(providers, 'getResource', (provider, type, ...rest) => provider === 'github' && /^cve-(?:release|archive)$/.test(type)
+  ? Promise.reject(Error('CVE list unreachable in this test')) : getResource(provider, type, ...rest));
+
 function temp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-fingerprints-'));
   t.after(() => {

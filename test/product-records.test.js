@@ -280,3 +280,79 @@ test('Node.js: a release named as last affected covers its line up to it; later 
   const node = require('../lib/artifacts/product-catalog').catalog.get('node');
   assert.deepEqual(node.cveProduct, [{ vendor: 'nodejs', product: 'node', lastAffectedOfLine: 'major' }]);
 });
+
+// A system scan that needs the record lane refreshes a missing or outdated local CVE list itself, once per run, from
+// a fake release whose archive holds the fixture records (as test/cveproject-refresh.test.js does).
+function fakeRelease(t, failure) {
+  const { zipSync } = require('fflate');
+  const files = Object.fromEntries(fs.readdirSync(FIXTURES).map(name => ['cves/' + name, fs.readFileSync(path.join(FIXTURES, name))]));
+  const archive = zipSync({ 'all.zip': zipSync(files) });
+  const calls = [];
+  const providers = require('../lib/providers');
+  t.mock.method(providers, 'hasProxyRoute', () => false);
+  t.mock.method(providers, 'getResource', async (_provider, type) => {
+    calls.push(type);
+    if (failure === type) throw Error(`fixture ${type} failure`);
+    if (type === 'cve-release') return Response.json({ tag_name: 'fixture-release', assets: [{ name: 'all.zip.zip',
+      browser_download_url: 'https://github.com/CVEProject/cvelistV5/releases/download/fixture-release/all.zip.zip' }] });
+    assert.equal(type, 'cve-archive');
+    return new Response(archive);
+  });
+  return calls;
+}
+const recordCheck = result => result.coverage.find(c => c.collector === 'cve-record-image-product');
+
+test('an online system scan refreshes a missing local CVE list for the record lane, once per run', async t => {
+  const cacheDir = path.join(temp(t), 'cache'), calls = fakeRelease(t), stages = [];
+  const options = { cacheDir, nvd: false, onArtifactProgress: event => stages.push(event.stage) };
+  const first = await assessProductAdvisories({ id: 'a', packages: [], deps: [binary('node', '22.14.0')] }, options);
+  const second = await assessProductAdvisories({ id: 'b', packages: [], deps: [binary('php', '8.3.13')] }, options);
+  assert.deepEqual(calls, ['cve-release', 'cve-archive']);
+  assert.deepEqual(stages, ['CVE list preparation']);
+  assert.equal(recordCheck(first).execution, 'completed');
+  assert.deepEqual(first.matches.map(m => m.cve.id).sort(), ['CVE-2025-23166', 'CVE-2025-27210', 'CVE-2025-55130', 'CVE-2026-123873']);
+  assert.equal(recordCheck(second).execution, 'completed');
+  assert.equal(recordCheck(second).result, 'affected');
+  assert.equal(download.loadCveIndex(cacheDir).meta.releaseTag, 'fixture-release');
+  // A later run with a fresh list does not ask again.
+  const again = await assessProductAdvisories({ id: 'c', packages: [], deps: [binary('node', '22.14.0')] }, { cacheDir, nvd: false });
+  assert.equal(recordCheck(again).execution, 'completed');
+  assert.equal(calls.length, 2);
+});
+
+test('a list built by an older index version or without a catalogue identity is rebuilt', async t => {
+  const target = { id: 't', packages: [], deps: [binary('node', '22.14.0')] };
+  for (const meta of [{ indexVersion: 6 }, { indexVersion: download.MAVEN_INDEX_VERSION, productIdentities: [], releaseTag: 'fixture-release' }]) {
+    const cacheDir = path.join(temp(t), 'cache'), calls = fakeRelease(t);
+    require('../lib/cache/db').getCacheDb(cacheDir).prepare('INSERT INTO cache_snapshots(namespace,fetched_at,complete,stale,record_count,metadata_json) VALUES (?,?,?,?,?,?)')
+      .run('cve_lookup', Date.now(), 1, 0, 0, JSON.stringify({ ...meta, builtAt: new Date().toISOString(), fullArchive: true }));
+    const result = await assessProductAdvisories(target, { cacheDir, nvd: false });
+    assert.deepEqual(calls, ['cve-release', 'cve-archive']);
+    assert.equal(recordCheck(result).execution, 'completed');
+    assert.equal(recordCheck(result).count, 4);
+    t.mock.restoreAll();
+  }
+});
+
+test('no refresh offline, under the EU profile or through a hosted relay; a failed refresh keeps the lane not run', async t => {
+  const target = { id: 't', packages: [], deps: [binary('node', '22.14.0')] };
+  const cacheDir = path.join(temp(t), 'cache'), calls = fakeRelease(t, 'cve-archive');
+  const offline = await assessProductAdvisories(target, { cacheDir, nvd: false, offline: true });
+  assert.equal(recordCheck(offline).execution, 'not-run');
+  const { options: eu } = require('../lib/scan/source-profile').applySourceProfile({ sourceProfile: 'eu' });
+  assert.equal(recordCheck(await assessProductAdvisories(target, { ...eu, cacheDir })).result, 'not-consulted');
+  require('../lib/providers').hasProxyRoute.mock.mockImplementation(() => true);
+  const relay = await assessProductAdvisories(target, { cacheDir, nvd: false });
+  assert.equal(recordCheck(relay).execution, 'not-run');
+  assert.doesNotMatch(recordCheck(relay).reason, /Refreshing/);
+  assert.deepEqual(calls, []);
+  require('../lib/providers').hasProxyRoute.mock.mockImplementation(() => false);
+  const options = { cacheDir, nvd: false };
+  const failed = await assessProductAdvisories(target, options);
+  await assessProductAdvisories({ ...target, id: 'u' }, options);
+  assert.deepEqual(calls, ['cve-release', 'cve-archive'], 'one attempt per run');
+  assert.equal(recordCheck(failed).execution, 'not-run');
+  assert.equal(recordCheck(failed).result, 'indeterminate');
+  assert.match(recordCheck(failed).reason, /No local CVE list.*Refreshing the CVE list failed: fixture cve-archive failure/);
+  assert.deepEqual(failed.matches, []);
+});
