@@ -1,0 +1,9 @@
+[requires]
+openssl/1.1.1t
+zlib/1.2.11
+expat/2.4.8
+hiredis/1.0.0
+gtest/1.10.0
+libjpeg/9f
+zlib/cci.20200101
+expat/2.4.8@private/stable
