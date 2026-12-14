@@ -86,16 +86,34 @@ test('an advisory naming the PURL name itself is matched, with or without subpat
 	assert.equal(result.artifacts[0].componentCount, 3);
 });
 
-// Not fixed yet: the lookup asks one advisory name per dependency (the codec's osvPackageName),
-// here "go.opentelemetry.io/otel/exporters", which the record does not name; the modules it names
-// are that name joined with the subpath. Remove `todo` with the change that makes the lookup
-// consider the candidate module paths, and assert there which module path the finding reports.
-test('an advisory naming the module path behind a Go PURL subpath is reported on the component', { todo: 'the advisory lookup has one name per dependency' }, async t => {
+// The record does not name "go.opentelemetry.io/otel/exporters": the modules it names are that name joined with
+// the subpath. The lookup asks the candidate module paths and the finding states the one that matched.
+test('an advisory naming the module path behind a Go PURL subpath is reported on the component', async t => {
 	const { target, result } = await assessFixture(t);
 	assert.equal(target.deps.length, 3);
 	for (const purl of SUBPATH_PURLS) {
 		const found = result.cveMatches.filter(m => m.dep.sbomEvidence.purl === purl);
 		assert.deepEqual(found.map(m => [m.cve.id, m.dep.name, m.dep.version]), [['CVE-2026-81870', OTEL + 'exporters', 'v1.37.0']], purl);
+		assert.deepEqual(found[0].cve.applicabilityEvidence.filter(e => e.kind === 'go-module-path').map(e => e.evidence),
+			[{ modulePath: OTEL + 'exporters/' + purl.split('#')[1], purl }]);
 	}
 	assert.equal(result.cveMatches.length, 3);
+});
+
+test('candidate module paths: longest first, Go only, a subpath that cannot be a module path gives none', () => {
+	const { candidates, foldModulePaths } = require('../lib/artifacts/go-module-paths');
+	const dep = (purl, ecosystem = 'go') => ({ ecosystem, name: 'example.org/a/b', coordKey: 'k', sbomEvidence: { purl } });
+	assert.deepEqual(candidates(dep('pkg:golang/example.org/a/b@v1.0.0#c/d')), ['example.org/a/b/c/d', 'example.org/a/b/c']);
+	for (const d of [dep('pkg:golang/example.org/a/b@v1.0.0'), dep('pkg:npm/a@1.0.0#lib/x', 'npm'), dep('pkg:golang/example.org/a/b@v1.0.0#../x'),
+		dep('pkg:golang/example.org/a/b@v1.0.0#%zz'), dep('pkg:golang/example.org/a/b@v1.0.0#' + 'x/'.repeat(17)), { ecosystem: 'go', name: 'x' }])
+		assert.deepEqual(candidates(d), []);
+	// An advisory that names both a parent and a nested module is attributed once, under the nested path;
+	// one that names the component itself is not doubled by its aliases.
+	const own = dep('pkg:golang/example.org/a/b@v1.0.0#c/d'), deps = new Map([['k', own]]);
+	const alias = name => ({ dep: { ...own, name, goModulePathOf: 'k' }, cve: { id: 'CVE-1', sourceAdvisoryId: 'GO-1' } });
+	const folded = foldModulePaths([alias('example.org/a/b/c'), alias('example.org/a/b/c/d')], deps);
+	assert.equal(folded.length, 1); assert.equal(folded[0].dep, own);
+	assert.equal(folded[0].cve.applicabilityEvidence[0].evidence.modulePath, 'example.org/a/b/c/d');
+	const direct = { dep: own, cve: { id: 'CVE-1', sourceAdvisoryId: 'GO-1' } };
+	assert.deepEqual(foldModulePaths([direct, alias('example.org/a/b/c')], deps), [direct]);
 });
