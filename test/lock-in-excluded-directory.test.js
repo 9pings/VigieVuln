@@ -207,3 +207,27 @@ test("cargo: Cargo.toml beside the kept lock is read with it", async () => {
 	assert.strictEqual(serde.isDev, true, "the scope comes from Cargo.toml");
 	fs.rmSync(root, { recursive: true, force: true });
 });
+
+// Detection prunes dist, out, target and coverage for every codec: a project whose only
+// file of an ecosystem is a lock in such a directory must still get that codec.
+test("detection: a lock file alone in a pruned build directory still selects its codec", async () => {
+	const { detectCodecs } = require("../lib/codecs");
+	const ids = async (root, opts = {}) => (await detectCodecs(root, opts)).map(c => c.id).sort();
+	const spec = {};
+	for (const eco of ECOSYSTEMS) spec[`tools/${eco.id}/dist/${eco.lock}`] = eco.content("tooling-pkg");
+	const root = tmpTree(spec);
+	assert.deepStrictEqual(await ids(root), ECOSYSTEMS.map(e => e.id).sort());
+	assert.deepStrictEqual(await ids(root, { excludePath: ["**/dist"] }), [], "the user's exclusion wins");
+	fs.rmSync(root, { recursive: true, force: true });
+
+	// Not a lock, deeper than one level, or inside a package store: still no codec.
+	const other = {};
+	for (const eco of ECOSYSTEMS) {
+		other[`tools/${eco.id}/dist/deep/${eco.lock}`] = eco.content("deep-pkg");
+		other[`node_modules/${eco.id}/dist/${eco.lock}`] = eco.content("store-pkg");
+		if (eco.other) other[`tools/${eco.id}/dist/${eco.other[0]}`] = eco.other[1];
+	}
+	const quiet = tmpTree(other);
+	assert.deepStrictEqual(await ids(quiet), []);
+	fs.rmSync(quiet, { recursive: true, force: true });
+});
