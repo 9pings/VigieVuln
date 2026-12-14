@@ -356,3 +356,34 @@ test('no refresh offline, under the EU profile or through a hosted relay; a fail
   assert.match(recordCheck(failed).reason, /No local CVE list.*Refreshing the CVE list failed: fixture cve-archive failure/);
   assert.deepEqual(failed.matches, []);
 });
+
+test('a prepared project archive carries the record-lane rows its targets read: an offline replay gives the same verdicts', async t => {
+  const { buildProjectScope } = require('../lib/cache/airgap-project');
+  const { exportCache, importCache } = require('../lib/cache/archive');
+  const lane = result => { const { collector, product, version, execution, result: verdict, concerned, count, notAffected, undetermined, unknown, fetchedAt, listBuiltAt, reason } = recordCheck(result);
+    return { collector, product, version, execution, verdict, concerned, count, notAffected, undetermined, unknown, fetchedAt, listBuiltAt, reason,
+      matches: result.matches.map(m => m.cve.id + ' ' + JSON.stringify(m.cve.applicabilityEvidence)).sort() }; };
+  for (const fullArchive of [true, false]) {
+    const source = fullArchive ? path.join(temp(t), 'cache') : await localList(t, { fullArchive });
+    if (fullArchive) fakeRelease(t);
+    const target = { id: 't', packages: [], deps: [binary('node', '22.14.0')] };
+    const online = await assessProductAdvisories(target, { cacheDir: source, nvd: false });
+    t.mock.restoreAll();
+    assert.equal(recordCheck(online).execution, fullArchive ? 'completed' : 'partial');
+    const dir = temp(t), archive = path.join(dir, 'prepared.tar.gz'), restored = path.join(dir, 'restored');
+    const resolved = new Map(online.matches.map(m => [m.dep.coordKey, m.dep]));
+    await exportCache(archive, { sourceDir: source, project: buildProjectScope(resolved, { cves: online.matches.map(m => m.cve.id) }) });
+    await importCache(archive, { targetDir: restored });
+    const offline = await assessProductAdvisories(target, { cacheDir: restored, nvd: false, offline: true, fetcher: () => assert.fail('offline network') });
+    assert.deepEqual(lane(offline), lane(online));
+    // Only the identities the lane read travel: the Node.js keys, not PHP's, Python's or Redis's.
+    const keys = require('../lib/cache/db').getCacheDb(restored).prepare("SELECT DISTINCT lookup_key FROM cve_lookup WHERE lookup_key LIKE 'cve-record:%'").all().map(r => r.lookup_key);
+    const node = records.productIdentityKeys(catalog.get('node'));
+    assert.ok(keys.length && keys.every(key => node.includes(key)), keys.join());
+    if (!fullArchive) continue;
+    // Another product than those prepared is not presented as assessed offline.
+    const php = await assessProductAdvisories({ id: 'u', packages: [], deps: [binary('php', '8.3.13')] }, { cacheDir: restored, nvd: false, offline: true });
+    assert.equal(recordCheck(php).execution, 'partial');
+    assert.equal(recordCheck(php).result, 'indeterminate');
+  }
+});
