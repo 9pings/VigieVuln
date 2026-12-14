@@ -6,5 +6,11 @@
   "executable": "^deno$",
   "osPackage": "^deno$",
   "cpe": "deno:deno",
+  "cveProduct": [
+    {
+      "vendor": "denoland",
+      "product": "deno"
+    }
+  ],
   "elfBanner": "\\x00Deno/(\\d+\\.\\d+\\.\\d+)\\x00"
 }

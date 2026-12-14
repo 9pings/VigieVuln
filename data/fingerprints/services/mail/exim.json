@@ -5,5 +5,11 @@
   "category": "service",
   "executable": "^exim4?$",
   "osPackage": "^exim(?:4(?:-daemon-(?:light|heavy))?)?$",
-  "cpe": "exim:exim"
+  "cpe": "exim:exim",
+  "cveProduct": [
+    {
+      "vendor": "Exim",
+      "product": "Exim"
+    }
+  ]
 }

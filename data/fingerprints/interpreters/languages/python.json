@@ -6,6 +6,12 @@
   "executable": "^python(?:[23](?:\\.\\d+)?t?)?$",
   "osPackage": "^python[23](?:\\.\\d+)?(?:-minimal)?$",
   "cpe": "python:python",
+  "cveProduct": [
+    {
+      "vendor": "Python Software Foundation",
+      "product": "CPython"
+    }
+  ],
   "peVersionInfo": {
     "names": [
       "Python"

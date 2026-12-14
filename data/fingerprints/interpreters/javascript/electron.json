@@ -6,6 +6,12 @@
   "executable": "^electron$",
   "osPackage": "^electron(?:\\d+)?$",
   "cpe": "electronjs:electron",
+  "cveProduct": [
+    {
+      "vendor": "electron",
+      "product": "electron"
+    }
+  ],
   "peVersionInfo": {
     "names": [
       "Electron"

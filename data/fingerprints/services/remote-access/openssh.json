@@ -6,5 +6,11 @@
   "executable": "^sshd$",
   "osPackage": "^openssh-server$",
   "elfBanner": "\\x00OpenSSH_(\\d+\\.\\d+(?:p\\d+)?)\\x00",
-  "cpe": "openbsd:openssh"
+  "cpe": "openbsd:openssh",
+  "cveProduct": [
+    {
+      "vendor": "OpenBSD",
+      "product": "OpenSSH"
+    }
+  ]
 }

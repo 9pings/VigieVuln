@@ -6,5 +6,11 @@
   "executable": "^gawk$",
   "osPackage": "^gawk$",
   "cpe": "gnu:gawk",
+  "cveProduct": [
+    {
+      "vendor": "GNU",
+      "product": "gawk"
+    }
+  ],
   "elfBanner": "\\0GNU Awk (\\d+\\.\\d+\\.\\d+)(?=\\0)"
 }

@@ -5,5 +5,11 @@
   "category": "service",
   "executable": "^mysqld$",
   "osPackage": "^(?:mysql(?:-community)?-server(?:-core)?)(?:-\\d\\.\\d)?$",
-  "cpe": "oracle:mysql"
+  "cpe": "oracle:mysql",
+  "cveProduct": [
+    {
+      "vendor": "Oracle Corporation",
+      "product": "MySQL Server"
+    }
+  ]
 }

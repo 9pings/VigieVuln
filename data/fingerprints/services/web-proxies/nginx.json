@@ -10,5 +10,15 @@
   "cpeAliases": [
     "nginx:nginx",
     "igor_sysoev:nginx"
+  ],
+  "cveProduct": [
+    {
+      "vendor": "F5",
+      "product": "NGINX Open Source"
+    },
+    {
+      "vendor": "F5",
+      "product": "NGINX"
+    }
   ]
 }

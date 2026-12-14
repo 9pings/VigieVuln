@@ -5,5 +5,11 @@
   "category": "service",
   "executable": "^mariadbd$",
   "osPackage": "^mariadb(?:-server(?:-core)?)?$",
-  "cpe": "mariadb:mariadb"
+  "cpe": "mariadb:mariadb",
+  "cveProduct": [
+    {
+      "vendor": "MariaDB",
+      "product": "MariaDB"
+    }
+  ]
 }

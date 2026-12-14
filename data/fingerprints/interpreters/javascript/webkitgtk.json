@@ -6,5 +6,11 @@
   "executable": "^libwebkit(?:2gtk|gtk)-[\\d.]+\\.so(?:\\.\\d+)*$",
   "osPackage": "^(?:libwebkit(?:2gtk|gtk)-[\\d.]+-\\d+|webkit(?:2gtk|gtk)(?:[\\d.]+)?)$",
   "cpe": "webkitgtk:webkitgtk",
+  "cveProduct": [
+    {
+      "vendor": "WebKitGTK",
+      "product": "WebKitGTK"
+    }
+  ],
   "elfCodec": "webkit-version"
 }

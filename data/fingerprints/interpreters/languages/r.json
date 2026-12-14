@@ -5,5 +5,15 @@
   "category": "interpreter",
   "executable": "^(?:R|Rscript)$",
   "osPackage": "^r-base(?:-core)?$",
-  "cpe": "r-project:r"
+  "cpe": "r-project:r",
+  "cveProduct": [
+    {
+      "vendor": "R-Project",
+      "product": "R"
+    },
+    {
+      "vendor": "The R Project",
+      "product": "R"
+    }
+  ]
 }

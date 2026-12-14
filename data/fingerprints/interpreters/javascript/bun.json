@@ -6,6 +6,12 @@
   "executable": "^bun$",
   "osPackage": "^bun$",
   "cpe": "anthropic:bun",
+  "cveProduct": [
+    {
+      "vendor": "bun",
+      "product": "bun"
+    }
+  ],
   "elfBanner": "\\0Bun v(\\d+\\.\\d+\\.\\d+) \\(Linux (?:x64|arm64)\\)(?=\\0)",
   "peVersionInfo": {
     "names": [

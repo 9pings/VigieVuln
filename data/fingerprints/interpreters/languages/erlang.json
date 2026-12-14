@@ -5,5 +5,11 @@
   "category": "interpreter",
   "executable": "^(?:erl|beam\\.smp)$",
   "osPackage": "^erlang(?:-base)?$",
-  "cpe": "erlang:otp"
+  "cpe": "erlang:otp",
+  "cveProduct": [
+    {
+      "vendor": "Erlang",
+      "product": "OTP"
+    }
+  ]
 }

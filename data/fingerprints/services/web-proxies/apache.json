@@ -6,6 +6,12 @@
   "executable": "^(?:apache2|httpd)$",
   "osPackage": "^(?:apache2(?:-bin)?|httpd(?:-core)?)$",
   "cpe": "apache:http_server",
+  "cveProduct": [
+    {
+      "vendor": "Apache Software Foundation",
+      "product": "Apache HTTP Server"
+    }
+  ],
   "elfBanner": "\\0Apache\\/(\\d+\\.\\d+\\.\\d+)(?=\\0)",
   "peVersionInfo": {
     "names": [

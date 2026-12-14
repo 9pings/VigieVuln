@@ -5,5 +5,11 @@
   "category": "service",
   "executable": "^redis-server$",
   "osPackage": "^redis(?:-server)?$",
-  "cpe": "redis:redis"
+  "cpe": "redis:redis",
+  "cveProduct": [
+    {
+      "vendor": "redis",
+      "product": "redis"
+    }
+  ]
 }

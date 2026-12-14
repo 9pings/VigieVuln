@@ -5,5 +5,11 @@
   "category": "service",
   "executable": "^memcached$",
   "osPackage": "^memcached$",
-  "cpe": "memcached:memcached"
+  "cpe": "memcached:memcached",
+  "cveProduct": [
+    {
+      "vendor": "memcached",
+      "product": "memcached"
+    }
+  ]
 }

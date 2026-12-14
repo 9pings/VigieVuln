@@ -6,6 +6,12 @@
   "executable": "^ruby(?:\\d+(?:\\.\\d+)?)?$",
   "osPackage": "^ruby(?:\\d+(?:\\.\\d+)?)?$",
   "cpe": "ruby-lang:ruby",
+  "cveProduct": [
+    {
+      "vendor": "ruby-lang",
+      "product": "ruby"
+    }
+  ],
   "elfBanner": "\\0ruby (\\d+\\.\\d+\\.\\d+)(?:p\\d+)? \\(\\d{4}-",
   "peVersionInfo": {
     "names": [

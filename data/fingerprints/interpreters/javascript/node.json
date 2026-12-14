@@ -6,6 +6,12 @@
   "executable": "^(?:node|nodejs)$",
   "osPackage": "^nodejs$",
   "cpe": "nodejs:node.js",
+  "cveProduct": [
+    {
+      "vendor": "nodejs",
+      "product": "node"
+    }
+  ],
   "elfBanner": "\\0node\\.js\\/v(\\d+\\.\\d+\\.\\d+)(?=\\0)",
   "peVersionInfo": {
     "names": [

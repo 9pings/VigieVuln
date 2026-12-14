@@ -6,5 +6,11 @@
   "executable": "^haproxy$",
   "osPackage": "^haproxy$",
   "cpe": "haproxy:haproxy",
+  "cveProduct": [
+    {
+      "vendor": "HAProxy",
+      "product": "HAProxy"
+    }
+  ],
   "elfBanner": "\\0HAProxy version (\\d+\\.\\d+\\.\\d+)(?: |\\0)"
 }
