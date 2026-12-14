@@ -1,0 +1,116 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { readOval } = require('../lib/providers/azurelinux/oval');
+const { assessAzureLinuxOval, release } = require('../lib/providers/azurelinux/assess');
+const { importSystemAdvisories, assessSystemInventory } = require('../lib/system-inventory/advisories');
+
+// Excerpts of Microsoft's files of 2026-12-14 (github.com/microsoft/AzureLinuxVulnerabilityData):
+// definitions, tests, objects and states copied unchanged.
+const fixture = name => fs.readFileSync(path.join(__dirname, 'fixtures', 'azurelinux', name));
+const MARINER2 = fixture('cbl-mariner-2.0-excerpt.oval.xml'), AZL3 = fixture('azurelinux-3.0-excerpt.oval.xml');
+function cache(t) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-azurelinux-'));
+	t.after(() => { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(dir, { recursive: true, force: true }); });
+	return dir;
+}
+const rpm = (name, version, extra = {}) => ({ name, version, manager: 'rpm', ecosystem: 'system', provenance: 'installed', sourceName: name, sourceVersion: version, architecture: 'x86_64', ...extra });
+const DISTRIBUTION = { id: 'mariner', versionId: '2.0', name: 'CBL-Mariner/Linux' };
+// Records of the OSV "Azure Linux" archive for the same release, as published (details shortened).
+const osv = (id, published, cve, name, fixed) => ({ schema_version: '1.7.5', id, published, modified: '2026-04-21T04:24:25.423393Z', upstream: [cve],
+	summary: `${cve} affecting package ${name} for versions less than ${fixed}`, details: '…',
+	affected: [{ package: { name, ecosystem: 'Azure Linux:2', purl: `pkg:rpm/azure-linux/${name}` }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed }] }],
+		database_specific: { source: `https://github.com/microsoft/AzureLinuxVulnerabilityData/blob/main/osv/${id}.json` } }] });
+const OSV = [osv('AZL-27632', '2023-07-18T14:15:11Z', 'CVE-2021-32256', 'gcc', '11.2.0-9'), osv('AZL-63851', '2025-06-09T20:15:27Z', 'CVE-2025-5918', 'libarchive', '3.6.1-7'),
+	osv('AZL-31332', '2023-10-10T14:15:10Z', 'CVE-2023-44487', 'nghttp2', ' 1.57.0-1')];
+
+test('an OVAL file yields, per package, the CVEs and the versions they affect', () => {
+	const data = readOval(MARINER2);
+	assert.equal(data.timestamp, '2026-05-06T13:07:20.548723963Z');
+	assert.deepEqual([data.count, data.notApplicable], [8, 1], 'syslinux CVE-2022-3857 is stated "Not Applicable"');
+	assert.deepEqual(Object.keys(data.packages).sort(), ['gcc', 'kubernetes', 'libarchive', 'ncurses', 'nghttp2', 'pesign']);
+	assert.deepEqual(data.packages.libarchive.map(s => [s.def, s.cve, s.patchable, s.criteria, s.severity, s.date]), [
+		['79884', 'CVE-2026-4111', true, [['<', '0:3.6.1-9.cm2']], 'HIGH', '2026-03-18'],
+		['63851', 'CVE-2025-5918', true, [['<', '0:3.6.1-7.cm2']], 'LOW', '2025-10-03']]);
+	// "0: 1.57.0-1.cm2" in the file: the stray space is not part of the version.
+	assert.deepEqual(data.packages.nghttp2.map(s => [s.cve, s.criteria]), [['CVE-2026-27135', [['<', '0:1.57.0-3.cm2']]], ['CVE-2023-44487', [['<', '0:1.57.0-1.cm2']]]]);
+	assert.deepEqual(data.packages.kubernetes[0].criteria, [['<', '0:1.28.4-25.cm2'], ['>', '0:0.0.0.cm2']]);
+	assert.deepEqual([data.packages.pesign[0].patchable, data.packages.pesign[0].criteria], [false, [['<=', '0:0.112-32.cm2']]]);
+	assert.throws(() => readOval(Buffer.from('<html>not oval</html>')), /not an OVAL file/);
+});
+
+test('CBL-Mariner 2.0: the fixes Microsoft states in its OVAL file and not in its OSV records are reported', async t => {
+	const cacheDir = cache(t);
+	await importSystemAdvisories(OSV, { cacheDir, distribution: DISTRIBUTION, complete: true });
+	const inventory = { distribution: DISTRIBUTION, packages: [rpm('libarchive', '3.6.1-7.cm2'), rpm('ncurses-libs', '6.4-3.cm2', { sourceName: 'ncurses' }),
+		rpm('nghttp2', '1.57.0-2.cm2'), rpm('libgcc', '11.2.0-8.cm2', { sourceName: 'gcc' }), rpm('kubernetes-client', '1.28.4-24.cm2', { sourceName: 'kubernetes' }),
+		rpm('pesign', '0.112-32.cm2'), rpm('syslinux', '6.04-10.cm2'), rpm('ncurses-libs', '6.4-3.el9', { sourceName: 'ncurses' })] };
+	// What the OSV records say: gcc's CVE-2021-32256 only (libarchive and nghttp2 are past their fixes).
+	const confirmedMatches = (await assessSystemInventory(inventory, { cacheDir, offline: true })).matches;
+	assert.deepEqual(confirmedMatches.map(m => [m.dep.name, m.cve.id, m.cve.upstream]), [['libgcc', 'AZL-27632', ['CVE-2021-32256']]]);
+
+	let calls = 0;
+	const fetcher = async url => { calls++; assert.equal(String(url), 'https://raw.githubusercontent.com/microsoft/AzureLinuxVulnerabilityData/main/cbl-mariner-2.0-oval.xml'); return new Response(MARINER2); };
+	const result = await assessAzureLinuxOval(inventory, { cacheDir, fetcher, confirmedMatches });
+	assert.deepEqual(result.matches.map(m => [m.dep.name, m.dep.version, m.cve.id, m.cve.fixVersion, m.cve.severity]), [
+		['libarchive', '3.6.1-7.cm2', 'CVE-2026-4111', '3.6.1-9.cm2', 'HIGH'],
+		['ncurses-libs', '6.4-3.cm2', 'CVE-2025-69720', '6.4-4.cm2', 'CRITICAL'],
+		['nghttp2', '1.57.0-2.cm2', 'CVE-2026-27135', '1.57.0-3.cm2', 'HIGH'],
+		['kubernetes-client', '1.28.4-24.cm2', 'CVE-2025-58190', '1.28.4-25.cm2', 'MEDIUM'],
+		// No patch is available: affected up to the current version, no fix to name.
+		['pesign', '0.112-32.cm2', 'CVE-2022-3560', null, 'MEDIUM']]);
+	const libarchive = result.matches[0];
+	assert.deepEqual([libarchive.source, libarchive.cve.sourceAdvisoryId, libarchive.cve.distributionAdvisory, libarchive.cve.published, libarchive.cve.osvRefs[0].url], ['azurelinux-oval',
+		'CBL-Mariner 2.0 OVAL definition 79884', { source: 'Microsoft', release: 'CBL-Mariner 2.0' }, '2026-03-18', 'https://github.com/microsoft/AzureLinuxVulnerabilityData/blob/main/cbl-mariner-2.0-oval.xml']);
+	const coverage = result.coverage[0];
+	assert.deepEqual([coverage.source, coverage.execution, coverage.result, coverage.release, coverage.count, coverage.skipped, coverage.alreadyReported, coverage.advisories, coverage.published],
+		['azurelinux-oval', 'completed', 'affected', 'CBL-Mariner 2.0', 7, 1, 1, 8, '2026-05-06T13:07:20.548723963Z'], 'a package built elsewhere is skipped; gcc CVE-2021-32256 is not reported twice');
+	assert.deepEqual(result.warnings, []);
+
+	// Cached for a day and replayed offline; absent data is a stated gap, a failed download too.
+	await assessAzureLinuxOval(inventory, { cacheDir, fetcher, confirmedMatches }); assert.equal(calls, 1);
+	const offline = await assessAzureLinuxOval(inventory, { cacheDir, offline: true, confirmedMatches, fetcher: () => { throw Error('network used'); } });
+	assert.equal(offline.matches.length, 5);
+	const missing = await assessAzureLinuxOval(inventory, { cacheDir: cache(t), offline: true });
+	assert.deepEqual([missing.coverage[0].execution, missing.coverage[0].result, missing.matches.length], ['not-run', 'indeterminate', 0]);
+	const failed = await assessAzureLinuxOval(inventory, { cacheDir: cache(t), fetcher: async () => new Response('', { status: 503 }) });
+	assert.equal(failed.coverage[0].execution, 'failed'); assert.match(failed.warnings[0].message, /Azure Linux OVAL: Azure Linux OVAL HTTP 503/);
+});
+
+test('a bound that cannot be compared leaves the version undetermined, never clean', async t => {
+	const inventory = { distribution: { id: 'azurelinux', versionId: '3.0' }, packages: [rpm('golang', '1.21.6-1.azl3'), rpm('libarchive', '3.7.7-4.azl3'), rpm('bsdtar', '3.7.7-4.azl3', { sourceName: 'libarchive' })] };
+	const result = await assessAzureLinuxOval(inventory, { cacheDir: cache(t), fetcher: async url => { assert.match(String(url), /\/azurelinux-3\.0-oval\.xml$/); return new Response(AZL3); } });
+	assert.deepEqual(result.matches.map(m => [m.dep.name, m.cve.id, m.cve.fixVersion, m.cve.distributionAdvisory.release]), [
+		['libarchive', 'CVE-2026-4111', '3.7.7-5.azl3', 'Azure Linux 3.0'], ['bsdtar', 'CVE-2026-4111', '3.7.7-5.azl3', 'Azure Linux 3.0']]);
+	// golang CVE-2022-41717: "less than 0:1.17.13-2,1.18.8-2,1.21.6-1.azl3" names three versions in one bound.
+	assert.deepEqual(result.warnings.map(w => [w.type, w.source, w.items.map(i => i.id)]), [['advisory-evidence', 'azurelinux-oval', ['CVE-2022-41717 · golang@1.21.6-1.azl3']]]);
+	assert.deepEqual([result.coverage[0].result, result.coverage[0].unknown], ['indeterminate', 1]);
+});
+
+test('which releases Microsoft OVAL files describe, and how they are requested', async t => {
+	assert.deepEqual(['1.0', '2.0', '2.0.20240301'].map(versionId => release({ id: 'mariner', versionId })?.name), ['CBL-Mariner 1.0', 'CBL-Mariner 2.0', 'CBL-Mariner 2.0']);
+	assert.equal(release({ id: 'azurelinux', versionId: '3.0' }).name, 'Azure Linux 3.0');
+	for (const other of [{ id: 'rocky', versionId: '9.9' }, { id: 'mariner' }, { id: 'photon', versionId: '5.0' }]) assert.equal(release(other), null);
+	const four = await assessAzureLinuxOval({ distribution: { id: 'azurelinux', versionId: '4.0' }, packages: [rpm('bash', '5.2-1.azl4')] }, { cacheDir: cache(t), fetcher: () => { throw Error('network used'); } });
+	assert.deepEqual([four.coverage[0].execution, four.coverage[0].reason], ['not-applicable', 'Microsoft publishes no OVAL data for Azure Linux 4.0.']);
+	const { adapters } = require('../lib/system-inventory/distribution-sources');
+	const adapter = adapters.find(a => a.id === 'azurelinux-oval');
+	assert.deepEqual([adapter.supports(DISTRIBUTION), adapter.supports({ id: 'rocky', versionId: '9.9' }), adapter.operatorRegion], [true, false, 'us']);
+	const { validateResource } = require('../lib/cache/resource/validate');
+	assert.deepEqual(validateResource({ provider: 'azurelinux', type: 'oval', params: { release: '3.0' } }).params, { release: '3.0' });
+	assert.throws(() => validateResource({ provider: 'azurelinux', type: 'oval', params: { release: '../x' } }), /one of/);
+	assert.throws(() => require('../lib/providers/azurelinux').build('oval', { release: 'toString' }), /invalid Azure Linux OVAL request/);
+});
+
+test('in a system scan, the OVAL statements complete the OSV records and count as a second advisory source', async t => {
+	const cacheDir = cache(t);
+	await importSystemAdvisories(OSV, { cacheDir, distribution: DISTRIBUTION, complete: true });
+	const packages = [rpm('libarchive', '3.6.1-7.cm2'), rpm('libgcc', '11.2.0-8.cm2', { sourceName: 'gcc' })].map(p => ({ ...p, manifestPath: '/var/lib/rpm/rpmdb.sqlite' }));
+	await assessAzureLinuxOval({ distribution: DISTRIBUTION, packages }, { cacheDir, fetcher: async () => new Response(MARINER2) });
+	const { assessInventories, systemDep } = require('../lib/artifacts/scan');
+	const target = { id: 'img', kind: 'rootfs', metadata: {}, distribution: DISTRIBUTION, packages, deps: packages.map(p => systemDep(p, 'img', DISTRIBUTION)), coverage: [], warnings: [] };
+	const result = await assessInventories([target], { cacheDir, offline: true, disableCveProject: true, disableGcve: true, enrich: [] });
+	assert.deepEqual(result.cveMatches.map(m => [m.dep.name, m.cve.id, m.source]).sort(), [['libarchive', 'CVE-2026-4111', 'azurelinux-oval'], ['libgcc', 'AZL-27632', 'osv']]);
+	assert.equal(result.warnings.some(w => w.code === 'package-advisory-coverage'), false);
+});

@@ -847,7 +847,7 @@ The distribution is read from `os-release`; nothing has to be declared.
 | CentOS Linux, Oracle Linux | Red Hat errata and OVAL of the release they rebuild | listed for 6 to 9, as stated by Red Hat |
 | SUSE Linux Enterprise, SLE Micro | SUSE errata of the product and its modules | not listed |
 | openSUSE Leap, Tumbleweed | openSUSE errata | not listed |
-| Azure Linux, CBL-Mariner | Azure Linux records | listed |
+| Azure Linux, CBL-Mariner | Azure Linux records (OSV) and Microsoft's OVAL file of the release | listed |
 | Mageia, openEuler | their errata | not listed |
 | Wolfi, Chainguard OS | security database of their package repositories | not listed |
 
