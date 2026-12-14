@@ -768,10 +768,14 @@ Both checks add up: one finding per CVE and component, whose evidence
 established it, the CNA or ADP container, and a disagreement when one check
 evaluates the version as not affected. The product row says how many records
 concern the product, how many establish it affected or not, and how many stay
-undetermined. The check needs no network: it reads the local CVE list. When that
-list is missing, was indexed by an older version, is partial (a project archive)
-or is older than the advisory TTL on an online scan, the check says so and the
-product is not presented as assessed by it. `--no-nvd` leaves this check in place;
+undetermined. The check reads the local CVE list. When that list is missing, was
+indexed by an older version or is older than the advisory TTL, an online scan
+refreshes it once (stage "CVE list preparation"; not offline, not through a hosted
+relay). When it is still missing, outdated, partial or stale (offline, or the
+refresh failed), the check says so and the product is not presented as assessed
+by it. A prepared project archive carries the list's rows for the products its
+preparation read: offline, those products get the online verdicts, others stay
+partial. `--no-nvd` leaves this check in place;
 the `eu` source profile excludes it, as it excludes CVEProject data elsewhere.
 Products with a CPE but no declared pair (PostgreSQL, whose CNA writes the vendor
 `n/a`, Bash, Lua, LuaJIT, Julia, Guile, Fish, Zsh, Tcl, Racket, PowerShell, WPE
