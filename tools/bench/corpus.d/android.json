@@ -1,0 +1,76 @@
+{
+  "inputs": [
+    {
+      "id": "android-gsi14-old",
+      "kind": "file",
+      "fileType": "android",
+      "url": "https://github.com/ponces/treble_aosp/releases/download/v2024.05.09/aosp-arm64-ab-vanilla-14.0-20240509.img.xz",
+      "sha256": "dc6fc5a16f8d2428ab23d06897ead9cfc25dddfb8a7df60366d48861aad516c0",
+      "member": "aosp-arm64-ab-vanilla-14.0-20240509.img",
+      "originUrl": "https://github.com/ponces/treble_aosp/releases/tag/v2024.05.09",
+      "pinDate": "2024-05-09",
+      "pin": "fixed",
+      "licence": "Apache-2.0 build recipe; AOSP components under their own licences (notices inside the image)",
+      "licenceUrl": "https://source.android.com/docs/setup/contribute/licenses",
+      "redistribution": "Not republished: fetched from the publisher at each acquisition",
+      "system": "android",
+      "platform": "android/arm64",
+      "ecosystems": [
+        "android"
+      ],
+      "sizeBytes": 781760768,
+      "downloadCeilingBytes": 801760768,
+      "expandedCeilingBytes": 2400000000,
+      "quick": false,
+      "covers": [
+        "android"
+      ],
+      "expect": {
+        "components": 10,
+        "findings": 1
+      },
+      "why": "Android 14 generic system image of May 2024, more than two years of security bulletins behind: identity, security patch level and bulletin assessment on a real raw ext4 system partition.",
+      "sizeBasis": "Exact size of the published XZ file. The publisher gives no checksum: the SHA-256 pinned here was computed on 2026-12-13 from the downloaded bytes, so it fixes the input without authenticating its origin.",
+      "evidence": [
+        "Community generic system image built from AOSP (TrebleDroid), Android 14, security patch level 2024-05-05: a raw ext4 system partition once decompressed.",
+        "Expected system/build.prop with the release and security patch level, and system applications (APK)."
+      ]
+    },
+    {
+      "id": "android-gsi15",
+      "kind": "file",
+      "fileType": "android",
+      "url": "https://github.com/ponces/treble_aosp/releases/download/v2024.11.08/aosp-arm64-ab-vanilla-15.0-20241108.img.xz",
+      "sha256": "ee3ac85c32a13c284eb188aa8188f56cfe40a5d7a1bbb6296eee9bcf65cac438",
+      "member": "aosp-arm64-ab-vanilla-15.0-20241108.img",
+      "originUrl": "https://github.com/ponces/treble_aosp/releases/tag/v2024.11.08",
+      "pinDate": "2024-11-08",
+      "pin": "fixed",
+      "licence": "Apache-2.0 build recipe; AOSP components under their own licences (notices inside the image)",
+      "licenceUrl": "https://source.android.com/docs/setup/contribute/licenses",
+      "redistribution": "Not republished: fetched from the publisher at each acquisition",
+      "system": "android",
+      "platform": "android/arm64",
+      "ecosystems": [
+        "android"
+      ],
+      "sizeBytes": 841762536,
+      "downloadCeilingBytes": 861762536,
+      "expandedCeilingBytes": 2600000000,
+      "quick": false,
+      "covers": [
+        "android"
+      ],
+      "expect": {
+        "components": 10,
+        "findings": 1
+      },
+      "why": "Android 15 generic system image of November 2024 from the same publisher: a second Android release and SDK level, read the same way.",
+      "sizeBasis": "Exact size of the published XZ file. The publisher gives no checksum: the SHA-256 pinned here was computed on 2026-12-14 from the downloaded bytes, so it fixes the input without authenticating its origin.",
+      "evidence": [
+        "Community generic system image built from AOSP (TrebleDroid), Android 15, security patch level 2024-11 (as built): a raw ext4 system partition once decompressed.",
+        "Expected system/build.prop with the release and security patch level, and system applications (APK)."
+      ]
+    }
+  ]
+}

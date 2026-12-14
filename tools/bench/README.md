@@ -26,7 +26,7 @@ reference tool never runs twice at the same time, its cache and database being i
 VigieVuln runs several scans at once (`--vigievuln-jobs N`, at most 4 by default), each with
 its own home and temporary directory; inputs are acquired one at a time. Each container gets
 4 CPUs and 8 GB (`VIGIEVULN_BENCH_CPUS`, `VIGIEVULN_BENCH_MEMORY`). The results are the same
-as in sequence; the 85 inputs take about an hour on a 48-core machine instead of five.
+as in sequence; the 87 inputs take about an hour on a 48-core machine instead of five.
 
 ## Isolation
 
