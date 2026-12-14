@@ -1,0 +1,1663 @@
+{
+ "resultsPerPage": 7,
+ "startIndex": 0,
+ "totalResults": 7,
+ "format": "NVD_CVE",
+ "version": "2.0",
+ "timestamp": "2026-12-14T06:16:38.026",
+ "vulnerabilities": [
+  {
+   "cve": {
+    "id": "CVE-2002-0657",
+    "sourceIdentifier": "cve@mitre.org",
+    "published": "2002-08-12T04:00:00.000",
+    "lastModified": "2026-06-16T21:57:52.960",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "Buffer overflow in OpenSSL 0.9.7 before 0.9.7-beta3, with Kerberos enabled, allows attackers to execute arbitrary code via a long master key."
+     },
+     {
+      "lang": "es",
+      "value": "Desbordamiento de búfer en OpenSSL 0.9.7 anterior a 0.9.7-beta3, con Kerberos activado, permite a atacantes ejecutar código arbitrario mediante una clave maestra larga."
+     }
+    ],
+    "affected": [
+     {
+      "source": "cve@mitre.org",
+      "affectedData": [
+       {
+        "vendor": "n/a",
+        "product": "n/a",
+        "versions": [
+         {
+          "version": "n/a",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV2": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "2.0",
+        "vectorString": "AV:N/AC:L/Au:N/C:P/I:P/A:P",
+        "baseScore": 7.5,
+        "accessVector": "NETWORK",
+        "accessComplexity": "LOW",
+        "authentication": "NONE",
+        "confidentialityImpact": "PARTIAL",
+        "integrityImpact": "PARTIAL",
+        "availabilityImpact": "PARTIAL"
+       },
+       "baseSeverity": "HIGH",
+       "exploitabilityScore": 10,
+       "impactScore": 6.4,
+       "acInsufInfo": false,
+       "obtainAllPrivilege": false,
+       "obtainUserPrivilege": false,
+       "obtainOtherPrivilege": true,
+       "userInteractionRequired": false
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "NVD-CWE-Other"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:0.9.7:beta1:*:*:*:*:*:*",
+          "matchCriteriaId": "9E3AB748-E463-445C-ABAB-4FEDDFD1878B"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:0.9.7:beta2:*:*:*:*:*:*",
+          "matchCriteriaId": "660E4B8D-AABA-4520-BC4D-CF8E76E07C05"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "ftp://ftp.caldera.com/pub/security/OpenLinux/CSSA-2002-033.0.txt",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "ftp://ftp.caldera.com/pub/security/OpenLinux/CSSA-2002-033.1.txt",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "ftp://ftp.freebsd.org/pub/FreeBSD/CERT/advisories/FreeBSD-SA-02:33.openssl.asc",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://distro.conectiva.com.br/atualizacoes/?id=a&anuncio=000513",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.cert.org/advisories/CA-2002-23.html",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Patch",
+       "Third Party Advisory",
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.iss.net/security_center/static/9715.php",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.kb.cert.org/vuls/id/561275",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Third Party Advisory",
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.linux-mandrake.com/en/security/2002/MDKSA-2002-046.php",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/5361",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "ftp://ftp.caldera.com/pub/security/OpenLinux/CSSA-2002-033.0.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "ftp://ftp.caldera.com/pub/security/OpenLinux/CSSA-2002-033.1.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "ftp://ftp.freebsd.org/pub/FreeBSD/CERT/advisories/FreeBSD-SA-02:33.openssl.asc",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://distro.conectiva.com.br/atualizacoes/?id=a&anuncio=000513",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.cert.org/advisories/CA-2002-23.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Patch",
+       "Third Party Advisory",
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.iss.net/security_center/static/9715.php",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.kb.cert.org/vuls/id/561275",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Third Party Advisory",
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.linux-mandrake.com/en/security/2002/MDKSA-2002-046.php",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/5361",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2002-1568",
+    "sourceIdentifier": "cve@mitre.org",
+    "published": "2003-11-17T05:00:00.000",
+    "lastModified": "2026-06-16T21:59:34.167",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "OpenSSL 0.9.6e uses assertions when detecting buffer overflow attacks instead of less severe mechanisms, which allows remote attackers to cause a denial of service (crash) via certain messages that cause OpenSSL to abort from a failed assertion, as demonstrated using SSLv2 CLIENT_MASTER_KEY messages, which are not properly handled in s2_srvr.c."
+     },
+     {
+      "lang": "es",
+      "value": "OpenSSL 0.96e usa aserciones cuando detecta ataques de desbordamineto de búfer en vez de mencanismos menos severos,lo que permite a atacantes remotos causar una denegación de servicio (caída) mediante ciertos mensajes que hacen que OpenSSL aborte de una aserción fallida, como se ha demostrado usando mensajes SSLv2 CLIENT_MASTER_KEY, que no son manejados adecuadamente en s2_srvr.c"
+     }
+    ],
+    "affected": [
+     {
+      "source": "cve@mitre.org",
+      "affectedData": [
+       {
+        "vendor": "n/a",
+        "product": "n/a",
+        "versions": [
+         {
+          "version": "n/a",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV2": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "2.0",
+        "vectorString": "AV:N/AC:L/Au:N/C:N/I:N/A:P",
+        "baseScore": 5,
+        "accessVector": "NETWORK",
+        "accessComplexity": "LOW",
+        "authentication": "NONE",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "PARTIAL"
+       },
+       "baseSeverity": "MEDIUM",
+       "exploitabilityScore": 10,
+       "impactScore": 2.9,
+       "acInsufInfo": false,
+       "obtainAllPrivilege": false,
+       "obtainUserPrivilege": false,
+       "obtainOtherPrivilege": false,
+       "userInteractionRequired": false
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "NVD-CWE-Other"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:0.9.6e:*:*:*:*:*:*:*",
+          "matchCriteriaId": "180D07AE-C571-4DD6-837C-43E2A946007A"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "http://cvs.openssl.org/chngview?cn=7659",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://marc.info/?l=bugtraq&m=106511018214983",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.ebitech.sk/patrik/SA/SA-20031002.txt",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://cvs.openssl.org/chngview?cn=7659",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://marc.info/?l=bugtraq&m=106511018214983",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.ebitech.sk/patrik/SA/SA-20031002.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2015-3216",
+    "sourceIdentifier": "secalert@redhat.com",
+    "published": "2015-07-07T10:59:00.087",
+    "lastModified": "2026-06-17T00:25:33.397",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "Race condition in a certain Red Hat patch to the PRNG lock implementation in the ssleay_rand_bytes function in OpenSSL, as distributed in openssl-1.0.1e-25.el7 in Red Hat Enterprise Linux (RHEL) 7 and other products, allows remote attackers to cause a denial of service (application crash) by establishing many TLS sessions to a multithreaded server, leading to use of a negative value for a certain length field."
+     },
+     {
+      "lang": "es",
+      "value": "Condición de carrera en cierto parche Red Hat patch a la implementación PRNG lock en la función ssleay_rand_bytes en OpenSSL, distribuido en openssl-1.0.1e-25.el7 en Red Hat Enterprise Linux (RHEL) 7 y otros productos, permite a atacantes remotos causar una denegación de servicio (caída de aplicación) mediante el establecimiento de muchas sesiones TLS en un servidor de múltiples hilos, conduciendo al uso de un valor negativo para cierto campo de longitud."
+     }
+    ],
+    "affected": [
+     {
+      "source": "secalert@redhat.com",
+      "affectedData": [
+       {
+        "vendor": "n/a",
+        "product": "n/a",
+        "versions": [
+         {
+          "version": "n/a",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV2": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "2.0",
+        "vectorString": "AV:N/AC:M/Au:N/C:N/I:N/A:P",
+        "baseScore": 4.3,
+        "accessVector": "NETWORK",
+        "accessComplexity": "MEDIUM",
+        "authentication": "NONE",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "PARTIAL"
+       },
+       "baseSeverity": "MEDIUM",
+       "exploitabilityScore": 8.6,
+       "impactScore": 2.9,
+       "acInsufInfo": false,
+       "obtainAllPrivilege": false,
+       "obtainUserPrivilege": false,
+       "obtainOtherPrivilege": false,
+       "userInteractionRequired": false
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-189"
+       },
+       {
+        "lang": "en",
+        "value": "CWE-362"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:o:redhat:enterprise_linux:7.0:*:*:*:*:*:*:*",
+          "matchCriteriaId": "142AD0DD-4CF3-4D74-9442-459CE3347E3A"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:1.0.1e-25.el7:*:*:*:*:*:*:*",
+          "matchCriteriaId": "A072AA49-749C-48EF-AD15-BE4A5BBE1AB8"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-06/msg00023.html",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-06/msg00024.html",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-06/msg00026.html",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-07/msg00004.html",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-07/msg00006.html",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://rhn.redhat.com/errata/RHSA-2015-1115.html",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://rhn.redhat.com/errata/RHSA-2016-2957.html",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/75219",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://www.securitytracker.com/id/1032587",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1225994",
+      "source": "secalert@redhat.com"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-06/msg00023.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-06/msg00024.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-06/msg00026.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-07/msg00004.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://lists.opensuse.org/opensuse-security-announce/2015-07/msg00006.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://rhn.redhat.com/errata/RHSA-2015-1115.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://rhn.redhat.com/errata/RHSA-2016-2957.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/75219",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.securitytracker.com/id/1032587",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1225994",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2019-1549",
+    "sourceIdentifier": "openssl-security@openssl.org",
+    "published": "2019-09-10T17:15:11.813",
+    "lastModified": "2026-06-17T02:28:43.740",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "OpenSSL 1.1.1 introduced a rewritten random number generator (RNG). This was intended to include protection in the event of a fork() system call in order to ensure that the parent and child processes did not share the same RNG state. However this protection was not being used in the default case. A partial mitigation for this issue is that the output from a high precision timer is mixed into the RNG state so the likelihood of a parent and child process sharing state is significantly reduced. If an application already calls OPENSSL_init_crypto() explicitly using OPENSSL_INIT_ATFORK then this problem does not occur at all. Fixed in OpenSSL 1.1.1d (Affected 1.1.1-1.1.1c)."
+     },
+     {
+      "lang": "es",
+      "value": "OpenSSL versión 1.1.1 introdujo un generador de números aleatorios (RNG) reescrito. Este tuvo la intención de incluir protección en el caso de una llamada de sistema fork() para asegurar que los procesos padre e hijo no compartieran el mismo estado RNG. Sin embargo, esta protección no estaba siendo usada en el caso predeterminado. Una mitigación parcial para este problema es que la salida de un temporizador de alta precisión se mezcla en el estado RNG, por lo que la probabilidad de un estado de intercambio de procesos padre e hijo es reducida significativamente. Si una aplicación ahora llama a OPENSSL_init_crypto() explícitamente utilizando OPENSSL_INIT_ATFORK, este problema no se produce en absoluto. Corregido en OpenSSL versión 1.1.1d (afectadas las versiones 1.1.1 hasta 1.1.1c)."
+     }
+    ],
+    "affected": [
+     {
+      "source": "openssl-security@openssl.org",
+      "affectedData": [
+       {
+        "vendor": "OpenSSL",
+        "product": "OpenSSL",
+        "versions": [
+         {
+          "version": "Fixed in OpenSSL 1.1.1d (Affected 1.1.1-1.1.1c)",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+        "baseScore": 5.3,
+        "baseSeverity": "MEDIUM",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "LOW",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "NONE"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 1.4
+      }
+     ],
+     "cvssMetricV2": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "2.0",
+        "vectorString": "AV:N/AC:L/Au:N/C:P/I:N/A:N",
+        "baseScore": 5,
+        "accessVector": "NETWORK",
+        "accessComplexity": "LOW",
+        "authentication": "NONE",
+        "confidentialityImpact": "PARTIAL",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "NONE"
+       },
+       "baseSeverity": "MEDIUM",
+       "exploitabilityScore": 10,
+       "impactScore": 2.9,
+       "acInsufInfo": false,
+       "obtainAllPrivilege": false,
+       "obtainUserPrivilege": false,
+       "obtainOtherPrivilege": false,
+       "userInteractionRequired": false
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-330"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "1.1.1",
+          "versionEndIncluding": "1.1.1c",
+          "matchCriteriaId": "A2ACA227-3992-478E-85C3-023D8AF88A08"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git%3Ba=commitdiff%3Bh=1b0fe00e2704b5e20334a16d3c9099d1ba2ef1be",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://lists.fedoraproject.org/archives/list/package-announce%40lists.fedoraproject.org/message/GY6SNRJP2S7Y42GIIDO3HXPNMDYN2U3A/",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://lists.fedoraproject.org/archives/list/package-announce%40lists.fedoraproject.org/message/ZN4VVQJ3JDCHGIHV4Y2YTXBYQZ6PWQ7E/",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://seclists.org/bugtraq/2019/Oct/1",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://security.netapp.com/advisory/ntap-20190919-0002/",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://support.f5.com/csp/article/K44070243",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://support.f5.com/csp/article/K44070243?utm_source=f5support&amp%3Butm_medium=RSS",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://usn.ubuntu.com/4376-1/",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://www.debian.org/security/2019/dsa-4539",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://www.openssl.org/news/secadv/20190910.txt",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://www.oracle.com/security-alerts/cpuapr2020.html",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://www.oracle.com/security-alerts/cpujan2020.html",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://www.oracle.com/security-alerts/cpujul2020.html",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://www.oracle.com/security-alerts/cpuoct2020.html",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://www.oracle.com/technetwork/security-advisory/cpuoct2019-5072832.html",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git%3Ba=commitdiff%3Bh=1b0fe00e2704b5e20334a16d3c9099d1ba2ef1be",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://lists.fedoraproject.org/archives/list/package-announce%40lists.fedoraproject.org/message/GY6SNRJP2S7Y42GIIDO3HXPNMDYN2U3A/",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://lists.fedoraproject.org/archives/list/package-announce%40lists.fedoraproject.org/message/ZN4VVQJ3JDCHGIHV4Y2YTXBYQZ6PWQ7E/",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://seclists.org/bugtraq/2019/Oct/1",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://security.netapp.com/advisory/ntap-20190919-0002/",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://support.f5.com/csp/article/K44070243",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://support.f5.com/csp/article/K44070243?utm_source=f5support&amp%3Butm_medium=RSS",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://usn.ubuntu.com/4376-1/",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.debian.org/security/2019/dsa-4539",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.openssl.org/news/secadv/20190910.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://www.oracle.com/security-alerts/cpuapr2020.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.oracle.com/security-alerts/cpujan2020.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.oracle.com/security-alerts/cpujul2020.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.oracle.com/security-alerts/cpuoct2020.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.oracle.com/technetwork/security-advisory/cpuoct2019-5072832.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2023-0217",
+    "sourceIdentifier": "openssl-security@openssl.org",
+    "published": "2023-02-08T20:15:24.213",
+    "lastModified": "2026-06-17T05:25:02.927",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "An invalid pointer dereference on read can be triggered when an\napplication tries to check a malformed DSA public key by the\nEVP_PKEY_public_check() function. This will most likely lead\nto an application crash. This function can be called on public\nkeys supplied from untrusted sources which could allow an attacker\nto cause a denial of service attack.\n\nThe TLS implementation in OpenSSL does not call this function\nbut applications might call the function if there are additional\nsecurity requirements imposed by standards such as FIPS 140-3."
+     }
+    ],
+    "affected": [
+     {
+      "source": "openssl-security@openssl.org",
+      "affectedData": [
+       {
+        "vendor": "OpenSSL",
+        "product": "OpenSSL",
+        "defaultStatus": "unaffected",
+        "versions": [
+         {
+          "version": "3.0.0",
+          "lessThan": "3.0.8",
+          "versionType": "semver",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "baseScore": 7.5,
+        "baseSeverity": "HIGH",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 3.6
+      },
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+        "baseScore": 7.5,
+        "baseSeverity": "HIGH",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 3.6
+      }
+     ],
+     "ssvcV203": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "ssvcData": {
+        "timestamp": "2025-04-23T13:26:50.208671Z",
+        "id": "CVE-2023-0217",
+        "options": [
+         {
+          "exploitation": "none"
+         },
+         {
+          "automatable": "yes"
+         },
+         {
+          "technicalImpact": "partial"
+         }
+        ],
+        "role": "CISA Coordinator",
+        "version": "2.0.3"
+       }
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-476"
+       }
+      ]
+     },
+     {
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-476"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "3.0.0",
+          "versionEndIncluding": "3.0.7",
+          "matchCriteriaId": "26EF8A48-B8E5-4D4D-8054-445D65171EAC"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=23985bac83fd50c8e29431009302b5442f985096",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://security.gentoo.org/glsa/202402-08",
+      "source": "openssl-security@openssl.org"
+     },
+     {
+      "url": "https://www.openssl.org/news/secadv/20230207.txt",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=23985bac83fd50c8e29431009302b5442f985096",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://psirt.global.sonicwall.com/vuln-detail/SNWLID-2023-0003",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://security.gentoo.org/glsa/202402-08",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.openssl.org/news/secadv/20230207.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2023-3446",
+    "sourceIdentifier": "openssl-security@openssl.org",
+    "published": "2023-07-19T12:15:10.003",
+    "lastModified": "2026-10-14T21:17:16.863",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "Issue summary: Checking excessively long DH keys or parameters may be very slow.\n\nImpact summary: Applications that use the functions DH_check(), DH_check_ex()\nor EVP_PKEY_param_check() to check a DH key or DH parameters may experience long\ndelays. Where the key or parameters that are being checked have been obtained\nfrom an untrusted source this may lead to a Denial of Service.\n\nThe function DH_check() performs various checks on DH parameters. One of those\nchecks confirms that the modulus ('p' parameter) is not too large. Trying to use\na very large modulus is slow and OpenSSL will not normally use a modulus which\nis over 10,000 bits in length.\n\nHowever the DH_check() function checks numerous aspects of the key or parameters\nthat have been supplied. Some of those checks use the supplied modulus value\neven if it has already been found to be too large.\n\nAn application that calls DH_check() and supplies a key or parameters obtained\nfrom an untrusted source could be vulernable to a Denial of Service attack.\n\nThe function DH_check() is itself called by a number of other OpenSSL functions.\nAn application calling any of those other functions may similarly be affected.\nThe other functions affected by this are DH_check_ex() and\nEVP_PKEY_param_check().\n\nAlso vulnerable are the OpenSSL dhparam and pkeyparam command line applications\nwhen using the '-check' option.\n\nThe OpenSSL SSL/TLS implementation is not affected by this issue.\nThe OpenSSL 3.0 and 3.1 FIPS providers are not affected by this issue."
+     }
+    ],
+    "affected": [
+     {
+      "source": "openssl-security@openssl.org",
+      "affectedData": [
+       {
+        "vendor": "OpenSSL",
+        "product": "OpenSSL",
+        "defaultStatus": "unaffected",
+        "versions": [
+         {
+          "version": "3.1.0",
+          "lessThan": "3.1.2",
+          "versionType": "semver",
+          "status": "affected"
+         },
+         {
+          "version": "3.0.0",
+          "lessThan": "3.0.10",
+          "versionType": "semver",
+          "status": "affected"
+         },
+         {
+          "version": "1.1.1",
+          "lessThan": "1.1.1v",
+          "versionType": "custom",
+          "status": "affected"
+         },
+         {
+          "version": "1.0.2",
+          "lessThan": "1.0.2zi",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e",
+      "affectedData": [
+       {
+        "vendor": "Siemens",
+        "product": "SIDIS Prime",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "V4.0.700",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518-4 PN/DP MFP",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518-4 PN/DP MFP",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518F-4 PN/DP MFP",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518F-4 PN/DP MFP",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 TM MFP - GNU/Linux subsystem",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "V1.1",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIPLUS S7-1500 CPU 1518-4 PN/DP MFP",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+        "baseScore": 5.3,
+        "baseSeverity": "MEDIUM",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "LOW"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 1.4
+      },
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+        "baseScore": 5.3,
+        "baseSeverity": "MEDIUM",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "LOW"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 1.4
+      }
+     ],
+     "ssvcV203": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "ssvcData": {
+        "timestamp": "2025-04-23T13:26:22.087194Z",
+        "id": "CVE-2023-3446",
+        "options": [
+         {
+          "exploitation": "none"
+         },
+         {
+          "automatable": "yes"
+         },
+         {
+          "technicalImpact": "partial"
+         }
+        ],
+        "role": "CISA Coordinator",
+        "version": "2.0.3"
+       }
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "openssl-security@openssl.org",
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-606"
+       }
+      ]
+     },
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-1333"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:1.0.2:-:*:*:*:*:*:*",
+          "matchCriteriaId": "CF0E6EB1-D656-458E-82B6-8C1ABDC13CB9"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:1.1.1:-:*:*:*:*:*:*",
+          "matchCriteriaId": "A8C84061-63BE-49F6-B2F0-D96847E755E0"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:3.0.0:-:*:*:*:*:*:*",
+          "matchCriteriaId": "07D64A21-359E-40B7-8636-7E76D7466263"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:3.1.0:-:*:*:*:*:*:*",
+          "matchCriteriaId": "0CAAEE49-4FD0-4162-B635-4488BEC5DDC9"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:3.1.1:-:*:*:*:*:*:*",
+          "matchCriteriaId": "69EAFE3B-C2C7-4092-92A8-529512438B06"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=1fa20cf2f506113c761777127a38bce5068740eb",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Mailing List",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=8780a896543a654e757db1b9396383f9d8095528",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Mailing List",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=9a0a4d3c1e7138915563c0df4fe6a3f9377b839c",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Broken Link",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=fc9867c1e03c22ebf56943be205202e576aabf23",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Mailing List",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://www.openssl.org/news/secadv/20230719.txt",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2023/07/19/4",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2023/07/19/5",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2023/07/19/6",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2023/07/31/1",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2024/05/16/1",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=1fa20cf2f506113c761777127a38bce5068740eb",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Mailing List",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=8780a896543a654e757db1b9396383f9d8095528",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Mailing List",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=9a0a4d3c1e7138915563c0df4fe6a3f9377b839c",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://git.openssl.org/gitweb/?p=openssl.git;a=commitdiff;h=fc9867c1e03c22ebf56943be205202e576aabf23",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Mailing List",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://lists.debian.org/debian-lts-announce/2023/08/msg00019.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://security.gentoo.org/glsa/202402-08",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://security.netapp.com/advisory/ntap-20230803-0011/",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://www.openssl.org/news/secadv/20230719.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-099606.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-277137.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-341067.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-398330.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-556635.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-769027.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-794697.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-915275.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-943925.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2026-77696",
+    "sourceIdentifier": "openssl-security@openssl.org",
+    "published": "2026-09-29T16:17:11.493",
+    "lastModified": "2026-11-10T13:19:40.053",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "Issue summary: SM2 signature generation uses non-constant-time arithmetic\non secret values, forming a timing side-channel.\n\nImpact summary: An attacker able to measure SM2 signing times may learn\ninformation about the per-signature secret nonce, which over many signatures\ncan, via a lattice / Hidden Number Problem attack, lead to recovery of the\nprivate key.\n\nCWE: CWE-208: Observable Timing Discrepancy\n\nDescription: SM2 signature generation computes the signature value using\nvariable-time BIGNUM operations on the secret nonce and the private key, so\nthe time taken to produce an SM2 signature depends on these secret values,\nforming a timing side-channel.\n\nApplications performing SM2 signature generation are affected on all\nplatforms.\n\nFIPS Impact: no\nSM2 is not a FIPS algorithm."
+     }
+    ],
+    "affected": [
+     {
+      "source": "openssl-security@openssl.org",
+      "affectedData": [
+       {
+        "vendor": "OpenSSL",
+        "product": "OpenSSL",
+        "defaultStatus": "unaffected",
+        "versions": [
+         {
+          "version": "4.0.0",
+          "lessThan": "4.0.3",
+          "versionType": "semver",
+          "status": "affected"
+         },
+         {
+          "version": "3.6.0",
+          "lessThan": "3.6.5",
+          "versionType": "semver",
+          "status": "affected"
+         },
+         {
+          "version": "3.5.0",
+          "lessThan": "3.5.9",
+          "versionType": "semver",
+          "status": "affected"
+         },
+         {
+          "version": "3.4.0",
+          "lessThan": "3.4.8",
+          "versionType": "semver",
+          "status": "affected"
+         },
+         {
+          "version": "3.0.0",
+          "lessThan": "3.0.23",
+          "versionType": "semver",
+          "status": "affected"
+         },
+         {
+          "version": "1.1.1",
+          "lessThan": "1.1.1zj",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e",
+      "affectedData": [
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518-4 PN/DP MFP (6ES7518-4AX00-1AB0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518-4 PN/DP MFP (6ES7518-4AX00-1AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518F-4 PN/DP MFP (6ES7518-4FX00-1AB0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518F-4 PN/DP MFP (6ES7518-4FX00-1AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIPLUS S7-1500 CPU 1518-4 PN/DP MFP (6AG1518-4AX00-4AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N",
+        "baseScore": 3.7,
+        "baseSeverity": "LOW",
+        "attackVector": "NETWORK",
+        "attackComplexity": "HIGH",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "LOW",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "NONE"
+       },
+       "exploitabilityScore": 2.2,
+       "impactScore": 1.4
+      }
+     ],
+     "ssvcV203": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "ssvcData": {
+        "timestamp": "2026-09-29T16:51:30.070097Z",
+        "id": "CVE-2026-77696",
+        "options": [
+         {
+          "exploitation": "none"
+         },
+         {
+          "automatable": "no"
+         },
+         {
+          "technicalImpact": "partial"
+         }
+        ],
+        "role": "CISA Coordinator",
+        "version": "2.0.3"
+       }
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "openssl-security@openssl.org",
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-208"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "1.1.1",
+          "versionEndExcluding": "1.1.1zj",
+          "matchCriteriaId": "AB24C69B-F66B-4BC6-99E8-4D3088607B00"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "3.0.0",
+          "versionEndExcluding": "3.0.23",
+          "matchCriteriaId": "C9AFA409-BE77-40FB-8191-3405AC8F52C0"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "3.4.0",
+          "versionEndExcluding": "3.4.8",
+          "matchCriteriaId": "707E1EC7-0538-4F9F-96CB-C89FECC1F3ED"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "3.5.0",
+          "versionEndExcluding": "3.5.9",
+          "matchCriteriaId": "B822E02B-8728-4C34-98BC-52D0A0A735B3"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "3.6.0",
+          "versionEndExcluding": "3.6.5",
+          "matchCriteriaId": "96C892B6-618B-4CB9-85B6-76C641D17532"
+         },
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "4.0.0",
+          "versionEndExcluding": "4.0.3",
+          "matchCriteriaId": "BC4A99CC-483D-4C81-A95F-6AEB2BF1B500"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://github.com/openssl/openssl/commit/1c4aed808a7aea32d2d013049c2e0d9fef164fc9",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://github.com/openssl/openssl/commit/20b20628d39b2dcc4677194bd68c7c060fa598cb",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://github.com/openssl/openssl/commit/419f5cb519721dceed393dbc524d79e487c72e64",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://github.com/openssl/openssl/commit/6b90445a56b99a328ac1feba058abf976504f440",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://openssl-library.org/news/secadv/20260929.txt",
+      "source": "openssl-security@openssl.org",
+      "tags": [
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-457936.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     }
+    ]
+   }
+  }
+ ]
+}

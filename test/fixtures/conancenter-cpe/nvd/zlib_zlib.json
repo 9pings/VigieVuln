@@ -1,0 +1,1330 @@
+{
+ "resultsPerPage": 4,
+ "startIndex": 0,
+ "totalResults": 4,
+ "format": "NVD_CVE",
+ "version": "2.0",
+ "timestamp": "2026-12-14T06:18:43.649",
+ "vulnerabilities": [
+  {
+   "cve": {
+    "id": "CVE-2002-0059",
+    "sourceIdentifier": "cve@mitre.org",
+    "published": "2002-03-15T05:00:00.000",
+    "lastModified": "2026-06-16T21:56:40.957",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "The decompression algorithm in zlib 1.1.3 and earlier, as used in many different utilities and packages, causes inflateEnd to release certain memory more than once (a \"double free\"), which may allow local and remote attackers to execute arbitrary code via a block of malformed compression data."
+     },
+     {
+      "lang": "es",
+      "value": "El algoritmo de descompresión en la librería zlib 1.1.3 y anteriores, usada en muchas utilidades y paquetes, obliga a que la función \"inflateEnd\" libere cierta memoria más de una vez (hacer un \"free\" dos veces), lo cual permite que atacantes remotos y locales ejecuten código arbitrario a través de bloques deformados de datos comprimidos."
+     }
+    ],
+    "affected": [
+     {
+      "source": "cve@mitre.org",
+      "affectedData": [
+       {
+        "vendor": "n/a",
+        "product": "n/a",
+        "versions": [
+         {
+          "version": "n/a",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "baseScore": 9.8,
+        "baseSeverity": "CRITICAL",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "HIGH",
+        "integrityImpact": "HIGH",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 5.9
+      }
+     ],
+     "cvssMetricV2": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "2.0",
+        "vectorString": "AV:N/AC:L/Au:N/C:P/I:P/A:P",
+        "baseScore": 7.5,
+        "accessVector": "NETWORK",
+        "accessComplexity": "LOW",
+        "authentication": "NONE",
+        "confidentialityImpact": "PARTIAL",
+        "integrityImpact": "PARTIAL",
+        "availabilityImpact": "PARTIAL"
+       },
+       "baseSeverity": "HIGH",
+       "exploitabilityScore": 10,
+       "impactScore": 6.4,
+       "acInsufInfo": false,
+       "obtainAllPrivilege": false,
+       "obtainUserPrivilege": false,
+       "obtainOtherPrivilege": true,
+       "userInteractionRequired": false
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-415"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:zlib:zlib:*:*:*:*:*:*:*:*",
+          "versionEndIncluding": "1.1.3",
+          "matchCriteriaId": "312997A2-05E3-4B6E-B5B9-5058314FC4DC"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "ftp://ftp.caldera.com/pub/security/OpenLinux/CSSA-2002-015.1.txt",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://distro.conectiva.com.br/atualizacoes/?id=a&anuncio=000469",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://frontal2.mandriva.com/security/advisories?name=MDKSA-2002:022",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www.caldera.com/support/security/advisories/CSSA-2002-014.1.txt",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www.cert.org/advisories/CA-2002-07.html",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Third Party Advisory",
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.debian.org/security/2002/dsa-122",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www.kb.cert.org/vuls/id/368819",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Third Party Advisory",
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.linux-mandrake.com/en/security/2002/MDKSA-2002-023.php",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.linux-mandrake.com/en/security/2002/MDKSA-2002-024.php3",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www.redhat.com/support/errata/RHSA-2002-026.html",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.redhat.com/support/errata/RHSA-2002-027.html",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/4267",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link",
+       "Third Party Advisory",
+       "VDB Entry"
+      ]
+     },
+     {
+      "url": "http://www1.itrc.hp.com/service/cki/docDisplay.do?docId=HPSBTL0204-030",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www1.itrc.hp.com/service/cki/docDisplay.do?docId=HPSBTL0204-036",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www1.itrc.hp.com/service/cki/docDisplay.do?docId=HPSBTL0204-037",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "https://exchange.xforce.ibmcloud.com/vulnerabilities/8427",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Third Party Advisory",
+       "VDB Entry"
+      ]
+     },
+     {
+      "url": "ftp://ftp.caldera.com/pub/security/OpenLinux/CSSA-2002-015.1.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://distro.conectiva.com.br/atualizacoes/?id=a&anuncio=000469",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://frontal2.mandriva.com/security/advisories?name=MDKSA-2002:022",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www.caldera.com/support/security/advisories/CSSA-2002-014.1.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www.cert.org/advisories/CA-2002-07.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Third Party Advisory",
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.debian.org/security/2002/dsa-122",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www.kb.cert.org/vuls/id/368819",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Third Party Advisory",
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.linux-mandrake.com/en/security/2002/MDKSA-2002-023.php",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.linux-mandrake.com/en/security/2002/MDKSA-2002-024.php3",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www.redhat.com/support/errata/RHSA-2002-026.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.redhat.com/support/errata/RHSA-2002-027.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link",
+       "Patch",
+       "Vendor Advisory"
+      ]
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/4267",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link",
+       "Third Party Advisory",
+       "VDB Entry"
+      ]
+     },
+     {
+      "url": "http://www1.itrc.hp.com/service/cki/docDisplay.do?docId=HPSBTL0204-030",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www1.itrc.hp.com/service/cki/docDisplay.do?docId=HPSBTL0204-036",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "http://www1.itrc.hp.com/service/cki/docDisplay.do?docId=HPSBTL0204-037",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Broken Link"
+      ]
+     },
+     {
+      "url": "https://exchange.xforce.ibmcloud.com/vulnerabilities/8427",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Third Party Advisory",
+       "VDB Entry"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2004-0797",
+    "sourceIdentifier": "cve@mitre.org",
+    "published": "2004-10-20T04:00:00.000",
+    "lastModified": "2026-06-16T22:06:23.960",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "The error handling in the (1) inflate and (2) inflateBack functions in ZLib compression library 1.2.x allows local users to cause a denial of service (application crash)."
+     },
+     {
+      "lang": "es",
+      "value": "El manejo de errores en las funciones (1) inflate y (2) inflateBack de la biblioteca de compresión Zlib 1.2.x permite a usuarios locales causar una denegación de servicio (caída de aplicación)."
+     }
+    ],
+    "affected": [
+     {
+      "source": "cve@mitre.org",
+      "affectedData": [
+       {
+        "vendor": "n/a",
+        "product": "n/a",
+        "versions": [
+         {
+          "version": "n/a",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV2": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "2.0",
+        "vectorString": "AV:L/AC:L/Au:N/C:N/I:N/A:P",
+        "baseScore": 2.1,
+        "accessVector": "LOCAL",
+        "accessComplexity": "LOW",
+        "authentication": "NONE",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "PARTIAL"
+       },
+       "baseSeverity": "LOW",
+       "exploitabilityScore": 3.9,
+       "impactScore": 2.9,
+       "acInsufInfo": false,
+       "obtainAllPrivilege": false,
+       "obtainUserPrivilege": false,
+       "obtainOtherPrivilege": false,
+       "userInteractionRequired": false
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "NVD-CWE-Other"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:zlib:zlib:1.2.1:*:*:*:*:*:*:*",
+          "matchCriteriaId": "4C493104-5D6B-417F-BD77-32A4868A3398"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "ftp://ftp.sco.com/pub/updates/OpenServer/SCOSA-2006.6/SCOSA-2006.6.txt",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "ftp://ftp.sco.com/pub/updates/UnixWare/SCOSA-2004.17/SCOSA-2004.17.txt",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://bugs.debian.org/cgi-bin/bugreport.cgi?bug=252253",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://distro.conectiva.com.br/atualizacoes/?id=a&anuncio=000865",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://distro.conectiva.com.br/atualizacoes/?id=a&anuncio=000878",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://marc.info/?l=bugtraq&m=109353792914900&w=2",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://secunia.com/advisories/11129",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://secunia.com/advisories/17054",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://secunia.com/advisories/18377",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://security.gentoo.org/glsa/glsa-200408-26.xml",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://securitytracker.com/id?1011085",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.kb.cert.org/vuls/id/238678",
+      "source": "cve@mitre.org",
+      "tags": [
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.mandriva.com/security/advisories?name=MDKSA-2004:090",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.novell.com/linux/security/advisories/2004_29_zlib.html",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.osvdb.org/9360",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.osvdb.org/9361",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/11051",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "http://www.slackware.com/security/viewer.php?l=slackware-security&y=2004&m=slackware-security.319160",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "https://bugzilla.fedora.us/show_bug.cgi?id=2043",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "https://exchange.xforce.ibmcloud.com/vulnerabilities/17119",
+      "source": "cve@mitre.org"
+     },
+     {
+      "url": "ftp://ftp.sco.com/pub/updates/OpenServer/SCOSA-2006.6/SCOSA-2006.6.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "ftp://ftp.sco.com/pub/updates/UnixWare/SCOSA-2004.17/SCOSA-2004.17.txt",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://bugs.debian.org/cgi-bin/bugreport.cgi?bug=252253",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://distro.conectiva.com.br/atualizacoes/?id=a&anuncio=000865",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://distro.conectiva.com.br/atualizacoes/?id=a&anuncio=000878",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://marc.info/?l=bugtraq&m=109353792914900&w=2",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://secunia.com/advisories/11129",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://secunia.com/advisories/17054",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://secunia.com/advisories/18377",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://security.gentoo.org/glsa/glsa-200408-26.xml",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://securitytracker.com/id?1011085",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.kb.cert.org/vuls/id/238678",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "US Government Resource"
+      ]
+     },
+     {
+      "url": "http://www.mandriva.com/security/advisories?name=MDKSA-2004:090",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.novell.com/linux/security/advisories/2004_29_zlib.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.osvdb.org/9360",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.osvdb.org/9361",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.securityfocus.com/bid/11051",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "http://www.slackware.com/security/viewer.php?l=slackware-security&y=2004&m=slackware-security.319160",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://bugzilla.fedora.us/show_bug.cgi?id=2043",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     },
+     {
+      "url": "https://exchange.xforce.ibmcloud.com/vulnerabilities/17119",
+      "source": "af854a3a-2127-422b-91ae-364da2661108"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2023-45853",
+    "sourceIdentifier": "cve@mitre.org",
+    "published": "2023-10-14T02:15:09.323",
+    "lastModified": "2026-12-08T13:17:49.480",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "MiniZip in zlib through 1.3 has an integer overflow and resultant heap-based buffer overflow in zipOpenNewFileInZip4_64 via a long filename, comment, or extra field. NOTE: MiniZip is not a supported part of the zlib product. NOTE: pyminizip through 0.2.6 is also vulnerable because it bundles an affected zlib version, and exposes the applicable MiniZip code through its compress API."
+     },
+     {
+      "lang": "es",
+      "value": "MiniZip en zlib hasta 1.3 tiene un desbordamiento de enteros y un desbordamiento de búfer basado en montón resultante en zipOpenNewFileInZip4_64 a través de un nombre de archivo largo, un comentario o un campo adicional. NOTA: MiniZip no es una parte compatible del producto zlib."
+     }
+    ],
+    "affected": [
+     {
+      "source": "cve@mitre.org",
+      "affectedData": [
+       {
+        "vendor": "n/a",
+        "product": "n/a",
+        "versions": [
+         {
+          "version": "n/a",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "affectedData": [
+       {
+        "vendor": "zlib",
+        "product": "zlib",
+        "defaultStatus": "unknown",
+        "cpes": [
+         "cpe:2.3:a:zlib:zlib:*:*:*:*:*:*:*:*"
+        ],
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "1.3",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e",
+      "affectedData": [
+       {
+        "vendor": "Siemens",
+        "product": "CADRA",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "V2511",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518-4 PN/DP MFP (6ES7518-4AX00-1AB0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518-4 PN/DP MFP (6ES7518-4AX00-1AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518F-4 PN/DP MFP (6ES7518-4FX00-1AB0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518F-4 PN/DP MFP (6ES7518-4FX00-1AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIPLUS S7-1500 CPU 1518-4 PN/DP MFP (6AG1518-4AX00-4AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.0",
+          "lessThan": "V3.1.5",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "baseScore": 9.8,
+        "baseSeverity": "CRITICAL",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "HIGH",
+        "integrityImpact": "HIGH",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 3.9,
+       "impactScore": 5.9
+      },
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+        "baseScore": 8.8,
+        "baseSeverity": "HIGH",
+        "attackVector": "NETWORK",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "NONE",
+        "userInteraction": "REQUIRED",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "HIGH",
+        "integrityImpact": "HIGH",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 2.8,
+       "impactScore": 5.9
+      }
+     ],
+     "ssvcV203": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "ssvcData": {
+        "timestamp": "2024-07-19T03:55:37.318179Z",
+        "id": "CVE-2023-45853",
+        "options": [
+         {
+          "exploitation": "none"
+         },
+         {
+          "automatable": "no"
+         },
+         {
+          "technicalImpact": "total"
+         }
+        ],
+        "role": "CISA Coordinator",
+        "version": "2.0.3"
+       }
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-190"
+       }
+      ]
+     },
+     {
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-190"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:zlib:zlib:*:*:*:*:*:*:*:*",
+          "versionEndExcluding": "1.3.1",
+          "matchCriteriaId": "D9777259-9187-4F85-AF5A-48C12FD65A2F"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:smihica:pyminizip:*:*:*:*:*:python:*:*",
+          "versionEndIncluding": "0.2.6",
+          "matchCriteriaId": "5C7D42DB-C5AE-41AF-A6DB-A9B12E064DDE"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2023/10/20/9",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Mailing List"
+      ]
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2024/01/24/10",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Mailing List"
+      ]
+     },
+     {
+      "url": "https://chromium.googlesource.com/chromium/src/+/d709fb23806858847131027da95ef4c548813356",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Mailing List",
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://chromium.googlesource.com/chromium/src/+/de29dd6c7151d3cd37cb4cf0036800ddfb1d8b61",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Mailing List",
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://github.com/madler/zlib/blob/ac8f12c97d1afd9bafa9c710f827d40a407d3266/contrib/README.contrib#L1-L4",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Product"
+      ]
+     },
+     {
+      "url": "https://github.com/madler/zlib/pull/843",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Issue Tracking",
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://lists.debian.org/debian-lts-announce/2023/11/msg00026.html",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Mailing List",
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://pypi.org/project/pyminizip/#history",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Release Notes"
+      ]
+     },
+     {
+      "url": "https://security.gentoo.org/glsa/202401-18",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://security.netapp.com/advisory/ntap-20231130-0009/",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://www.winimage.com/zLibDll/minizip.html",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Product"
+      ]
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2023/10/20/9",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Mailing List"
+      ]
+     },
+     {
+      "url": "http://www.openwall.com/lists/oss-security/2024/01/24/10",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Mailing List"
+      ]
+     },
+     {
+      "url": "https://chromium.googlesource.com/chromium/src/+/d709fb23806858847131027da95ef4c548813356",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Mailing List",
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://chromium.googlesource.com/chromium/src/+/de29dd6c7151d3cd37cb4cf0036800ddfb1d8b61",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Mailing List",
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://github.com/madler/zlib/blob/ac8f12c97d1afd9bafa9c710f827d40a407d3266/contrib/README.contrib#L1-L4",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Product"
+      ]
+     },
+     {
+      "url": "https://github.com/madler/zlib/pull/843",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Issue Tracking",
+       "Patch"
+      ]
+     },
+     {
+      "url": "https://lists.debian.org/debian-lts-announce/2023/11/msg00026.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Mailing List",
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://pypi.org/project/pyminizip/#history",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Release Notes"
+      ]
+     },
+     {
+      "url": "https://security.gentoo.org/glsa/202401-18",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://security.netapp.com/advisory/ntap-20231130-0009/",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Third Party Advisory"
+      ]
+     },
+     {
+      "url": "https://www.winimage.com/zLibDll/minizip.html",
+      "source": "af854a3a-2127-422b-91ae-364da2661108",
+      "tags": [
+       "Product"
+      ]
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-398330.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-470355.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-769027.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     }
+    ]
+   }
+  },
+  {
+   "cve": {
+    "id": "CVE-2026-27171",
+    "sourceIdentifier": "cve@mitre.org",
+    "published": "2026-02-18T04:16:01.263",
+    "lastModified": "2026-12-08T13:19:30.660",
+    "vulnStatus": "Modified",
+    "cveTags": [],
+    "descriptions": [
+     {
+      "lang": "en",
+      "value": "zlib before 1.3.2 allows CPU consumption via crc32_combine64 and crc32_combine_gen64 because x2nmodp can do right shifts within a loop that has no termination condition."
+     },
+     {
+      "lang": "es",
+      "value": "zlib anterior a 1.3.2 permite el consumo de CPU a través de crc32_combine64 y crc32_combine_gen64 porque x2nmodp puede realizar desplazamientos a la derecha dentro de un bucle que no tiene condición de terminación."
+     }
+    ],
+    "affected": [
+     {
+      "source": "cve@mitre.org",
+      "affectedData": [
+       {
+        "vendor": "zlib",
+        "product": "zlib",
+        "defaultStatus": "unaffected",
+        "versions": [
+         {
+          "version": "0",
+          "lessThan": "1.3.2",
+          "versionType": "semver",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e",
+      "affectedData": [
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518-4 PN/DP MFP (6ES7518-4AX00-1AB0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518-4 PN/DP MFP (6ES7518-4AX00-1AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518F-4 PN/DP MFP (6ES7518-4FX00-1AB0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIMATIC S7-1500 CPU 1518F-4 PN/DP MFP (6ES7518-4FX00-1AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       },
+       {
+        "vendor": "Siemens",
+        "product": "SIPLUS S7-1500 CPU 1518-4 PN/DP MFP (6AG1518-4AX00-4AC0)",
+        "defaultStatus": "unknown",
+        "versions": [
+         {
+          "version": "V3.1.7",
+          "lessThan": "*",
+          "versionType": "custom",
+          "status": "affected"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "metrics": {
+     "cvssMetricV31": [
+      {
+       "source": "cve@mitre.org",
+       "type": "Secondary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L",
+        "baseScore": 2.9,
+        "baseSeverity": "LOW",
+        "attackVector": "LOCAL",
+        "attackComplexity": "HIGH",
+        "privilegesRequired": "NONE",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "LOW"
+       },
+       "exploitabilityScore": 1.4,
+       "impactScore": 1.4
+      },
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "cvssData": {
+        "version": "3.1",
+        "vectorString": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H",
+        "baseScore": 5.5,
+        "baseSeverity": "MEDIUM",
+        "attackVector": "LOCAL",
+        "attackComplexity": "LOW",
+        "privilegesRequired": "LOW",
+        "userInteraction": "NONE",
+        "scope": "UNCHANGED",
+        "confidentialityImpact": "NONE",
+        "integrityImpact": "NONE",
+        "availabilityImpact": "HIGH"
+       },
+       "exploitabilityScore": 1.8,
+       "impactScore": 3.6
+      }
+     ],
+     "ssvcV203": [
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "ssvcData": {
+        "timestamp": "2026-02-18T13:35:50.671404Z",
+        "id": "CVE-2026-27171",
+        "options": [
+         {
+          "exploitation": "poc"
+         },
+         {
+          "automatable": "no"
+         },
+         {
+          "technicalImpact": "partial"
+         }
+        ],
+        "role": "CISA Coordinator",
+        "version": "2.0.3"
+       }
+      }
+     ]
+    },
+    "weaknesses": [
+     {
+      "source": "cve@mitre.org",
+      "type": "Secondary",
+      "description": [
+       {
+        "lang": "en",
+        "value": "CWE-1284"
+       }
+      ]
+     }
+    ],
+    "configurations": [
+     {
+      "nodes": [
+       {
+        "operator": "OR",
+        "negate": false,
+        "cpeMatch": [
+         {
+          "vulnerable": true,
+          "criteria": "cpe:2.3:a:zlib:zlib:*:*:*:*:*:*:*:*",
+          "versionStartIncluding": "1.2.12",
+          "versionEndExcluding": "1.3.2",
+          "matchCriteriaId": "94CCDD7A-18CD-4961-848E-A827A3E2F3BC"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "references": [
+     {
+      "url": "https://7asecurity.com/blog/2026/02/zlib-7asecurity-audit/",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Product"
+      ]
+     },
+     {
+      "url": "https://7asecurity.com/reports/pentest-report-zlib-RC1.1.pdf",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Technical Description"
+      ]
+     },
+     {
+      "url": "https://github.com/madler/zlib/issues/904",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Exploit",
+       "Issue Tracking"
+      ]
+     },
+     {
+      "url": "https://github.com/madler/zlib/releases/tag/v1.3.2",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Release Notes"
+      ]
+     },
+     {
+      "url": "https://ostif.org/zlib-audit-complete/",
+      "source": "cve@mitre.org",
+      "tags": [
+       "Product"
+      ]
+     },
+     {
+      "url": "https://7asecurity.com/reports/pentest-report-zlib-RC1.1.pdf",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "tags": [
+       "Technical Description"
+      ]
+     },
+     {
+      "url": "https://cert-portal.siemens.com/productcert/html/ssa-457936.html",
+      "source": "0b142b55-0307-4c5a-b3c9-f314f3fb7c5e"
+     }
+    ]
+   }
+  }
+ ]
+}

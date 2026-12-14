@@ -1,0 +1,1387 @@
+{
+ "note": "Each vendor:product pair of data/conancenter-cpe.json, with the NVD answer that showed CVE configurations naming it, and each recipe with the ConanCenter recipe file that declares its homepage. Observed once; not refreshed by tests.",
+ "pairs": {
+  "abseil:common_libraries": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aabseil%3Acommon_libraries&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:23:33.423Z",
+   "totalResults": 1,
+   "responseSha256": "8577ecb3c5b941f77b6494723dc6cb575447985c535046dcddf8163bf2cfa93e"
+  },
+  "assimp:assimp": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aassimp%3Aassimp&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:45:06.247Z",
+   "totalResults": 47,
+   "responseSha256": "c241525514f3f677dc427433879abfe5937ee14559d2d5ca928dae1d939978d6"
+  },
+  "gnu:automake": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Aautomake&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:23:48.379Z",
+   "totalResults": 2,
+   "responseSha256": "ed1182ff789b8c6a6820bf24e3f9b4e6a236ea2e335efcdc470fa048b515889e"
+  },
+  "gnu:binutils": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Abinutils&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:47:28.405Z",
+   "totalResults": 288,
+   "responseSha256": "87a9be31f2a0f02c2f1930e3aa26569fc408b6f12d2ba15c75776bfe7e077ed2"
+  },
+  "gnu:bison": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Abison&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:23:55.830Z",
+   "totalResults": 4,
+   "responseSha256": "dcae7404a58245cb9f41d5d863cfa0fd979b7ee5d9493024b48a5b7e34d18d5c"
+  },
+  "boost:boost": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aboost%3Aboost&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:33:37.184Z",
+   "totalResults": 4,
+   "responseSha256": "dcc99d5d102b04438c02e3a40f320a03bbba6dcc322562f9d4b511114212ac75"
+  },
+  "botan_project:botan": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Abotan_project%3Abotan&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:38:52.488Z",
+   "totalResults": 35,
+   "responseSha256": "d38f6941ad6632ba6fa567b5bea4e4ecf119d6a5fea57edce5f269024cd3b864"
+  },
+  "google:brotli": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agoogle%3Abrotli&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:22:33.636Z",
+   "totalResults": 2,
+   "responseSha256": "53c27f1bba5061bf5aa5ce285a304ba178d2cea960046f337201476479c68e70"
+  },
+  "bzip:bzip2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Abzip%3Abzip2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:24:03.364Z",
+   "totalResults": 10,
+   "responseSha256": "3d2467ab58ece21838beb88c1a146fc1d2bfe1339af07e62b66a8bc14b9ab398"
+  },
+  "c-ares_project:c-ares": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ac-ares_project%3Ac-ares&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:34:14.629Z",
+   "totalResults": 9,
+   "responseSha256": "8f19ec2e24cc2676e71e3fc3d5698985f0240f6b81b454626c98ffd2042ca661"
+  },
+  "c-ares:c-ares": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ac-ares%3Ac-ares&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:34:22.137Z",
+   "totalResults": 6,
+   "responseSha256": "bf37eb1480073c6c03049630fbba0024c8132fef3d6763490fe7b132b3a53cc7"
+  },
+  "cairographics:cairo": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Acairographics%3Acairo&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:40:44.701Z",
+   "totalResults": 10,
+   "responseSha256": "f0c829b361b3edc2ebdf43fb974ab1b707eb8f42cbc979c71e022fe3de71bc55"
+  },
+  "capnproto:capnproto": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Acapnproto%3Acapnproto&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:42:51.759Z",
+   "totalResults": 9,
+   "responseSha256": "35bb278a90b560dcdd724d0e894d983dbc9348bb4cae13d5e3aedffd1a199534"
+  },
+  "civetweb_project:civetweb": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Acivetweb_project%3Acivetweb&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:42:14.445Z",
+   "totalResults": 4,
+   "responseSha256": "6965ba372914fac7fa6f89a8d9556542c346a11b0666a47a20d4f6e9dade5541"
+  },
+  "cjson_project:cjson": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Acjson_project%3Acjson&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:38:07.705Z",
+   "totalResults": 3,
+   "responseSha256": "acb3804cfc38d47f23e018f92b7b25ce10bde7a8d975f88964c0dfed68e00662"
+  },
+  "kitware:cmake": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Akitware%3Acmake&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:24:18.333Z",
+   "totalResults": 1,
+   "responseSha256": "89cf7c8c272b008b516f5a656f83f169e5c633dd95040cdabcae67a3db83940b"
+  },
+  "yhirose:cpp-httplib": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ayhirose%3Acpp-httplib&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:42:36.830Z",
+   "totalResults": 20,
+   "responseSha256": "e6334a8f9a3f2fd1ad4753a5b1e62af8b370c25f57a3522b6158668d3cb33abd"
+  },
+  "cpp-httplib_project:cpp-httplib": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Acpp-httplib_project%3Acpp-httplib&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:42:29.354Z",
+   "totalResults": 2,
+   "responseSha256": "c15604b735befc39627c0600597809db907d4f875b33e771d6f35d2a9139a26b"
+  },
+  "videolan:dav1d": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Avideolan%3Adav1d&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:24:33.233Z",
+   "totalResults": 2,
+   "responseSha256": "03e3c226410bd459e8facb65fa752ca2eb4ef14898631b4db67a6d031237dd78"
+  },
+  "freedesktop:dbus": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Afreedesktop%3Adbus&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:46:13.554Z",
+   "totalResults": 24,
+   "responseSha256": "6311af794984f93f41737bd8248781623ae2e7a622d8c5cd7b30b26e0b59373d"
+  },
+  "duckdb:duckdb": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aduckdb%3Aduckdb&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:47:05.952Z",
+   "totalResults": 3,
+   "responseSha256": "8ac758e64b3b4bce634dd2b81046df01f26803843bc157001ad733395cb26a13"
+  },
+  "elfutils_project:elfutils": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aelfutils_project%3Aelfutils&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:47:20.910Z",
+   "totalResults": 33,
+   "responseSha256": "58c941cac0a8ea251409f416c36e4becad3c720dd867b40f85160052800b3a07"
+  },
+  "exiv2:exiv2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aexiv2%3Aexiv2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:46:28.575Z",
+   "totalResults": 124,
+   "responseSha256": "559d1f42b13246909a3c0a340e8894646decebdbcfb445f634257e78c9856e18"
+  },
+  "libexpat_project:libexpat": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibexpat_project%3Alibexpat&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:24:57.659Z",
+   "totalResults": 68,
+   "responseSha256": "235ed642af001b5ce51e9453f33f901f635add19f0851f7de035926c12717b88"
+  },
+  "ffmpeg:ffmpeg": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Affmpeg%3Affmpeg&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:25:12.614Z",
+   "totalResults": 687,
+   "responseSha256": "dc8bbf0a9f04b3b7df1944f84e67b5c6ea18d57063a31fb24f198cd4eb46d196"
+  },
+  "flac_project:flac": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aflac_project%3Aflac&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:25:20.110Z",
+   "totalResults": 2,
+   "responseSha256": "92803ce2fbe64cd1d5aab8a84f2ef07d77cb0451206b07a8d036b24217dbba75"
+  },
+  "google:flatbuffers": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agoogle%3Aflatbuffers&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:25:34.993Z",
+   "totalResults": 2,
+   "responseSha256": "dab5758fdf222d074a34a6493761b61265c458e512aed7b477c13ccc2de61b0d"
+  },
+  "westes:flex": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Awestes%3Aflex&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:25:49.942Z",
+   "totalResults": 3,
+   "responseSha256": "a95f06a97661a4a0a55615c43b6bb21aef08774b94cb9cd15480a3aafb4de895"
+  },
+  "fmt:fmt": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Afmt%3Afmt&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:43:29.099Z",
+   "totalResults": 1,
+   "responseSha256": "0b89f77c6d016880a2f1cca1f48c389a896355765a976420bb4628a69ea05ff2"
+  },
+  "fontconfig_project:fontconfig": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Afontconfig_project%3Afontconfig&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:40:37.236Z",
+   "totalResults": 2,
+   "responseSha256": "337c73bc15ecd0838e45a83911c93d9f3636232b5a36cf2ff538eb66ae06bd8a"
+  },
+  "freetype:freetype": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Afreetype%3Afreetype&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:25:57.396Z",
+   "totalResults": 95,
+   "responseSha256": "946990543a180fec73c26fe31ced6eefe02701e74e9148cf5ae3fb035d2a7dbd"
+  },
+  "osgeo:gdal": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aosgeo%3Agdal&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:44:51.322Z",
+   "totalResults": 12,
+   "responseSha256": "f958eadd51ece582ac97307d83529dcc5ea3a54be0b69675729524e0ebf1c54b"
+  },
+  "gnu:gettext": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Agettext&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:26:04.866Z",
+   "totalResults": 2,
+   "responseSha256": "1eaef89054ef8cc9f952dcb50bb5d81dd2ae374e6bf86d4de19040eac8ce7963"
+  },
+  "giflib_project:giflib": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agiflib_project%3Agiflib&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:29.917Z",
+   "totalResults": 14,
+   "responseSha256": "b8929b4cf26d692c207ea78fdf1631bcc38fa5459735e824ec1a7a16164bb248"
+  },
+  "gnome:glib": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnome%3Aglib&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:40:59.638Z",
+   "totalResults": 37,
+   "responseSha256": "aacc1919f3d21e678a3b57a14eace95cefefa6fc9de0469c5ddb3c984fcaa4c6"
+  },
+  "gnu:gnutls": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Agnutls&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:47:43.320Z",
+   "totalResults": 75,
+   "responseSha256": "6ae166fe8c6b82083e3fb4649ba0836b1442bdd22becbc1c31b856a2aa14eec3"
+  },
+  "grpc:grpc": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agrpc%3Agrpc&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:33:44.690Z",
+   "totalResults": 14,
+   "responseSha256": "a94d276e01507fff626fd0cb2644592dfed53b0382ca5da9641482ffd3cd77de"
+  },
+  "harfbuzz_project:harfbuzz": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aharfbuzz_project%3Aharfbuzz&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:40:29.767Z",
+   "totalResults": 8,
+   "responseSha256": "d6c55798c4b5a4d6889220e4321869163151c0caa8020d0090306049a2bfaacb"
+  },
+  "hdfgroup:hdf5": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ahdfgroup%3Ahdf5&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:44:43.852Z",
+   "totalResults": 141,
+   "responseSha256": "a37fa12e0d1a9ed15b0c5976904dd8efb3ab128ae0dfb44dc00cbf4c85912414"
+  },
+  "redis:hiredis": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aredis%3Ahiredis&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:22:48.585Z",
+   "totalResults": 1,
+   "responseSha256": "8de2f9d0f1b269cff327fa1e1a1dcdb9c1d75cc9fbba0fabce26f799f3309ea7"
+  },
+  "icu-project:international_components_for_unicode": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aicu-project%3Ainternational_components_for_unicode&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:43:14.187Z",
+   "totalResults": 21,
+   "responseSha256": "18429d252b465a3fb7d596f239fb076ec42fd9960a1f97e375244a3e6dea7356"
+  },
+  "unicode:international_components_for_unicode": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aunicode%3Ainternational_components_for_unicode&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:43:21.643Z",
+   "totalResults": 2,
+   "responseSha256": "f939c9ed4abea7acc0fc5bdc2949d36edcd53f6aafd5937aefbf072377763ec5"
+  },
+  "imagemagick:imagemagick": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aimagemagick%3Aimagemagick&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:47:35.864Z",
+   "totalResults": 933,
+   "responseSha256": "de14890d961907b2ed15c34196ddd2d10900b6da47aa20d685d3991988eec64f"
+  },
+  "jansson_project:jansson": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ajansson_project%3Ajansson&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:37:22.972Z",
+   "totalResults": 3,
+   "responseSha256": "a23378cb99c4c09f1c4f09e0f0403a56fee6dfce6759a33312b53dc17009015c"
+  },
+  "jasper_project:jasper": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ajasper_project%3Ajasper&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:40:14.750Z",
+   "totalResults": 101,
+   "responseSha256": "5ed2b1c932183536ead818c34c2e659981d5a92a0ed057241c19f70df3144664"
+  },
+  "json-c:json-c": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ajson-c%3Ajson-c&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:37:37.876Z",
+   "totalResults": 4,
+   "responseSha256": "1bea890aa97bd6dd2a1e3c5e81b95b895b492de82c1e46c7879f38b77594b10e"
+  },
+  "mit:kerberos_5": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Amit%3Akerberos_5&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:44:28.854Z",
+   "totalResults": 139,
+   "responseSha256": "fbb075d939b153d993b6263abf5849cb8b087c0ebf8e9f86b7d1a75fde27577f"
+  },
+  "littlecms:little_cms": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alittlecms%3Alittle_cms&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:40:07.283Z",
+   "totalResults": 6,
+   "responseSha256": "a6e873b081766dfddcb745445cb49283f53313340a7feb2843d3538bc2a6282c"
+  },
+  "littlecms:little_cms_color_engine": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alittlecms%3Alittle_cms_color_engine&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:59.839Z",
+   "totalResults": 7,
+   "responseSha256": "583129d851720dd2fe26b14d5c005280038a0c230473323c2091ca396a4b74b8"
+  },
+  "leptonica:leptonica": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aleptonica%3Aleptonica&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:45:28.732Z",
+   "totalResults": 13,
+   "responseSha256": "0eb610f611944f39afb5116d6b26dc28693e70261826d47ab3d0d24b4ffc9852"
+  },
+  "alsa-project:alsa-lib": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aalsa-project%3Aalsa-lib&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:26:27.250Z",
+   "totalResults": 1,
+   "responseSha256": "82c84fe1fecddf4d01af4e69edb6ceab7e7a47a57b3675e5315654bb286dfaa7"
+  },
+  "aomedia:aomedia": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aaomedia%3Aaomedia&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:26:42.167Z",
+   "totalResults": 11,
+   "responseSha256": "8570d247fc8c88cd3c2a22a23435bd1c626f3e6d69111ac90f087dfe9299e5d9"
+  },
+  "libarchive:libarchive": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibarchive%3Alibarchive&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:35:29.347Z",
+   "totalResults": 76,
+   "responseSha256": "4ab9ccc54f6a52369fd7231502f159c89d14c9cbe29d136669d90fc24cd84a8f"
+  },
+  "aomedia:libavif": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aaomedia%3Alibavif&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:40:22.275Z",
+   "totalResults": 3,
+   "responseSha256": "0c761f16e01a2289f0d20f6e4c76350dcf5930cc44d1465a35ed8f2144de0dfc"
+  },
+  "libcap_project:libcap": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibcap_project%3Alibcap&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:26:49.613Z",
+   "totalResults": 3,
+   "responseSha256": "498ca0f07ecca88515546e13dd448e742c577b2c9e4f7ce4abfaf2885dd0d819"
+  },
+  "haxx:curl": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ahaxx%3Acurl&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:34:07.014Z",
+   "totalResults": 170,
+   "responseSha256": "6ee3d06aaed92c75de5a11e8179f5a9bd303c4b66c70eb3375d444b63f38324d"
+  },
+  "haxx:libcurl": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ahaxx%3Alibcurl&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:33:29.670Z",
+   "totalResults": 61,
+   "responseSha256": "52a36bd49bdbd063285c6e4eea4e2e2f526f8fa21983470b368a07efde31c55f"
+  },
+  "struktur:libde265": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Astruktur%3Alibde265&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:44.876Z",
+   "totalResults": 60,
+   "responseSha256": "5f29e0ec25872822e42bf45303300bbd02fdc38426f2ad7436f2eaa6498c85f7"
+  },
+  "libevent_project:libevent": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibevent_project%3Alibevent&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:34:44.495Z",
+   "totalResults": 5,
+   "responseSha256": "45c7eb3629c5da3180a553d1f317df4ac1007d2d6609877c6f1347fa6198682a"
+  },
+  "libexif_project:libexif": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibexif_project%3Alibexif&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:46:36.022Z",
+   "totalResults": 22,
+   "responseSha256": "9e6f0b7d8d488aec1bfdc9ac445b9246cacdfc088f6beb5d208d6cdefb9de87e"
+  },
+  "libffi_project:libffi": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibffi_project%3Alibffi&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:27:26.816Z",
+   "totalResults": 1,
+   "responseSha256": "8881a51b0261cb76eaff575202a447a0283a635ec5cdf4b478ce2ebfe8311ae8"
+  },
+  "gnupg:libgcrypt": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnupg%3Alibgcrypt&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:00.009Z",
+   "totalResults": 17,
+   "responseSha256": "6447714a6de17c63ddc7d6f3b30f8b4d97653d336549a17d282bedac686e6747"
+  },
+  "libgd:libgd": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibgd%3Alibgd&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:46:50.976Z",
+   "totalResults": 34,
+   "responseSha256": "c899c3ed0575a951069cf0d8dd46cacb39593ef3f59de2e241671821a1942df6"
+  },
+  "libgit2:libgit2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibgit2%3Alibgit2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:43:44.011Z",
+   "totalResults": 11,
+   "responseSha256": "81ea3ef401253e0ebbc1aa22b2e0163f17b58059b99e52d8a828a2687c6c1e4d"
+  },
+  "struktur:libheif": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Astruktur%3Alibheif&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:37.368Z",
+   "totalResults": 29,
+   "responseSha256": "f7b81f765a2c5f9d2c27970ef67b32c287e16650005b6c603ca3347f451125a3"
+  },
+  "gnu:libidn2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Alibidn2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:44:06.439Z",
+   "totalResults": 4,
+   "responseSha256": "bdfce5868894486d80daceb18032f2521ffe68e546e016467862fe391a3ec464"
+  },
+  "ijg:libjpeg": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aijg%3Alibjpeg&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:27:41.749Z",
+   "totalResults": 6,
+   "responseSha256": "8e3aea651847ec442955701f304a2461f175557e16fd56ebd3832656f806c66c"
+  },
+  "libjpeg-turbo:libjpeg-turbo": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibjpeg-turbo%3Alibjpeg-turbo&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:22.470Z",
+   "totalResults": 16,
+   "responseSha256": "436af2adb50d8ef57aef042cae3b9c621c435a070897b12e0b66be13f43560e0"
+  },
+  "gnu:libmicrohttpd": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Alibmicrohttpd&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:42:44.288Z",
+   "totalResults": 6,
+   "responseSha256": "6ce553b0ab8a601344de17aae6b75d362849003e31574eb07502a42d1548e3f6"
+  },
+  "lame_project:lame": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alame_project%3Alame&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:27:49.241Z",
+   "totalResults": 15,
+   "responseSha256": "98af0e207749beb372b931c61f55902f9907f6f764e54c128a344b75ca8b5dd0"
+  },
+  "nghttp2:nghttp2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Anghttp2%3Anghttp2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:34:07.166Z",
+   "totalResults": 9,
+   "responseSha256": "5e5ac74a5bae0bc3b4bfda749bbd32b0539413246ebbf7d0c27d6b73dd81c0a5"
+  },
+  "tcpdump:libpcap": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Atcpdump%3Alibpcap&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:46:21.134Z",
+   "totalResults": 8,
+   "responseSha256": "d942571122c05171a32e3359d156db2a07f6650e9ca43779fdf2cb1fde8cb07d"
+  },
+  "libpng:libpng": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibpng%3Alibpng&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:27:56.716Z",
+   "totalResults": 57,
+   "responseSha256": "d374a444092fef88e7f1e54a7562606572057b0beb0cacff185da649a128031e"
+  },
+  "libraw:libraw": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibraw%3Alibraw&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:52.347Z",
+   "totalResults": 63,
+   "responseSha256": "ecf0e7faf52c79f12ba452aac5485468debb7fbeebc92522c7c48bb7fa0e02ff"
+  },
+  "openbsd:libressl": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aopenbsd%3Alibressl&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:14.981Z",
+   "totalResults": 12,
+   "responseSha256": "811f102a89a6790e68794b59f4c9dff2519a5ba55dea27e822573ddea6cdc091"
+  },
+  "libsndfile_project:libsndfile": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibsndfile_project%3Alibsndfile&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:28:04.235Z",
+   "totalResults": 32,
+   "responseSha256": "b5105c7119ad4c4092997f731e2d9714f713df4aaa2822aa80ccdbe687b18bcd"
+  },
+  "libssh:libssh": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibssh%3Alibssh&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:33:59.632Z",
+   "totalResults": 45,
+   "responseSha256": "9a3b9ef4bcf9182606ef683174c839ccbea0c44bd7416e394fa044f306793764"
+  },
+  "libssh2:libssh2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibssh2%3Alibssh2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:33:52.144Z",
+   "totalResults": 25,
+   "responseSha256": "7aba2685ea56f1e510d6311c616dab2c62fa8bdab7055cbc3388099c12ddf130"
+  },
+  "gnu:libtasn1": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Alibtasn1&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:44:13.890Z",
+   "totalResults": 13,
+   "responseSha256": "9cf5777ab18e81170aea0e4f43cf36f35eed2fa70437b4c01dcc0ee6a2441172"
+  },
+  "libtiff:libtiff": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibtiff%3Alibtiff&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:28:26.547Z",
+   "totalResults": 262,
+   "responseSha256": "5c6f43da6f03494d18021a6cb007b88d9c63ef6b67e4397a2d504f5e2184fbc3"
+  },
+  "gnu:libtool": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Alibtool&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:28:34.086Z",
+   "totalResults": 2,
+   "responseSha256": "de7f204fdbb46c64fd56423faaf536cb916fc9e2ade76bedd4780cd63787956c"
+  },
+  "libusb:libusb": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibusb%3Alibusb&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:44:36.355Z",
+   "totalResults": 2,
+   "responseSha256": "269da8dd9a84f93dde5aeedcdcb93714897fee2382d96316d5516fa8277302a6"
+  },
+  "libuv:libuv": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibuv%3Alibuv&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:34:37.056Z",
+   "totalResults": 2,
+   "responseSha256": "c230ee4b042530adcfd216b93f18c8d17d8f1a45994d963b0cf67c131437041f"
+  },
+  "libuv_project:libuv": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibuv_project%3Alibuv&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:34:29.602Z",
+   "totalResults": 1,
+   "responseSha256": "5a6f1f43eab429a2561dadb21408a539784ef305cccafcf26d615782d6188061"
+  },
+  "webmproject:libvpx": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Awebmproject%3Alibvpx&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:28:41.580Z",
+   "totalResults": 6,
+   "responseSha256": "bf061ad6ca620c52bebaf6845c526506aaf1dbce7b9f79423e39bd467ecfa5b6"
+  },
+  "webmproject:libwebp": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Awebmproject%3Alibwebp&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:28:49.034Z",
+   "totalResults": 15,
+   "responseSha256": "9e84e7aa795cc04bc26d52810411096d4493d1244cae6baa50d7e09b132b4cff"
+  },
+  "multicorewareinc:x265": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Amulticorewareinc%3Ax265&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:29:03.964Z",
+   "totalResults": 1,
+   "responseSha256": "00d5a14d2e973453a1c8f834e399e6c3da7307b75f527dd27e269faf498e6b4a"
+  },
+  "multicorewareinc:x265_high_efficiency_video_coding": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Amulticorewareinc%3Ax265_high_efficiency_video_coding&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:29:11.446Z",
+   "totalResults": 1,
+   "responseSha256": "c76f538c55698ea9ee530d6b4c29cf895a140af0c33cb94eef03b39fc86ec428"
+  },
+  "xmlsoft:libxml2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Axmlsoft%3Alibxml2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:29:18.917Z",
+   "totalResults": 116,
+   "responseSha256": "3b8adaaa08d88dafc9adfdd0c4988a3d460a627f1266aa34f50c9aac34978ed8"
+  },
+  "xmlsoft:libxslt": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Axmlsoft%3Alibxslt&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:38:15.188Z",
+   "totalResults": 25,
+   "responseSha256": "efdbc5da6476574308168e3e104ef64587b42126ba769f7598162830acc97185"
+  },
+  "pyyaml:libyaml": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Apyyaml%3Alibyaml&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:37:15.522Z",
+   "totalResults": 3,
+   "responseSha256": "7e032929f1a6694130fa3f4096a0ad697a51180e87cd5c582d60d13907538878"
+  },
+  "libzip:libzip": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibzip%3Alibzip&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:35:36.810Z",
+   "totalResults": 3,
+   "responseSha256": "ef8b9c4bf3dff45809b271fa547adb5dd3f4787cd6d3d37b8b48d5881858a286"
+  },
+  "nih:libzip": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Anih%3Alibzip&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:35:53.546Z",
+   "totalResults": 3,
+   "responseSha256": "d6d1c2a1312eba7b6a11fedec297d27e1561b7d6a1740128601d961ed85b8d1a"
+  },
+  "lua:lua": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alua%3Alua&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:45:43.732Z",
+   "totalResults": 17,
+   "responseSha256": "f12b6afe018ee2bc9a1cf8a0a34b5b2eda59d1f88b0f38f337b5c324c621e03b"
+  },
+  "luajit:luajit": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aluajit%3Aluajit&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:45:51.228Z",
+   "totalResults": 6,
+   "responseSha256": "db0adc7b3ecd8aa52adcf62df7488bd8143737e6c5243c9f46dcc74f5e7b2c3e"
+  },
+  "lz4_project:lz4": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alz4_project%3Alz4&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:35:14.399Z",
+   "totalResults": 2,
+   "responseSha256": "d9b9bbd07b5dad77304d8489894ab8880c8e10c745a5675f4bba683d43b3062e"
+  },
+  "gnu:m4": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Am4&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:29:26.378Z",
+   "totalResults": 2,
+   "responseSha256": "dbd970831a7c2e6ee903786f21416f27bc8225e5e77007a9891be8d641e9a2b1"
+  },
+  "arm:mbed_tls": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aarm%3Ambed_tls&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:38:22.697Z",
+   "totalResults": 43,
+   "responseSha256": "b654e3413137d28c24e87b2b487aae95bc04d5fa6e5190dab6a1947bc6eaab07"
+  },
+  "miniz_project:miniz": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aminiz_project%3Aminiz&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:36:23.325Z",
+   "totalResults": 1,
+   "responseSha256": "ead08a675d104aa666c4a42aebd04775a72dea02162f03a7c442f5c1bb23b865"
+  },
+  "mongodb:c_driver": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Amongodb%3Ac_driver&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:41:07.144Z",
+   "totalResults": 30,
+   "responseSha256": "34804433925f8b731603dda320efc0b4c6c3624c37203129ae7d1415e8f1f1e1"
+  },
+  "mongodb:libbson": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Amongodb%3Alibbson&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:41:14.646Z",
+   "totalResults": 3,
+   "responseSha256": "0b2b241c8c3436ec6f0afd7239444cba69b7e7fbf3441cb9b6660472dd14d32f"
+  },
+  "eclipse:mosquitto": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aeclipse%3Amosquitto&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:41:52.050Z",
+   "totalResults": 26,
+   "responseSha256": "12005bd83dd73a6fe2a0f8d47601c8070c34b11cd8050c87477171b0397ef589"
+  },
+  "mpg123:mpg123": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ampg123%3Ampg123&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:29:41.315Z",
+   "totalResults": 16,
+   "responseSha256": "92f69fcd96651c641240f04f6fa0bd5eeded0e8d35692f42cea6a293ed0d0043"
+  },
+  "nasm:netwide_assembler": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Anasm%3Anetwide_assembler&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:29:48.780Z",
+   "totalResults": 75,
+   "responseSha256": "90883650925504682f5eaeaab868f7aec19fcd80418234ba47cdfd12e6cfe6f4"
+  },
+  "nettle_project:nettle": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Anettle_project%3Anettle&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:39:07.524Z",
+   "totalResults": 8,
+   "responseSha256": "84e22a2242512f7d7084f0e2bcd77ce54476815b5053a2efa4e6ecc3be9ad381"
+  },
+  "oniguruma_project:oniguruma": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aoniguruma_project%3Aoniguruma&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:46:06.102Z",
+   "totalResults": 13,
+   "responseSha256": "684f912ab645310e74b1fffb77eead043f6d51aea8b305fa35b16b824e1c3581"
+  },
+  "opencv:opencv": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aopencv%3Aopencv&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:30:26.101Z",
+   "totalResults": 35,
+   "responseSha256": "58c00f3a54df08065eb3178dc60bce966961d9554e6faa94970dcbea9b7a9ff3"
+  },
+  "openexr:openexr": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aopenexr%3Aopenexr&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:30:33.582Z",
+   "totalResults": 78,
+   "responseSha256": "a149c9d16a1736b4eb9fea9f0e5a1f27a7ed0889bcdab1701cf437b6b184277f"
+  },
+  "cisco:openh264": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Acisco%3Aopenh264&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:30:41.080Z",
+   "totalResults": 3,
+   "responseSha256": "b058a1a70fdc3065da84f119e6cfc759b80628afc8db7d56c62fb1d7dfb8ccc8"
+  },
+  "uclouvain:openjpeg": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Auclouvain%3Aopenjpeg&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:30:48.596Z",
+   "totalResults": 82,
+   "responseSha256": "57e48e62549be30409c57d8386a8213452d0042e6e8c44ecc6e1c4fccf28bc35"
+  },
+  "openldap:openldap": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aopenldap%3Aopenldap&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:44:21.389Z",
+   "totalResults": 60,
+   "responseSha256": "fecf4a198af3bdca9058263663bfbe8665323fea9fd3fda7e82978018fb6e55e"
+  },
+  "openssl:openssl": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aopenssl%3Aopenssl&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:23:03.495Z",
+   "totalResults": 330,
+   "responseSha256": "305544226c52fd0a329c1fe56f382c88f972b0e192d60950fa22a486b64f0bdd"
+  },
+  "opus-codec:opus": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aopus-codec%3Aopus&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:31:10.951Z",
+   "totalResults": 1,
+   "responseSha256": "89fa110cb9aa4c4750f8b7b17a6411ecac9d21a37306eb0dc5295489a25a4b72"
+  },
+  "pcre:pcre": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Apcre%3Apcre&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:34:51.982Z",
+   "totalResults": 34,
+   "responseSha256": "a1a6814455f870db04c891d1268e9f5f905a399b207a3f2cc9a93a543a4a064f"
+  },
+  "pcre:pcre2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Apcre%3Apcre2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:34:59.418Z",
+   "totalResults": 17,
+   "responseSha256": "b9f6e53c6b4da8e873a66ba02b3d0b43e6e7e01d1fc255f4f345a53d60484c59"
+  },
+  "pixman:pixman": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Apixman%3Apixman&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:40:52.188Z",
+   "totalResults": 6,
+   "responseSha256": "999e86045bd88564a614a82e60e742158e07d7408d7e93a1f24bb484cbf09f59"
+  },
+  "pkgconf:pkgconf": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Apkgconf%3Apkgconf&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:31:25.830Z",
+   "totalResults": 2,
+   "responseSha256": "e3a7dbe9ecbad2d03e46a4ebc3dc0413c72e1ae2044fc778f371b130f9a58106"
+  },
+  "pocoproject:poco": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Apocoproject%3Apoco&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:42:21.910Z",
+   "totalResults": 4,
+   "responseSha256": "cbfe48d0e91f839b140c45815357e8b58918bb9c0d9c029ce1072234b8b519b1"
+  },
+  "freedesktop:poppler": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Afreedesktop%3Apoppler&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:45:36.217Z",
+   "totalResults": 88,
+   "responseSha256": "0ce849eb115d706cc6791457a2b8277489e5be2b0a21807dfc9ce541e3b5fa89"
+  },
+  "google:protobuf": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agoogle%3Aprotobuf&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:31:33.292Z",
+   "totalResults": 5,
+   "responseSha256": "124cf4edaefdf73bf61e3dc4ad44e7174cbe6c07b3494c3baf90719c5d1a1c63"
+  },
+  "pulseaudio:pulseaudio": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Apulseaudio%3Apulseaudio&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:32:00.141Z",
+   "totalResults": 7,
+   "responseSha256": "ccd3d4300e97ad73cc954f365bcfaa51df5bec195837c42eed7fe3501c77ddc5"
+  },
+  "qt:qt": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Aqt%3Aqt&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:47:13.426Z",
+   "totalResults": 59,
+   "responseSha256": "91ffa5627b07e43a7084d7f2843a4eabe19da8644e5c39eb507b88fc308721c0"
+  },
+  "gnu:readline": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agnu%3Areadline&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:43:58.948Z",
+   "totalResults": 1,
+   "responseSha256": "44c8cdf24551376999babbced8e94eeb04160dd0d088fe18465a8f3cbd3849d0"
+  },
+  "libsdl:simple_directmedia_layer": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Alibsdl%3Asimple_directmedia_layer&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:44:58.780Z",
+   "totalResults": 26,
+   "responseSha256": "896f60b6750611fb9963cff1ec126d19a9e25238cfb70319a8f26549a1768ed4"
+  },
+  "google:snappy": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agoogle%3Asnappy&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:35:21.865Z",
+   "totalResults": 1,
+   "responseSha256": "c529e33a20de0a23debafb491081e3010f5388840b6dfbe5187fa4efa117f989"
+  },
+  "gabime:spdlog": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Agabime%3Aspdlog&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:43:36.545Z",
+   "totalResults": 1,
+   "responseSha256": "ebbf165ac60f8d85ef6fed4ece463576406668cc9f51938088606142877e6f76"
+  },
+  "zetetic:sqlcipher": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Azetetic%3Asqlcipher&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:46:58.433Z",
+   "totalResults": 2,
+   "responseSha256": "e6ce0d5f69f16585aa16e0758d8db0029185965e62c2d017346f5753fcdff902"
+  },
+  "sqlite:sqlite": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Asqlite%3Asqlite&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:23:10.980Z",
+   "totalResults": 77,
+   "responseSha256": "22c9e3b501e28f1cd5909066b3df98827005794db870af652399d2f9e37124f6"
+  },
+  "taglib:taglib": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ataglib%3Ataglib&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:46:43.494Z",
+   "totalResults": 3,
+   "responseSha256": "44064d533ba96058cf18d6287eb9710d27ddcb0fc798603d7f3062fdd4f360c3"
+  },
+  "tinyxml_project:tinyxml": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Atinyxml_project%3Atinyxml&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:36:45.700Z",
+   "totalResults": 2,
+   "responseSha256": "809489c7e2380d58d6e94bbd324dcee442cbdb8687f80250689cc9a01626c248"
+  },
+  "tinyxml2_project:tinyxml2": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Atinyxml2_project%3Atinyxml2&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:36:38.236Z",
+   "totalResults": 3,
+   "responseSha256": "2a840c7d8762aec8e5cda81509edef3f15cea6d30ae18d350ffe0fc3530f3e64"
+  },
+  "xiph.org:libvorbis": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Axiph.org%3Alibvorbis&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:32:15.025Z",
+   "totalResults": 13,
+   "responseSha256": "fb265eb42de70e9dd9672ca45746813291751d774ba3c15631b89340a50f63b4"
+  },
+  "wayland:wayland": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Awayland%3Awayland&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:32:29.959Z",
+   "totalResults": 1,
+   "responseSha256": "222e4717ce3dfa31a1171f34694d3eac20480e1a366c6a1fe7d5d8434a87cbff"
+  },
+  "wolfssl:wolfssl": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Awolfssl%3Awolfssl&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:38:30.156Z",
+   "totalResults": 151,
+   "responseSha256": "36c8e7853d5c68ec8279ea45747dc4c4c7ad17d1df32774337962e28eaf53b26"
+  },
+  "xkbcommon:libxkbcommon": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Axkbcommon%3Alibxkbcommon&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:32:37.463Z",
+   "totalResults": 8,
+   "responseSha256": "de278a026569f396bd4657c83c217c5a1b2d22a26ba7b82e4df03149067e62f6"
+  },
+  "tukaani:xz": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Atukaani%3Axz&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:32:45.022Z",
+   "totalResults": 5,
+   "responseSha256": "eebba3d7f16dba01183feb60d8531efc82c305e42e6d3d39eeb998f98ea428ff"
+  },
+  "yaml-cpp_project:yaml-cpp": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ayaml-cpp_project%3Ayaml-cpp&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:37:08.035Z",
+   "totalResults": 6,
+   "responseSha256": "6e82eb0acdb2694dd295cfeeadda6b438f98ac7ac0b4ff5f45f414de50a9f5ba"
+  },
+  "yasm_project:yasm": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Ayasm_project%3Ayasm&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:32:52.529Z",
+   "totalResults": 17,
+   "responseSha256": "8f1e429937037c19bfcf91a19b21dfbbe49ec6ce6027fc10c7a73699315cd563"
+  },
+  "tortall:yasm": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Atortall%3Ayasm&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:33:00.010Z",
+   "totalResults": 19,
+   "responseSha256": "2baf1373acaa78016ca7b4f548b0d0bb61db1994d72aad714926c3a155ad316a"
+  },
+  "zeromq:libzmq": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Azeromq%3Alibzmq&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:41:44.560Z",
+   "totalResults": 7,
+   "responseSha256": "0ca3471170ffc60cada37f19266ea44aec7cba859b702f17b73d0fa7ff969c73"
+  },
+  "zlib:zlib": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Azlib%3Azlib&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T06:23:18.512Z",
+   "totalResults": 15,
+   "responseSha256": "6a838726a43d2bb0ff4653ce7122975fd6d18d561bd476784bb582d5703894d7"
+  },
+  "facebook:zstandard": {
+   "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString=cpe%3A2.3%3Aa%3Afacebook%3Azstandard&resultsPerPage=10&startIndex=0",
+   "observedAt": "2026-12-14T10:35:06.943Z",
+   "totalResults": 4,
+   "responseSha256": "fd5f3797db87192cecedbe8e687bbd51c7a15fb00292752fa94192f377e90201"
+  }
+ },
+ "recipes": {
+  "abseil": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/abseil/all/conanfile.py",
+   "evidence": "https://github.com/abseil/abseil-cpp"
+  },
+  "assimp": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/assimp/5.x/conanfile.py",
+   "evidence": "https://github.com/assimp/assimp"
+  },
+  "automake": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/automake/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/automake/"
+  },
+  "binutils": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/binutils/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/binutils"
+  },
+  "bison": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/bison/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/bison/"
+  },
+  "boost": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/boost/all/conanfile.py",
+   "evidence": "https://www.boost.org"
+  },
+  "botan": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/botan/all/conanfile.py",
+   "evidence": "https://github.com/randombit/botan"
+  },
+  "brotli": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/brotli/all/conanfile.py",
+   "evidence": "https://github.com/google/brotli"
+  },
+  "bzip2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/bzip2/all/conanfile.py",
+   "evidence": "https://sourceware.org/bzip2"
+  },
+  "c-ares": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/c-ares/all/conanfile.py",
+   "evidence": "https://c-ares.haxx.se/"
+  },
+  "cairo": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/cairo/all/conanfile.py",
+   "evidence": "https://cairographics.org/"
+  },
+  "capnproto": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/capnproto/all/conanfile.py",
+   "evidence": "https://capnproto.org"
+  },
+  "civetweb": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/civetweb/all/conanfile.py",
+   "evidence": "https://github.com/civetweb/civetweb"
+  },
+  "cjson": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/cjson/all/conanfile.py",
+   "evidence": "https://github.com/DaveGamble/cJSON"
+  },
+  "cmake": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/cmake/binary/conanfile.py",
+   "evidence": "https://github.com/Kitware/CMake"
+  },
+  "cpp-httplib": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/cpp-httplib/all/conanfile.py",
+   "evidence": "https://github.com/yhirose/cpp-httplib"
+  },
+  "dav1d": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/dav1d/all/conanfile.py",
+   "evidence": "https://www.videolan.org/projects/dav1d.html"
+  },
+  "dbus": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/dbus/all/conanfile.py",
+   "evidence": "https://www.freedesktop.org/wiki/Software/dbus"
+  },
+  "duckdb": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/duckdb/all/conanfile.py",
+   "evidence": "https://github.com/cwida/duckdb"
+  },
+  "elfutils": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/elfutils/all/conanfile.py",
+   "evidence": "https://sourceware.org/elfutils"
+  },
+  "exiv2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/exiv2/all/conanfile.py",
+   "evidence": "https://www.exiv2.org"
+  },
+  "expat": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/expat/all/conanfile.py",
+   "evidence": "https://github.com/libexpat/libexpat"
+  },
+  "ffmpeg": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/ffmpeg/all/conanfile.py",
+   "evidence": "https://ffmpeg.org"
+  },
+  "flac": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/flac/all/conanfile.py",
+   "evidence": "https://github.com/xiph/flac"
+  },
+  "flatbuffers": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/flatbuffers/all/conanfile.py",
+   "evidence": "http://google.github.io/flatbuffers"
+  },
+  "flex": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/flex/all/conanfile.py",
+   "evidence": "https://github.com/westes/flex"
+  },
+  "fmt": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/fmt/all/conanfile.py",
+   "evidence": "https://github.com/fmtlib/fmt"
+  },
+  "fontconfig": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/fontconfig/all/conanfile.py",
+   "evidence": "https://gitlab.freedesktop.org/fontconfig/fontconfig"
+  },
+  "freetype": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/freetype/meson/conanfile.py",
+   "evidence": "https://www.freetype.org"
+  },
+  "gdal": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/gdal/post_3.5.0/conanfile.py",
+   "evidence": "https://github.com/OSGeo/gdal"
+  },
+  "gettext": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/gettext/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/gettext"
+  },
+  "giflib": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/giflib/all/conanfile.py",
+   "evidence": "http://giflib.sourceforge.net"
+  },
+  "glib": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/glib/all/conanfile.py",
+   "evidence": "https://gitlab.gnome.org/GNOME/glib"
+  },
+  "gnutls": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/gnutls/all/conanfile.py",
+   "evidence": "https://www.gnutls.org"
+  },
+  "grpc": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/grpc/all/conanfile.py",
+   "evidence": "https://github.com/grpc/grpc"
+  },
+  "harfbuzz": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/harfbuzz/all/conanfile.py",
+   "evidence": "https://harfbuzz.github.io/"
+  },
+  "hdf5": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/hdf5/all/conanfile.py",
+   "evidence": "https://www.hdfgroup.org/solutions/hdf5/"
+  },
+  "hiredis": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/hiredis/all/conanfile.py",
+   "evidence": "https://github.com/redis/hiredis"
+  },
+  "icu": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/icu/all/conanfile.py",
+   "evidence": "http://site.icu-project.org"
+  },
+  "imagemagick": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/imagemagick/all/conanfile.py",
+   "evidence": "https://imagemagick.org"
+  },
+  "jansson": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/jansson/all/conanfile.py",
+   "evidence": "http://www.digip.org/jansson/"
+  },
+  "jasper": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/jasper/all/conanfile.py",
+   "evidence": "https://jasper-software.github.io/jasper"
+  },
+  "json-c": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/json-c/all/conanfile.py",
+   "evidence": "https://github.com/json-c/json-c"
+  },
+  "krb5": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/krb5/all/conanfile.py",
+   "evidence": "https://web.mit.edu/kerberos"
+  },
+  "lcms": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/lcms/all/conanfile.py",
+   "evidence": "https://github.com/mm2/Little-CMS"
+  },
+  "leptonica": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/leptonica/all/conanfile.py",
+   "evidence": "http://leptonica.org"
+  },
+  "libalsa": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libalsa/all/conanfile.py",
+   "evidence": "https://github.com/alsa-project/alsa-lib"
+  },
+  "libaom-av1": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libaom-av1/all/conanfile.py",
+   "evidence": "https://aomedia.googlesource.com/aom"
+  },
+  "libarchive": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libarchive/all/conanfile.py",
+   "evidence": "https://libarchive.org"
+  },
+  "libavif": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libavif/all/conanfile.py",
+   "evidence": "https://github.com/AOMediaCodec/libavif"
+  },
+  "libcap": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libcap/all/conanfile.py",
+   "evidence": "https://git.kernel.org/pub/scm/libs/libcap/libcap.git"
+  },
+  "libcurl": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libcurl/all/conanfile.py",
+   "evidence": "https://curl.se"
+  },
+  "libde265": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libde265/all/conanfile.py",
+   "evidence": "https://github.com/strukturag/libde265"
+  },
+  "libevent": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libevent/all/conanfile.py",
+   "evidence": "https://github.com/libevent/libevent"
+  },
+  "libexif": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libexif/all/conanfile.py",
+   "evidence": "https://libexif.github.io/"
+  },
+  "libffi": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libffi/all/conanfile.py",
+   "evidence": "https://sourceware.org/libffi/"
+  },
+  "libgcrypt": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libgcrypt/all/conanfile.py",
+   "evidence": "https://www.gnupg.org/download/index.html#libgcrypt"
+  },
+  "libgd": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libgd/all/conanfile.py",
+   "evidence": "https://libgd.github.io"
+  },
+  "libgit2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libgit2/all/conanfile.py",
+   "evidence": "https://libgit2.org/"
+  },
+  "libheif": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libheif/all/conanfile.py",
+   "evidence": "https://github.com/strukturag/libheif"
+  },
+  "libidn2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libidn2/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/libidn/"
+  },
+  "libjpeg": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libjpeg/all/conanfile.py",
+   "evidence": "http://ijg.org"
+  },
+  "libjpeg-turbo": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libjpeg-turbo/all/conanfile.py",
+   "evidence": "https://libjpeg-turbo.org"
+  },
+  "libmicrohttpd": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libmicrohttpd/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/libmicrohttpd/"
+  },
+  "libmp3lame": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libmp3lame/all/conanfile.py",
+   "evidence": "http://lame.sourceforge.net"
+  },
+  "libnghttp2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libnghttp2/all/conanfile.py",
+   "evidence": "https://nghttp2.org"
+  },
+  "libpcap": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libpcap/all/conanfile.py",
+   "evidence": "https://github.com/the-tcpdump-group/libpcap"
+  },
+  "libpng": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libpng/all/conanfile.py",
+   "evidence": "http://www.libpng.org"
+  },
+  "libraw": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libraw/all/conanfile.py",
+   "evidence": "https://www.libraw.org/"
+  },
+  "libressl": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libressl/all/conanfile.py",
+   "evidence": "https://www.libressl.org/"
+  },
+  "libsndfile": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libsndfile/all/conanfile.py",
+   "evidence": "http://www.mega-nerd.com/libsndfile"
+  },
+  "libssh": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libssh/all/conanfile.py",
+   "evidence": "https://www.libssh.org/"
+  },
+  "libssh2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libssh2/all/conanfile.py",
+   "evidence": "https://libssh2.org"
+  },
+  "libtasn1": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libtasn1/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/libtasn1/"
+  },
+  "libtiff": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libtiff/all/conanfile.py",
+   "evidence": "http://www.simplesystems.org/libtiff"
+  },
+  "libtool": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libtool/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/libtool/"
+  },
+  "libusb": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libusb/all/conanfile.py",
+   "evidence": "https://github.com/libusb/libusb"
+  },
+  "libuv": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libuv/all/conanfile.py",
+   "evidence": "https://libuv.org"
+  },
+  "libvpx": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libvpx/all/conanfile.py",
+   "evidence": "https://www.webmproject.org/code"
+  },
+  "libwebp": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libwebp/all/conanfile.py",
+   "evidence": "https://chromium.googlesource.com/webm/libwebp"
+  },
+  "libx265": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libx265/all/conanfile.py",
+   "evidence": "https://www.videolan.org/developers/x265.html"
+  },
+  "libxml2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libxml2/all/conanfile.py",
+   "evidence": "https://gitlab.gnome.org/GNOME/libxml2/-/wikis/"
+  },
+  "libxslt": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libxslt/all/conanfile.py",
+   "evidence": "https://xmlsoft.org"
+  },
+  "libyaml": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libyaml/all/conanfile.py",
+   "evidence": "https://github.com/yaml/libyaml"
+  },
+  "libzip": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/libzip/all/conanfile.py",
+   "evidence": "https://github.com/nih-at/libzip"
+  },
+  "lua": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/lua/all/conanfile.py",
+   "evidence": "https://www.lua.org/"
+  },
+  "luajit": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/luajit/all/conanfile.py",
+   "evidence": "http://luajit.org"
+  },
+  "lz4": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/lz4/all/conanfile.py",
+   "evidence": "https://github.com/lz4/lz4"
+  },
+  "m4": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/m4/all/conanfile.py",
+   "evidence": "https://www.gnu.org/software/m4/"
+  },
+  "mbedtls": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/mbedtls/all/conanfile.py",
+   "evidence": "https://tls.mbed.org"
+  },
+  "miniz": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/miniz/all/conanfile.py",
+   "evidence": "https://github.com/richgel999/miniz"
+  },
+  "mongo-c-driver": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/mongo-c-driver/all/conanfile.py",
+   "evidence": "https://mongoc.org/"
+  },
+  "mosquitto": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/mosquitto/1.x/conanfile.py",
+   "evidence": "https://github.com/eclipse/mosquitto"
+  },
+  "mpg123": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/mpg123/all/conanfile.py",
+   "evidence": "http://mpg123.org/"
+  },
+  "nasm": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/nasm/all/conanfile.py",
+   "evidence": "http://www.nasm.us"
+  },
+  "nettle": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/nettle/all/conanfile.py",
+   "evidence": "https://www.lysator.liu.se/~nisse/nettle"
+  },
+  "oniguruma": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/oniguruma/all/conanfile.py",
+   "evidence": "https://github.com/kkos/oniguruma"
+  },
+  "opencv": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/opencv/2.x/conanfile.py",
+   "evidence": "https://opencv.org"
+  },
+  "openexr": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/openexr/2.x/conanfile.py",
+   "evidence": "https://github.com/AcademySoftwareFoundation/openexr"
+  },
+  "openh264": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/openh264/all/conanfile.py",
+   "evidence": "http://www.openh264.org/"
+  },
+  "openjpeg": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/openjpeg/all/conanfile.py",
+   "evidence": "https://github.com/uclouvain/openjpeg"
+  },
+  "openldap": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/openldap/all/conanfile.py",
+   "evidence": "https://www.openldap.org/"
+  },
+  "openssl": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/openssl/1.x.x/conanfile.py",
+   "evidence": "https://github.com/openssl/openssl"
+  },
+  "opus": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/opus/all/conanfile.py",
+   "evidence": "https://opus-codec.org"
+  },
+  "pcre": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/pcre/all/conanfile.py",
+   "evidence": "https://www.pcre.org"
+  },
+  "pcre2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/pcre2/all/conanfile.py",
+   "evidence": "https://www.pcre.org/"
+  },
+  "pixman": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/pixman/all/conanfile.py",
+   "evidence": "https://gitlab.freedesktop.org/pixman/pixman"
+  },
+  "pkgconf": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/pkgconf/all/conanfile.py",
+   "evidence": "https://git.sr.ht/~kaniini/pkgconf"
+  },
+  "poco": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/poco/all/conanfile.py",
+   "evidence": "https://pocoproject.org"
+  },
+  "poppler": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/poppler/all/conanfile.py",
+   "evidence": "https://poppler.freedesktop.org/"
+  },
+  "protobuf": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/protobuf/3.x/conanfile.py",
+   "evidence": "https://github.com/protocolbuffers/protobuf"
+  },
+  "pulseaudio": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/pulseaudio/all/conanfile.py",
+   "evidence": "http://pulseaudio.org/"
+  },
+  "qt": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/qt/5.x.x/conanfile.py",
+   "evidence": "https://www.qt.io"
+  },
+  "readline": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/readline/all/conanfile.py",
+   "evidence": "https://tiswww.case.edu/php/chet/readline/rltop.html"
+  },
+  "sdl": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/sdl/all/conanfile.py",
+   "evidence": "https://www.libsdl.org"
+  },
+  "snappy": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/snappy/all/conanfile.py",
+   "evidence": "https://github.com/google/snappy"
+  },
+  "spdlog": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/spdlog/all/conanfile.py",
+   "evidence": "https://github.com/gabime/spdlog"
+  },
+  "sqlcipher": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/sqlcipher/all/conanfile.py",
+   "evidence": "https://www.zetetic.net/sqlcipher/"
+  },
+  "sqlite3": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/sqlite3/all/conanfile.py",
+   "evidence": "https://www.sqlite.org"
+  },
+  "taglib": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/taglib/all/conanfile.py",
+   "evidence": "https://taglib.org"
+  },
+  "tinyxml": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/tinyxml/all/conanfile.py",
+   "evidence": "http://www.grinninglizard.com/tinyxml/"
+  },
+  "tinyxml2": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/tinyxml2/all/conanfile.py",
+   "evidence": "https://github.com/leethomason/tinyxml2"
+  },
+  "vorbis": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/vorbis/all/conanfile.py",
+   "evidence": "https://xiph.org/vorbis/"
+  },
+  "wayland": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/wayland/all/conanfile.py",
+   "evidence": "https://wayland.freedesktop.org"
+  },
+  "wolfssl": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/wolfssl/all/conanfile.py",
+   "evidence": "https://www.wolfssl.com/"
+  },
+  "xkbcommon": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/xkbcommon/all/conanfile.py",
+   "evidence": "https://github.com/xkbcommon/libxkbcommon"
+  },
+  "xz_utils": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/xz_utils/all/conanfile.py",
+   "evidence": "https://tukaani.org/xz"
+  },
+  "yaml-cpp": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/yaml-cpp/all/conanfile.py",
+   "evidence": "https://github.com/jbeder/yaml-cpp"
+  },
+  "yasm": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/yasm/all/conanfile.py",
+   "evidence": "https://github.com/yasm/yasm"
+  },
+  "zeromq": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/zeromq/all/conanfile.py",
+   "evidence": "https://github.com/zeromq/libzmq"
+  },
+  "zlib": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/zlib/all/conanfile.py",
+   "evidence": "https://zlib.net"
+  },
+  "zstd": {
+   "recipe": "https://raw.githubusercontent.com/conan-io/conan-center-index/master/recipes/zstd/all/conanfile.py",
+   "evidence": "https://github.com/facebook/zstd"
+  }
+ }
+}
