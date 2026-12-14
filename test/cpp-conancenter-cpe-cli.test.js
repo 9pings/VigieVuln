@@ -1,0 +1,108 @@
+'use strict';
+const { test, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const { spawnSync } = require('node:child_process');
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-conancenter-cpe-cli-'));
+require('../lib/cache/directory').setActiveCacheDir(root);
+after(() => { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(root, { recursive: true, force: true }); });
+
+const fixtures = path.join(__dirname, 'fixtures/conancenter-cpe');
+const ledger = require('./fixtures/conancenter-cpe/ledger.json');
+const DISABLED = 'eol,nvd-mirror,epss,kev,euvd,gcve,certfr,retire,packagist-audit,ruby-advisories,binaries,certs,hidden-text,jars,transitive,osv-db';
+
+function scan(home, extra = []) {
+	fs.mkdirSync(home, { recursive: true });
+	const trap = path.join(home, 'offline.cjs'), output = path.join(home, 'report');
+	fs.writeFileSync(trap, `require("node:os").homedir = () => ${JSON.stringify(home)};\nglobalThis.fetch = () => { throw Error("unexpected Conan product request"); };\n`);
+	const run = spawnSync(process.execPath, ['--require', trap, path.join(__dirname, '../vigievuln.js'), 'scan', path.join(fixtures, 'project'),
+		'--ecosystem', 'cpp', '--offline', '-d', DISABLED, ...extra, '-r', 'json', '-o', output], { encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '0' }, timeout: 60000 });
+	assert.ifError(run.error);
+	const log = run.stdout + run.stderr;
+	assert.ok(!log.includes('unexpected Conan product request'), log);
+	const file = path.join(output, 'findings.json');
+	return { run, log, report: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null };
+}
+
+test('the scan reports ConanCenter packages assessed by NVD product, merged with the repository lane', async () => {
+	const codec = require('../lib/codecs/cpp.codec');
+	const home = path.join(root, 'warm'), cacheDir = path.join(home, '.vigie-vuln');
+	const selected = ['CVE-2022-40674', 'CVE-2022-43680'];
+	const fetcher = async (url, init) => {
+		if (url.startsWith('https://raw.githubusercontent.com/conan-io/conan-center-index/')) {
+			const name = url.split('/').at(-3);
+			return ['zlib', 'expat', 'hiredis'].includes(name) ? new Response(fs.readFileSync(path.join(__dirname, 'fixtures/conancenter/recipes', name + '.yml'))) : new Response('', { status: 404 });
+		}
+		if (url.startsWith('https://services.nvd.nist.gov/'))
+			return Response.json(JSON.parse(fs.readFileSync(path.join(fixtures, ledger.answers[new URL(url).searchParams.get('virtualMatchString').slice(10)].file), 'utf8')));
+		if (url.endsWith('/query')) return Response.json({ vulns: selected.map(id => ({ id })) });
+		return Response.json(require('./fixtures/conancenter/advisories/' + url.split('/').at(-1) + '.json'));
+	};
+	const { deps } = await codec.collect(path.join(fixtures, 'project'));
+	await codec.checkRegistry(deps, { cacheDir, fetcher });
+	await codec.nativeScanners.find(s => s.kind === 'product').scan(deps, { cacheDir, fetcher });
+	await require('../lib/providers/osv/query').queryOsvForDeps(deps, { cacheDir, fetcher });
+	require('../lib/cache/db').closeCacheDbs();
+
+	const { run, log, report } = scan(home);
+	assert.equal(run.status, 0, log);
+	assert.match(log, /NVD products \(ConanCenter\)/);
+	assert.equal(report.summary.dependencies, 8);
+	assert.equal(report.summary.scanReliable, false);
+	const found = report.cve.map(f => `${f.dep.coord}@${f.dep.version}:${f.id}:${f.source}`).sort();
+	assert.deepEqual(found, ['expat@2.4.8:CVE-2022-40674:nvd+osv', 'expat@2.4.8:CVE-2022-43680:nvd+osv', 'hiredis@1.0.0:CVE-2021-32765:nvd',
+		'openssl@1.1.1t:CVE-2026-77696:nvd', 'zlib@1.2.11:CVE-2023-45853:nvd']);
+	for (const finding of report.cve.filter(f => f.dep.coord === 'expat'))
+		assert.deepEqual(finding.applicabilityEvidence.map(e => e.kind).sort(), ['declared-source', 'product-version']);
+	const hiredis = report.cve.find(f => f.dep.coord === 'hiredis');
+	assert.ok(hiredis.applicabilityEvidence[0].evidence.patches.length >= 1);
+	assert.equal(hiredis.dep.packageMetadata.cpp.productAssessment.status, 'assessed');
+	// Components assessed by product are no longer reported as not matchable, by either lane.
+	// Offline, the missing openssl recipe is an evidence gap the product lane does not lift.
+	const blocking = report.warnings.filter(w => w.severity !== 'info' && w.reason && ['openssl', 'zlib', 'hiredis'].includes(w.component));
+	assert.deepEqual(blocking.map(w => `${w.component}:${w.reason}`).sort(), ['openssl:conancenter-cached-evidence-unavailable',
+		'openssl:conancenter-product-configurations-undetermined', 'zlib:conancenter-version-entry-missing']);
+	assert.ok(!report.warnings.some(w => /not matchable/.test(w.message) && /hiredis/.test(w.message)));
+	assert.equal(report.warnings.filter(w => /zlib is not matchable/.test(w.message)).length, 1, 'the repository lane only reports the snapshot version of zlib');
+	// Their repository-lane reason is kept as an informational notice saying how they were assessed.
+	assert.deepEqual(report.provenance.notices.filter(w => /OSV was not asked by repository .* assessed by product name and version against NVD/.test(w.message)).map(w => w.component).sort(), ['hiredis', 'zlib']);
+	// The others keep their reason.
+	for (const name of ['gtest', 'libjpeg']) assert.ok(report.warnings.some(w => w.component === name && w.reason === 'conancenter-cached-evidence-unavailable' && w.severity !== 'info'));
+	// Each package still requires OSV and a second source.
+	const coverage = report.warnings.find(w => w.code === 'package-advisory-coverage');
+	assert.equal(coverage.assessed, 8);
+	assert.equal(coverage.unassessed, 4);
+
+	// NVD excluded by configuration: nothing is assessed by product, the repository lane still is.
+	const excluded = scan(home, ['--no-nvd']);
+	assert.equal(excluded.run.status, 0, excluded.log);
+	assert.deepEqual(excluded.report.cve.map(f => `${f.dep.coord}:${f.id}:${f.source}`).sort(), ['expat:CVE-2022-40674:osv', 'expat:CVE-2022-43680:osv']);
+	assert.equal(excluded.report.provenance.notices.filter(w => w.reason === 'conancenter-product-nvd-excluded').length, 1);
+	assert.ok(excluded.report.warnings.some(w => w.component === 'hiredis' && w.reason === 'conancenter-patched-source-applicability-unknown' && w.severity !== 'info'));
+});
+
+test('a cold offline scan still cancels: no lane assessed anything', () => {
+	const { run, log, report } = scan(path.join(root, 'cold'));
+	assert.equal(run.status, 2, log);
+	assert.equal(report, null);
+	assert.match(log, /Scan cancelled/);
+	assert.match(log, /conancenter-product-cached-consultation-unavailable/);
+});
+
+test('the bundled relay accepts the ConanCenter catalog of nvd/image-product and nothing wider', () => {
+	const { validateResource } = require('../lib/cache/resource/validate');
+	const ask = params => validateResource({ provider: 'nvd', type: 'image-product', params });
+	assert.deepEqual(ask({ catalog: 'conancenter', product: 'zlib', cpe: 'zlib:zlib' }).params, { catalog: 'conancenter', product: 'zlib', cpe: 'zlib:zlib' });
+	for (const [params, refusal] of [
+		[{ catalog: 'conancenter', product: 'zlib', cpe: 'zlib:zlib', version: '1.2.11' }, /params\.version: unexpected field/],
+		[{ catalog: 'conancenter', product: 'gtest', cpe: 'google:googletest' }, /params\.product: one of /],
+		[{ catalog: 'other', product: 'zlib', cpe: 'zlib:zlib' }, /params\.catalog: one of conancenter expected/],
+		[{ catalog: 'conancenter', product: 'zlib', cpe: 'zlib:zlib:1.2.11' }, /params\.cpe: invalid value/],
+		[{ product: 'zlib', cpe: 'zlib:zlib', version: '1.2.11' }, /params\.product: one of /],
+	]) assert.throws(() => ask(params), refusal, JSON.stringify(params));
+	// The provider refuses a pair that is not in the table even when the schema passes.
+	assert.throws(() => require('../lib/providers/nvd').build('image-product', ask({ catalog: 'conancenter', product: 'zlib', cpe: 'openssl:openssl' }).params), /Unknown ConanCenter product CPE/);
+	// The image catalog keeps its own schema.
+	assert.deepEqual(ask({ product: 'php', cpe: 'php:php', version: '8.3.1' }).params, { product: 'php', cpe: 'php:php', version: '8.3.1' });
+	assert.throws(() => ask({ product: 'php', cpe: 'php:php' }), /params\.version: required/);
+});

@@ -1762,6 +1762,10 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		[...resolved.values()].some(d => d.ecosystem === "ruby");
 	const willOutdated = !!options.allLibs;
 	const willNvd = !!options.nvd;
+	// ConanCenter packages assessed by NVD product and version (curated table). The
+	// step also runs when NVD is excluded: it then records why nothing was assessed.
+	const conanProductScanner = (getCodec("cpp")?.nativeScanners || []).find(s => s.kind === "product");
+	const willConanProducts = !!conanProductScanner && [...resolved.values()].some(d => d.ecosystem === "cpp" && d.packageMetadata?.cpp?.package?.manager === "conan");
 	const willEpss = !!options.epss;
 	const willKev = !!options.kev;
 	const willGcve = options.gcve !== false && !options.disableGcve;
@@ -1781,7 +1785,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// License detection piggybacks on the registry passes (same fetched metadata),
 	// so it adds no progress step of its own.
 	const totalSteps = [willBom, willReactor, willTransitive, willCve, willEol, willEol && composerPlatforms.length > 0,
-		willOutdated, /*npm reg*/ true, ...otherRegistryIds.map(() => true), willOsv, willPackagistAudit,
+		willOutdated, /*npm reg*/ true, ...otherRegistryIds.map(() => true), willConanProducts, willOsv, willPackagistAudit,
 		willPrepareNativeCve, willNvd, willEpss, willKev, willGcvePackages, willEuvd, willCertFr, willRetire, willCerts, willHiddenText, willBinaryId].filter(Boolean).length;
 	const progress = new ui.Progress(totalSteps);
 	// Keep confirmed repository absence separate from unavailable structural
@@ -2070,6 +2074,21 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	if (!offline && require('./lib/providers').hasProxyRoute() && (options.sourceProfile === 'proxy' || require('./lib/providers').hasHostedProxy())) {
 		try { await require('./lib/providers/vigievuln/advisories').refreshReviewed(publicAdvisoryDeps,cveStore,{ttlMs:options.advisoryQueryTtlMs}); }
 		catch (err) { scanWarnings.push({type:'source-unavailable',message:`VigieVuln: reviewed advisory refresh failed (${err.message}); cached records are used with incomplete coverage.`}); }
+	}
+	// 4a-bis. C/C++: ConanCenter packages by NVD product and version. Before OSV, so
+	// that a component assessed here is not reported as unmatchable by the repository lane.
+	if (willConanProducts) {
+		const st = progress.start("NVD products (ConanCenter)");
+		try {
+			const products = await conanProductScanner.scan(publicAdvisoryDeps, { ...options, verbose, offline, onConsulted: discoveryCoverage.consulted,
+				onProgress: (p, t) => st.tick(p, t), onWarning: w => scanWarnings.push(w) });
+			const before = cveMatches.length;
+			cveMatches = mergeBySource(cveMatches, products.matches);
+			st.done(`${products.matches.length} vulns · +${cveMatches.length - before} after merge`);
+		} catch (err) {
+			st.fail(err.message);
+			scanWarnings.push({type:"source-unavailable",message:`NVD products (C/C++): ${err.message}; advisory coverage is incomplete.`});
+		}
 	}
 	// 4b. OSV.dev — Maven-native CVE+GHSA feed (huge recall win over raw CVEProject)
 	if (willOsv) {
