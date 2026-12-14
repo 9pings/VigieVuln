@@ -219,14 +219,31 @@ source `nvd`, confidence `probable` and a `product-version` applicability proof
 (table entry, CPE, version, consultation date, patch list). A CVE found by both
 lanes is one finding with both proofs.
 
+The same components are also assessed against what the CVE records themselves
+state as affected, read from the local CVE list (collector
+`cve-record-conancenter-product`): an `affected` entry of the CNA or of an ADP
+concerns the package only through an exact identity, a CPE 2.3 name of its `cpes`
+equal to the entry's CPE or an alias, or a vendor/product pair the table declares
+for that entry (`cveProduct`, taken from real records: `OpenSSL`/`OpenSSL`,
+`FFmpeg`/`FFmpeg`, `GNOME`/`libxml2`…), never a product name alone. Version
+statements are read as for the runtimes of system scans; OpenSSL letter releases
+are ordered as OpenSSL writes them. A CVE the record lane establishes and NVD does
+not is a `CVEProject` finding; every finding of either lane names what each lane
+established (`product-applicability`) and any disagreement. A statement that cannot
+be evaluated, or a record whose default status is unknown and whose statements do
+not cover the version, leaves the CVE undetermined in a blocking notice, never
+clean. An online scan without a relay refreshes the local CVE list first; without a
+usable list (offline without one, through a relay) the components are reported not
+fully assessed. `--no-nvd` keeps this lane; the `eu` profile excludes it with an
+informational notice.
+
 - **Limits.** The verdict is NVD's product/version statement, not a proof about
   the built binary: build options, unused modules and the consuming code are not
   considered. Packages outside the table are not assessed by this lane.
-  **Recent CVEs are mostly missed**: NVD no longer writes a CPE configuration for
-  most recent CVE records (status `Deferred` or `Awaiting Analysis`, no
-  configuration), and a record without configuration cannot be found by product:
-  this lane reads NVD configurations only, so a result without finding says
-  nothing about such records. NVD
+  NVD no longer writes a CPE configuration for most recent CVE records (status
+  `Deferred` or `Awaiting Analysis`, no configuration): such a record is found only
+  by the CVE record lane, and only when its CNA or an ADP names the package by a
+  declared pair or the entry's CPE. NVD
   configurations that pin a bare release instead of a range (for example
   `1.1.1` for a flaw present up to `1.1.1u`) do not cover the later letter
   releases, and the lane does not extend them. A product that NVD names for

@@ -2080,8 +2080,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	if (willConanProducts) {
 		const st = progress.start("NVD products (ConanCenter)");
 		try {
+			// The CVE record lane reads the local CVE list: refreshed here when the scan may (online, without a relay).
+			const refreshCveList = offline || options.cveOffline || options.disableCveProject || require("./lib/providers").hasProxyRoute() ? undefined
+				: () => require("./lib/providers/cveproject/download").ensureCveIndex({ force: !!options.forceUpdate, offline: false,
+					ttlMs: options.advisoryQueryTtlMs ?? 4 * 3600000, cacheDir: options.cacheDir || require("./lib/cache/directory").getCacheDir() });
 			const products = await conanProductScanner.scan(publicAdvisoryDeps, { ...options, verbose, offline, onConsulted: discoveryCoverage.consulted,
-				onProgress: (p, t) => st.tick(p, t), onWarning: w => scanWarnings.push(w) });
+				refreshCveList, onProgress: (p, t) => st.tick(p, t), onWarning: w => scanWarnings.push(w) });
 			const before = cveMatches.length;
 			cveMatches = mergeBySource(cveMatches, products.matches);
 			st.done(`${products.matches.length} vulns · +${cveMatches.length - before} after merge`);

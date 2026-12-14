@@ -42,6 +42,11 @@ test('the scan reports ConanCenter packages assessed by NVD product, merged with
 	await codec.checkRegistry(deps, { cacheDir, fetcher });
 	await codec.nativeScanners.find(s => s.kind === 'product').scan(deps, { cacheDir, fetcher });
 	await require('../lib/providers/osv/query').queryOsvForDeps(deps, { cacheDir, fetcher });
+	// A local CVE list, as a full archive refresh builds it, from unmodified records of the CVE Program list.
+	const corpus = path.join(root, 'records');
+	fs.mkdirSync(corpus, { recursive: true });
+	for (const name of fs.readdirSync(path.join(fixtures, 'records'))) fs.copyFileSync(path.join(fixtures, 'records', name), path.join(corpus, name));
+	await require('../lib/providers/cveproject/download').buildCveIndex(corpus, { cacheDir, fullArchive: true, releaseTag: 'fixture' });
 	require('../lib/cache/db').closeCacheDbs();
 
 	const { run, log, report } = scan(home);
@@ -50,10 +55,11 @@ test('the scan reports ConanCenter packages assessed by NVD product, merged with
 	assert.equal(report.summary.dependencies, 8);
 	assert.equal(report.summary.scanReliable, false);
 	const found = report.cve.map(f => `${f.dep.coord}@${f.dep.version}:${f.id}:${f.source}`).sort();
+	// CVE-2026-107493 has no NVD configuration: the CVE record lane finds it from the OpenSSL CNA's statement.
 	assert.deepEqual(found, ['expat@2.4.8:CVE-2022-40674:nvd+osv', 'expat@2.4.8:CVE-2022-43680:nvd+osv', 'hiredis@1.0.0:CVE-2021-32765:nvd',
-		'openssl@1.1.1t:CVE-2026-77696:nvd', 'zlib@1.2.11:CVE-2023-45853:nvd']);
+		'openssl@1.1.1t:CVE-2026-107493:CVEProject', 'openssl@1.1.1t:CVE-2026-77696:nvd', 'zlib@1.2.11:CVE-2023-45853:nvd']);
 	for (const finding of report.cve.filter(f => f.dep.coord === 'expat'))
-		assert.deepEqual(finding.applicabilityEvidence.map(e => e.kind).sort(), ['declared-source', 'product-version']);
+		assert.deepEqual(finding.applicabilityEvidence.map(e => e.kind).sort(), ['declared-source', 'product-applicability', 'product-version']);
 	const hiredis = report.cve.find(f => f.dep.coord === 'hiredis');
 	assert.ok(hiredis.applicabilityEvidence[0].evidence.patches.length >= 1);
 	assert.equal(hiredis.dep.packageMetadata.cpp.productAssessment.status, 'assessed');
@@ -61,7 +67,7 @@ test('the scan reports ConanCenter packages assessed by NVD product, merged with
 	// Offline, the missing openssl recipe is an evidence gap the product lane does not lift.
 	const blocking = report.warnings.filter(w => w.severity !== 'info' && w.reason && ['openssl', 'zlib', 'hiredis'].includes(w.component));
 	assert.deepEqual(blocking.map(w => `${w.component}:${w.reason}`).sort(), ['openssl:conancenter-cached-evidence-unavailable',
-		'openssl:conancenter-product-configurations-undetermined', 'zlib:conancenter-version-entry-missing']);
+		'openssl:conancenter-product-configurations-undetermined', 'openssl:conancenter-product-records-undetermined', 'zlib:conancenter-version-entry-missing']);
 	assert.ok(!report.warnings.some(w => /not matchable/.test(w.message) && /hiredis/.test(w.message)));
 	assert.equal(report.warnings.filter(w => /zlib is not matchable/.test(w.message)).length, 1, 'the repository lane only reports the snapshot version of zlib');
 	// Their repository-lane reason is kept as an informational notice saying how they were assessed.
@@ -73,10 +79,11 @@ test('the scan reports ConanCenter packages assessed by NVD product, merged with
 	assert.equal(coverage.assessed, 8);
 	assert.equal(coverage.unassessed, 4);
 
-	// NVD excluded by configuration: nothing is assessed by product, the repository lane still is.
+	// NVD excluded by configuration: the CVE record lane and the repository lane still assess.
 	const excluded = scan(home, ['--no-nvd']);
 	assert.equal(excluded.run.status, 0, excluded.log);
-	assert.deepEqual(excluded.report.cve.map(f => `${f.dep.coord}:${f.id}:${f.source}`).sort(), ['expat:CVE-2022-40674:osv', 'expat:CVE-2022-43680:osv']);
+	assert.deepEqual(excluded.report.cve.map(f => `${f.dep.coord}:${f.id}:${f.source}`).sort(), ['expat:CVE-2022-40674:osv', 'expat:CVE-2022-43680:osv',
+		'hiredis:CVE-2021-32765:CVEProject', 'openssl:CVE-2026-107493:CVEProject', 'openssl:CVE-2026-77696:CVEProject']);
 	assert.equal(excluded.report.provenance.notices.filter(w => w.reason === 'conancenter-product-nvd-excluded').length, 1);
 	assert.ok(excluded.report.warnings.some(w => w.component === 'hiredis' && w.reason === 'conancenter-patched-source-applicability-unknown' && w.severity !== 'info'));
 });

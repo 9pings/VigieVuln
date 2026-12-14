@@ -197,7 +197,7 @@ against NVD by product and version. The repository lane is unchanged.
 
 ### The table (`data/conancenter-cpe.json`, loaded by `products.js`)
 
-Recipe name → `{ cpe, aliases?, versionScheme?, evidence }`. Rules:
+Recipe name → `{ cpe, aliases?, versionScheme?, cveProduct?, evidence }`. Rules:
 
 - ConanCenter is one curated namespace: its `openssl` recipe builds OpenSSL. An
   entry exists only when the recipe is unambiguously the upstream product that
@@ -217,6 +217,15 @@ Recipe name → `{ cpe, aliases?, versionScheme?, evidence }`. Rules:
   so are products whose CPE needs characters the request validation refuses
   (`crypto\+\+`, `xerces-c\+\+`).
 - A recipe name without an entry stays exactly as before.
+- `cveProduct` lists the vendor/product pairs under which CVE records (CNA or ADP
+  `affected` entries) name the project, found in the local CVE list and checked on
+  sample records of the CVE Program list. Left out: placeholder vendors (`n/a`,
+  `unspecified`), distribution packagings (Red Hat, Canonical, openEuler), other
+  projects of the same name (a WordPress plugin `Boost`, the Elixir `grpc`, the Go
+  `xz`), pairs whose statements are mostly unreadable (`ImageMagick`, `LibRaw`,
+  `The Tcpdump Group`/`libpcap`, `Facebook`/`Zstandard`, `NASM`) and Red Hat's 2016–2019
+  records that write the fixed release as affected (`The Curl Project`/`curl`,
+  `The libssh2 Project`, `JasPer`, `pixman`, `The OpenJPEG Project`).
 
 ### The assessment (`lib/codecs/cpp/conancenter-products.js`)
 
@@ -247,7 +256,11 @@ Limit of the source: NVD no longer writes a CPE configuration for most recent
 CVE records (status `Deferred` or `Awaiting Analysis`, `configurations` absent).
 Such a record does not appear in the answer for a product and cannot be found by
 this lane, whatever the version. The measure below counts them per component.
-Reading the CVE records' own `affected` entries is another lane's work.
+The second lane of the same scanner (`assessRecordLane`) reads the CVE records'
+own `affected` entries from the local CVE list through the identities of the
+entry (its CPEs and `cveProduct` pairs, `lib/advisories/product-records.js`); both
+lanes add up, each finding names what each lane established, and a record the
+second lane cannot evaluate stays undetermined in a blocking notice.
 
 Versions: dotted numeric by default; `letter-suffix` (OpenSSL before 3.0) only
 for entries that declare it. `cci.*`, `*.cci*` and `system` are not upstream

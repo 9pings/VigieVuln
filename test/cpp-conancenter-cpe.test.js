@@ -53,7 +53,8 @@ const product = dep => dep.packageMetadata.cpp.productAssessment;
 test('table components are assessed by product and version; both lanes add up in one finding', async () => {
 	const { deps, warnings } = await codec.collect(path.join(fixtures, 'project'));
 	const calls = [], coverage = createDiscoveryCoverage(), consulted = [];
-	const opts = { cacheDir: path.join(root, 'project'), fetcher: recordedFetcher(calls), onWarning: w => warnings.push(w),
+	// The NVD lane alone: the CVE record lane is the subject of the tests below.
+	const opts = { cacheDir: path.join(root, 'project'), fetcher: recordedFetcher(calls), onWarning: w => warnings.push(w), disableCveProject: true,
 		onConsulted: (dep, source) => { consulted.push(`${dep.name}@${dep.version}:${source}`); coverage.consulted(dep, source); } };
 	assert.equal(deps.size, 8);
 	// Collection already reported the declarations it could refuse on its own.
@@ -77,7 +78,8 @@ test('table components are assessed by product and version; both lanes add up in
 	const openssl = component(deps, 'openssl', '1.1.1t');
 	assert.deepEqual({ ...product(openssl), fetchedAt: 0 }, { catalog: 'conancenter', cpe: 'openssl:openssl', versionScheme: 'letter-suffix',
 		evidence: conanProduct('openssl').evidence, status: 'assessed', reason: 'conancenter-product-configurations-undetermined',
-		findings: 1, undetermined: ['CVE-2015-3216'], fetchedAt: 0, stale: false, patches: null });
+		findings: 1, undetermined: ['CVE-2015-3216'], fetchedAt: 0, stale: false, patches: null,
+		records: { status: 'not-consulted', reason: 'conancenter-product-records-excluded' } });
 	// An undetermined configuration is a named gap, never a clean result.
 	const undetermined = warnings.find(w => w.reason === 'conancenter-product-configurations-undetermined');
 	assert.ok(isBlocking(undetermined) && /CVE-2015-3216/.test(undetermined.message) && undetermined.component === 'openssl');
@@ -242,12 +244,90 @@ test('direct NVD requests follow the public rate limit: five per thirty seconds 
 		return [dep.coordKey, dep];
 	}));
 	const waits = [], sent = [];
-	const result = await scanner.scan(deps, { cacheDir: path.join(root, 'pace'), sleep: async ms => { waits.push(ms); },
+	const result = await scanner.scan(deps, { cacheDir: path.join(root, 'pace'), disableCveProject: true, sleep: async ms => { waits.push(ms); },
 		fetcher: async url => { sent.push(url); return Response.json({ resultsPerPage: 0, startIndex: 0, totalResults: 0, format: 'NVD_CVE', version: '2.0', timestamp: '2026-12-14T00:00:00.000', vulnerabilities: [] }); } });
 	const requests = names.reduce((n, name) => n + 1 + conanProduct(name).cpeAliases.length, 0);
 	assert.equal(sent.length, requests);
 	assert.equal(waits.length, requests - 5);
 	assert.ok(waits.every(ms => ms > 29000 && ms <= 30000));
 	assert.deepEqual(result.matches, []);
-	assert.ok(result.coverage.every(c => c.execution === 'completed' && c.result === 'no-match'));
+	assert.ok(result.coverage.filter(c => c.collector === 'nvd-conancenter-product').every(c => c.execution === 'completed' && c.result === 'no-match'));
+});
+
+// The CVE record lane reads a local CVE list built, as a full archive refresh builds it, from unmodified
+// records of the CVE Program list (fixtures/conancenter-cpe/records).
+async function localList(cacheDir) {
+	const corpus = path.join(root, path.basename(cacheDir) + '-records');
+	fs.mkdirSync(corpus, { recursive: true });
+	for (const name of fs.readdirSync(path.join(fixtures, 'records'))) fs.copyFileSync(path.join(fixtures, 'records', name), path.join(corpus, name));
+	await require('../lib/providers/cveproject/download').buildCveIndex(corpus, { cacheDir, fullArchive: true, releaseTag: 'fixture' });
+}
+
+test('the CVE record lane adds what the records state, with each lane\'s verdict, and leaves an unreadable record undetermined', async () => {
+	const { deps, warnings } = await codec.collect(path.join(fixtures, 'project'));
+	const cacheDir = path.join(root, 'records'), consulted = [];
+	await localList(cacheDir);
+	const opts = { cacheDir, fetcher: recordedFetcher([]), onWarning: w => warnings.push(w), onConsulted: (dep, source) => consulted.push(`${dep.name}@${dep.version}:${source}`) };
+	await codec.checkRegistry(deps, opts);
+	warnings.length = 0;
+	const { matches, coverage } = await scanner.scan(deps, opts);
+	const openssl = component(deps, 'openssl', '1.1.1t'), hiredis = component(deps, 'hiredis', '1.0.0');
+	// CVE-2026-107493 has no NVD configuration; the OpenSSL CNA states 1.1.1 up to 1.1.1zk affected.
+	const added = matches.find(m => m.dep === openssl && m.cve.id === 'CVE-2026-107493');
+	assert.equal(added.source, 'CVEProject');
+	assert.equal(added.cve.advisorySource, 'https://www.cve.org/CVERecord?id=CVE-2026-107493');
+	const [version, lanes] = added.cve.applicabilityEvidence;
+	assert.equal(version.kind, 'product-version');
+	assert.match(version.evidence.statement, /affected entries of this CVE record/);
+	assert.deepEqual(lanes.evidence.lanes.map(l => [l.lane, l.verdict]), [['nvd-configuration', 'not-listed'], ['cve-record', 'affected']]);
+	assert.deepEqual(lanes.evidence.lanes[1].containers[0].statements, [{ version: '1.1.1', lessThan: '1.1.1zk', status: 'affected', versionType: 'custom' }]);
+	// A CVE both lanes establish stays one NVD finding, the record lane's verdict added to its evidence.
+	const both = matches.filter(m => m.dep === openssl && m.cve.id === 'CVE-2026-77696');
+	assert.deepEqual(both.map(m => m.source), ['nvd']);
+	assert.deepEqual(both[0].cve.applicabilityEvidence.at(-1).evidence.lanes.map(l => l.verdict), ['affected', 'affected']);
+	assert.deepEqual(matches.filter(m => m.dep === hiredis).map(m => [m.cve.id, m.source, m.cve.applicabilityEvidence.at(-1).evidence.lanes[1].verdict]),
+		[['CVE-2021-32765', 'nvd', 'affected']]);
+	// The 2016 OpenSSL records name releases as "openssl-1.1.0a": undetermined, named in a blocking notice.
+	const state = product(openssl);
+	assert.deepEqual([state.status, state.records.status, state.records.findings, state.records.undetermined], ['assessed', 'assessed', 1, ['CVE-2016-7053']]);
+	const notice = warnings.find(w => w.reason === 'conancenter-product-records-undetermined');
+	assert.ok(isBlocking(notice) && notice.component === 'openssl' && /CVE-2016-7053/.test(notice.message));
+	const check = coverage.find(c => c.collector === 'cve-record-conancenter-product' && c.product === 'openssl');
+	assert.deepEqual([check.execution, check.result, check.concerned, check.count, check.unknown], ['completed', 'affected', 3, 2, 1]);
+	assert.ok(consulted.includes('openssl@1.1.1t:cveproject') && consulted.includes('hiredis@1.0.0:cveproject'));
+	// The release letters are ordered as OpenSSL writes them, and a bare release names that release.
+	const records = require('../lib/advisories/product-records'), index = require('../lib/providers/cveproject/download').loadCveIndex(cacheDir);
+	const verdict = v => records.assessProductRecords(index, conanProduct('openssl'), v).find(r => r.id === 'CVE-2026-107493').verdict;
+	assert.deepEqual(['1.1.1', '1.1.1t', '1.1.1zj', '1.1.1zk', '1.0.2zs', '1.0.2zt', '3.0.23', '3.0.24'].map(verdict), [true, true, true, false, true, false, true, false]);
+});
+
+test('without a usable local CVE list, or with CVEProject excluded, the record lane says so and never gives a clean result', async () => {
+	const { deps } = await codec.collect(path.join(fixtures, 'project'));
+	const warnings = [], cacheDir = path.join(root, 'no-list');
+	await codec.checkRegistry(deps, { cacheDir, fetcher: recordedFetcher([]) });
+	let refreshed = 0;
+	await scanner.scan(deps, { cacheDir, fetcher: recordedFetcher([]), onWarning: w => warnings.push(w), refreshCveList: async () => { refreshed++; throw Error('offline mirror'); } });
+	assert.equal(refreshed, 1);
+	const gap = warnings.filter(w => w.reason === 'conancenter-product-records-unavailable');
+	assert.equal(gap.length, 1);
+	assert.ok(isBlocking(gap[0]) && /refresh failed: offline mirror/.test(gap[0].message));
+	assert.deepEqual(gap[0].components, ['expat', 'hiredis', 'openssl', 'zlib']);
+	assert.deepEqual([product(component(deps, 'hiredis', '1.0.0')).status, product(component(deps, 'hiredis', '1.0.0')).records.status], ['incomplete', 'not-assessed']);
+	// The eu profile excludes CVEProject data: an informational notice; the NVD lane's verdict stands alone.
+	const excluded = [];
+	await scanner.scan(deps, { cacheDir, fetcher: recordedFetcher([]), onWarning: w => excluded.push(w), disableCveProject: true,
+		refreshCveList: () => assert.fail('an excluded source is not refreshed') });
+	const info = excluded.find(w => w.reason === 'conancenter-product-records-excluded');
+	assert.ok(info.severity === 'info' && !excluded.some(w => w.reason === 'conancenter-product-records-unavailable'));
+	assert.equal(product(component(deps, 'hiredis', '1.0.0')).status, 'assessed');
+});
+
+test('declared CVE record pairs are exact, never a placeholder, and indexed by the CVE list', () => {
+	const records = require('../lib/advisories/product-records'), keys = new Set(records.catalogueIdentityKeys());
+	for (const entry of catalog.values()) {
+		for (const pair of entry.cveProduct || []) assert.ok(!['n/a', 'unknown', 'unspecified', '[unknown]'].includes(pair.vendor.toLowerCase()), entry.name);
+		for (const key of records.productIdentityKeys(entry)) assert.ok(keys.has(key), key);
+	}
+	assert.ok(keys.has('cve-record:pair:["openssl","openssl"]') && keys.has('cve-record:cpe:a:openssl:openssl'));
+	assert.equal(require('../lib/providers/cveproject/download').MAVEN_INDEX_VERSION, 8);
 });
