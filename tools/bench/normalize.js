@@ -20,6 +20,8 @@ function identity(pkg, input) {
     eco = purl[1]; name = decodeURIComponent(purl[2]);
     if (eco === 'maven') name = name.replace('/', ':');
   }
+  // VigieVuln writes a Conan requirement as a generic package URL in its C/C++ ecosystem; the references call it conan.
+  if (pkg.ecosystem === 'cpp' && pkg.packageMetadata?.cpp?.package?.manager === 'conan') { eco = 'conan'; name = pkg.packageMetadata.cpp.package.name || name; }
   eco = (Object.hasOwn(ECOS, eco.split(':')[0]) ? ECOS[eco.split(':')[0]] : null) || eco || 'unknown';
   if (eco === 'system' && input.system) eco = (Object.hasOwn(ECOS, input.system) ? ECOS[input.system] : null) || input.system;
   if (eco === 'pypi') name = name.toLowerCase().replace(/[-_.]+/g, '-');

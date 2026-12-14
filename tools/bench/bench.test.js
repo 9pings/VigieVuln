@@ -472,6 +472,16 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.equal(require('./normalize').identity({ name: 'go', version: '1.0.0', ecosystem: 'npm' }, source).component, 'go');
   });
 
+  test('a Conan requirement is the same component for VigieVuln (generic package URL) and for a reference (conan)', () => {
+    const own = vv([{ id: 'CVE-2023-1', aliases: [], dep: { ecosystem: 'cpp', coord: 'openssl', version: '1.1.1t', purl: 'pkg:generic/openssl@1.1.1t?occurrence=abc',
+      packageMetadata: { cpp: { package: { manager: 'conan', name: 'openssl' } } } } }]);
+    const grype = norm('grype', { descriptor: {}, matches: [{ artifact: { name: 'openssl', version: '1.1.1t', type: 'conan', purl: 'pkg:conan/openssl@1.1.1t' }, vulnerability: { id: 'CVE-2023-1' } }] }, { components: [] }, source);
+    const r = cmp(canon([own, grype]).documents, { vigievuln: 'completed', grype: 'completed' });
+    assert.deepEqual([r.common, r.onlyVigieVuln, r.missedByVigieVuln], [1, 0, 0]);
+    // A C/C++ component that is not a Conan requirement keeps its own identity.
+    assert.equal(require('./normalize').identity({ ecosystem: 'cpp', coord: 'trantor', version: '1', purl: 'pkg:generic/trantor@1' }, source).ecosystem, 'generic');
+  });
+
   test('an incomplete VigieVuln report takes part and is flagged; a failed one does not', () => {
     const own = vv([{ id: 'CVE-2024-1', aliases: [], dep: { purl: 'pkg:npm/a@1.0.0' } }]);
     const theirs = osv(source, [{ package: { name: 'a', version: '1.0.0', ecosystem: 'npm' }, vulnerabilities: [{ id: 'CVE-2024-1' }, { id: 'CVE-2024-3' }] }]);
