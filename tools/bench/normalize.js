@@ -30,6 +30,9 @@ function identity(pkg, input) {
   let version = pkg.version || (purl?.[3] && decodeURIComponent(purl[3])) || null;
   // Go and Composer versions are written with or without their leading "v"; an RPM epoch of zero is no epoch.
   if (['go', 'composer'].includes(eco) && typeof version === 'string') version = version.replace(/^v(?=\d)/, '');
+  // The Go standard library of a binary is one component under three spellings: "stdlib" at v1.18.2 (VigieVuln),
+  // "stdlib" at go1.18.2 (Grype), "go" at 1.18.2 (OSV-Scanner).
+  if (eco === 'go' && ['go', 'stdlib'].includes(name)) { name = 'stdlib'; if (typeof version === 'string') version = version.replace(/^go(?=\d)/, ''); }
   if (eco === 'rpm' && typeof version === 'string') version = version.replace(/^0:/, '');
   // A precompiled gem is the same release as its source gem: "1.18.10-x86_64-linux-gnu" is 1.18.10.
   if (eco === 'rubygems' && typeof version === 'string') version = version.replace(/-(?:x86_64|x86|aarch64|arm64|arm|universal|java|x64)[\w.-]*$/, '').replace(/-(?:java|mswin\d*|mingw\d*)$/, '');

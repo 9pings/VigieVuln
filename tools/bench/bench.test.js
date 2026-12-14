@@ -462,6 +462,16 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.match(summarize({ run: { id: 'r', startedAt: '2026', inputs: [], modes: ['recommended'], worktree: { status: ' M lib/x.js\n' } }, verdict: { exitCode: 0, reasons: [] } }), /with local changes\.[\s\S]*## Verdict: pass/);
   });
 
+  test('the Go standard library of a binary is one component under the three spellings of the tools', () => {
+    const own = vv([{ id: 'CVE-2024-9', aliases: [], dep: { purl: 'pkg:golang/stdlib@v1.18.2' } }]);
+    const theirs = osv(source, [{ package: { name: 'go', version: '1.18.2', ecosystem: 'Go' }, vulnerabilities: [{ id: 'GO-2024-9', aliases: ['CVE-2024-9'] }] }]);
+    const grype = norm('grype', { descriptor: {}, matches: [{ artifact: { name: 'stdlib', version: 'go1.18.2', type: 'go-module', purl: 'pkg:golang/stdlib@1.18.2' }, vulnerability: { id: 'CVE-2024-9' } }] }, { components: [] }, source);
+    const r = cmp(canon([own, theirs, grype]).documents, { vigievuln: 'completed', 'osv-scanner': 'completed', grype: 'completed' });
+    assert.deepEqual([r.common, r.commonAll, r.onlyVigieVuln, r.missedByVigieVuln], [1, 1, 0, 0]);
+    // A module that merely is named "go" elsewhere keeps its name.
+    assert.equal(require('./normalize').identity({ name: 'go', version: '1.0.0', ecosystem: 'npm' }, source).component, 'go');
+  });
+
   test('an incomplete VigieVuln report takes part and is flagged; a failed one does not', () => {
     const own = vv([{ id: 'CVE-2024-1', aliases: [], dep: { purl: 'pkg:npm/a@1.0.0' } }]);
     const theirs = osv(source, [{ package: { name: 'a', version: '1.0.0', ecosystem: 'npm' }, vulnerabilities: [{ id: 'CVE-2024-1' }, { id: 'CVE-2024-3' }] }]);
