@@ -128,6 +128,8 @@ function databaseMetadata(tool) {
       else {
         let stat;
         try { stat = fs.lstatSync(file); } catch (error) { gone(error); continue; }
+        // A file being deleted at that moment can report no link at all: it is vanishing, not hard-linked.
+        if (stat.nlink === 0) { totals.vanished++; continue; }
         if (stat.nlink !== 1) throw Error('Hard-linked cache entry');
         totals.files++; totals.bytes += stat.size;
         const mtime = stat.mtime.toISOString(); if (!totals.newest || mtime > totals.newest) totals.newest = mtime;

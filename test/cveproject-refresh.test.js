@@ -165,3 +165,16 @@ test("an abandoned refresh lock and the staging directories of killed refreshes 
 	await assert.rejects(cve.downloadCveData({ cacheDir: root, force: true }), /fixture cve-archive failure/);
 	assert.deepEqual(fs.readdirSync(root).filter(n => n.startsWith(".cve-refresh")), []);
 });
+
+test("a refresh releasing its lock leaves alone a lock another process took over meanwhile", async t => {
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock");
+	mockRelease(t);
+	const providers = require("../lib/providers"), original = providers.getResource;
+	// While this refresh downloads, its lock is taken over by another holder (as after a stale take-over).
+	t.mock.method(providers, "getResource", async (provider, type, ...rest) => {
+		if (type === "cve-archive") fs.writeFileSync(lock, "another holder");
+		return original(provider, type, ...rest);
+	});
+	await cve.downloadCveData({ cacheDir: root, force: true });
+	assert.equal(fs.readFileSync(lock, "utf8"), "another holder");
+});
