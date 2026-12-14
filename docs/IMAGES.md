@@ -724,7 +724,9 @@ placeholder vendor such as `n/a`.
 These rules use product evidence independently of executable hashes. An exact
 filename alone is shown as a candidate with unknown version.
 
-The ELF readers recognize build banners, CPython's exported `Py_Version`,
+The ELF readers recognize build banners (for `redis-server` built from source, the
+build-id literal that starts with the version and a host name, read only when the
+host name starts with a letter), CPython's exported `Py_Version`,
 supported constant-return WebKitGTK/JavaScriptCore version APIs, Node's inspector
 and release metadata, and Bun standalone module graphs (appended and ELF section
 formats). A Bun application's own version is independent of its embedded engine.
