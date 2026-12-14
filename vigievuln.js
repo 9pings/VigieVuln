@@ -2732,7 +2732,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	if (options.src && (out.html || out.doc || out.xlsx || out.json)) {
 		try {
 			const { collectExcludedDirs } = require("./lib/inventory/path-filter");
-			excludedDirs = collectExcludedDirs({ srcRoot: options.src, excludePath, defaultExcludes });
+			// The lock files the codecs read: one read in a pruned build directory is named beside that directory.
+			const lockFilesRead = parsedManifests.filter(m => getCodec(m.ecosystemType)?.lockNames?.includes(path.basename(m.path))).map(m => m.path);
+			excludedDirs = collectExcludedDirs({ srcRoot: options.src, excludePath, defaultExcludes, lockFilesRead });
 		} catch { /* best effort — never block the report on the appendix walk */ }
 	}
 

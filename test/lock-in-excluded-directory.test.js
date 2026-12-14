@@ -2,9 +2,11 @@
 // (tools/build/composer.lock) is a manifest: it is read. Nothing else in that directory is,
 // nor a lock deeper in it, nor one inside a package store, nor one the user excluded; a
 // byte-identical copy of a lock read elsewhere is read once.
+require("./helpers/isolated-cache")("lock-in-excluded-directory");
 const { test } = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs"); const os = require("os"); const path = require("path");
+const { spawnSync } = require("node:child_process");
 
 const FIXTURES = path.join(__dirname, "fixtures");
 const fixture = rel => fs.readFileSync(path.join(FIXTURES, rel), "utf8");
@@ -230,4 +232,71 @@ test("detection: a lock file alone in a pruned build directory still selects its
 	const quiet = tmpTree(other);
 	assert.deepStrictEqual(await ids(quiet), []);
 	fs.rmSync(quiet, { recursive: true, force: true });
+});
+
+test("ignored-directories list: a pruned directory whose lock file was read says so", () => {
+	const { collectExcludedDirs } = require("../lib/inventory/path-filter");
+	const root = tmpTree({
+		"tools/build/composer.lock": "{}", "tools/build/yarn.lock": "", "tools/dist/composer.lock": "{}",
+		"vendor/x/composer.lock": "{}", "src/a.php": "",
+	});
+	const lockFilesRead = ["composer.lock", "tools/build/composer.lock", "tools/build/yarn.lock", "vendor/composer.lock"].map(f => path.join(root, f));
+	assert.deepStrictEqual(collectExcludedDirs({ srcRoot: root, lockFilesRead }), [
+		{ dir: "tools/build", type: "default", reason: "default-exclude (build); lock file read: composer.lock, yarn.lock" },
+		{ dir: "tools/dist", type: "default", reason: "default-exclude (dist)" },
+		// a package store never has its lock read: nothing is said about it
+		{ dir: "vendor", type: "default", reason: "default-exclude (vendor)" },
+	]);
+	assert.deepStrictEqual(collectExcludedDirs({ srcRoot: root }).map(e => e.reason),
+		["default-exclude (build)", "default-exclude (dist)", "default-exclude (vendor)"]);
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("CLI: the lock of tools/build is inventoried and the report says the directory's lock was read", t => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "vv-lockdir-cli-"));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	const src = path.join(root, "project"), home = path.join(root, "home");
+	const composer = ECOSYSTEMS.find(e => e.id === "composer");
+	for (const [rel, name] of [["composer.lock", "root-pkg"], ["tools/build/composer.lock", "tooling-pkg"],
+		["tools/build/sub/composer.lock", "sub-pkg"], ["vendor/x/composer.lock", "vendor-pkg"]]) {
+		fs.mkdirSync(path.dirname(path.join(src, rel)), { recursive: true });
+		fs.writeFileSync(path.join(src, rel), composer.content(name));
+	}
+	const hook = path.join(root, "hook.cjs");
+	fs.writeFileSync(hook, `
+require('node:os').homedir = () => process.env.LOCKDIR_TEST_HOME;
+globalThis.fetch = async () => { throw Error('Unexpected network request'); };
+`);
+	// Cached consultations: the offline scan has an assessing advisory source for both packages.
+	const store = require("../lib/advisories/store").openAdvisoryStore({ cacheDir: path.join(home, ".vigie-vuln") });
+	store.commit({ queries: ["root-pkg", "tooling-pkg"].map(name => ({ source: "osv", ecosystem: "Packagist", name: `acme/${name}`,
+		version: "1.0.0", ids: [], complete: true, fetchedAt: Date.now() })),
+		coverages: [{ source: "cveproject", ecosystem: "*", complete: true, fetchedAt: Date.now() }] });
+	store.close();
+	const scan = (extra = []) => {
+		const out = fs.mkdtempSync(path.join(root, "report-"));
+		const proc = spawnSync(process.execPath, ["--require", hook, path.resolve(__dirname, "../vigievuln.js"),
+			"scan", src, "--offline", "--cve-offline", "--no-osv-db", "--retries", "0",
+			"-d", "nvd,euvd,eol,epss,kev,certfr,retire,gcve,nvd-mirror,binaries,certs,hidden-text,all-libs",
+			"--report-json", "--report-html", "-o", out, ...extra],
+			{ cwd: root, env: { ...process.env, LOCKDIR_TEST_HOME: home }, encoding: "utf8", timeout: 60000 });
+		assert.ifError(proc.error);
+		const json = path.join(out, "findings.json"), html = path.join(out, "cve-report.html");
+		assert.ok(fs.existsSync(json), proc.stdout + proc.stderr);
+		return { doc: JSON.parse(fs.readFileSync(json, "utf8")), html: fs.readFileSync(html, "utf8") };
+	};
+	const read = scan();
+	assert.strictEqual(read.doc.summary.dependencies, 2);
+	assert.deepStrictEqual(read.doc.excludedDirs, [
+		{ dir: "tools/build", type: "default", reason: "default-exclude (build); lock file read: composer.lock" },
+		{ dir: "vendor", type: "default", reason: "default-exclude (vendor)" },
+	]);
+	assert.match(read.html, /tooling-pkg/);
+	assert.match(read.html, /default-exclude \(build\); lock file read: composer\.lock/);
+	assert.doesNotMatch(read.html, /sub-pkg|vendor-pkg/);
+
+	const excluded = scan(["--exclude-path", "tools/build"]);
+	assert.strictEqual(excluded.doc.summary.dependencies, 1);
+	assert.deepStrictEqual(excluded.doc.excludedDirs.map(e => e.reason), ["default-exclude (build)", "default-exclude (vendor)"]);
+	assert.doesNotMatch(excluded.html, /tooling-pkg|lock file read/);
 });
