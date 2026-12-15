@@ -1022,6 +1022,12 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
 - **Go binaries.** Embedded modules and the standard library are assessed. The application
   itself is assessed when its version is proven (see below); otherwise it is named in the
   notices.
+- **Go components of an SBOM** whose package URL puts part of the module path in a
+  subpath (`pkg:golang/golang.org/x/crypto@v0.0.0-…#x509roots/fallback`) are assessed
+  under the module that subpath designates: the one a major version suffix leaves, or the
+  longest path the Go module proxy knows at that version (its answers are cached and
+  replayed offline). When neither decides, what advisories say of each possible module is
+  listed as undecidable, not reported as a finding.
 - **Multi-platform registry images.** Without `--platform`, every platform of the image is
   acquired and assessed, each as its own target. `--platform windows/amd64` includes
   every Windows version; use `--platform 'windows(10.0.17763)/amd64'` to select a build

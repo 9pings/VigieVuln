@@ -57,6 +57,9 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
 - The binary codec uses hash lookups and also extracts bounded PE/ELF metadata and Go
   build information where available, including extensionless ELF executables. Metadata
   is evidence, not a guarantee of package identity.
+- A Go SBOM component whose package URL has a subpath is assessed under the module path
+  the subpath designates (major version suffix, else the Go module proxy, cached);
+  undetermined, its advisories stay undecidable (`lib/artifacts/go-module-paths.js`).
 - Catalogued runtimes and services found outside the package manager are assessed against
   NVD CPE configurations and against the CVE records' own affected entries from the local
   CVE list (`lib/advisories/product-records.js`): exact CPE or declared vendor/product
