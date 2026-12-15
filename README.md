@@ -15,13 +15,21 @@ Audit them all - One shot - The pro way
 
 **VigieVuln** is a fully autonomous polyglot CVE scanner built for professional audits.
 
-It scans dependencies of **12 ecosystems, 11 CMS/frameworks, OS/dockers images** in one pass without any build tools, supports **air-gapped** workflows, detects private packages, binaries and certificates, and produces HTML, JSON and other reports.
+It scans dependencies of **12 ecosystems, 11 CMS/frameworks, OS/dockers images** in one pass without any build tools, supports **air-gapped** workflows, detects private packages, binaries and certificates, and produces pro HTML report, common JSON formats, plus various others formats.
 
 🌐 **[Project site & docs →](https://9pings.github.io/VigieVuln/)**
 
+## Quick start
+
+```bash
+npm install -g vigievuln
+vigievuln scan ./code             # → ./vigievuln-report/cve-report.html
+```
+
+## Supported techs
 
 <table>
-<tr><th></th><th align="left">Proven</th><th align="left">Release candidate<br>or known gaps</th></tr>
+<tr><th></th><th align="left">Supported</th><th align="left">Recently supported</th></tr>
 <tr><th align="left">Ecosystems</th>
 <td>
 <img src="docs/assets/icons/maven.svg" width="40" height="40" alt="Maven" title="Maven">
@@ -39,7 +47,7 @@ It scans dependencies of **12 ecosystems, 11 CMS/frameworks, OS/dockers images**
 <img src="docs/assets/icons/rust.svg" width="40" height="40" alt="Rust" title="Rust / Cargo">
 <img src="docs/assets/icons/cplusplus.svg" width="40" height="40" alt="C/C++" title="C/C++ (Conan, Meson wraps, git submodules)">
 </td></tr>
-<tr><th align="left">CMS,<br>frameworks</th>
+<tr><th align="left">CMS & frameworks</th>
 <td>
 <img src="docs/assets/icons/wordpress.svg" width="40" height="40" alt="WordPress" title="WordPress">
 <img src="docs/assets/icons/drupal.svg" width="40" height="40" alt="Drupal" title="Drupal">
@@ -77,25 +85,27 @@ It scans dependencies of **12 ecosystems, 11 CMS/frameworks, OS/dockers images**
 </td></tr>
 </table>
 
-<sub>Left: released, and in the [bench](docs/BENCH.md) no finding reported by several of Trivy, Grype and OSV-Scanner is absent from VigieVuln. Right: first supported in the next release, or an open point in the bench. Inputs and limits: [coverage](docs/COVERAGE.md). Logos: [sources and trademarks](docs/assets/icons/SOURCES.md).</sub> 
+All regularly tested and compared with Trivy, Grype and OSV-Scanner on 87 real projects, images and systems → [benchmark results](docs/BENCH.md).
 
-
+> [!IMPORTANT]
+> **Although VigieVuln is an excellent tool—comprehensive, rigorously tested, and regularly updated; it is still relatively new, and like any other scanner, it may occasionally produce errors.
+> Whenever possible, cross-check important findings with another analysis tool — though, among the tools we compared, none offers reports as comprehensive as VigieVuln.**
 *Terminal demo recorded with VigieVuln 1.4.0.*
 
-<p align="center"><img src="docs/assets/demo.gif" alt="vigievuln animated terminal demo: an offline Maven audit — dependencies absent from Maven Central flagged as private/internal, the compact single-line vulnerability-database progress, then findings coloured by severity" height="500"></p>
+<p align="center"><img src="docs/assets/demo.gif" alt="vigievuln animated terminal demo: an offline Maven audit — dependencies absent from Maven Central flagged as private/internal, the compact single-line vulnerability-database progress, then findings coloured by severity" height="450"></p>
 
 ## Features
 
-- **Multiple ecosystems in one pass**: Maven and Gradle, npm/Yarn/pnpm, Composer, PyPI, NuGet, Go and Ruby — plus **vendored JS**, committed **native binaries** and **embedded JARs**.
+- **Multiple ecosystems in one pass**: Maven and Gradle, npm/Yarn/pnpm, Composer, PyPI, NuGet, Go, Ruby, Rust (Cargo) and C/C++ (Conan, Meson wraps, git submodules) — plus **vendored JS**, system images, committed **native binaries** and **embedded JARs**.
 - **No build tools**; No `mvn`/`gradle`/`npm`/`pip`/`dotnet`/`go`, no `node_modules/` → [how](docs/COMPARISON.md#how-its-autonomous-no-build-tools)
-- **CVE from multiple sources, merged & prioritised**; CVEProject + OSV.dev + Packagist security advisories + Ruby advisory database + NVD, ranked **CISA KEV → EPSS → CVSS**.
+- **CVE from multiple sources, merged & prioritised**; CVEProject + OSV.dev + Packagist security advisories + Ruby advisory database + NVD, plus the distributions' security trackers, Microsoft MSRC and the Android security bulletins for systems, ranked **CISA KEV → EPSS → CVSS**.
 - **European vulnerability references**: ENISA **EUVD** id + ENISA's exploited flag, **GCVE** id, and the **CERT-FR** advisories citing it. Hosted proxy lookups send relevant CVE identifiers to the proxy.
 - **Beyond CVEs**; Report **EOL and out-of-active-support** frameworks, deprecated/abandoned/yanked, outdated, SPDX **licenses**, and **private/internal packages**
-- **CMS & frameworks audited as instances**; Symfony, Laravel, WordPress, Drupal, Joomla, PrestaShop, TYPO3, Magento/Adobe Commerce and SPIP with per-instance inventory (core, plugins, themes, bundles, components) → [the dedicated guide](docs/CMS-FRAMEWORKS.md)
+- **CMS & frameworks audited as instances**; Symfony, Laravel, WordPress, Drupal, Joomla, PrestaShop, TYPO3, Magento/Adobe Commerce, SPIP, Ghost and Redmine with per-instance inventory (core, plugins, themes, bundles, components) → [the dedicated guide](docs/CMS-FRAMEWORKS.md)
 - **Crypto material**; committed **certificates**, **private vs public keys** across PEM/OpenSSH/PuTTY/PGP and JKS/PKCS#12 keystores.
 - **Concealed content**; a native **executable under an image, text or archive name**, and **runs of invisible Unicode characters** in text files, reported with their position and the text they carry — facts, not a malware verdict.
 - **Air-gapped flow**; **zero network under `--offline`** → [Benchmark](docs/BENCHMARK.md) · [Air-gapped](#air-gapped-audits)
-- **Native image and system audits**; Docker/OCI archives, registries, root filesystems, VM disks and live-system inventories without Docker; Linux packages of [a dozen distribution families](docs/IMAGES.md#supported-distributions), ELF/Go metadata and publisher SBOMs, with explicit coverage. Image analysis in source scans is off by default; use `--images` or the separate `vigievuln system scan` command → [image guide](docs/IMAGES.md)
+- **Native image and system audits**; Docker/OCI archives, registries, root filesystems, VM disks and live-system inventories without Docker; Linux packages of [a dozen distribution families](docs/IMAGES.md#supported-distributions), Windows images and hosts (installed software, missing security updates from Microsoft's MSRC), Android systems (security bulletins by patch level), ELF/Go metadata and publisher SBOMs, with explicit coverage. Image analysis in source scans is off by default; use `--images` or the separate `vigievuln system scan` command → [image guide](docs/IMAGES.md)
 - **Hosted proxy/cache with a verified account**; `--set-proxy-cache vigievuln` → [hosted proxy](docs/USAGE.md#hosted-vigievuln-proxy)
 - **Shared cache for a scanner fleet**; `vigievuln serve-cache` + `--proxy-cache`  → [cache usage](docs/USAGE.md#shared-proxy-cache-server-serve-cache----proxy-cache)
 - **Supply-chain risk**; known-**malicious** advisories and suspected **typosquats** (`--typosquat`).
@@ -107,16 +117,9 @@ It scans dependencies of **12 ecosystems, 11 CMS/frameworks, OS/dockers images**
 
 📖 **[Usage & all flags](docs/USAGE.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Comparison vs other tools](docs/COMPARISON.md)** · **[Data sources](docs/DATA-SOURCES.md)**
 
-> [!IMPORTANT]
-> **Although VigieVuln is an excellent tool—comprehensive, rigorously tested, and regularly updated; it is still relatively new, and like any other scanner, it may occasionally produce errors.
-> Whenever possible, cross-check important findings with another analysis tool — though, among the tools we compared, none offers reports as comprehensive as VigieVuln.**
 
-## Quick start
 
-```bash
-npm install -g vigievuln
-vigievuln scan ./code             # → ./vigievuln-report/cve-report.html
-```
+## More usage infos
 
 ### Faster scans using personal NVD API key
 
@@ -158,7 +161,46 @@ sudo vigievuln system collect / --output server.json    # on the server: invento
 vigievuln system scan server.json                       # on the auditor machine
 ```
 
-Debian, Ubuntu, Alpine, the Red Hat family, SUSE, Azure Linux, Wolfi and others are assessed from their own advisories; what could not be assessed is stated in the report. [Inputs, supported distributions and limits](docs/IMAGES.md#supported-distributions).
+Debian, Ubuntu, Alpine, the Red Hat family, SUSE, Azure Linux, Wolfi and others are assessed from their own advisories, Windows images and hosts from Microsoft's MSRC guides, Android systems from the Android security bulletins; what could not be assessed is stated in the report. [Inputs, supported distributions and limits](docs/IMAGES.md#supported-distributions).
+
+### Air-gapped audits
+
+Scan a confidential or disconnected project by preparing its advisory and dependency cache on an online machine. The source code and detailed report stay offline.
+
+```bash
+# Offline: export coordinates, excluding internal packages; review before transfer
+vigievuln scan ./proj -e "^(client|internal)\." --export-anonymized deps.json
+
+# Online: prepare a project-specific cache from the reviewed descriptor
+vigievuln cache prepare deps.json --output vigievuln-cache.tar.gz
+
+# Offline: import the cache and generate the report locally
+vigievuln --import-cache vigievuln-cache.tar.gz
+vigievuln scan ./proj --offline
+```
+
+Review the descriptor before sharing and the report's coverage and freshness information after scanning. An incomplete or outdated cache can limit results. [Offline workflow and cache options](docs/USAGE.md).
+
+### More synthetic usage infos
+
+```bash
+vigievuln scan ./proj -e "^com\.acme\."                        # exclude private libs (coord regex)
+vigievuln scan ./proj -t ../clean -e "^com\.acme\."            # extract only: normalised descriptors, private modules flagged
+vigievuln scan ./proj -t ../clean -e "^com\.acme\." -a snyk   # same extraction + scan + merge Snyk
+vigievuln scan ./proj --offline                                # fully offline (zero network, needs a warmed cache)
+vigievuln scan ./proj -a osv-db,typosquat                      # OSV advisory matching + typosquat
+vigievuln scan ./proj -a licenses --fail-on high               # license chapter + CI gate
+vigievuln scan ./proj --report-json --baseline last.json --fail-on-new   # differential audit: fail CI on NEW findings
+vigievuln diff last.json this.json                           # standalone diff of two findings JSONs
+vigievuln scan ./proj -r html,json,xlsx                        # include the Excel workbook
+vigievuln scan ./site --app-plugins wordpress --private-component wp-content/plugins/acme --offline
+```
+
+
+> [!IMPORTANT]
+> **`--offline` reads the cache, it doesn't replace it.** On a *cold* cache there is nothing to
+> match against;
+> Air-gapped machines get their cache via [`--export-cache` / `--import-cache`](#air-gapped-audits).
 
 ## Why use vigievuln ?
 
@@ -185,26 +227,6 @@ for versions, sources and limitations. `⚠️` indicates partial or conditional
 
 **Deliberately not a goal: reachability.** ( That's an AI or human Job )
 
-## More examples
-
-```bash
-vigievuln scan ./proj -e "^com\.acme\."                        # exclude private libs (coord regex)
-vigievuln scan ./proj -t ../clean -e "^com\.acme\."            # extract only: normalised descriptors, private modules flagged
-vigievuln scan ./proj -t ../clean -e "^com\.acme\." -a snyk   # same extraction + scan + merge Snyk
-vigievuln scan ./proj --offline                                # fully offline (zero network, needs a warmed cache)
-vigievuln scan ./proj -a osv-db,typosquat                      # OSV advisory matching + typosquat
-vigievuln scan ./proj -a licenses --fail-on high               # license chapter + CI gate
-vigievuln scan ./proj --report-json --baseline last.json --fail-on-new   # differential audit: fail CI on NEW findings
-vigievuln diff last.json this.json                           # standalone diff of two findings JSONs
-vigievuln scan ./proj -r html,json,xlsx                        # include the Excel workbook
-vigievuln scan ./site --app-plugins wordpress --private-component wp-content/plugins/acme --offline
-```
-
-> [!IMPORTANT]
-> **`--offline` reads the cache, it doesn't replace it.** On a *cold* cache there is nothing to
-> match against;
-> Air-gapped machines get their cache via [`--export-cache` / `--import-cache`](#air-gapped-audits).
-
 
 ## CMS & frameworks
 
@@ -222,27 +244,12 @@ VigieVuln inventories the **instance**: core, plugins, themes, bundles and frame
 | **PrestaShop** | core (`_PS_VERSION_`), modules, themes | the publisher's **GitHub security-advisories** feed |
 | **TYPO3** | core, extensions | the publisher's **GitHub security-advisories** feed |
 | **SPIP** | core (`$spip_version_branche` in `ecrire/inc_version.php`), dist plugins (`paquet.xml`), user plugins (`paquet.xml`/legacy `plugin.xml`) | **NVD product CVEs** (`cpe:2.3:a:spip:spip`) — the only machine-readable SPIP source; plugins stay honestly not-qualified |
+| **Ghost** | core (root `ghost` package), themes | the npm dependency lanes (OSV.dev, NVD) for the `ghost` package and the dependencies |
+| **Redmine** | core (`Redmine::VERSION`), locked gems | **NVD product CVEs** for the core (`cpe:2.3:a:redmine:redmine`) + the RubyGems dependency lanes |
 | **Joomla / Magento (Adobe Commerce)** | core, extensions/modules, themes | no publisher feed gives identifiers and version ranges a scanner can match (Joomla's JSON list of vulnerable extensions names them in free text); components locked as Composer packages read as covered by the **dependency lanes**, the rest stays honestly **not qualified**. A Magento source distribution reports its exact version from the root `composer.json` |
 
 Private/custom components are inventoried separately and never sent to any publisher. → **[the dedicated guide](docs/CMS-FRAMEWORKS.md)** · [application usage](docs/USAGE.md#application-inventory-experimental)
 
-## Air-gapped audits
-
-Scan a confidential or disconnected project by preparing its advisory and dependency cache on an online machine. The source code and detailed report stay offline.
-
-```bash
-# Offline: export coordinates, excluding internal packages; review before transfer
-vigievuln scan ./proj -e "^(client|internal)\." --export-anonymized deps.json
-
-# Online: prepare a project-specific cache from the reviewed descriptor
-vigievuln cache prepare deps.json --output vigievuln-cache.tar.gz
-
-# Offline: import the cache and generate the report locally
-vigievuln --import-cache vigievuln-cache.tar.gz
-vigievuln scan ./proj --offline
-```
-
-Review the descriptor before sharing and the report's coverage and freshness information after scanning. An incomplete or outdated cache can limit results. [Offline workflow and cache options](docs/USAGE.md).
 
 ## Docs
 
