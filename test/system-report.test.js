@@ -380,7 +380,7 @@ test('a host without projects or containers still renders host finding charts in
  }
 });
 
-test('project charts include CMS development dependencies and stay separate from optional images and host findings',()=>{
+test('project charts leave CMS development dependencies out and stay separate from optional images and host findings',()=>{
  const payload=fixture(),target=payload.projectInfo.artifacts[0];
  target.metadata.inspectLocalImages=true;
  const dependency=payload.cveMatches[1];
@@ -395,11 +395,9 @@ test('project charts include CMS development dependencies and stay separate from
  let doc=render();
  assert.deepEqual(DomUtils.findAll(n=>n.attribs.class==='charts-heading',doc.children).map(contents),
    ['Synthèse du projet','Synthèse des images','Vue d’ensemble de l’hôte']);
- for(const id of ['chart-cwe','chart-subdeps','chart-instances','chart-priority'])
-   assert.ok(DomUtils.findOne(n=>n.name==='svg',byId(doc,id).children),id);
- assert.match(contents(byId(doc,'chart-cwe')),/CWE-79/);
+ // The project charts show production exposure: a development dependency's CVE is not in them.
+ assert.doesNotMatch(contents(byId(doc,'chart-cwe')),/CWE-79/);
  assert.doesNotMatch(contents(byId(doc,'chart-cwe')),/CWE-89/);
- assert.match(contents(byId(doc,'chart-instances')),/srv\/web/);
  assert.match(contents(byId(doc,'host-chart-cwe')),/CWE-89/);
  assert.doesNotMatch(contents(byId(doc,'host-chart-cwe')),/CWE-79/);
  assert.ok(byId(doc,'image-chart-subdeps'));

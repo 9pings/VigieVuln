@@ -468,3 +468,11 @@ test("each project chart says under its title which CVEs it counts, in the repor
 	assert.equal((direct.match(/>Production CVEs, direct and indirect</g) || []).length, 1, "fix priority");
 	assert.match(direct, /Indirect CVEs per direct dependency/);
 });
+
+test("a host row shows its findings by severity, not a direct/transitive split it does not have", () => {
+	const hostMatches = [{ cve: { id: "CVE-2026-2001", severity: "CRITICAL" }, dep: { ecosystem: "system", name: "openssl", version: "1", coordKey: "deb:openssl" } },
+		{ cve: { id: "CVE-2026-2002", severity: "HIGH" }, dep: { ecosystem: "system", name: "libc6", version: "2", coordKey: "deb:libc6" } }];
+	const html = renderCharts({ hostMatches, hasSourceProject: false }, { interactive: false });
+	assert.doesNotMatch(html, /Direct vs transitive/);
+	assert.match(html, /Findings by severity<\/text><text[^>]*>System CVEs</);
+});
