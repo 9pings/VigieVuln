@@ -117,7 +117,12 @@ function rescanCopy(fromDir, values) {
       fs.mkdirSync(dst, { mode: 0o700 });
       for (const name of fs.readdirSync(src)) copy(path.join(src, name), path.join(dst, name), rel ? path.join(rel, name) : name);
     } else if (rel.split(path.sep).includes('output')) fs.linkSync(src, dst);
-    else fs.copyFileSync(src, dst);
+    else if (path.basename(rel) === 'status.json') {
+      // A scan record names its own directory: it now lives in the new run.
+      const record = json(src);
+      if (typeof record.dir !== 'string' || path.relative(fromDir, record.dir) !== path.dirname(rel)) throw Error(`Unexpected scan directory in ${src}`);
+      writeRegular(dst, JSON.stringify({ ...record, dir: path.join(dir, path.dirname(rel)) }, null, 2) + '\n');
+    } else fs.copyFileSync(src, dst);
   };
   copy(fromDir, dir, '');
   const run = json(path.join(dir, 'run.json'));

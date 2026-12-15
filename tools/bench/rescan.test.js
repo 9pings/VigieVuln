@@ -15,7 +15,8 @@ test('a rescan copies the saved run without the selected scans and leaves the sa
     const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(from, rel)), { recursive: true }); fs.writeFileSync(path.join(from, rel), text); };
     put('run.json', JSON.stringify({ id: 'r1', inputs: [{ id: 'a' }, { id: 'b' }], tools: ['vigievuln', 'trivy'], modes: ['recommended', 'offline'] }));
     for (const input of ['a', 'b']) for (const mode of ['recommended', 'offline']) for (const tool of ['vigievuln', 'trivy']) {
-      put(`${input}/${mode}/${tool}/status.json`, '{}'); put(`${input}/${mode}/${tool}/output/raw.json`, `${input}${mode}${tool}`);
+      put(`${input}/${mode}/${tool}/status.json`, JSON.stringify({ dir: path.join(from, input, mode, tool) }));
+      put(`${input}/${mode}/${tool}/output/raw.json`, `${input}${mode}${tool}`);
     }
     const r = rescanCopy(from, { inputs: 'a', tools: 'vigievuln' });
     assert.deepEqual(r.scans, [{ input: 'a', mode: 'recommended', tool: 'vigievuln' }, { input: 'a', mode: 'offline', tool: 'vigievuln' }]);
@@ -27,7 +28,9 @@ test('a rescan copies the saved run without the selected scans and leaves the sa
     // Outputs are shared, the rest copied: rewriting a copied file leaves the saved run unchanged.
     assert.equal(fs.statSync(path.join(r.dir, 'b/offline/trivy/output/raw.json')).ino, fs.statSync(path.join(from, 'b/offline/trivy/output/raw.json')).ino);
     fs.writeFileSync(path.join(r.dir, 'b/offline/trivy/status.json'), '{"changed":true}');
-    assert.equal(fs.readFileSync(path.join(from, 'b/offline/trivy/status.json'), 'utf8'), '{}');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(from, 'b/offline/trivy/status.json'), 'utf8')), { dir: path.join(from, 'b/offline/trivy') });
+    // Each kept scan names its directory in the new run.
+    assert.equal(JSON.parse(fs.readFileSync(path.join(r.dir, 'b/recommended/vigievuln/status.json'))).dir, path.join(r.dir, 'b/recommended/vigievuln'));
     assert.equal(fs.existsSync(path.join(from, 'a/recommended/vigievuln/status.json')), true);
   } finally {
     if (saved === undefined) delete process.env.VIGIEVULN_BENCH_DATA; else process.env.VIGIEVULN_BENCH_DATA = saved;
