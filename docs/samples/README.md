@@ -1,15 +1,15 @@
 # HTML report samples
 
-The Dubbo and multi-instance CMS samples were generated with **VigieVuln 1.5.0** on **2026-12-15**, the two image samples with **VigieVuln 1.4.0** on **2026-11-29**, from real scans, online, against the public sources (no hosted proxy). These are complete, standalone HTML exports, copied unchanged from the scans. No finding or score was added for the demo. Each report states its own source dates, exclusions, coverage gaps and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases; one advisory affecting several dependencies produces several findings.
+Generated with **VigieVuln 1.5.1** on **2026-12-15** from real scans, online, against the public sources (no hosted proxy). These are complete, standalone HTML exports, copied unchanged from the scans. No finding or score was added for the demo. Each report states its own source dates, exclusions, coverage gaps and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases; one advisory affecting several dependencies produces several findings.
 
 | Sample | Source and scope | What to explore |
 | --- | --- | --- |
 | [Dubbo](dubbo.html) | Apache Dubbo **2.7.8**, commit `0be2a1bbbf9168490acecaf1eed1bd16cb8db402`; **105 Maven descriptors**, **400 dependencies** | 674 production findings and 128 dev/test findings for 449 distinct advisories, 7 KEV matches, 4 end-of-life frameworks; per-POM ownership, evidence, priority and remediation |
 | [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **272 application components**, **1 242 dependencies** (npm, Yarn, Composer) | 515 production findings and 252 dev findings for 562 distinct advisories, 8 KEV matches, one known-malicious package; per-instance ownership, CMS advisories, vendored JavaScript and certificate inventory |
-| [Traefik image](traefik-image.html) | `traefik:v2.11.0`, linux/amd64, Alpine 3.19.1; **328 components** | 281 findings for 248 distinct advisories; Go modules of the binary, Alpine packages, update candidate on the same branch; marked incomplete (distribution out of support) |
-| [NGINX image](nginx-image.html) | `nginx:1.24.0`, linux/amd64, Debian 11; **907 components** | 704 findings for 452 distinct advisories, 2 KEV matches; Debian tracker, Freexian Extended LTS evidence; marked incomplete |
+| [Traefik image](traefik-image.html) | `traefik:v2.11.0`, linux/amd64, Alpine 3.19.1; **328 components** | 284 findings for 249 distinct advisories; Go modules of the binary, Alpine packages, update candidate on the same branch; the distribution's end of support stated under What was assessed |
+| [NGINX image](nginx-image.html) | `nginx:1.24.0`, linux/amd64, Debian 11; **907 components** | 716 findings for 463 distinct advisories, 2 KEV matches; Debian tracker, Freexian Extended LTS evidence |
 
-A report is **marked incomplete** only when VigieVuln itself, or a source it needed, failed; it then publishes what it established, with a banner and a chapter 0 naming each failure. What the input or the sources leave open (a manifest without a lockfile, a distribution past its support) is stated under *What was assessed*. The two image samples, generated with 1.4.0, predate this rule and are marked incomplete for such limits.
+A report is **marked incomplete** only when VigieVuln itself, or a source it needed, failed; it then publishes what it established, with a banner and a chapter 0 naming each failure. What the input or the sources leave open (a manifest without a lockfile, a distribution past its support) is stated under *What was assessed*.
 
 ## Source corpus
 
