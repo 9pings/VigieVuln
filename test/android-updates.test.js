@@ -128,3 +128,8 @@ test('every SDK level with a published feed is assessed against its own feed, on
   assert.equal(RELEASES[sdk],release);assert.deepEqual(calls,[`https://android-api.osv.dev/v1/android_sdk_${sdk}.json`]);assert.notEqual(r.status,'indeterminate',`SDK ${sdk}`);
  }
 });
+test('bulletin links follow where Google files each year: per-year folder since 2026',()=>{
+ const {bulletinUrl}=require('../lib/providers/android/updates');
+ assert.equal(bulletinUrl('2025-12-05'),'https://source.android.com/docs/security/bulletin/2025-12-01');
+ assert.equal(bulletinUrl('2026-06-01'),'https://source.android.com/docs/security/bulletin/2026/2026-06-01');
+});
