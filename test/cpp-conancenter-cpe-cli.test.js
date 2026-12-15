@@ -53,7 +53,9 @@ test('the scan reports ConanCenter packages assessed by NVD product, merged with
 	assert.equal(run.status, 0, log);
 	assert.match(log, /NVD products \(ConanCenter\)/);
 	assert.equal(report.summary.dependencies, 8);
-	assert.equal(report.summary.scanReliable, false);
+	// Every recipe the preparation asked was answered (a recipe or ConanCenter's 404, both replayed):
+	// what remains open is a limit of the sources, not a failure of the scan.
+	assert.equal(report.summary.scanReliable, true, JSON.stringify(report.warnings.filter(w => w.kind === 'failure').map(w => w.message)));
 	const found = report.cve.map(f => `${f.dep.coord}@${f.dep.version}:${f.id}:${f.source}`).sort();
 	// CVE-2026-107493 has no NVD configuration: the CVE record lane finds it from the OpenSSL CNA's statement.
 	assert.deepEqual(found, ['expat@2.4.8:CVE-2022-40674:nvd+osv', 'expat@2.4.8:CVE-2022-43680:nvd+osv', 'hiredis@1.0.0:CVE-2021-32765:nvd',
@@ -64,18 +66,21 @@ test('the scan reports ConanCenter packages assessed by NVD product, merged with
 	assert.ok(hiredis.applicabilityEvidence[0].evidence.patches.length >= 1);
 	assert.equal(hiredis.dep.packageMetadata.cpp.productAssessment.status, 'assessed');
 	// Components assessed by product are no longer reported as not matchable, by either lane.
-	// Offline, the missing openssl recipe is an evidence gap the product lane does not lift.
+	// Offline, ConanCenter's saved 404 for openssl is replayed as the online scan stated it: no recipe, a
+	// package the product lane assesses; it is no longer missing evidence (conancenter-cached-evidence-unavailable).
 	const blocking = report.warnings.filter(w => w.severity !== 'info' && w.reason && ['openssl', 'zlib', 'hiredis'].includes(w.component));
-	assert.deepEqual(blocking.map(w => `${w.component}:${w.reason}`).sort(), ['openssl:conancenter-cached-evidence-unavailable',
-		'openssl:conancenter-product-configurations-undetermined', 'openssl:conancenter-product-records-undetermined', 'zlib:conancenter-version-entry-missing']);
+	assert.deepEqual(blocking.map(w => `${w.component}:${w.reason}`).sort(), ['openssl:conancenter-product-configurations-undetermined',
+		'openssl:conancenter-product-records-undetermined', 'zlib:conancenter-version-entry-missing']);
 	assert.ok(!report.warnings.some(w => /not matchable/.test(w.message) && /hiredis/.test(w.message)));
 	assert.equal(report.warnings.filter(w => /zlib is not matchable/.test(w.message)).length, 1, 'the repository lane only reports the snapshot version of zlib');
-	// Their repository-lane reason is kept as an informational notice saying how they were assessed.
-	assert.deepEqual(report.provenance.notices.filter(w => /OSV was not asked by repository .* assessed by product name and version against NVD/.test(w.message)).map(w => w.component).sort(), ['hiredis', 'zlib']);
-	// The others keep their reason.
-	for (const name of ['gtest', 'libjpeg']) assert.ok(report.warnings.some(w => w.component === name && w.reason === 'conancenter-cached-evidence-unavailable' && w.severity !== 'info'));
-	// Each package still requires OSV and a second source.
-	const coverage = report.warnings.find(w => w.code === 'package-advisory-coverage');
+	// Their repository-lane reason is kept as an informational notice saying how they were assessed
+	// (openssl's is the replayed 404: ConanCenter has no recipe under that name).
+	assert.deepEqual(report.provenance.notices.filter(w => /OSV was not asked by repository .* assessed by product name and version against NVD/.test(w.message)).map(w => w.component).sort(), ['hiredis', 'openssl', 'zlib']);
+	// The others keep the reason the online scan gave them: ConanCenter has no recipe under that name.
+	for (const name of ['gtest', 'libjpeg']) assert.ok(report.warnings.some(w => w.component === name && w.reason === 'conancenter-recipe-missing' && w.severity !== 'info'));
+	assert.ok(!report.warnings.some(w => w.code === 'package-advisory-coverage'), 'no source that should have answered is missing');
+	// Each package still requires OSV and a second source; the ones without are listed with their reason.
+	const coverage = report.warnings.find(w => w.code === 'package-advisory-sources');
 	assert.equal(coverage.assessed, 8);
 	assert.equal(coverage.unassessed, 4);
 

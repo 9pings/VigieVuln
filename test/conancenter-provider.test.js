@@ -78,6 +78,27 @@ test('recipe transport caches one text per package, replays offline and preserve
 	assert.equal((await recipe('zlib', { resourceStore, fetcher: async () => new Response('', { status: 503 }) })).reason, 'conancenter-provider-unavailable');
 });
 
+test('a recipe ConanCenter does not have is replayed offline as such, until a later recipe replaces the answer', async () => {
+	// Online, a 404 states that ConanCenter has no recipe under that name: the product lane assesses the
+	// package and the report is complete. Without that answer saved, the offline replay had no evidence.
+	const resourceStore = createCacheStore(path.join(root, 'not-found'));
+	configureResourceRoute({ proxyUrl: null, hosted: false, store: null, health: null, fetcher: null });
+	const online = await recipe('openssl', { resourceStore, fetcher: async () => new Response('', { status: 404 }) });
+	assert.deepEqual(online, { reason: 'conancenter-recipe-missing', status: 404 });
+	const offline = await recipe('openssl', { resourceStore, offline: true, fetcher: () => assert.fail('offline network') });
+	assert.deepEqual(offline, online);
+	// A transient failure is not an answer: nothing is saved for it.
+	assert.equal((await recipe('zlib', { resourceStore, fetcher: async () => new Response('', { status: 503 }) })).reason, 'conancenter-provider-unavailable');
+	await assert.rejects(recipe('zlib', { resourceStore, offline: true }), /no cached/);
+	// The recipe published later is the answer from then on, online and offline.
+	await new Promise(resolve => setTimeout(resolve, 5));
+	const published = await recipe('openssl', { resourceStore, forceUpdate: true, fetcher: async () => new Response(fixture('expat')) });
+	assert.equal(published.reason, null);
+	const replay = await recipe('openssl', { resourceStore, offline: true });
+	assert.equal(replay.reason, null);
+	assert.equal(replay.evidence.metadataSha256, published.evidence.metadataSha256);
+});
+
 test('typed relay transport retains dated evidence for a subsequent offline process', async () => {
 	const resourceStore = createCacheStore(path.join(root, 'portable'));
 	const hostedStore = createCacheStore(path.join(root, 'hosted'));
