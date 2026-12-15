@@ -507,7 +507,8 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
         inventories: [{ tool: 'vigievuln', canonicalCount: 10 }, { tool: 'trivy', canonicalCount: 8 }, { tool: 'grype', canonicalCount: 12 }, { tool: 'osv-scanner', canonicalCount: 12 }],
         agreement: { references: ['trivy', 'grype', 'osv-scanner'], vigievulnReport: true, agreed: 10, reported: 8 }, onlyVigieVuln: 0, differences }],
       baseline: [], verdict: { exitCode: 0, reasons: [] } });
-    assert.match(text, /misses \[1\]\(#missed-by-vigievuln\)\*\* of them, and does not report \[1\]\(#reviewed-references-wrong\)/);
+    assert.match(text, /VigieVuln \*\*misses \[1\]\(#missed-by-vigievuln\)\*\*\./);
+    assert.match(text, /It reports 8 of them \(80(?:\.0)?%\), and does not report \[1\]\(#reviewed-references-wrong\)/);
     assert.match(text, /## Reviewed: the references are wrong[\s\S]*libcap 2\.48-10\.el9&#95;7\.1 \| CVE-2026-4878 \| Grype and OSV-Scanner \| not-affected \| The installed build is the fixed one/);
     assert.match(text, /## Missed by VigieVuln[\s\S]*zlib 1 \| CVE-2026-9/);
   });
@@ -554,8 +555,8 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     const text = summarize(comparison);
     // The headline: 9 of the 13 agreed findings; 1 missed on project, 2 on the input whose VigieVuln scan failed; 1 set aside.
     assert.match(text, /\*\*On 4 inputs covering 3 rows of the perimeter:\*\*/);
-    assert.match(text, /VigieVuln reports \*\*69\.2% of the findings at least two of the reference tools agree on\*\*: 9 of 13, on the 3 inputs that two references or more read\./);
-    assert.match(text, /It \*\*misses \[3\]\(#missed-by-vigievuln\)\*\* of them, and sets \[1\]\(#set-aside-by-vigievuln\) aside with a reason its report states\. It did not read 1 of these inputs/);
+    assert.match(text, /Of the \*\*13 findings at least two of the reference tools agree on\*\* \(on the 3 inputs that two references or more read\), VigieVuln \*\*misses \[3\]\(#missed-by-vigievuln\)\*\*\./);
+    assert.match(text, /It reports 9 of them \(69\.2%\), and sets \[1\]\(#set-aside-by-vigievuln\) aside with a reason its report states\. It did not read 1 of these inputs/);
     assert.match(text, /It reports \*\*3 findings that no reference reports\*\* on the same input \(\[one tool alone\]\(#reported-by-one-tool-alone\)\), and 9 on the 1 input that no reference could read\./);
     assert.match(text, /\*\*It did not read 1 input\*\*: broken \(failed\)\./);
     assert.match(text, /\| Findings reported, on the inputs each tool read \| 24 \| 9 \| 14 \| 8 \|\n\| Inputs read, of 4 \| 3 \| 2 \| 3 \| 1 \|\n\| Of these findings, \[set aside by VigieVuln\]\(#set-aside-by-vigievuln\) with a stated reason \| — \| 0 \| 1 \| 2 \|/);

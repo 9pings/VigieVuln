@@ -180,8 +180,8 @@ function summarize(comparison) {
   for (const f of byInput.values()) for (const d of f.differences) if (d.direction === 'missedByVigieVuln' && d.notedByVigieVuln && Array.isArray(d.present)) for (const tool of d.present) tally(notedBy, tool);
   lines.push(`**On ${plural(run.inputs.length, 'input')} covering ${plural(perimeter.length, 'row')} of the perimeter:**`, '');
   if (all.measured) lines.push(
-    `- VigieVuln reports **${pct(all.reported, all.agreed)} of the findings at least two of the reference tools agree on**: ${fmt(all.reported)} of ${fmt(all.agreed)}, on the ${plural(all.measured, 'input')} that two references or more read.`,
-    `- It **misses ${link(all.missed, MISSED)}** of them` +
+    `- Of the **${fmt(all.agreed)} findings at least two of the reference tools agree on** (on the ${plural(all.measured, 'input')} that two references or more read), VigieVuln **misses ${link(all.missed, MISSED)}**.`,
+    `- It reports ${fmt(all.reported)} of them (${pct(all.reported, all.agreed)})` +
       [...(all.setAside ? [`sets ${link(all.setAside, SET_ASIDE)} aside with a reason its report states`] : []),
         ...(all.reviewed ? [`does not report ${link(all.reviewed, REVIEWED)} that a review of the publisher's own data shows the references report wrongly`] : [])]
         .map((part, i, parts) => (i === parts.length - 1 ? ', and ' : ', ') + part).join('') + '.' +
