@@ -2766,7 +2766,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const { collectExcludedDirs } = require("./lib/inventory/path-filter");
 			// The lock files the codecs read: one read in a pruned build directory is named beside that directory.
 			const lockFilesRead = parsedManifests.filter(m => getCodec(m.ecosystemType)?.lockNames?.includes(path.basename(m.path))).map(m => m.path);
-			excludedDirs = collectExcludedDirs({ srcRoot: options.src, excludePath, defaultExcludes, lockFilesRead });
+			// The manifest names of the codecs that ran: a test fixture directory holding some is listed with them.
+			const manifestNames = [...new Set(activeIds.filter(id => id !== "binary").flatMap(id => getCodec(id)?.manifestNames || []))];
+			excludedDirs = collectExcludedDirs({ srcRoot: options.src, excludePath, defaultExcludes, lockFilesRead, manifestNames });
 		} catch { /* best effort — never block the report on the appendix walk */ }
 	}
 
