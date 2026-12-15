@@ -1,15 +1,15 @@
 # HTML report samples
 
-Generated with **VigieVuln 1.4.0** on **2026-11-29** from real scans, online, against the public sources (no hosted proxy). These are complete, standalone HTML exports, copied unchanged from the scans. No finding or score was added for the demo. Each report states its own source dates, exclusions, coverage gaps and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases; one advisory affecting several dependencies produces several findings.
+The Dubbo and multi-instance CMS samples were generated with **VigieVuln 1.5.0** on **2026-12-15**, the two image samples with **VigieVuln 1.4.0** on **2026-11-29**, from real scans, online, against the public sources (no hosted proxy). These are complete, standalone HTML exports, copied unchanged from the scans. No finding or score was added for the demo. Each report states its own source dates, exclusions, coverage gaps and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases; one advisory affecting several dependencies produces several findings.
 
 | Sample | Source and scope | What to explore |
 | --- | --- | --- |
-| [Dubbo](dubbo.html) | Apache Dubbo **2.7.8**, commit `0be2a1bbbf9168490acecaf1eed1bd16cb8db402`; **105 Maven descriptors**, **400 dependencies** | 672 production findings and 128 dev/test findings for 447 distinct advisories, 7 KEV matches, 4 end-of-life frameworks; per-POM ownership, evidence, priority and remediation |
-| [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **272 application components**, **1 242 dependencies** (npm, Yarn, Composer) | 446 production findings and 223 dev findings, 8 KEV matches, one known-malicious package; per-instance ownership, CMS advisories, vendored JavaScript and certificate inventory; published **marked incomplete** |
+| [Dubbo](dubbo.html) | Apache Dubbo **2.7.8**, commit `0be2a1bbbf9168490acecaf1eed1bd16cb8db402`; **105 Maven descriptors**, **400 dependencies** | 674 production findings and 128 dev/test findings for 449 distinct advisories, 7 KEV matches, 4 end-of-life frameworks; per-POM ownership, evidence, priority and remediation |
+| [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **272 application components**, **1 242 dependencies** (npm, Yarn, Composer) | 515 production findings and 252 dev findings for 562 distinct advisories, 8 KEV matches, one known-malicious package; per-instance ownership, CMS advisories, vendored JavaScript and certificate inventory |
 | [Traefik image](traefik-image.html) | `traefik:v2.11.0`, linux/amd64, Alpine 3.19.1; **328 components** | 281 findings for 248 distinct advisories; Go modules of the binary, Alpine packages, update candidate on the same branch; marked incomplete (distribution out of support) |
 | [NGINX image](nginx-image.html) | `nginx:1.24.0`, linux/amd64, Debian 11; **907 components** | 704 findings for 452 distinct advisories, 2 KEV matches; Debian tracker, Freexian Extended LTS evidence; marked incomplete |
 
-A report **marked incomplete** is a normal outcome: when a check could not be completed, VigieVuln publishes what it established, with a banner and a chapter 0 naming each gap, instead of withholding the report. Three of the four samples show it.
+A report is **marked incomplete** only when VigieVuln itself, or a source it needed, failed; it then publishes what it established, with a banner and a chapter 0 naming each failure. What the input or the sources leave open (a manifest without a lockfile, a distribution past its support) is stated under *What was assessed*. The two image samples, generated with 1.4.0, predate this rule and are marked incomplete for such limits.
 
 ## Source corpus
 
@@ -28,11 +28,11 @@ The corpus holds source trees and their existing lockfiles; no package was insta
 
 Unlike the previous sample, the scan is not restricted to Composer: every ecosystem found is assessed (584 npm, 407 Yarn and 251 Composer dependencies), WordPress is consulted against WPVulnerability and Drupal against its security advisories; Symfony and Laravel are assessed through the advisories of their packages.
 
-- **Why it is marked incomplete.** Eighteen manifests have no lockfile (Drupal core ships a `composer.json` per module, and one `package.json`): their version ranges are not resolved, so their dependencies are not assessed. The WordPress checksum comparison did not run. Chapter 0 lists each case.
+- **What was assessed.** Manifests without a lockfile (Drupal core ships a `composer.json` per module, and one `package.json`) have their version ranges unresolved, so their dependencies are not assessed; chapter 0 lists them under *What was assessed*. Nothing failed: the report is complete.
 - **The known-malicious package** is `fsevents` 1.1.1, a development dependency in `drupal/core/yarn.lock` (advisory `MAL-2023-462`). It is a real advisory on a real lockfile entry of that 2018 release.
 - The 146 certificates are WordPress's bundled CA trust store: public certificates, not leaked private keys.
 - Test directories are excluded on the command line; default exclusions are recorded in the report.
-- 71 findings carry no severity, 68 of them WPVulnerability advisories on WordPress core for which no source gives a rating: the report shows them as unrated rather than guessing.
+- 55 findings carry no severity, 54 of them WPVulnerability advisories on WordPress core for which no source gives a rating: the report shows them as unrated rather than guessing.
 
 ### Container images
 
