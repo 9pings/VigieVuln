@@ -69,21 +69,22 @@ test("a Maven coordinate keeps its colon separator", () => {
 const { checkComposerRegistryDeps } = require("../lib/codecs/composer/registry");
 const os = require("node:os"), path = require("node:path"), fs = require("node:fs");
 
-// Seeds a REAL cache file for the duration of fn, then restores the user's. fn MUST be
-// awaited before restoring: the codec saves its cache at the END, and restoring early lets
-// that save clobber the user's file — a bug this repo has already been bitten by.
-async function withSeededCache(file, data, fn) {
-	const had = fs.existsSync(file);
-	const backup = had ? fs.readFileSync(file) : null;
+// Seeds the Packagist registry map for the duration of fn, then restores the previous one. fn
+// MUST be awaited before restoring: the codec saves its map at the END, and restoring early lets
+// that save clobber the user's — a bug this repo has already been bitten by. The map lives in the
+// SQLite cache (auxiliary/packagist), not in the legacy packagist-cache.json.
+async function withSeededCache(data, fn) {
+	const cacheDir = require("../lib/cache/directory").getCacheDir();
+	const repository = require("../lib/cache/repository").createCacheRepository(cacheDir);
+	const previous = repository.get("auxiliary", "packagist");
 	try {
-		fs.mkdirSync(path.dirname(file), { recursive: true });
-		fs.writeFileSync(file, JSON.stringify(data));
+		require("../lib/cache/json").save(cacheDir, "packagist", data);
 		return await fn();
 	} finally {
-		if (had) fs.writeFileSync(file, backup); else { try { fs.unlinkSync(file); } catch { /* ignore */ } }
+		if (previous) repository.put("auxiliary", "packagist", previous.value, { fetchedAt: previous.fetchedAt, expiresAt: previous.expiresAt, stale: previous.stale, metadata: previous.metadata });
+		else repository.delete("auxiliary", "packagist");
 	}
 }
-const PACKAGIST_CACHE = path.join(os.homedir(), ".vigie-vuln", "packagist-cache.json");
 
 const dep = (name, version) => ({
 	ecosystem: "composer", namespace: name.split("/")[0], name: name.split("/")[1],
@@ -101,7 +102,7 @@ test("Adobe Commerce packages are not looked up in the public Packagist registry
 
 test("a package every registry 404s lands in result.private", async () => {
 	const fetcher = async () => ({ ok: false, status: 404 });
-	const r = await withSeededCache(PACKAGIST_CACHE, { meta: {}, entries: {} }, () =>
+	const r = await withSeededCache({ meta: {}, entries: {} }, () =>
 		checkComposerRegistryDeps(deps([dep("acme-internal/core", "1.0.0")]), { fetcher, allLibs: true }));
 	assert.strictEqual(r.private.length, 1);
 	assert.strictEqual(r.private[0].ecosystem, "composer");
@@ -112,14 +113,14 @@ test("a registry that TIMES OUT never makes a package look private", async () =>
 	// The failure that matters: telling a client they ship internal packages because their
 	// proxy was down. An inconclusive answer must leave the package unreported.
 	const fetcher = async () => { const e = new Error("timeout"); e.name = "TimeoutError"; throw e; };
-	const r = await withSeededCache(PACKAGIST_CACHE, { meta: {}, entries: {} }, () =>
+	const r = await withSeededCache({ meta: {}, entries: {} }, () =>
 		checkComposerRegistryDeps(deps([dep("acme-internal/core", "1.0.0")]), { fetcher, allLibs: true }));
 	assert.strictEqual(r.private.length, 0);
 });
 
 test("a 500 from the registry is not a verdict either", async () => {
 	const fetcher = async () => ({ ok: false, status: 503 });
-	const r = await withSeededCache(PACKAGIST_CACHE, { meta: {}, entries: {} }, () =>
+	const r = await withSeededCache({ meta: {}, entries: {} }, () =>
 		checkComposerRegistryDeps(deps([dep("acme-internal/core", "1.0.0")]), { fetcher, allLibs: true }));
 	assert.strictEqual(r.private.length, 0);
 });
