@@ -16,6 +16,19 @@ test('missing cache and provider failure do not claim absence or a fixed package
  const offline=await assessAlpineTracker(p,d,{cacheDir,offline:true});assert.equal(offline.coverage.execution,'partial');assert.equal(offline.diagnostics[0].code,'cache-missing');assert.deepEqual(offline.observations,[]);
  const online=await assessAlpineTracker(p,d,{cacheDir,fetcher:async()=>new Response('',{status:403})});assert.equal(online.coverage.execution,'partial');assert.match(online.diagnostics[0].reason,/HTTP 403/);
 });
+test('a source package the tracker does not list is replayed offline as not listed',async t=>{
+ // Online, a 404 states that the tracker has no entry for the package: a limit of the source. Without
+ // that answer saved, the offline replay reported a missing observation and an incomplete report.
+ const cacheDir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-alpine-tracker-'));t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(cacheDir,{recursive:true,force:true})});
+ const p=[{manager:'apk',name:'nginx-module-njs',sourceName:'nginx-module-njs',sourceVersion:'1.27.4.0.8.9-r1'}],d={id:'alpine',versionId:'3.21.3'};
+ let calls=0;
+ const online=await assessAlpineTracker(p,d,{cacheDir,fetcher:async()=>{calls++;return new Response('',{status:404});}});
+ assert.equal(online.coverage.execution,'completed');assert.equal(online.coverage.notListed,1);assert.equal(online.diagnostics[0].code,'record-not-listed');
+ const offline=await assessAlpineTracker(p,d,{cacheDir,offline:true,fetcher:()=>assert.fail('network')});
+ assert.deepEqual(offline,online);
+ const cached=await assessAlpineTracker(p,d,{cacheDir,fetcher:()=>assert.fail('a current answer is reused')});
+ assert.deepEqual(cached,online);assert.equal(calls,1);
+});
 test('only exact source version, release and optional repository determine tracker state',async t=>{
  const cacheDir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-alpine-scope-'));t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(cacheDir,{recursive:true,force:true})});
  const origin='https://security.alpinelinux.org',source=`${origin}/srcpkg/zlib`,url=`${origin}/vuln/CVE-2026-27171`;

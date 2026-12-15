@@ -36,7 +36,12 @@ test('an Alpine 404 is a published-entry absence, while HTTP 503 remains a faile
  let result=await assess()(inventory,{cacheDir,fetcher:async()=>new Response('',{status:404})});
  assert.equal(result.coverage[0].execution,'completed');assert.equal(result.coverage[0].notListed,1);assert.equal(result.coverage[0].affectsCompleteness,false);
  assert.equal(result.warnings[0].code,'record-not-listed');assert.equal(result.warnings[0].affectsCompleteness,false);assert.deepEqual(result.matches,[]);
- result=await assess()(inventory,{cacheDir,fetcher:async()=>new Response('',{status:503})});
+ // The 404 is saved and replayed while current; a 503 on a cache without it remains a failure.
+ result=await assess()(inventory,{cacheDir,offline:true});
+ assert.equal(result.coverage[0].execution,'completed');assert.equal(result.warnings[0].code,'record-not-listed');
+ const cold=fs.mkdtempSync(path.join(os.tmpdir(),'vv-alpine-unavailable-'));
+ t.after(()=>fs.rmSync(cold,{recursive:true,force:true}));
+ result=await assess()(inventory,{cacheDir:cold,fetcher:async()=>new Response('',{status:503})});
  assert.equal(result.coverage[0].execution,'partial');assert.notEqual(result.warnings[0].affectsCompleteness,false);
 });
 
