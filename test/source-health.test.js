@@ -241,6 +241,60 @@ test("a source that recovers lets the waiting callers through", async () => {
 	assert.deepEqual(h.degraded(), [], "a recovered blip is not a coverage hole");
 });
 
+test("a rate-limited source answers every queued request, not only the probe", async () => {
+	// NVD without a key allows 5 requests per 30 s, shared by every scan of the machine. When a burst
+	// is refused, the recovery's probe gets the next slot; the requests queued behind it were re-issued
+	// once, together, refused again and left as holes (5 CVE records of an AlmaLinux image).
+	const h = createSourceHealth();
+	let slots = 0, calls = 0;
+	const f = guardedFetch({
+		health: h,
+		fetch: async () => { calls++; if (slots > 0) { slots--; return { ok: true, status: 200 }; } return { ok: false, status: 429, headers: new Headers() }; },
+		sleep: async () => { slots++; },
+	});
+	const urls = Array.from({ length: 5 }, (_, i) => `https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2026-${i}`);
+	const rs = await Promise.all(urls.map(u => f(u)));
+	assert.deepEqual(rs.map(r => r.status), [200, 200, 200, 200, 200]);
+	assert.deepEqual(h.degraded(), [], "a throttled source that answers is not a coverage hole");
+	assert.ok(calls <= 5 + 5 * 5, `bounded by the retry schedule, got ${calls}`);
+});
+
+test("a source refusing with 403 is not asked again for each queued request", async () => {
+	// ENISA EUVD answers bursts with 403: the queued detail requests get one re-issue after the
+	// recovery, as before, and the source is then out of the run instead of each request looping.
+	const h = createSourceHealth();
+	let slots = 0, calls = 0;
+	const f = guardedFetch({
+		health: h,
+		fetch: async () => { calls++; if (slots > 0) { slots--; return { ok: true, status: 200 }; } return { ok: false, status: 403, headers: new Headers() }; },
+		sleep: async () => { slots++; },
+	});
+	const urls = Array.from({ length: 5 }, (_, i) => `https://euvdservices.enisa.europa.eu/api/enisaid?id=EUVD-2026-${i}`);
+	const rs = await Promise.all(urls.map(u => f(u)));
+	assert.deepEqual(rs.map(r => r.status), [200, 403, 403, 403, 403]);
+	assert.ok(calls <= 5 + 1 + 4, `one recovery and one re-issue each, got ${calls}`);
+	assert.deepEqual(h.degraded().map(d => d.id), ["euvd"]);
+});
+
+test("a lookup the live source keeps refusing still ends as a recorded hole", async () => {
+	const h = createSourceHealth();
+	let calls = 0, first = true;
+	const f = guardedFetch({
+		health: h,
+		fetch: async url => {
+			calls++;
+			if (url.endsWith("/ok")) { if (first) { first = false; return { ok: false, status: 429, headers: new Headers() }; } return { ok: true, status: 200 }; }
+			return { ok: false, status: 503, headers: new Headers() };
+		},
+		sleep: async () => {},
+	});
+	const [ok, holed] = await Promise.all([f("https://api.osv.dev/ok"), f("https://api.osv.dev/holed")]);
+	assert.equal(ok.status, 200);
+	assert.equal(holed.status, 503);
+	assert.deepEqual(h.degraded().map(d => d.id), ["osv"]);
+	assert.ok(calls <= 2 + 5 + 1 + 5, `one recovery of its own at most, got ${calls}`);
+});
+
 test("a caller that owns a deadline is never retried behind its back", async () => {
 	// lib/providers/maven/repo.js wraps each mirror attempt in withDeadline(5s) and fails over to the
 	// next mirror; lib/providers/registries.js and the npm registry do the same with
