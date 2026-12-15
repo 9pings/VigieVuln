@@ -1,5 +1,7 @@
 # Comparatif d'images Docker/OCI
 
+Les preuves de ces essais sont dans l’archive [vigievuln-benchmark-evidence-2026-11.zip](https://www.vigievuln.fr/downloads/vigievuln-benchmark-evidence-2026-11.zip) (11,6 Mo) ; les chemins ci-dessous y sont relatifs.
+
 Ce comparatif daté du **6 novembre 2026** porte sur deux images publiques. Il
 compare l'inventaire et les avis de VigieVuln (VV), Trivy et Grype avec les
 sources et configurations indiquées ci-dessous. Les images sont lues sans être
@@ -45,8 +47,8 @@ cette relation conditionnelle ne change pas les 155 égalités exactes. Les autr
 observations restent à examiner. L'identité du binaire ne prouve pas que le code
 vulnérable est atteint.
 
-[Comparaison et preuves Traefik](benchmark-evidence/2026-11-05-images/reduction/README.md)
-· [Rapport du banc d'essai](benchmark-evidence/2026-11-06-images/reports/traefik-image.html).
+Comparaison et preuves Traefik (`benchmark-evidence/2026-11-05-images/reduction/README.md`)
+· Rapport du banc d'essai (`benchmark-evidence/2026-11-06-images/reports/traefik-image.html`).
 
 ### NGINX
 
@@ -59,9 +61,9 @@ le paquet NGINX du fournisseur ; la provenance du paquet et les conditions des
 avis doivent être vérifiées. Les conclusions liées à un snapshot historique ou à
 un fournisseur ne couvrent pas automatiquement d'autres dates ou distributions.
 
-[Résultats et preuves NGINX](benchmark-evidence/2026-11-06-images/elts/README.md)
+Résultats et preuves NGINX (`benchmark-evidence/2026-11-06-images/elts/README.md`)
 · [Avis historiques Debian](HISTORICAL-DEBIAN.md)
-· [Rapport du banc d'essai](benchmark-evidence/2026-11-06-images/reports/nginx-image.html).
+· Rapport du banc d'essai (`benchmark-evidence/2026-11-06-images/reports/nginx-image.html`).
 
 ## Parcours et reproduction
 
@@ -71,9 +73,9 @@ avec interception réseau. Un rejeu hors ligne dépend de l'inventaire et des so
 préparés ; il ne complète pas les données absentes. Dans ces résultats, des
 consultations de détails EUVD ont reçu HTTP 403 et sont signalées dans les rapports.
 
-Les [preuves et métadonnées de comparaison](benchmark-evidence/2026-11-06-images/elts/README.md),
-la [provenance des entrées](benchmark-evidence/2026-11-05-images/provenance.json)
-et les [scripts de reproduction](benchmark-evidence/2026-11-05-images/) décrivent
+Les preuves et métadonnées de comparaison (`benchmark-evidence/2026-11-06-images/elts/README.md`),
+la provenance des entrées (`benchmark-evidence/2026-11-05-images/provenance.json`)
+et les scripts de reproduction (`benchmark-evidence/2026-11-05-images/`) décrivent
 les commandes, sorties et empreintes. Les comparateurs exigent leurs propres
 exécutables et bases pour être rejoués ; VV n'en dépend pas. Les images et bases
 volumineuses doivent être obtenues séparément.

@@ -1,5 +1,7 @@
 # Scanner comparisons — updated 17 November 2026
 
+The evidence of these runs is in the archive [vigievuln-benchmark-evidence-2026-11.zip](https://www.vigievuln.fr/downloads/vigievuln-benchmark-evidence-2026-11.zip) (11.6 MB); the paths below are inside it.
+
 ## Application checks — 17 November 2026
 
 Four fixed application releases were scanned in Docker and compared with native
@@ -23,9 +25,9 @@ sources online, `--retries 0`, and images disabled. Some runs had EUVD HTTP 403
 and incomplete CVEProject npm coverage. Selected Django, Requests and h11
 advisories and fixed-version boundaries were checked; exploitability was not tested.
 
-Evidence: [run summary](benchmark-evidence/2026-11-17/verification-summary.json),
-[pip-audit comparison](benchmark-evidence/2026-11-17/checker-comparison.json),
-[inventories and exports](benchmark-evidence/2026-11-17/README.md).
+Evidence: run summary (`benchmark-evidence/2026-11-17/verification-summary.json`),
+pip-audit comparison (`benchmark-evidence/2026-11-17/checker-comparison.json`),
+inventories and exports (`benchmark-evidence/2026-11-17/README.md`).
 
 ## Maven scanner comparison — 3 November 2026
 
@@ -43,9 +45,9 @@ sets. This does not establish exhaustive detection: 53 confirmed Dubbo omissions
 remain in the Snyk comparison, and not every unmatched finding is adjudicated.
 Shared advisory sources also limit scanner independence.
 
-Evidence: [Dubbo comparison](benchmark-evidence/2026-11-03/dubbo-classic-comparison.json),
-[Petclinic comparison](benchmark-evidence/2026-11-03/petclinic-classic-comparison.json),
-[run profiles and report hashes](benchmark-evidence/2026-11-03/field-debug-results.json).
+Evidence: Dubbo comparison (`benchmark-evidence/2026-11-03/dubbo-classic-comparison.json`),
+Petclinic comparison (`benchmark-evidence/2026-11-03/petclinic-classic-comparison.json`),
+run profiles and report hashes (`benchmark-evidence/2026-11-03/field-debug-results.json`).
 
 ## OSV-scoped comparison — 2 November 2026
 
@@ -77,7 +79,7 @@ For Prometheus commit `37468d88dce85ac507f3fb7864c7d1c078e3e27d`, VigieVuln retu
 compiled standard-library version, so OSV's inferred standard-library findings
 are excluded from dependency parity.
 
-[Per-record evidence](benchmark-evidence/2026-11-02/) records versions, source profiles,
+Per-record evidence (`benchmark-evidence/2026-11-02/`) records versions, source profiles,
 scanner outputs and adjudications. Counts compare package/version/advisory groups
 using explicit identifier aliases; equal totals alone do not establish equal sets.
 

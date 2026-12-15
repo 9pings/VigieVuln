@@ -65,6 +65,6 @@ Primary references: [Debian Security Tracker format and release semantics](https
 and [Debian security tracker repository](https://salsa.debian.org/security-tracker-team/security-tracker).
 
 The 6 November NGINX replay and its tuple-level Freexian assessments are recorded
-in the [ELTS evidence](benchmark-evidence/2026-11-06-images/elts/README.md). A
+in the ELTS evidence (`benchmark-evidence/2026-11-06-images/elts/README.md` in the [evidence archive](https://www.vigievuln.fr/downloads/vigievuln-benchmark-evidence-2026-11.zip)). A
 release-qualified negative assessment remains visible and is not counted as a
 confirmed vulnerability; unresolved release applicability remains explicit.

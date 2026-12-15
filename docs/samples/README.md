@@ -43,7 +43,7 @@ Both images were acquired from Docker Hub by the CLI's own registry client, for 
 
 Both tags are mutable: the digests above identify what was scanned.
 
-The reports of the November 2026 image benchmark (VigieVuln 1.2.1, same two images, compared with Trivy and Grype) are kept with their evidence under [`docs/benchmark-evidence/2026-11-06-images/reports/`](../benchmark-evidence/2026-11-06-images/reports/); the figures of [`BENCHMARK-IMAGES.md`](../BENCHMARK-IMAGES.md) refer to those, not to the samples above.
+The reports of the November 2026 image benchmark (VigieVuln 1.2.1, same two images, compared with Trivy and Grype) are kept with their evidence under `benchmark-evidence/2026-11-06-images/reports/` of the [evidence archive](https://www.vigievuln.fr/downloads/vigievuln-benchmark-evidence-2026-11.zip); the figures of [`BENCHMARK-IMAGES.md`](../BENCHMARK-IMAGES.md) refer to those, not to the samples above.
 
 ## Reproduce
 
