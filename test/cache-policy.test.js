@@ -47,6 +47,27 @@ test('force-update revalidates cached Maven POMs and preserves them offline',asy
  assert.equal(await fetchPom('org.example','test','1',{cacheDir:root,offline:true,fetcher:()=>assert.fail('network')}),'<project/>');
 });
 
+test('a POM every repository answers 404 for is not asked again within its TTL',async t=>{
+ // A project's own modules that Maven Central does not publish (nacos: 13 modules) were asked of
+ // every mirror on every scan: the saved 404 was used offline only.
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-absent-pom-'));
+ t.after(()=>{policy.setForceUpdate(false);require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true});});
+ const {fetchPom}=require('../lib/codecs/maven/transitive');
+ const repos=[{id:'central',url:'https://repo1.maven.org/maven2/',central:true},{id:'mirror',url:'https://mirror.example.test/maven2/'}];
+ let calls=0,absent=0;const fetcher=async()=>{calls++;return new Response('',{status:404});};
+ const opts={cacheDir:root,repos,fetcher,onAbsentPom:()=>absent++};
+ assert.equal(await fetchPom('com.example','internal','1.0',opts),null);
+ const first=calls;assert.ok(first>=2);
+ assert.equal(await fetchPom('com.example','internal','1.0',opts),null);
+ assert.equal(calls,first,'the saved 404 of every repository answers');assert.equal(absent,2,'still reported absent');
+ // Another repository set is another question.
+ assert.equal(await fetchPom('com.example','internal','1.0',{...opts,repos:[repos[0]]}),null);assert.ok(calls>first);
+ // A mixed answer (one mirror failing) is never saved as an absence.
+ let mixed=0;const flaky=async url=>{mixed++;return new Response('',{status:String(url).includes('mirror')?503:404});};
+ await fetchPom('com.example','other','1.0',{...opts,fetcher:flaky});const once=mixed;
+ await fetchPom('com.example','other','1.0',{...opts,fetcher:flaky});assert.ok(mixed>once);
+});
+
 test('force-update and offline are rejected together',()=>{
  const r=spawnSync(process.execPath,[path.join(__dirname,'../vigievuln.js'),'scan','.','--offline','--force-update'],{encoding:'utf8'});
  assert.equal(r.status,2);assert.match(r.stderr,/requires an online scan/);
