@@ -41,7 +41,9 @@ for (const scenario of ['older-negative', 'older-positive', 'negative-proof-with
     const doc = document('2026-02-01T00:00:00Z');
     const query = { source: 'osv', ecosystem: 'Maven', name: 'g:a', version: '1.0', ids: scenario === 'older-negative' ? [doc.id] : [], complete: true, fetchedAt: at - 1000 };
     store.commit({ records: [{ source: 'osv', document: doc, fetchedAt: at - 2000 }], queries: [query] });
-    if (scenario === 'negative-proof-with-later-advisory') store.commit({ records: [{ source: 'osv', document: { ...doc, modified: '2026-03-01T00:00:00Z' }, fetchedAt: at - 100 }] });
+    // The later revision is dated by OSV after the negative proof, as a real revision is: one dated
+    // before it is a revision the proof was answered against (store.js, queryCoversRecord).
+    if (scenario === 'negative-proof-with-later-advisory') store.commit({ records: [{ source: 'osv', document: { ...doc, modified: new Date(at - 100).toISOString() }, fetchedAt: at - 100 }] });
     const warnings = [], headers = new Headers({ 'x-fad-proxy': 'stale', 'x-fad-proxy-fetched-at': new Date(at - 5000).toISOString() });
     const result = await queryBatch([dep], { cacheDir, store, queryTtlMs: 0, onWarning: warning => warnings.push(warning), fetcher: async url => ({ ok: true, headers, json: async () => url.includes('querybatch') ? { results: [scenario === 'older-negative' ? {} : { vulns: [{ id: doc.id }] }] } : document('2026-01-01T00:00:00Z') }) });
     assert.equal(result.length, scenario === 'older-positive' ? 0 : 1);
