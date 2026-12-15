@@ -50,8 +50,15 @@ const TILE = { inset: 1, radius: 21, fill: "#ffffff", stroke: "#d0d7de", strokeW
 // carries about the same amount of ink: its scale is the smallest of the two limits below,
 // then corrected by the logo's own `adjust` when the eye disagrees with the rule. The box is
 // the box of the ink: shapes painted white (invisible on the white tile) do not count.
-const BOX = 60;      // longest side of the bounding box, in tile units
-const AREA = 50;     // side of the square whose area the bounding box may not exceed
+const BOX = 50;      // longest side of the bounding box, in tile units
+const AREA = 42;     // side of the square whose area the bounding box may not exceed
+// The logo sits above the centre; the tile's lower band carries the short name, in a semibold sans with a white
+// outline (paint-order stroke) so that it stays readable where it meets the logo.
+const LOGO_CY = 40;
+const LABEL = { y: 86, size: 15, width: 86, fill: "#24292f", halo: "#ffffff", haloWidth: 3.5,
+	font: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" };
+/** The name printed on the tile: `label`, else the title before any " (" or " /". */
+const shortName = icon => icon.label || icon.title.replace(/ \(.*$/, "").replace(/ \/.*$/, "");
 
 // ── Vendored upstream files (docs/assets/icons/upstream/) ────────────────────────────
 // `file` is the path under upstream/, `url` the exact origin at a pinned commit.
@@ -154,7 +161,7 @@ const ICONS = [
 	// the box counts the faint shadow under the logo: the visible logo is lowered back to the centre
 	{ name: "python", title: "PyPI (Python)", from: devicon("python"), dy: 1.4 },
 	{ name: "nuget", title: "NuGet (.NET)", from: devicon("nuget") },
-	{ name: "go", title: "Go modules", from: devicon("go") },
+	{ name: "go", title: "Go modules", label: "Go", from: devicon("go") },
 	{
 		name: "rubygems", title: "RubyGems / Bundler",
 		from: glyph("rubygems", "E9573F", "devicon has Ruby but not RubyGems; the RubyGems logo is one flat red"),
@@ -195,7 +202,7 @@ const ICONS = [
 	{ name: "debian", title: "Debian", from: devicon("debian"), adjust: 1.06 },
 	{ name: "ubuntu", title: "Ubuntu", from: devicon("ubuntu"), adjust: 0.9 },
 	{
-		name: "alpine", title: "Alpine Linux",
+		name: "alpine", title: "Alpine Linux", label: "Alpine",
 		from: glyph("alpinelinux", "0D597F", "devicon has no Alpine Linux; the Alpine Linux mark is one flat blue"),
 	},
 	{ name: "redhat", title: "Red Hat (RHEL, UBI)", from: devicon("redhat") },
@@ -209,13 +216,13 @@ const ICONS = [
 		from: glyph("chainguard", "4445E7", "devicon has neither Chainguard nor Wolfi; the Chainguard logo is one flat colour (it is drawn in one colour on www.chainguard.dev)"),
 	},
 	{ name: "almalinux", title: "AlmaLinux", from: devicon("almalinux") },
-	{ name: "rockylinux", title: "Rocky Linux", from: devicon("rockylinux") },
+	{ name: "rockylinux", title: "Rocky Linux", label: "Rocky", from: devicon("rockylinux") },
 	{ name: "azurelinux", title: "Azure Linux / CBL-Mariner", from: devicon("azure") },
-	{ name: "distroless", title: "Distroless images", from: drawing("image layers: the top one solid, the lower ones dotted") },
+	{ name: "distroless", title: "Distroless images", label: "Distroless", from: drawing("image layers: the top one solid, the lower ones dotted") },
 	{ name: "windows", title: "Windows", from: devicon("windows11"), adjust: 0.92 },
 	{ name: "android", title: "Android", from: devicon("android") },
 	{ name: "vmdisk", title: "VM disks (RAW, QCOW2, VHD/VHDX, VMDK, VDI)", from: drawing("a disk drive: case, platter, head arm, activity light") },
-	{ name: "sbom", title: "Publisher SBOMs (SPDX, CycloneDX)", from: drawing("a sheet with a folded corner holding a list of three components") },
+	{ name: "sbom", title: "Publisher SBOMs (SPDX, CycloneDX)", label: "SBOM", from: drawing("a sheet with a folded corner holding a list of three components") },
 ];
 
 // ── A small XML reader: enough for the SVG files above ───────────────────────────────
@@ -688,14 +695,19 @@ function escapeXml(s) {
 	return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function tile(title, body) {
+function tile(title, body, name) {
 	const { inset, radius, fill, stroke, strokeWidth } = TILE;
+	// A semibold sans glyph is about 0.62 em wide: a longer name is narrowed to the label width.
+	const fitted = name && name.length * LABEL.size * 0.62 > LABEL.width ? ` textLength="${LABEL.width}" lengthAdjust="spacingAndGlyphs"` : "";
+	const label = name ? `<text x="${SIZE / 2}" y="${LABEL.y}" text-anchor="middle" font-family="${escapeXml(LABEL.font)}" font-size="${LABEL.size}" font-weight="600"`
+		+ ` fill="${LABEL.fill}" stroke="${LABEL.halo}" stroke-width="${LABEL.haloWidth}" stroke-linejoin="round" paint-order="stroke"${fitted}>${escapeXml(name)}</text>` : "";
 	const side = SIZE - 2 * inset;
 	const xlink = /\bxlink:href=/.test(body) ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : "";
 	return `<svg xmlns="http://www.w3.org/2000/svg"${xlink} width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="${escapeXml(title)}">`
 		+ `<title>${escapeXml(title)}</title>`
 		+ `<rect x="${inset}" y="${inset}" width="${side}" height="${side}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>`
 		+ body
+		+ label
 		+ "</svg>\n";
 }
 
@@ -729,10 +741,10 @@ function placeLogo(icon, svgText, label, { keep, wrap = [] } = {}) {
 	const fit = Math.min(BOX / w, BOX / h, AREA / Math.sqrt(w * h));
 	const scale = round(fit * (icon.adjust || 1), 4);
 	const tx = round(SIZE / 2 - scale * (box.x0 + w / 2) + (icon.dx || 0), 2);
-	const ty = round(SIZE / 2 - scale * (box.y0 + h / 2) + (icon.dy || 0), 2);
+	const ty = round(LOGO_CY - scale * (box.y0 + h / 2) + (icon.dy || 0), 2);
 	const attrs = [["transform", `translate(${tx} ${ty}) scale(${scale})`], ...inherited.filter(([k]) => !wrap.some(([w2]) => w2 === k)), ...wrap];
 	const group = { name: "g", attrs, attr: Object.fromEntries(attrs), children: content };
-	return { svg: tile(icon.title, serialise(group)), placed: { w: round(w * scale, 1), h: round(h * scale, 1) } };
+	return { svg: tile(icon.title, serialise(group), shortName(icon)), placed: { w: round(w * scale, 1), h: round(h * scale, 1) } };
 }
 
 function buildIcon(icon, recorded) {

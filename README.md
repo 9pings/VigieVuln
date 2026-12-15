@@ -32,56 +32,56 @@ vigievuln scan ./code             # → ./vigievuln-report/cve-report.html
 <tr><th></th><th align="left">Supported</th><th align="left">Recently supported</th></tr>
 <tr><th align="left">Ecosystems</th>
 <td>
-<img src="docs/assets/icons/maven.svg" width="40" height="40" alt="Maven" title="Maven">
-<img src="docs/assets/icons/gradle.svg" width="40" height="40" alt="Gradle" title="Gradle">
-<img src="docs/assets/icons/npm.svg" width="40" height="40" alt="npm" title="npm">
-<img src="docs/assets/icons/yarn.svg" width="40" height="40" alt="Yarn" title="Yarn">
-<img src="docs/assets/icons/pnpm.svg" width="40" height="40" alt="pnpm" title="pnpm">
-<img src="docs/assets/icons/composer.svg" width="40" height="40" alt="Composer" title="Composer (PHP)">
-<img src="docs/assets/icons/python.svg" width="40" height="40" alt="PyPI" title="PyPI (Python)">
-<img src="docs/assets/icons/nuget.svg" width="40" height="40" alt="NuGet" title="NuGet (.NET)">
-<img src="docs/assets/icons/go.svg" width="40" height="40" alt="Go" title="Go modules">
-<img src="docs/assets/icons/rubygems.svg" width="40" height="40" alt="RubyGems" title="RubyGems / Bundler">
+<img src="docs/assets/icons/maven.svg" width="56" height="56" alt="Maven" title="Maven">
+<img src="docs/assets/icons/gradle.svg" width="56" height="56" alt="Gradle" title="Gradle">
+<img src="docs/assets/icons/npm.svg" width="56" height="56" alt="npm" title="npm">
+<img src="docs/assets/icons/yarn.svg" width="56" height="56" alt="Yarn" title="Yarn">
+<img src="docs/assets/icons/pnpm.svg" width="56" height="56" alt="pnpm" title="pnpm">
+<img src="docs/assets/icons/composer.svg" width="56" height="56" alt="Composer" title="Composer (PHP)">
+<img src="docs/assets/icons/python.svg" width="56" height="56" alt="PyPI" title="PyPI (Python)">
+<img src="docs/assets/icons/nuget.svg" width="56" height="56" alt="NuGet" title="NuGet (.NET)">
+<img src="docs/assets/icons/go.svg" width="56" height="56" alt="Go" title="Go modules">
+<img src="docs/assets/icons/rubygems.svg" width="56" height="56" alt="RubyGems" title="RubyGems / Bundler">
 </td>
 <td>
-<img src="docs/assets/icons/rust.svg" width="40" height="40" alt="Rust" title="Rust / Cargo">
-<img src="docs/assets/icons/cplusplus.svg" width="40" height="40" alt="C/C++" title="C/C++ (Conan, Meson wraps, git submodules)">
+<img src="docs/assets/icons/rust.svg" width="56" height="56" alt="Rust" title="Rust / Cargo">
+<img src="docs/assets/icons/cplusplus.svg" width="56" height="56" alt="C/C++" title="C/C++ (Conan, Meson wraps, git submodules)">
 </td></tr>
 <tr><th align="left">CMS & frameworks</th>
 <td>
-<img src="docs/assets/icons/wordpress.svg" width="40" height="40" alt="WordPress" title="WordPress">
-<img src="docs/assets/icons/drupal.svg" width="40" height="40" alt="Drupal" title="Drupal">
-<img src="docs/assets/icons/symfony.svg" width="40" height="40" alt="Symfony" title="Symfony">
-<img src="docs/assets/icons/laravel.svg" width="40" height="40" alt="Laravel" title="Laravel">
-<img src="docs/assets/icons/typo3.svg" width="40" height="40" alt="TYPO3" title="TYPO3">
-<img src="docs/assets/icons/spip.svg" width="40" height="40" alt="SPIP" title="SPIP">
-<img src="docs/assets/icons/joomla.svg" width="40" height="40" alt="Joomla" title="Joomla">
-<img src="docs/assets/icons/magento.svg" width="40" height="40" alt="Magento" title="Magento (Adobe Commerce)">
-<img src="docs/assets/icons/ghost.svg" width="40" height="40" alt="Ghost" title="Ghost">
-<img src="docs/assets/icons/prestashop.svg" width="40" height="40" alt="PrestaShop" title="PrestaShop">
-<img src="docs/assets/icons/redmine.svg" width="40" height="40" alt="Redmine" title="Redmine">
+<img src="docs/assets/icons/wordpress.svg" width="56" height="56" alt="WordPress" title="WordPress">
+<img src="docs/assets/icons/drupal.svg" width="56" height="56" alt="Drupal" title="Drupal">
+<img src="docs/assets/icons/symfony.svg" width="56" height="56" alt="Symfony" title="Symfony">
+<img src="docs/assets/icons/laravel.svg" width="56" height="56" alt="Laravel" title="Laravel">
+<img src="docs/assets/icons/typo3.svg" width="56" height="56" alt="TYPO3" title="TYPO3">
+<img src="docs/assets/icons/spip.svg" width="56" height="56" alt="SPIP" title="SPIP">
+<img src="docs/assets/icons/joomla.svg" width="56" height="56" alt="Joomla" title="Joomla">
+<img src="docs/assets/icons/magento.svg" width="56" height="56" alt="Magento" title="Magento (Adobe Commerce)">
+<img src="docs/assets/icons/ghost.svg" width="56" height="56" alt="Ghost" title="Ghost">
+<img src="docs/assets/icons/prestashop.svg" width="56" height="56" alt="PrestaShop" title="PrestaShop">
+<img src="docs/assets/icons/redmine.svg" width="56" height="56" alt="Redmine" title="Redmine">
 </td>
 <td align="center">—</td></tr>
 <tr><th align="left">Systems,<br>images</th>
 <td>
-<img src="docs/assets/icons/docker.svg" width="40" height="40" alt="Docker/OCI" title="Docker / OCI images">
-<img src="docs/assets/icons/debian.svg" width="40" height="40" alt="Debian" title="Debian">
-<img src="docs/assets/icons/ubuntu.svg" width="40" height="40" alt="Ubuntu" title="Ubuntu">
-<img src="docs/assets/icons/alpine.svg" width="40" height="40" alt="Alpine" title="Alpine Linux">
-<img src="docs/assets/icons/redhat.svg" width="40" height="40" alt="Red Hat" title="Red Hat (RHEL, UBI)">
-<img src="docs/assets/icons/suse.svg" width="40" height="40" alt="SUSE" title="SUSE">
-<img src="docs/assets/icons/opensuse.svg" width="40" height="40" alt="openSUSE" title="openSUSE">
-<img src="docs/assets/icons/chainguard.svg" width="40" height="40" alt="Wolfi/Chainguard" title="Wolfi / Chainguard">
-<img src="docs/assets/icons/distroless.svg" width="40" height="40" alt="Distroless" title="Distroless images"><br>
-<img src="docs/assets/icons/sbom.svg" width="40" height="40" alt="SBOM" title="Publisher SBOMs (SPDX, CycloneDX)">
+<img src="docs/assets/icons/docker.svg" width="56" height="56" alt="Docker/OCI" title="Docker / OCI images">
+<img src="docs/assets/icons/debian.svg" width="56" height="56" alt="Debian" title="Debian">
+<img src="docs/assets/icons/ubuntu.svg" width="56" height="56" alt="Ubuntu" title="Ubuntu">
+<img src="docs/assets/icons/alpine.svg" width="56" height="56" alt="Alpine" title="Alpine Linux">
+<img src="docs/assets/icons/redhat.svg" width="56" height="56" alt="Red Hat" title="Red Hat (RHEL, UBI)">
+<img src="docs/assets/icons/suse.svg" width="56" height="56" alt="SUSE" title="SUSE">
+<img src="docs/assets/icons/opensuse.svg" width="56" height="56" alt="openSUSE" title="openSUSE">
+<img src="docs/assets/icons/chainguard.svg" width="56" height="56" alt="Wolfi/Chainguard" title="Wolfi / Chainguard">
+<img src="docs/assets/icons/distroless.svg" width="56" height="56" alt="Distroless" title="Distroless images"><br>
+<img src="docs/assets/icons/sbom.svg" width="56" height="56" alt="SBOM" title="Publisher SBOMs (SPDX, CycloneDX)">
 </td>
 <td>
-<img src="docs/assets/icons/almalinux.svg" width="40" height="40" alt="AlmaLinux" title="AlmaLinux">
-<img src="docs/assets/icons/rockylinux.svg" width="40" height="40" alt="Rocky Linux" title="Rocky Linux">
-<img src="docs/assets/icons/azurelinux.svg" width="40" height="40" alt="Azure Linux" title="Azure Linux / CBL-Mariner">
-<img src="docs/assets/icons/windows.svg" width="40" height="40" alt="Windows" title="Windows">
-<img src="docs/assets/icons/android.svg" width="40" height="40" alt="Android" title="Android">
-<img src="docs/assets/icons/vmdisk.svg" width="40" height="40" alt="VM disks" title="VM disks (RAW, QCOW2, VHD/VHDX, VMDK, VDI)">
+<img src="docs/assets/icons/almalinux.svg" width="56" height="56" alt="AlmaLinux" title="AlmaLinux">
+<img src="docs/assets/icons/rockylinux.svg" width="56" height="56" alt="Rocky Linux" title="Rocky Linux">
+<img src="docs/assets/icons/azurelinux.svg" width="56" height="56" alt="Azure Linux" title="Azure Linux / CBL-Mariner">
+<img src="docs/assets/icons/windows.svg" width="56" height="56" alt="Windows" title="Windows">
+<img src="docs/assets/icons/android.svg" width="56" height="56" alt="Android" title="Android">
+<img src="docs/assets/icons/vmdisk.svg" width="56" height="56" alt="VM disks" title="VM disks (RAW, QCOW2, VHD/VHDX, VMDK, VDI)">
 </td></tr>
 </table>
 

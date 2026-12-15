@@ -1714,7 +1714,7 @@ html[data-theme=light] .theme-toggle .moon {
 }
 
 /* Coverage table: the README's icons, one row per family. */
-.cov-table td.cov-icons img { width: 36px; height: 36px; margin: 3px 2px; vertical-align: middle; }
+.cov-table td.cov-icons img { width: 56px; height: 56px; margin: 3px 2px; vertical-align: middle; }
 .cov-table th { white-space: nowrap; vertical-align: middle; }
 #coverage .grid { margin-top: 22px; }
 #coverage details.demo-details { margin-top: 14px; }
