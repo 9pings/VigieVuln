@@ -4,6 +4,7 @@
 
 - A package assessed by the only advisory source that covers it (OSV alone, a vendor's own feed, a product lane) is no longer listed under *Advisory sources per package*: only the packages no source could assess, and those the scan options left to one source, are. The block and its reasons are translated in French reports.
 
+- Windows: every VM disk and Android partition image (raw or sparse ext4) failed with "Disk member exceeded its declared size". The disk decoder names an extracted file `C:\Temp\root-x/system/build.prop`, with its own separator, and the size check looked that name up among the files listed for extraction, written `C:\Temp\root-x\system\build.prop`: no file was ever found. Both are now compared in the system's own form.
 - A distribution notice folded into the findings of its CVEs keeps, on them, the CVEs it lists that the distribution's own records do not state for the installed release (`upstreamOmitted`).
 
 - Image and system reports count what the sources settle (not affected, fixed, kernel advisories attached to a headers package) per package instead of listing each advisory: a Debian image's evidence section went from 9,151 rows (3.3 MB of HTML) to one. Open statuses, conflicts with another source and kernel CVEs ruled out by the kernel CNA stay listed, up to 100 per image; findings.json keeps every one.
