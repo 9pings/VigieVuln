@@ -974,7 +974,14 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   recorded for its packages. There is no fallback on upstream versions.
 - **Debian and Ubuntu kernels.** A signed kernel image (`linux-image-<version>`,
   source `linux-signed-…`) is assessed under the kernel source it was built from
-  (`linux`), at the image's own version.
+  (`linux`), at the image's own version. Debian's records cannot say where a kernel flaw
+  came into a stable branch ("introduced 0"); a Debian kernel is the upstream release its
+  version names (`6.1.153-1` is 6.1.153), so a kernel CVE whose kernel CNA record places that
+  release outside every affected window of its branch, or after the branch's fix, is listed as
+  an observation, not as a finding. The record decides only when its release statements
+  account for every git window it lists; otherwise, and without a local CVE list, Debian's
+  verdict stands. Ubuntu's kernels (`6.8.0-147.147`) take code from later branches and keep
+  Ubuntu's verdict.
 - **RPM epochs.** A package built at its source's own version-release shares the source
   epoch. A subpackage carrying its own version leaves the source version unknown.
   Azure Linux and CBL-Mariner records never state an epoch (their OVAL files write `0:` for
