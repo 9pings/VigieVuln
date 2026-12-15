@@ -140,7 +140,9 @@ test('table components are assessed by product and version; both lanes add up in
 	assert.equal(gap.unassessed, 4);
 	assert.equal(gap.fatal, false);
 	assert.equal(gap.kind, 'limit');
-	assert.deepEqual(gap.items.filter(i => i.missing.length === 1 && i.missing[0] === 'OSV').length, 3);
+	// The three assessed by their product lane alone (no OSV identity) are not listed: that lane is their one source.
+	assert.deepEqual(gap.items.filter(i => i.missing.length === 1).length, 0);
+	assert.equal(gap.items.length, 4);
 	assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).incomplete, false);
 
 	// Offline replay from the cache: same findings, no request, dated notice.

@@ -73,7 +73,6 @@ test('source coverage counts exact OSV consultations without inventing a native 
 	assert.equal(osvEcosystemFor(dep), null);
 	assert.equal(require('../lib/advisories/native-package-match').depIdentity(dep), null);
 	await queryOsvForDeps(resolvedDeps, { store, fetcher, onConsulted: coverage.consulted });
-	const gap = coverage.assess(resolvedDeps, { store, options: { offline: true }, completeSources: ['cveproject'] });
-	assert.equal(gap.assessed, 1); assert.equal(gap.unassessed, 0); assert.equal(gap.fatal, false);
-	assert.deepEqual(gap.items[0].missing, ['a second advisory source']);
+	// OSV answered for the exact repository; no other source knows this component: assessed, nothing to state.
+	assert.equal(coverage.assess(resolvedDeps, { store, options: { offline: true }, completeSources: ['cveproject'] }), null);
 });

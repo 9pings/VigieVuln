@@ -63,8 +63,8 @@ for(const failure of [false,'refused','user','system','attributes']) test('CLI l
 test('live Windows acquisition and options are documented in the required release documents',()=>{
   const images=fs.readFileSync(path.join(__dirname,'../docs/IMAGES.md'),'utf8');
   const usage=fs.readFileSync(path.join(__dirname,'../docs/USAGE.md'),'utf8');
-  // The newest section of the changelog: Unreleased, or the version being released.
-  const unreleased=fs.readFileSync(path.join(__dirname,'../CHANGELOG.md'),'utf8').split('\n## ')[1];
+  // The release notes of the version that brought live acquisition (1.5.0) or of a later one.
+  const unreleased=fs.readFileSync(path.join(__dirname,'../CHANGELOG.md'),'utf8').split('\n## [1.4.4]')[0];
   assert.match(images,/HKLM\\SOFTWARE/);
   assert.match(images,/HKLM\\SYSTEM/);
   for(const text of [images,usage,unreleased]) {

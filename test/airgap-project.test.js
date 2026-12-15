@@ -220,7 +220,9 @@ test('a project archive built from the complete CVEProject archive records each 
   assert.equal(partial.getQuery({source:'cveproject',ecosystem:'npm',name:'kept',version:'*'},{ttlMs:1e12}),null);
   const coverage=createDiscoveryCoverage();
   for(const dep of resolved.values())coverage.consulted(dep,'osv');
-  assert.equal(coverage.assess(resolved,{store:partial,options:{offline:true},nativeSources:['cveproject']})?.count,2);
+  // Without the archive's consultations the packages are assessed by OSV alone, the one source that answered;
+  // nothing failed, so nothing is stated about them.
+  assert.equal(coverage.assess(resolved,{store:partial,options:{offline:true},nativeSources:['cveproject']}),null);
  }finally{partial.close()}
 });
 

@@ -4,15 +4,17 @@ const {createDiscoveryCoverage,isBlocking}=require('../lib/scan/reliability');
 const {summarizeCveRecords}=require('../lib/findings/cve-record-coverage');
 const dep={ecosystem:'npm',name:'fixture',artifactId:'fixture',version:'1.0.0',versions:['1.0.0','2.0.0']};
 const deps=new Map([['fixture',dep]]);
-test('each installed version requires two discovery sources, including OSV, even with zero findings',()=>{
+test('each installed version requires OSV, even with zero findings; the one source that exists for a package is not a gap',()=>{
  const coverage=createDiscoveryCoverage();
  coverage.consulted(dep,'osv','1.0.0');
  coverage.consulted(dep,'vigievuln','2.0.0');
- // A version without its OSV answer is a failure; a version OSV answered alone has a single source: a limit.
- const [gap,single]=coverage.assessAll(deps);
- assert.equal(isBlocking(gap),true);assert.equal(isBlocking(single),false);assert.equal(single.kind,'limit');
+ // A version without its OSV answer is a failure; a version OSV answered alone, when no second source
+ // covers the package, is assessed: nothing is stated about it.
+ const warnings=coverage.assessAll(deps);
+ assert.equal(warnings.length,1);
+ const [gap]=warnings;
+ assert.equal(isBlocking(gap),true);
  assert.deepEqual(gap.items.map(i=>i.missing),[['OSV']]);
- assert.deepEqual(single.items.map(i=>[i.missing,i.reason]),[[['a second advisory source'],'single-source']]);
  coverage.consulted(dep,'cveproject','1.0.0');
  coverage.consulted(dep,'osv','2.0.0');
  assert.equal(coverage.assess(deps),null);
