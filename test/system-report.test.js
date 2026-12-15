@@ -375,7 +375,7 @@ test('a host without projects or containers still renders host finding charts in
  const doc=parseDocument(generateHtmlReport(payload));
  const headings=DomUtils.findAll(node=>node.attribs.class==='charts-heading',doc.children);
  assert.deepEqual(headings.map(contents),['Vue d’ensemble de l’hôte']);
- for(const id of ['host-chart-subdeps','host-chart-image-severity','host-chart-priority']){
+ for(const id of ['host-chart-fix','host-chart-origin','host-chart-severity','host-chart-priority']){
   assert.ok(DomUtils.findOne(node=>node.name==='svg',byId(doc,id).children),id);
  }
 });
@@ -392,28 +392,39 @@ test('project charts leave CMS development dependencies out and stay separate fr
  payload.cveMatches=[host];payload.devCveMatches=[dependency];
  const before=JSON.stringify(payload);
  const render=()=>parseDocument(generateHtmlReport(payload));
+ const row=(doc,label)=>DomUtils.findOne(n=>n.name==='section' && n.attribs['aria-label']===label,doc.children);
  let doc=render();
+ // One row per type of audit: the plain project, the WordPress site, the images inspected, the host.
  assert.deepEqual(DomUtils.findAll(n=>n.attribs.class==='charts-heading',doc.children).map(contents),
-   ['Synthèse du projet','Synthèse des images','Vue d’ensemble de l’hôte']);
+   ['Synthèse du projet','Synthèse des sites','Synthèse des images','Vue d’ensemble de l’hôte']);
  // The project charts show production exposure: a development dependency's CVE is not in them.
- assert.doesNotMatch(contents(byId(doc,'chart-cwe')),/CWE-79/);
- assert.doesNotMatch(contents(byId(doc,'chart-cwe')),/CWE-89/);
- assert.match(contents(byId(doc,'host-chart-cwe')),/CWE-89/);
- assert.doesNotMatch(contents(byId(doc,'host-chart-cwe')),/CWE-79/);
- assert.ok(byId(doc,'image-chart-subdeps'));
- assert.equal(DomUtils.findOne(n=>n.name==='svg',byId(doc,'image-chart-subdeps').children),null);
+ assert.equal(contents(row(doc,'Graphiques de synthèse')),'Aucun résultat de production pour le projet.');
+ assert.equal(contents(row(doc,'Graphiques de synthèse des sites')),'Aucun résultat de production pour les sites.');
+ assert.equal(contents(row(doc,'Graphiques de synthèse des images')),'Aucun résultat pour les images.');
+ assert.match(contents(byId(doc,'host-chart-severity')),/Élevées · 1/);
+ assert.doesNotMatch(contents(row(doc,'Vue d’ensemble de l’hôte')),/CWE-/);
  assert.equal(JSON.stringify(payload),before,'chart attribution must not change the inventory or findings');
  const image={id:'container',kind:'docker',metadata:{source:'container.tar'},components:[],coverage:[]};
  payload.projectInfo.artifacts.push(image);
  payload.cveMatches.push({dep:{name:'image-lib',ecosystem:'npm',version:'1.0',coordKey:'image-lib',artifactTargetId:image.id},
-   cve:{id:'CVE-2026-9999',severity:'HIGH',cwes:['CWE-22']}});
+   cve:{id:'CVE-2026-9999',severity:'CRITICAL',cwes:['CWE-22']}});
  doc=render();
- assert.match(contents(byId(doc,'image-chart-cwe')),/CWE-22/);
- assert.doesNotMatch(contents(byId(doc,'image-chart-cwe')),/CWE-79|CWE-89/);
- assert.doesNotMatch(contents(byId(doc,'chart-cwe')),/CWE-22/);
- assert.doesNotMatch(contents(byId(doc,'host-chart-cwe')),/CWE-22/);
+ assert.match(contents(byId(doc,'image-chart-severity')),/Critiques · 1/);
+ assert.doesNotMatch(contents(byId(doc,'image-chart-severity')),/Élevées/);
+ assert.doesNotMatch(contents(row(doc,'Vue d’ensemble de l’hôte')),/Critiques/);
  payload.projectInfo.artifacts.pop();target.metadata.inspectLocalImages=false;payload.cveMatches.pop();
- doc=render();assert.equal(byId(doc,'image-chart-subdeps'),null);
+ doc=render();assert.equal(row(doc,'Graphiques de synthèse des images'),null);
+});
+
+test('a system scan puts a CMS in the sites row and a plain project in the project row',()=>{
+ const payload=fixture();
+ const doc=parseDocument(generateHtmlReport(payload));
+ const row=label=>contents(DomUtils.findOne(n=>n.name==='section' && n.attribs['aria-label']===label,doc.children));
+ // web-direct and web-indirect belong to the plain project srv/web; the WordPress core to the site srv/news.
+ assert.match(row('Graphiques de synthèse'),/Directes · 1É · 1/);
+ assert.match(row('Graphiques de synthèse'),/Transitives · 1É · 1/);
+ assert.match(contents(byId(doc,'site-chart-direct')),/wordpress · \/srv\/news · 1/);
+ assert.doesNotMatch(row('Graphiques de synthèse des sites'),/Transitives/);
 });
 
 test('the executive summary and clipboard include ranked host CVEs and link to the host chapter',()=>{

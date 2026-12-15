@@ -272,19 +272,21 @@ test('source and image executive summaries and charts stay separate for the same
   assert.match(imageBlock,/CWE-89/);assert.doesNotMatch(imageBlock,/CWE-79/);
   const split=html.indexOf('aria-label="Image overview charts"');assert.ok(split>0);
   const sourceCharts=html.slice(html.indexOf('aria-label="Overview charts"'),split),imageCharts=html.slice(split,html.indexOf('</section>',split));
-  assert.match(sourceCharts,/CWE-79/);assert.doesNotMatch(sourceCharts,/CWE-89/);
-  assert.match(imageCharts,/CWE-89/);assert.doesNotMatch(imageCharts,/CWE-79/);
+  assert.match(sourceCharts,/CWE-79/);assert.doesNotMatch(sourceCharts,/CWE-89|Critical · 1/);
+  // An image row has no CWE chart: its findings by severity hold the image's critical finding only.
+  assert.match(imageCharts,/Critical · 1/);assert.doesNotMatch(imageCharts,/CWE-/);
  }
  const stats=require('../lib/reports/cve-report').computeStats([source,image]);assert.equal(stats.direct,1);assert.equal(stats.total,2);
  const html=generateHtmlReport(payload),copy=html.slice(html.indexOf('<template class="exec-copy-rich">'),html.indexOf('</template>'));
  assert.match(copy,/production finding/);assert.match(copy,/image to update/);
 });
 
-test('an image scan with no image findings still renders its empty chart row',()=>{
+test('an image scan with no image findings still renders its row, as one line',()=>{
  const {payload}=fixture();payload.cveMatches=payload.cveMatches.filter(m=>!m.dep.artifactTargetId);
  for(const render of [generateHtmlReport,generateWordReport]) {
   const html=render(payload),split=html.indexOf('aria-label="Image overview charts"');
-  assert.ok(split>0);assert.match(html.slice(split,html.indexOf('</section>',split)),/No production CVE/);
+  assert.ok(split>0);const row=html.slice(split,html.indexOf('</section>',split));
+  assert.match(row,/No finding for the images\./);assert.doesNotMatch(row,/chart-card/);
  }
 });
 
