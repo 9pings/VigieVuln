@@ -32,7 +32,9 @@ test('live export reuses image identity, records acquisition without SIDs, clean
   let staging;
   const result = await withLiveRegistry({...f.options,includeUsers:true}, async evidence => {
     staging = path.dirname(evidence.windowsRegistry.layers[0].fullHives.SOFTWARE);
-    assert.equal(fs.statSync(staging).mode & 0o777, 0o700);
+    // The non-Windows branch protects the directory by its mode. Windows reports no such mode (0o666 for any
+    // directory); there the protection is a DACL, which the native test below reads.
+    if (process.platform !== 'win32') assert.equal(fs.statSync(staging).mode & 0o777, 0o700);
     const identity = await collectWindowsIdentity(f.root, evidence);
     assert.equal(identity.distribution.versionId, '10.0.17763.100');
     assert.equal(identity.coverage[0].status, 'complete');

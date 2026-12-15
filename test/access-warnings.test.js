@@ -16,7 +16,10 @@ test('unreadable paths of a collection without root become one notice', () => {
 	const notice = folded[1];
 	assert.deepEqual([notice.reason, notice.capability, notice.count], ['permission-denied', 'inventory', 3]);
 	assert.deepEqual(notice.items.map(i => i.id), ['/etc/ssl/private', '/root', '/var/spool/cups']);
-	assert.match(notice.message, /^3 path\(s\) could not be read \(permission denied\).*Run the collection as root/);
+	// The advice names this host's elevation: root, or Run as administrator on Windows.
+	assert.match(notice.message, process.platform === 'win32'
+		? /^3 path\(s\) could not be read \(permission denied\).*Run the collection elevated \(Run as administrator\) for a complete inventory\.$/
+		: /^3 path\(s\) could not be read \(permission denied\).*Run the collection as root for a complete inventory\.$/);
 	// A later step adds its own warnings: still one notice.
 	const again = foldAccessWarnings([...folded, { type: 'dependency-coverage', code: 'EPERM', manifestPath: '/proc/1/root', message: 'x' }, { type: 'dependency-coverage', code: 'EACCES', manifestPath: '/root', message: 'x' }]);
 	assert.equal(again.filter(w => w.reason === 'permission-denied').length, 1);

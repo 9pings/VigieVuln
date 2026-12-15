@@ -153,8 +153,8 @@ test("another project's declaration cannot prove a lock's root, and a missing lo
 	const { deps, warnings } = await gradle.collect(root);
 	assert.equal(deps.get("example:orphan").scope, "compile");
 	assert.equal(deps.get("example:leaf").scope, "compile");
-	assert.match(warnings.find(w => w.manifestPath.endsWith("a/gradle.lockfile")).message, /1 entries retain their previous scope/);
-	assert.match(warnings.find(w => w.manifestPath.endsWith("c/gradle.lockfile")).message, /1 entries retain their previous scope/);
+	assert.match(warnings.find(w => w.manifestPath.endsWith(path.join("a", "gradle.lockfile"))).message, /1 entries retain their previous scope/);
+	assert.match(warnings.find(w => w.manifestPath.endsWith(path.join("c", "gradle.lockfile"))).message, /1 entries retain their previous scope/);
 });
 
 test("duplicate locked versions retain inventory and development flags; direct scope wins in either order", async t => {

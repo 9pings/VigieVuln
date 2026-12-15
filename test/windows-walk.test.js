@@ -15,7 +15,7 @@ test('all walks share bounded attribute evidence; reparses, cloud roots and deni
   await policy.run(async()=>{
     const files=[];
     await walkDirs(root,{onDir:(dir,entries)=>files.push(...entries.filter(e=>e.isFile()).map(e=>path.relative(root,path.join(dir,e.name))))});
-    assert.deepEqual(files,['Program Files/App/package.json']);
+    assert.deepEqual(files,[path.join('Program Files/App/package.json')]);
     assert.equal(readDirectorySync(path.join(root,'Program Files/junction')).length,0);
     assert.throws(()=>assertReadable(path.join(root,'Program Files/App/cloud.jar')),/excluded/);
   });

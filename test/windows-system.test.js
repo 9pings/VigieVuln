@@ -75,7 +75,7 @@ for(const windows of ['Windows','WINDOWS'])test('all content walkers prune '+win
   const original=object[method];
   t.mock.method(object,method,function(file,...args) {
    // Identity alone may locate the directory and read its SOFTWARE hive.
-   const identity=method==='readdirSync' && !args.length || String(file).endsWith('/System32/config/SOFTWARE');
+   const identity=method==='readdirSync' && !args.length || String(file).endsWith(path.join('/System32/config/SOFTWARE'));
    if(inside(file) && !identity)attempts.push(method+':'+file);
    return original.call(this,file,...args);
   });
