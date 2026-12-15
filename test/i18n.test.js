@@ -67,7 +67,7 @@ test("Word column widths survive translation", () => {
 });
 
 // Every file using the shared report/CLI translator.
-const CHROME_SOURCES = ["lib/reports/cve-report.js", "lib/reports/notices.js", "lib/reports/charts.js", "lib/codecs/recipes.js", "lib/images/references.js", "vigievuln.js", "lib/system-inventory/windows/lifecycle.js", "lib/artifacts/system-maintenance.js"];
+const CHROME_SOURCES = ["lib/reports/cve-report.js", "lib/reports/notices.js", "lib/reports/charts.js", "lib/reports/tool-messages.js", "lib/codecs/recipes.js", "lib/images/references.js", "vigievuln.js", "lib/system-inventory/windows/lifecycle.js", "lib/artifacts/system-maintenance.js"];
 function chromeSource() {
 	const fs = require("fs"), path = require("path");
 	return CHROME_SOURCES.map(f => fs.readFileSync(path.join(__dirname, "..", f), "utf8")).join("\n");
@@ -165,7 +165,10 @@ test("the COPIED executive summary is translated, not just the one on screen", (
 
 	const fr = plain(generateHtmlReport(p("fr")));
 	assert.match(fr, /SYNTHÈSE/);
-	assert.match(fr, /dépendances analysées/);
+	// French puts zero and one in the singular, and one finding is "la plus critique", not "les 1".
+	assert.match(fr, /\n0 dépendance analysée\n/);
+	assert.match(fr, /La plus critique \(dépendance de production directe\) :/);
+	assert.doesNotMatch(fr, /Les 1 |1 dépendances/);
 	assert.match(fr, /La bibliothèque .* est vulnérable à/);
 	assert.match(fr, /est en fin de vie depuis le 2020-12-31/);
 	assert.match(fr, /la dernière est 7\.0\.9/);

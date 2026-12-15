@@ -52,7 +52,7 @@ test('three months behind attaches all CVEs to one direct OS, renders KB rows an
   const html=render({...p,locale}),updates=tableRows(html,'windows-update-table'),actions=tableRows(html,'windows-update-actions');
   assert.equal(updates.length,2);assert.match(DomUtils.textContent(updates[0]),/KB5131085/);assert.match(DomUtils.textContent(updates[1]),/KB5126651/);assert.equal(actions.length,1);
   assert.match(DomUtils.textContent(actions[0]),/KB5131085/);assert.doesNotMatch(DomUtils.textContent(actions[0]),/CVE-2026/);assert.ok(html.indexOf('windows-security-updates')<html.indexOf('data-tbl="cve"'));
-  assert.match(text(html),/Microsoft: Critical/);
+  assert.match(text(html),locale==='fr' ? /Microsoft\u00a0: Critical/ : /Microsoft: Critical/);
  }
  const doc=buildFindings(payload(r));assert.equal(doc.summary.scanReliable,true);assert.equal(doc.cve.length,7);assert.equal(doc.artifacts[0].windowsUpdates.missingUpdates.length,2);
  const cdx=require('../lib/reports/sbom-export').buildCycloneDx(r.resolvedDeps,r.cveMatches);assert.equal(cdx.components.length,1);assert.equal(cdx.vulnerabilities.length,7);assert.ok(cdx.vulnerabilities.every(v=>v.affects[0].ref===cdx.components[0]['bom-ref']));
@@ -130,6 +130,20 @@ test('indeterminate fixed builds and partial guides retain definite findings and
  const f=setup(t),nov=f.documents.get(f.entries.find(e=>e.ID==='2026-Nov').CvrfUrl);
  nov.Vulnerability.push({CVE:'CVE-2026-999999',Title:{Value:'Unresolved servicing fix'},Threats:[],CVSSScoreSets:[],Remediations:[{Type:2,ProductID:['11571']}]});
  const r=await assessInventories([f.target],f.options);blocked(r,/are assessed incompletely:.*comparable fixed build/);assert.equal(r.cveMatches.length,7);assert.equal(check(r).execution,'partial');assert.equal(r.artifacts[0].windowsUpdates.indeterminate.length,1);assert.equal(tableRows(generateHtmlReport(payload(r)),'windows-update-actions').length,1);
+});
+
+test('a capped MSRC assessment reads as one translated sentence in each language, with one period',async t=>{
+ const f=setup(t),r=await assessInventories([f.target],{...f.options,msrcMaxDocuments:2});
+ blocked(r,/are assessed incompletely:.*maximum of 2 documents/);
+ for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
+  const body=text(render({...payload(r),locale}));
+  assert.doesNotMatch(body,/\.\.\s|\.\. /,'no doubled period after the recorded reason');
+  // The provider records two reasons as two sentences joined by "; ": they read as two sentences.
+  if(locale==='en'){assert.match(body,/assessed incompletely: MSRC assessment reached the maximum of 2 documents while still finding missing fixes; the missing-update list is a lower bound\. Microsoft publishes no updates for Windows Server 2019 in the newest guides read; the last observed update is 10\.0\.17763\.9487 \([^)]+\)\. Assessment covers/);continue;}
+  assert.match(body,/évaluées incomplètement : l’évaluation MSRC a atteint la limite de 2 documents alors qu’elle trouvait encore des correctifs manquants ; la liste des mises à jour manquantes est un minimum\. Microsoft ne publie aucune mise à jour pour Windows Server 2019 dans les guides lus les plus récents ; la dernière mise à jour observée est 10\.0\.17763\.9487 \([^)]+\)\. L’évaluation porte sur/);
+  assert.doesNotMatch(body,/MSRC assessment|lower bound/,'the tool’s own sentence is translated');
+  assert.match(body,/Couverture des avis incomplète|Données de source indisponibles ou incomplètes/);
+ }
 });
 
 test('system scan replays the selected SQLite MSRC cache into reliable reports and one dispatch action',async t=>{

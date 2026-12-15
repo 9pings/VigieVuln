@@ -96,10 +96,10 @@ test('CVE heading lists only nonzero finding groups for mixed and image-only rep
  for(const render of [generateHtmlReport,generateWordReport]){
   for(const locale of ['en','fr']){
    const heading=cveHeading(render({...payload,locale}));
-   assert.match(heading,/Images?:?\s*2/i);assert.doesNotMatch(heading,/(?:^|[,;(])\s*0\s*(?:direct|indirect|en direct)/i);
+   assert.match(heading,locale==='fr' ? /Images\u00a0: 2/ : /Images: 2/);assert.doesNotMatch(heading,/(?:^|[,;(])\s*0\s*(?:direct|indirect|en direct)/i);
    assert.doesNotMatch(heading,/0\s*(?:dev|test)/i);
    const imageOnly={...payload,cveMatches:payload.cveMatches.filter(m=>m.dep.artifactTargetId),resolvedDeps:new Map([...payload.resolvedDeps].filter(([,d])=>d.artifactTargetId))};
-   const imageHeading=cveHeading(render({...imageOnly,locale}));assert.match(imageHeading,/Images?:?\s*2/i);assert.doesNotMatch(imageHeading,/0\s*(?:direct|indirect|en direct)/i);
+   const imageHeading=cveHeading(render({...imageOnly,locale}));assert.match(imageHeading,locale==='fr' ? /Images\u00a0: 2/ : /Images: 2/);assert.doesNotMatch(imageHeading,/0\s*(?:direct|indirect|en direct)/i);
   }
  }
 });
@@ -264,7 +264,8 @@ test('source and image executive summaries and charts stay separate for the same
  payload.cveMatches=[source,image];
  for(const render of [generateHtmlReport,generateWordReport]) {
   const html=render(payload), exec=html.slice(html.indexOf('<div class="exec-meta"'),html.indexOf('<div class="exec-rest"'));
-  const sourceHeading=exec.indexOf('most critical · production findings'),imageHeading=exec.indexOf('most critical · images to update');
+  // One source finding and one image: the singular headings.
+  const sourceHeading=exec.indexOf('Most critical · production finding'),imageHeading=exec.indexOf('Most critical · image to update');
   assert.ok(sourceHeading>=0 && imageHeading>sourceHeading);
   const sourceBlock=exec.slice(sourceHeading,imageHeading),imageBlock=exec.slice(imageHeading);
   assert.match(sourceBlock,/CWE-79/);assert.doesNotMatch(sourceBlock,/CWE-89/);
@@ -276,7 +277,7 @@ test('source and image executive summaries and charts stay separate for the same
  }
  const stats=require('../lib/reports/cve-report').computeStats([source,image]);assert.equal(stats.direct,1);assert.equal(stats.total,2);
  const html=generateHtmlReport(payload),copy=html.slice(html.indexOf('<template class="exec-copy-rich">'),html.indexOf('</template>'));
- assert.match(copy,/production findings/);assert.match(copy,/images to update/);
+ assert.match(copy,/production finding/);assert.match(copy,/image to update/);
 });
 
 test('an image scan with no image findings still renders its empty chart row',()=>{

@@ -102,6 +102,44 @@ test('Android patch groups become one level row and one shared action in HTML, W
   }
  }
 });
+test('chapter 0 shows each incomplete Android check once, under a readable heading, in the report language',async t=>{
+ const f=setup(t);f.put('system/app/Example/base.apk',apk());
+ const r=await cachedAssessment(f),p=payload(r),system=r.artifacts[0].id;
+ // The scan data keeps every raw warning: the assessor's and the generic per-check ones.
+ const raw=r.warnings.filter(w=>w.artifactTargetId===system && !require('../lib/scan/diagnostics').isInformational(w));
+ const checks=[...new Set(r.artifacts[0].coverage.filter(c=>require('../lib/scan/reliability').incompleteCheck(c)).map(c=>c.collector))];
+ assert.ok(checks.includes('android-vendor') && checks.includes('android-partitions') && checks.includes('android-app-state'));
+ assert.ok(raw.length>checks.length,'the raw data repeats checks');
+ for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
+  const html=render({...p,locale}),chapter=DomUtils.getElementById('ch0',parseDocument(html).children);
+  const blocks=DomUtils.findAll(n=>/\bwarn-block\b/.test(n.attribs?.class||''),chapter.children);
+  const heads=blocks.map(b=>DomUtils.textContent(DomUtils.findOne(n=>n.attribs?.class==='warn-head',b.children)));
+  const named=checks.map(c=>heads.filter(h=>h.includes(c)).length);
+  assert.deepEqual(named,checks.map(()=>1),`one entry per check: ${heads.join(' | ')}`);
+  assert.equal(blocks.length,checks.length);
+  assert.match(DomUtils.textContent(DomUtils.findOne(n=>n.name==='h2',chapter.children)),new RegExp(`\\(${checks.length}\\)`));
+  const body=DomUtils.textContent(chapter);
+  assert.doesNotMatch(body,/dependency-coverage|scan-reliability|coverage is incomplete|\((?:inventory|advisories)\)\./,'no raw code or generic suffix');
+  const head=heads.find(h=>h.includes('android-vendor')),partitions=heads.find(h=>h.includes('android-partitions'));
+  if(locale==='en'){
+   assert.match(head,/Incomplete advisory coverage/);assert.match(partitions,/Incomplete inventory/);
+   assert.match(body,/Vendor and SoC applicability and vendor bulletin fixes are not assessed\./);
+   continue;
+  }
+  assert.match(head,/Couverture des avis incomplète/);assert.match(partitions,/Inventaire incomplet/);
+  assert.match(body,/L’applicabilité au constructeur et au SoC et les correctifs des bulletins des constructeurs ne sont pas évalués\./);
+  assert.match(body,/Seuls les fichiers fournis sont observés/);
+  const english=require('../lib/reports/tool-messages').MESSAGES.filter(m=>!m.includes('{')).filter(m=>body.includes(m));
+  assert.deepEqual(english,[],'no English tool sentence in the French chapter');
+  // The rest of the report: coverage tables and the CVE descriptions VigieVuln wrote.
+  const all=text(html);
+  assert.doesNotMatch(all,/Declared system patch level|Only supplied files are observed|APK files are observed software|Original severity|\(Drupal\)/);
+  assert.match(all,/Le niveau de correctif système déclaré, 2025-05-05, est antérieur au niveau de correction 2025-06-01\./);
+  assert.match(all,/Gravité d’origine\s*high \(bulletin de sécurité Android\)/);
+ }
+ // The JSON keeps the scan's own records, in English, one per raw warning.
+ assert.equal(buildFindings(p).warnings.filter(w=>w.artifactTargetId===system).length,r.warnings.filter(w=>w.artifactTargetId===system).length);
+});
 test('completed Android system comparison verifies its target despite limits on other scopes',async t=>{
  const f=setup(t),raw=feed();delete raw.vulnerabilities['2025-06-05'];
  const r=await cachedAssessment(f,raw),p=payload(r),assessment=r.artifacts[0].androidUpdates;
