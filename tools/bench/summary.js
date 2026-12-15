@@ -170,6 +170,8 @@ function summarize(comparison) {
   const lines = ['# Bench summary', '',
     `Run ${cell(run.id)} (${cell(String(run.startedAt).slice(0, 10))}), VigieVuln at commit \`${cell(String(run.worktree?.head || '').slice(0, 12))}\`${dirty(run) ? ' with local changes' : ''}.`,
     `Tools: ${cell(versions || 'not recorded')}. Isolation: ${run.isolation ? `containers (${cell(run.isolation.image)})` : 'not recorded'}.`,
+    ...(run.rescans || []).map(r => `Rescanned on ${cell(String(r.at).slice(0, 10))} at commit \`${cell(String(r.worktree?.head || '').slice(0, 12))}\`: ` +
+      `${plural(r.scans.length, 'scan')} (${cell([...new Set(r.scans.map(x => x.tool))].map(toolName).join(', '))} on ${plural(new Set(r.scans.map(x => x.input)).size, 'input')}), the ones the changes since concern; the other scans are those of run ${cell(r.from)}.`),
     `Inputs: ${run.inputs.length} of the ${(run.corpusInputs || run.inputs).length} in the corpus. Lane shown: \`${cell(lane)}\`; the other lanes are in the run's report.md.`, ''];
 
   // The headline: the agreement measure, what VigieVuln misses, what each tool reports.

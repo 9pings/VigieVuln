@@ -99,6 +99,32 @@ async function aliasRecords(results, { reuse, deadline, limit, online }) {
     note: 'Only aliases are reconciled. OSV upstream/related links and textual references are not treated as equivalence.' } };
 }
 
+/** The directory of a new run made from a saved one without the selected scans (--rescan RUN --inputs … --tools … --modes …). */
+function rescanCopy(fromDir, values) {
+  const from = json(path.join(fromDir, 'run.json'));
+  const pick = (value, all, label) => value ? selection(value, all, label) : all;
+  const inputs = pick(values.inputs, from.inputs.map(i => i.id), 'inputs'), tools = pick(values.tools, from.tools, 'tools'), modes = pick(values.modes, from.modes, 'modes');
+  const id = new Date().toISOString().replace(/[:.]/g, '-') + '-' + process.pid, dir = path.join(ROOT, 'runs', id);
+  const scans = [];
+  for (const input of inputs) for (const mode of modes) for (const tool of tools) scans.push({ input, mode, tool });
+  const dropped = new Set(scans.map(x => path.join(x.input, x.mode, x.tool)));
+  // Large outputs of kept scans are linked, never rewritten; every other file is copied, so the saved run stays as it was.
+  const copy = (src, dst, rel) => {
+    const stat = fs.lstatSync(src);
+    if (stat.isSymbolicLink()) throw Error(`Unexpected link in saved run: ${src}`);
+    if (stat.isDirectory()) {
+      if (dropped.has(rel)) return;
+      fs.mkdirSync(dst, { mode: 0o700 });
+      for (const name of fs.readdirSync(src)) copy(path.join(src, name), path.join(dst, name), rel ? path.join(rel, name) : name);
+    } else if (rel.split(path.sep).includes('output')) fs.linkSync(src, dst);
+    else fs.copyFileSync(src, dst);
+  };
+  copy(fromDir, dir, '');
+  const run = json(path.join(dir, 'run.json'));
+  writeRegular(path.join(dir, 'run.json'), JSON.stringify({ ...run, id, derivedFrom: from.id }, null, 2) + '\n');
+  return { dir, from: from.id, scans };
+}
+
 async function main() {
   activeRunDir = undefined;
   const { values } = parseArgs({ options: {
@@ -107,11 +133,11 @@ async function main() {
     list: { type: 'boolean' }, validate: { type: 'boolean' }, help: { type: 'boolean' },
     'timeout-seconds': { type: 'string', default: '600' }, 'alias-limit': { type: 'string', default: '200' },
     repin: { type: 'boolean' }, 'as-of': { type: 'string' }, 'dry-run': { type: 'boolean' },
-    baseline: { type: 'string' }, 'summary-out': { type: 'string' }, jobs: { type: 'string' }, 'vigievuln-jobs': { type: 'string' }, resume: { type: 'string' }, ephemeral: { type: 'boolean' }, 'prune-runs': { type: 'string' },
+    baseline: { type: 'string' }, 'summary-out': { type: 'string' }, jobs: { type: 'string' }, 'vigievuln-jobs': { type: 'string' }, resume: { type: 'string' }, rescan: { type: 'string' }, ephemeral: { type: 'boolean' }, 'prune-runs': { type: 'string' },
     report: { type: 'string' }, renormalize: { type: 'boolean', default: false },
   } });
   if (values.help) {
-    console.log('node tools/bench/run.js [--inputs id,id] [--tools vigievuln,trivy,grype,osv-scanner] [--modes recommended,offline] [--reuse] [--quick] [--timeout-seconds 600] [--alias-limit 200] [--list] [--validate] [--report RUN_ID [--renormalize]] [--baseline RUN_ID] [--resume RUN_ID] [--ephemeral] [--prune-runs N] [--repin [--as-of YYYY-MM-DD] [--dry-run]]\nAll writable state: ' + ROOT);
+    console.log('node tools/bench/run.js [--inputs id,id] [--tools vigievuln,trivy,grype,osv-scanner] [--modes recommended,offline] [--reuse] [--quick] [--timeout-seconds 600] [--alias-limit 200] [--list] [--validate] [--report RUN_ID [--renormalize]] [--baseline RUN_ID] [--resume RUN_ID] [--rescan RUN_ID [--inputs id,id] [--tools …] [--modes …]] [--ephemeral] [--prune-runs N] [--repin [--as-of YYYY-MM-DD] [--dry-run]]\nAll writable state: ' + ROOT);
     return;
   }
   if (values.repin && values['prune-runs'] !== undefined) throw Error('--prune-runs cannot be combined with --repin; prune with a scan or report command');
@@ -156,7 +182,12 @@ async function main() {
     console.log(path.join(dir, 'report.html')); return;
   }
   if (values.baseline) runDirectory(values.baseline);
-  const resumedDir = values.resume ? runDirectory(values.resume) : null;
+  if (values.rescan && values.resume) throw Error('--rescan and --resume are exclusive');
+  // A rescan is a new run holding a saved run's scans, except the selected ones, which run again with the current
+  // code: the scans a change does not concern keep their results, and run.json names each rescanned scan.
+  const rescanned = values.rescan ? rescanCopy(runDirectory(values.rescan), values) : null;
+  if (rescanned) { values.inputs = undefined; values.tools = undefined; values.modes = undefined; }
+  const resumedDir = rescanned ? rescanned.dir : values.resume ? runDirectory(values.resume) : null;
   const resumed = resumedDir ? json(path.join(resumedDir, 'run.json')) : null;
   if (resumed) {
     validate({ inputs: resumed.inputs });
@@ -193,6 +224,7 @@ async function main() {
   if (resumed) {
     run.resumedAt = new Date().toISOString();
     run.resumedWorktree = worktree;
+    if (rescanned) run.rescans = [...(run.rescans || []), { at: run.resumedAt, from: rescanned.from, worktree: { head: worktree.head, status: worktree.status }, scans: rescanned.scans }];
     if (values.baseline) run.options.baseline = values.baseline;
   }
   if (values.quick) {
@@ -336,4 +368,4 @@ if (require.main === module) main().catch(error => {
       reasons: [{ reason: 'bench-execution-error', input: null, message: error.message }] });
   } catch (failure) { console.error(`Cannot save verdict: ${failure.message}`); }
 });
-module.exports = { main, selection, validate, loadCorpus, aliasRecords, loadAdjudication };
+module.exports = { main, selection, validate, loadCorpus, aliasRecords, loadAdjudication, rescanCopy };

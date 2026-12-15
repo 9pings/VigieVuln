@@ -14,10 +14,17 @@ npm run bench:quick                               # quick-marked inputs, 10-minu
 node tools/bench/run.js --validate                # no network
 node tools/bench/run.js --reuse --inputs alpine,nodegoat,uv --tools vigievuln,trivy
 node tools/bench/run.js --resume RUN_ID            # skip every triple with status.json
+node tools/bench/run.js --rescan RUN_ID --inputs a,b --tools vigievuln   # new run: RUN_ID's scans, the selected ones run again
 node tools/bench/run.js --report RUN_ID --renormalize [--baseline RUN_ID]
 node tools/bench/run.js --reuse --ephemeral --prune-runs 5
 node --test tools/bench/*.test.js
 ```
+
+A coverage study does not need every scan again after a change: `--rescan RUN_ID` makes a new run holding the
+saved run's scans and runs again only the selected ones (`--inputs`, `--tools`, `--modes`; all of a kind when
+left out) with the current code. The saved run is left as it was (outputs are hard-linked, the rest copied);
+`run.json` keeps `derivedFrom` and, in `rescans`, each rescanned scan with the commit it ran at, and the
+summary says which scans were rescanned at which commit.
 
 ### Running in parallel
 
