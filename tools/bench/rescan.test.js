@@ -25,8 +25,9 @@ test('a rescan copies the saved run without the selected scans and leaves the sa
     assert.equal(fs.existsSync(path.join(r.dir, 'a/recommended/trivy/status.json')), true);
     const run = JSON.parse(fs.readFileSync(path.join(r.dir, 'run.json')));
     assert.equal(run.id, path.basename(r.dir)); assert.equal(run.derivedFrom, 'r1');
-    // Outputs are shared, the rest copied: rewriting a copied file leaves the saved run unchanged.
-    assert.equal(fs.statSync(path.join(r.dir, 'b/offline/trivy/output/raw.json')).ino, fs.statSync(path.join(from, 'b/offline/trivy/output/raw.json')).ino);
+    // Every file is copied, never linked: the bench reads single-link files only, and the saved run stays unchanged.
+    assert.equal(fs.statSync(path.join(r.dir, 'b/offline/trivy/output/raw.json')).nlink, 1);
+    assert.equal(fs.readFileSync(path.join(r.dir, 'b/offline/trivy/output/raw.json'), 'utf8'), 'bofflinetrivy');
     fs.writeFileSync(path.join(r.dir, 'b/offline/trivy/status.json'), '{"changed":true}');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(from, 'b/offline/trivy/status.json'), 'utf8')), { dir: path.join(from, 'b/offline/trivy') });
     // Each kept scan names its directory in the new run.

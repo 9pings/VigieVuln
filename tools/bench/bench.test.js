@@ -422,7 +422,33 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
         component: { coord: 'stdlib', version: 'v1.18.2', purl: 'pkg:golang/stdlib@v1.18.2', ecosystem: 'go' } }, { id: 'no component' }] }] }, null, img);
     assert.deepEqual(own.observations.map(o => [o.component, o.version, o.identifier, o.code]),
       [['stdlib', '1.18.2', 'GO-2022-0525', 'go-functions-absent'], ['stdlib', '1.18.2', 'CVE-2022-1705', 'go-functions-absent']]);
-    assert.equal(own.observations[0].reason, 'net/http is not in the binary.');
+    assert.equal(own.observations[0].detail, 'net/http is not in the binary.');
+  });
+
+  test('the CVEs an erratum lists that the release does not have are noted for the component', () => {
+    const img = { id: 'ubuntu', kind: 'image', system: 'ubuntu', platform: 'linux/amd64' };
+    const dep = { name: 'bsdutils', version: '2.39.3', purl: 'pkg:deb/ubuntu/bsdutils@2.39.3' };
+    const own = norm('vigievuln', { schema: 'fad-findings/1', summary: { scanReliable: true },
+      cve: [{ id: 'CVE-2026-1', aliases: [], dep, upstreamOmitted: ['CVE-2026-3184'] }] }, null, img);
+    assert.deepEqual(own.observations.map(o => [o.component, o.identifier, o.code]), [['bsdutils', 'CVE-2026-3184', 'erratum-cve-other-release']]);
+  });
+
+  test('a finding the references read only from a test fixture VigieVuln did not read is noted; one read elsewhere too is not', () => {
+    const src = { id: 'poetry', kind: 'source' };
+    const own = norm('vigievuln', { schema: 'fad-findings/1', cve: [], summary: { scanReliable: true },
+      excludedDirs: [{ dir: 'tests/fixtures', type: 'test-fixture', manifests: ['tests/fixtures/a/poetry.lock'] }, { dir: 'node_modules', type: 'default' }],
+      provenance: { notices: [{ type: 'go-functions-absent', items: [{ advisory: 'GO-1', aliases: [], component: { coord: 'stdlib', version: 'v1.2.3', ecosystem: 'go' } }] }] } }, null, src);
+    assert.deepEqual(own.fixtureDirs, ['tests/fixtures']);
+    assert.deepEqual(own.observations.map(o => [o.component, o.identifier, o.code]), [['stdlib', 'GO-1', 'go-functions-absent']]);
+    const pkg = (name, path) => ({ package: { name, version: '1.0.0', ecosystem: 'PyPI' }, vulnerabilities: [{ id: `CVE-2026-${name.length}` }], path });
+    const theirs = norm('osv-scanner', { results: [
+      { source: { path: '/bench/data/inputs/poetry/tree/tests/fixtures/a/poetry.lock', type: 'lockfile' }, packages: [pkg('certifi')] },
+      { source: { path: '/bench/data/inputs/poetry/tree/poetry.lock', type: 'lockfile' }, packages: [pkg('requests')] }] }, null, src);
+    const r = cmp(canon([own, theirs]).documents, { vigievuln: 'completed', 'osv-scanner': 'completed' });
+    const fixture = r.differences.find(d => d.component === 'certifi'), project = r.differences.find(d => d.component === 'requests');
+    assert.equal(fixture?.notedByVigieVuln?.code, 'test-fixture', JSON.stringify(fixture));
+    assert.match(fixture.notedByVigieVuln.reason, /test fixture directory/);
+    assert.equal(project?.notedByVigieVuln, undefined);
   });
 
   test('what is absent from VigieVuln is split: noted with its reason, reported by one reference, by several', () => {

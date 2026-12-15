@@ -82,6 +82,15 @@ function normalize(tool, raw, inventory, input) {
         if (sibling) add({ name: sibling.name, version: sibling.version, purl: sibling.purl }, f.id, f.aliases, { ...detail, statedWith: f.dep?.coord });
       }
     }
+    // The CVEs an erratum lists that the distribution's own records do not state for the installed release.
+    for (const f of raw.cve) for (const identifier of Array.isArray(f.upstreamOmitted) ? f.upstreamOmitted : []) {
+      if (typeof identifier !== 'string' || !f.dep) continue;
+      if (observations.length >= 200000) throw Error('Normalized observation limit');
+      const row = identity(f.dep, input);
+      observations.push({ input: row.input, target: row.target, ecosystem: row.ecosystem, component: row.component, version: row.version,
+        identifier, status: 'not-for-release', code: 'erratum-cve-other-release', source: 'distribution-records',
+        reason: 'The erratum lists this CVE, but the distribution\'s own records do not state it for the installed release.' });
+    }
     // What VigieVuln read about an advisory and did not count as a finding, with the status and reason it states
     // (kernel headers, a status the distribution has not decided…). A reference may report the same pair as a finding.
     for (const artifact of Array.isArray(raw.artifacts) ? raw.artifacts : []) for (const o of artifact.advisoryObservations || []) {
@@ -98,14 +107,17 @@ function normalize(tool, raw, inventory, input) {
     }
     // Go standard library advisories matched by version and set aside because the binary contains none of the
     // functions they name (lib/providers/osv/go-functions.js): stated, with their reason, in an info notice.
-    for (const w of Array.isArray(raw.warnings) ? raw.warnings : []) if (w?.type === 'go-functions-absent') for (const item of Array.isArray(w.items) ? w.items : []) {
+    // The notice is information: the report keeps it with the provenance notices, older reports with the warnings.
+    const notices = [...(Array.isArray(raw.warnings) ? raw.warnings : []), ...(Array.isArray(raw.provenance?.notices) ? raw.provenance.notices : [])];
+    for (const w of notices) if (w?.type === 'go-functions-absent') for (const item of Array.isArray(w.items) ? w.items : []) {
       if (!item?.component || typeof item.advisory !== 'string') continue;
       const row = identity(item.component, input);
       for (const identifier of [item.advisory, ...(Array.isArray(item.aliases) ? item.aliases : [])]) {
         if (typeof identifier !== 'string') continue;
         if (observations.length >= 200000) throw Error('Normalized observation limit');
         observations.push({ input: row.input, target: row.target, ecosystem: row.ecosystem, component: row.component, version: row.version,
-          identifier, status: 'not-reachable', code: 'go-functions-absent', reason: item.detail || 'The binary contains none of the functions the advisory names.', source: 'go-function-table' });
+          identifier, status: 'not-reachable', code: 'go-functions-absent', source: 'go-function-table',
+          reason: 'Go standard library advisory matched by version: the binary\'s own function table holds none of the functions or packages it names.', detail: item.detail || null });
       }
     }
   } else if (tool === 'trivy') {
@@ -145,7 +157,10 @@ function normalize(tool, raw, inventory, input) {
     else for (const c of inventory.components) component(c);
   }
   const unique = [...new Map(components.map(c => [componentKey(c), c])).values()];
-  return { tool, findings, components: unique, inventoryComplete, notes, ...(tool === 'vigievuln' ? { observations } : {}),
+  // The test fixture directories VigieVuln did not read as the project's dependencies (lib/inventory/path-filter.js).
+  const fixtureDirs = tool === 'vigievuln' ? (Array.isArray(raw.excludedDirs) ? raw.excludedDirs : [])
+    .filter(e => e?.type === 'test-fixture' && typeof e.dir === 'string' && e.dir.trim()).map(e => e.dir.replace(/^\/+|\/+$/g, '')) : [];
+  return { tool, findings, components: unique, inventoryComplete, notes, ...(tool === 'vigievuln' ? { observations, fixtureDirs } : {}),
     scanReliable: tool === 'vigievuln' ? raw.summary?.scanReliable ?? null : null,
     coverage: raw.warnings || [], databaseEvidence: raw.provenance || raw.descriptor?.db || raw.Metadata?.DB || null };
 }
@@ -232,6 +247,16 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
     names: new Set(d.components.map(c => JSON.stringify([c.ecosystem, c.component]))) }]));
   const own = sets.get('vigievuln'), differences = [], byEcosystem = Object.create(null);
   const noted = new Map((vv.observations || []).map(o => [findingKey(o), o]));
+  // A finding the references read from a test fixture VigieVuln states it did not read: every location of it lies there.
+  const fixtureDirs = (vv.fixtureDirs || []).map(dir => `/${dir}/`);
+  const fixture = key => {
+    if (!fixtureDirs.length) return null;
+    const locations = refs.flatMap(d => sets.get(d.tool).get(key)?.locations || []).filter(l => typeof l === 'string' && l);
+    const dirs = locations.map(l => fixtureDirs.find(dir => `/${l.replace(/^\/+/, '')}`.includes(dir)));
+    const dir = locations.length && dirs.every(Boolean) && dirs[0];
+    return dir ? { status: 'not-read', code: 'test-fixture', source: null,
+      reason: 'In a test fixture directory: VigieVuln does not read its manifests as the project\'s dependencies and lists the directory among those it ignored.', directory: dir.slice(1, -1) } : null;
+  };
   const absent = { absentNoted: 0, absentOneReference: 0, absentSeveralReferences: 0 };
   const count = (eco, key) => { byEcosystem[eco] ||= { common: 0, commonAll: 0, onlyVigieVuln: 0, missedByVigieVuln: 0, missedByAllReferences: 0 }; byEcosystem[eco][key]++; };
   let commonAll = 0, common = 0, missedByAllReferences = 0;
@@ -245,7 +270,7 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
     if (direction === 'missedByVigieVuln' && present.length === refs.length) { missedByAllReferences++; count(row.ecosystem, 'missedByAllReferences'); }
     // Absent from VigieVuln's findings is one of three things: VigieVuln read the advisory and states why it is not a
     // finding; one reference alone reports it; several references report it.
-    const observation = direction === 'missedByVigieVuln' ? noted.get(key) : null;
+    const observation = direction === 'missedByVigieVuln' ? noted.get(key) || fixture(key) : null;
     if (direction === 'missedByVigieVuln') absent[observation ? 'absentNoted' : present.length > 1 ? 'absentSeveralReferences' : 'absentOneReference']++;
     const silent = eligible.filter(d => !present.includes(d.tool));
     const causes = [];

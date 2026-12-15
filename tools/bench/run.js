@@ -99,6 +99,18 @@ async function aliasRecords(results, { reuse, deadline, limit, online }) {
     note: 'Only aliases are reconciled. OSV upstream/related links and textual references are not treated as equivalence.' } };
 }
 
+/** A saved run's inputs with the corpus's current expectations, for the inputs whose pin did not change: what the
+ *  corpus expects of a scan is a rule of the bench, not a property of the saved run. */
+function refreshExpectations(run) {
+  const { pin } = require('./baseline'), current = new Map(loadCorpus().inputs.map(i => [i.id, i]));
+  const refresh = input => {
+    const now = current.get(input.id);
+    if (!now || pin(now) !== pin(input)) return input;
+    const { expect: _old, ...rest } = input;
+    return now.expect === undefined ? rest : { ...rest, expect: now.expect };
+  };
+  return { ...run, inputs: run.inputs.map(refresh), ...(run.corpusInputs ? { corpusInputs: run.corpusInputs.map(refresh) } : {}) };
+}
 /** The directory of a new run made from a saved one without the selected scans (--rescan RUN --inputs … --tools … --modes …). */
 function rescanCopy(fromDir, values) {
   const from = json(path.join(fromDir, 'run.json'));
@@ -108,7 +120,7 @@ function rescanCopy(fromDir, values) {
   const scans = [];
   for (const input of inputs) for (const mode of modes) for (const tool of tools) scans.push({ input, mode, tool });
   const dropped = new Set(scans.map(x => path.join(x.input, x.mode, x.tool)));
-  // Large outputs of kept scans are linked, never rewritten; every other file is copied, so the saved run stays as it was.
+  // Every file is copied, so the saved run stays as it was: the bench refuses multiply linked files when it reads them.
   const copy = (src, dst, rel) => {
     const stat = fs.lstatSync(src);
     if (stat.isSymbolicLink()) throw Error(`Unexpected link in saved run: ${src}`);
@@ -116,8 +128,7 @@ function rescanCopy(fromDir, values) {
       if (dropped.has(rel)) return;
       fs.mkdirSync(dst, { mode: 0o700 });
       for (const name of fs.readdirSync(src)) copy(path.join(src, name), path.join(dst, name), rel ? path.join(rel, name) : name);
-    } else if (rel.split(path.sep).includes('output')) fs.linkSync(src, dst);
-    else if (path.basename(rel) === 'status.json') {
+    } else if (path.basename(rel) === 'status.json') {
       // A scan record names its own directory: it now lives in the new run.
       const record = json(src);
       if (typeof record.dir !== 'string' || path.relative(fromDir, record.dir) !== path.dirname(rel)) throw Error(`Unexpected scan directory in ${src}`);
@@ -125,7 +136,7 @@ function rescanCopy(fromDir, values) {
     } else fs.copyFileSync(src, dst);
   };
   copy(fromDir, dir, '');
-  const run = json(path.join(dir, 'run.json'));
+  const run = refreshExpectations(json(path.join(dir, 'run.json')));
   writeRegular(path.join(dir, 'run.json'), JSON.stringify({ ...run, id, derivedFrom: from.id }, null, 2) + '\n');
   return { dir, from: from.id, scans };
 }
@@ -373,4 +384,4 @@ if (require.main === module) main().catch(error => {
       reasons: [{ reason: 'bench-execution-error', input: null, message: error.message }] });
   } catch (failure) { console.error(`Cannot save verdict: ${failure.message}`); }
 });
-module.exports = { main, selection, validate, loadCorpus, aliasRecords, loadAdjudication, rescanCopy };
+module.exports = { main, selection, validate, loadCorpus, aliasRecords, loadAdjudication, rescanCopy, refreshExpectations };

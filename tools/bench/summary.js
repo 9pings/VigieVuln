@@ -323,7 +323,8 @@ function summarize(comparison) {
   const proven = perimeter.filter(row => row.proven).length;
   const expecting = run.inputs.filter(i => i.expect).length;
   const lanes = run.modes.map(mode => { const rows = baseline.filter(b => b.mode === mode && b.comparable);
-    return `${mode}: ${fmt(rows.reduce((n, b) => n + (b.lost?.length || 0), 0))} lost, ${fmt(rows.reduce((n, b) => n + (b.gained?.length || 0), 0))} gained on ${plural(rows.length, 'input')} compared`; });
+    const lost = rows.reduce((n, b) => n + (b.lost?.length || 0), 0), explained = rows.reduce((n, b) => n + (b.lost || []).filter(d => d.explained).length, 0);
+    return `${mode}: ${fmt(lost - explained)} lost${explained ? ` (and ${fmt(explained)} the current report accounts for: noted with a reason, test fixtures, errata folded into their CVEs)` : ''}, ${fmt(rows.reduce((n, b) => n + (b.gained?.length || 0), 0))} gained on ${plural(rows.length, 'input')} compared`; });
   const compareable = compared.filter(r => r.comparable).length;
   const checks = [
     ['Every row of the perimeter is proven: enough of its inputs scanned to the end by VigieVuln with a non-empty inventory', proven === perimeter.length, `${proven} of ${perimeter.length} rows`],

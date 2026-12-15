@@ -65,7 +65,25 @@ function compareBaseline(run, results, aliases, adjudication, candidates) {
       const id = digest(findingKey(f));
       return { ...f, id, direction, verdict: adjudication.verdicts?.[id] || { verdict: 'unreviewed' } };
     };
-    row.lost = delta(before.findings, after.findings, findingKey).map(finding('lost'));
+    // A loss the current report accounts for is not a regression: VigieVuln now states the advisory with a reason, the
+    // finding came from a test fixture it now lists as not read, or an erratum now folds into its CVEs' own findings.
+    const notedAfter = new Map((after.observations || []).map(o => [findingKey(o), o]));
+    const afterKeys = new Set(after.findings.map(findingKey)), fixtureDirs = (after.fixtureDirs || []).map(dir => `/${dir}/`);
+    const afterErrata = new Set(after.findings.flatMap(f => [f.viaErratum, f.erratum ? f.rawIdentifier : null].filter(Boolean).map(id => JSON.stringify([f.component, f.version, id]))));
+    const explain = f => {
+      const note = notedAfter.get(findingKey(f));
+      if (note) return { code: note.code || note.status || 'noted', reason: note.reason || null };
+      const locations = (f.locations || []).filter(l => typeof l === 'string' && l);
+      if (fixtureDirs.length && locations.length && locations.every(l => fixtureDirs.some(dir => `/${l.replace(/^\/+/, '')}`.includes(dir))))
+        return { code: 'test-fixture', reason: 'Read from a test fixture directory the current report lists as not read.' };
+      if (f.viaErratum && afterErrata.has(JSON.stringify([f.component, f.version, f.viaErratum])))
+        return { code: 'erratum-scoped', reason: 'The erratum is still reported; its CVE list now holds only the CVEs the distribution\'s own records state for this release.' };
+      if (Array.isArray(f.covers) && f.covers.length && f.covers.every(id => afterKeys.has(findingKey({ ...f, identifier: id }))))
+        return { code: 'erratum-folded', reason: 'The erratum now folds into the findings of its CVEs, all reported.' };
+      return null;
+    };
+    row.lost = delta(before.findings, after.findings, findingKey).map(f => { const explained = explain(f);
+      return { ...finding('lost')(f), ...(explained ? { explained } : {}) }; });
     row.gained = delta(after.findings, before.findings, findingKey).map(finding('gained'));
     row.componentsLost = delta(before.components, after.components, componentKey);
     row.componentsGained = delta(after.components, before.components, componentKey);
