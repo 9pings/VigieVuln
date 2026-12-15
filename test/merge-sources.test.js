@@ -207,3 +207,14 @@ test("a distribution announcement whose CVEs are all listed folds into them; a p
 	assert.deepEqual(first.cve.related, ["DSA-6278-1"]);
 	assert.deepEqual(second.cve.related, ["DSA-6278-1"]);
 });
+
+test("a folded announcement keeps the CVEs it lists that the release's own records do not state", () => {
+	const { foldAnnouncements } = require("../lib/findings/merge");
+	const dep = { coordKey: "bsdutils", name: "bsdutils", version: "2.39.3-9ubuntu6.6" };
+	const cve = { dep, cve: { id: "CVE-2026-1001", related: [] } };
+	const usn = { dep, cve: { id: "USN-1-1", upstream: ["CVE-2026-1001"], upstreamOmitted: ["CVE-2026-3184"] } };
+	const kept = foldAnnouncements([cve, usn]);
+	assert.deepEqual(kept.map(m => m.cve.id), ["CVE-2026-1001"]);
+	assert.deepEqual(kept[0].cve.related, ["USN-1-1"]);
+	assert.deepEqual(kept[0].cve.upstreamOmitted, ["CVE-2026-3184"]);
+});

@@ -2,6 +2,8 @@
 
 ## [1.5.0] — 2026-12-15
 
+- A distribution notice folded into the findings of its CVEs keeps, on them, the CVEs it lists that the distribution's own records do not state for the installed release (`upstreamOmitted`).
+
 - Image and system reports count what the sources settle (not affected, fixed, kernel advisories attached to a headers package) per package instead of listing each advisory: a Debian image's evidence section went from 9,151 rows (3.3 MB of HTML) to one. Open statuses, conflicts with another source and kernel CVEs ruled out by the kernel CNA stay listed, up to 100 per image; findings.json keeps every one.
 
 - Manifests and lock files of test fixtures are no longer read as the project's dependencies: a `fixture`, `fixtures`, `_files` or `resources` directory (any case) inside a `test`, `tests`, `__tests__`, `spec` or `specs` directory, and a `testdata` or `__fixtures__` directory anywhere, is left out of every ecosystem's walk and of detection; the ignored-directories section names each such directory with the manifests it held (`test fixture (fixtures in tests); manifests not read: …`, `manifests[]` in the JSON), and `--no-default-excludes` reads them. On the 87 inputs of the comparison bench, 115 left-out manifests, all test data (Magento `dev/tests/…/_files/`, Drupal `tests/fixtures/`, PrestaShop `tests/Unit/Resources/`, Ghost `test/utils/fixtures/`, Poetry `tests/fixtures/`), carried 774 of 53,601 findings, 108 of them among the 3,379 no other tool reported; the test suites' own manifests (`tests/UI/package-lock.json`, `test/pom.xml` modules) and `examples/` stay read.
