@@ -2,3 +2,7 @@
 docs/samples/*.html -whitespace
 # Compared byte for byte with their compressed form: no line-ending conversion.
 test/fixtures/redhat/* -text
+# Hashed by the tests against their recorded checksums (BUILD.json, measure.json): the bytes committed on every
+# platform, never the CRLF a Windows checkout would write.
+lib/system-inventory/windows/hivex/* -text
+test/fixtures/conancenter/** -text
