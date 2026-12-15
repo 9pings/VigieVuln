@@ -7,7 +7,7 @@ Inputs: 87 of the 87 in the corpus. Lane shown: `recommended`; the other lanes a
 **On 87 inputs covering 39 rows of the perimeter:**
 
 - VigieVuln reports **99.97% of the findings at least two of the reference tools agree on**: 13,639 of 13,643, on the 70 inputs that two references or more read.
-- It **misses [3](#missed-by-vigievuln)** of them, and sets [1](#set-aside-by-vigievuln) aside with a reason its report states.
+- It **misses [2](#missed-by-vigievuln)** of them, sets [1](#set-aside-by-vigievuln) aside with a reason its report states, and does not report [1](#reviewed-references-wrong) that a review of the publisher's own data shows the references report wrongly.
 - It reports **3,379 findings that no reference reports** on the same input ([one tool alone](#reported-by-one-tool-alone)), and 27,274 on the 14 inputs that no reference could read.
 
 | | VigieVuln | Trivy | Grype | OSV-Scanner |
@@ -47,7 +47,7 @@ Inputs: 87 of the 87 in the corpus. Lane shown: `recommended`; the other lanes a
 | Debian images | 2 | 100% (549 of 549) | 0 | 557 | 549 | 547 | 549 | 0 |
 | Ubuntu images | 2 | 100% (385 of 385) | 0 | 448 | 343 | 387 | 441 | 3 |
 | Alpine images (maintained and end-of-life) | 2 | 100% (57 of 57) | 0 | 57 | 57 | 147 | 57 | 0 |
-| AlmaLinux / Rocky Linux images | 2 | 99.7% (407 of 408) | [1](#missed-by-vigievuln) | 739 | 399 | 748 | 606 | 0 |
+| AlmaLinux / Rocky Linux images | 2 | 99.7% (407 of 408) | 0 | 739 | 399 | 748 | 606 | 0 |
 | RHEL family images (UBI, CentOS Linux, Oracle Linux) | 2 | 99.8% (613 of 614, 1 set aside) | 0 | 613 | 602 | 612 | 719 | 0 |
 | SUSE / openSUSE / Mageia / openEuler images | 2 | none agreed | 0 | 132 | 0 | 0 | 84 | 48 |
 | Azure Linux / CBL-Mariner images | 2 | 98.2% (113 of 115) | [2](#missed-by-vigievuln) | 164 | 123 | 115 | 0 | 44 |
@@ -78,11 +78,18 @@ These are differences between tools, not verdicts on who is right.
 
 | Input | Component and version | Advisory | Reported by | What the run's data shows | Difference |
 | --- | --- | --- | --- | --- | --- |
-| rocky-current | libcap 2.48-10.el9&#95;7.1 | CVE-2026-4878 | Grype and OSV-Scanner | VigieVuln lists the component at this version and does not report the advisory; Trivy lists the component at another version | 0d17c4b34bbc |
 | mariner-old | libarchive 3.6.1-7.cm2 | CVE-2026-4111 | Trivy and Grype | VigieVuln lists the component at this version and does not report the advisory; OSV-Scanner lists the component at this version and does not report the advisory | feb196e47ac0 |
 | mariner-old | ncurses-libs 6.4-3.cm2 | CVE-2025-69720 | Trivy and Grype | VigieVuln lists the component at this version and does not report the advisory; OSV-Scanner lists the component at this version and does not report the advisory | ccdd0de5fb8e |
 
 The difference is the start of the finding's identifier in the run's comparison.json and report.md.
+
+## Reviewed: the references are wrong
+
+Each was looked up in the data of the publisher of the package; the verdict, its rationale and its evidence are in tools/bench/adjudication.json.
+
+| Input | Component and version | Advisory | Reported by | Verdict | Why |
+| --- | --- | --- | --- | --- | --- |
+| rocky-current | libcap 2.48-10.el9&#95;7.1 | CVE-2026-4878 | Grype and OSV-Scanner | not-affected | The installed build is the fixed one. Red Hat's RHSA-2026:12441 fixes CVE-2026-4878 in BaseOS-9.7.0.Z.MAIN libcap-0:2.48-10.el9&#95;7.1 (RHSA-2026:19346 ships the same fix for 9.8 as 2.48-10.el9&#95;8.1); Rocky's RLSA-2026:12441 and RLSA-2026:19346 (Rocky Linux:9) both state fixed 0:2.48-10.el9&#95;7.1. Grype compares with the newest RHEL 9 fix only (el9&#95;8.1); OSV-Scanner matched Rocky Linux 10 records (RLSA-2026:12423, :19130) to a Rocky Linux 9 package. |
 
 ## Set aside by VigieVuln
 
@@ -213,7 +220,7 @@ One line per input, under each row of the perimeter it belongs to, with the same
 | alpine-eol | library/alpine:3.16.0 @ sha256:4ff3ca912757 | 100% (29 of 29) | 0 | 29 | 29 | 112 | 29 | 0 |
 | **AlmaLinux / Rocky Linux images** | | | | | | | | |
 | alma-old | library/almalinux:9.6-minimal @ sha256:3fa1eb28800d | 100% (318 of 318) | 0 | 477 | 317 | 476 | 318 | 0 |
-| rocky-current | library/rockylinux:9.9.20261112-minimal @ sha256:3f8f354df146 | 98.8% (89 of 90) | [1](#missed-by-vigievuln) | 262 | 82 | 272 | 288 | 0 |
+| rocky-current | library/rockylinux:9.9.20261112-minimal @ sha256:3f8f354df146 | 98.8% (89 of 90) | 0 | 262 | 82 | 272 | 288 | 0 |
 | **RHEL family images (UBI, CentOS Linux, Oracle Linux)** | | | | | | | | |
 | ubi | ubi9/ubi-minimal:9.6 @ sha256:d1bad2a2790e | 99.7% (482 of 483, 1 set aside) | 0 | 482 | 477 | 481 | 583 | 0 |
 | ubi-micro-old | ubi9/ubi-micro:9.5 @ sha256:84bb350a205a | 100% (131 of 131) | 0 | 131 | 125 | 131 | 136 | 0 |

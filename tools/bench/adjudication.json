@@ -1,5 +1,25 @@
 {
   "schema": "vigievuln-bench-adjudication/1",
   "instructions": "This template is copied on first run to adjudication.json in the bench data directory. Edit that data file: copy a stable difference id from comparison.json into verdicts. Record verdict (confirmed-vulnerable, not-affected, inventory-error, duplicate, indeterminate), reviewer, reviewedAt, evidence URLs or local raw-output paths, affected version/range and rationale. Automation never writes human verdicts. The next run or --report reads that file. Verdicts apply only to the exact input/target/ecosystem/component/version/canonical-id tuple.",
-  "verdicts": {}
+  "verdicts": {
+    "0d17c4b34bbc229de5f6f99b7dc44122608461dd275185cd50522c31df8709c6": {
+      "verdict": "not-affected",
+      "reviewer": "VigieVuln maintainers",
+      "reviewedAt": "2026-12-15",
+      "input": "rocky-current",
+      "component": "libcap",
+      "version": "2.48-10.el9_7.1",
+      "advisory": "CVE-2026-4878",
+      "reportedBy": [
+        "grype",
+        "osv-scanner"
+      ],
+      "rationale": "The installed build is the fixed one. Red Hat's RHSA-2026:12441 fixes CVE-2026-4878 in BaseOS-9.7.0.Z.MAIN libcap-0:2.48-10.el9_7.1 (RHSA-2026:19346 ships the same fix for 9.8 as 2.48-10.el9_8.1); Rocky's RLSA-2026:12441 and RLSA-2026:19346 (Rocky Linux:9) both state fixed 0:2.48-10.el9_7.1. Grype compares with the newest RHEL 9 fix only (el9_8.1); OSV-Scanner matched Rocky Linux 10 records (RLSA-2026:12423, :19130) to a Rocky Linux 9 package.",
+      "evidence": [
+        "https://access.redhat.com/errata/RHSA-2026:12441",
+        "https://access.redhat.com/errata/RHSA-2026:19346",
+        "https://errata.rockylinux.org/RLSA-2026:12441"
+      ]
+    }
+  }
 }

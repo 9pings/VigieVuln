@@ -12,7 +12,9 @@ const REFERENCES = TOOLS.filter(([tool]) => tool !== 'vigievuln');
 const NAME = Object.fromEntries(TOOLS);
 const NOT_READ = { 'not-supported': 'not supported', 'empty-inventory': 'nothing read', failed: 'failed', timeout: 'timed out',
   'not-run': 'not run', partial: 'incomplete' };
-const MISSED = 'missed-by-vigievuln', SET_ASIDE = 'set-aside-by-vigievuln', ALONE = 'reported-by-one-tool-alone';
+const MISSED = 'missed-by-vigievuln', SET_ASIDE = 'set-aside-by-vigievuln', ALONE = 'reported-by-one-tool-alone', REVIEWED = 'reviewed-references-wrong';
+// Human verdicts (adjudication.json) saying that the finding the references report does not hold.
+const REFERENCE_WRONG = new Set(['not-affected', 'inventory-error', 'duplicate']);
 
 /** A count, with thousands separated; anything else is not a count and shows as a dash. */
 const fmt = n => Number.isSafeInteger(n) ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '—';
@@ -98,9 +100,11 @@ function facts(id, row) {
     // What the references agree on and VigieVuln does not report: set aside with a reason its report states, or missed.
     const absent = differences.filter(d => d.direction === 'missedByVigieVuln' && Array.isArray(d.present) && d.present.length > 1);
     const setAside = vigievulnFailed ? [] : absent.filter(d => d.notedByVigieVuln);
-    const missed = vigievulnFailed ? [] : absent.filter(d => !d.notedByVigieVuln);
-    agreement = { agreed: a.agreed, reported: vigievulnFailed ? 0 : a.reported, setAside: setAside.length,
-      missed: vigievulnFailed ? a.agreed : a.agreed - a.reported - setAside.length, list: missed };
+    // Reviewed by a person (adjudication.json): the references are wrong, with the evidence recorded there.
+    const reviewed = vigievulnFailed ? [] : absent.filter(d => !d.notedByVigieVuln && REFERENCE_WRONG.has(d.verdict?.verdict));
+    const missed = vigievulnFailed ? [] : absent.filter(d => !d.notedByVigieVuln && !REFERENCE_WRONG.has(d.verdict?.verdict));
+    agreement = { agreed: a.agreed, reported: vigievulnFailed ? 0 : a.reported, setAside: setAside.length, reviewed: reviewed.length,
+      missed: vigievulnFailed ? a.agreed : a.agreed - a.reported - setAside.length - reviewed.length, list: missed, reviewedList: reviewed };
   }
   return { id, row, status, read, counts, errata, vigievulnFailed, agreement, differences: row?.comparable ? differences : [],
     only: row?.comparable && Number.isSafeInteger(row.onlyVigieVuln) ? row.onlyVigieVuln : null };
@@ -116,7 +120,7 @@ function total(list) {
       statuses: [...new Set(list.filter(f => f.counts[tool] === null).map(f => f.status(tool)))] }];
   }));
   const compared = list.filter(f => f.only !== null);
-  return { inputs: list.length, measured: measured.length, agreed: add('agreed'), reported: add('reported'), setAside: add('setAside'),
+  return { inputs: list.length, measured: measured.length, agreed: add('agreed'), reported: add('reported'), setAside: add('setAside'), reviewed: add('reviewed'),
     missed: add('missed'), failed: list.filter(f => f.vigievulnFailed), tools,
     only: compared.length ? compared.reduce((n, f) => n + f.only, 0) : null };
 }
@@ -175,7 +179,10 @@ function summarize(comparison) {
   lines.push(`**On ${plural(run.inputs.length, 'input')} covering ${plural(perimeter.length, 'row')} of the perimeter:**`, '');
   if (all.measured) lines.push(
     `- VigieVuln reports **${pct(all.reported, all.agreed)} of the findings at least two of the reference tools agree on**: ${fmt(all.reported)} of ${fmt(all.agreed)}, on the ${plural(all.measured, 'input')} that two references or more read.`,
-    `- It **misses ${link(all.missed, MISSED)}** of them${all.setAside ? `, and sets ${link(all.setAside, SET_ASIDE)} aside with a reason its report states` : ''}.` +
+    `- It **misses ${link(all.missed, MISSED)}** of them` +
+      [...(all.setAside ? [`sets ${link(all.setAside, SET_ASIDE)} aside with a reason its report states`] : []),
+        ...(all.reviewed ? [`does not report ${link(all.reviewed, REVIEWED)} that a review of the publisher's own data shows the references report wrongly`] : [])]
+        .map((part, i, parts) => (i === parts.length - 1 ? ', and ' : ', ') + part).join('') + '.' +
       (failedHere.length ? ` It did not read ${plural(failedHere.length, 'of these inputs', 'of these inputs')}: what the references agree on there counts as missed.` : ''));
   else lines.push('- No input was read by two references: no finding can be agreed on.');
   lines.push(`- It reports **${plural(all.only ?? 0, 'finding')} that no reference reports** on the same input ([one tool alone](#${ALONE}))` +
@@ -225,6 +232,15 @@ function summarize(comparison) {
     for (const f of failedList) lines.push(`| ${cell(f.id)} | ${fmt(f.agreement.agreed)} findings | | ${cell(names(f.row?.agreement?.references || []))} | VigieVuln did not read the input (${cell(statusWords([f.status('vigievuln')]))}) | |`);
     if (missedList.length > 100) lines.push('', `And ${fmt(missedList.length - 100)} more, in comparison.json.`);
     lines.push('', 'The difference is the start of the finding\'s identifier in the run\'s comparison.json and report.md.', '');
+  }
+
+  // What a review established: the references report a finding the distribution's own data contradicts.
+  const reviewedList = [...byInput.values()].flatMap(f => f.agreement?.reviewedList?.map(d => [f, d]) || []);
+  if (reviewedList.length) {
+    lines.push('## Reviewed: the references are wrong', '', 'Each was looked up in the data of the publisher of the package; the verdict, its rationale and its evidence are in tools/bench/adjudication.json.', '',
+      '| Input | Component and version | Advisory | Reported by | Verdict | Why |', '| --- | --- | --- | --- | --- | --- |');
+    for (const [f, d] of reviewedList) lines.push(`| ${cell(f.id)} | ${cell(`${d.component} ${d.version}`)} | ${cell(d.identifier)} | ${cell(names(d.present))} | ${cell(d.verdict.verdict)} | ${cell(d.verdict.rationale || '')} |`);
+    lines.push('');
   }
 
   // What VigieVuln sets aside: its report names the advisory for the component and states why it does not count it.

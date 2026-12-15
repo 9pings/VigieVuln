@@ -447,6 +447,25 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.equal(agreement(docs, { ...all, grype: 'failed', 'osv-scanner': 'empty-inventory' }), null);
   });
 
+  test('a difference reviewed as a reference error is not counted as missed and is listed with its rationale', () => {
+    const { summarize } = require('./summary');
+    const input = { id: 'rocky', kind: 'image', repository: 'library/rocky', tag: '9', digest: 'sha256:' + 'c'.repeat(64) };
+    const listed = tool => ({ tool, cause: 'inventoried, advisory not reported' });
+    const differences = [
+      { id: 'a'.repeat(64), direction: 'missedByVigieVuln', component: 'libcap', version: '2.48-10.el9_7.1', identifier: 'CVE-2026-4878', present: ['grype', 'osv-scanner'], causes: [listed('vigievuln')],
+        verdict: { verdict: 'not-affected', rationale: 'The installed build is the fixed one (RHSA-2026:12441).' } },
+      { id: 'b'.repeat(64), direction: 'missedByVigieVuln', component: 'zlib', version: '1', identifier: 'CVE-2026-9', present: ['grype', 'osv-scanner'], causes: [listed('vigievuln')], verdict: { verdict: 'unreviewed' } }];
+    const text = summarize({ run: { id: 'run', startedAt: '2026-12-15T00:00:00Z', inputs: [input], modes: ['recommended'], worktree: { head: 'c'.repeat(40), status: '' }, versions: {} },
+      perimeter: [{ id: 'images', label: 'Images', inputs: ['rocky'], proven: true }],
+      rows: [{ input: 'rocky', mode: 'recommended', comparable: true, statuses: { vigievuln: 'completed', trivy: 'completed', grype: 'completed', 'osv-scanner': 'completed' },
+        inventories: [{ tool: 'vigievuln', canonicalCount: 10 }, { tool: 'trivy', canonicalCount: 8 }, { tool: 'grype', canonicalCount: 12 }, { tool: 'osv-scanner', canonicalCount: 12 }],
+        agreement: { references: ['trivy', 'grype', 'osv-scanner'], vigievulnReport: true, agreed: 10, reported: 8 }, onlyVigieVuln: 0, differences }],
+      baseline: [], verdict: { exitCode: 0, reasons: [] } });
+    assert.match(text, /misses \[1\]\(#missed-by-vigievuln\)\*\* of them, and does not report \[1\]\(#reviewed-references-wrong\)/);
+    assert.match(text, /## Reviewed: the references are wrong[\s\S]*libcap 2\.48-10\.el9&#95;7\.1 \| CVE-2026-4878 \| Grype and OSV-Scanner \| not-affected \| The installed build is the fixed one/);
+    assert.match(text, /## Missed by VigieVuln[\s\S]*zlib 1 \| CVE-2026-9/);
+  });
+
   test('the summary leads with the agreement measure, names what VigieVuln misses and sets aside, and ends with the check', () => {
     const { summarize } = require('./summary');
     const input = { id: 'project', kind: 'source', repository: 'public/example', commit: 'a'.repeat(40) };
