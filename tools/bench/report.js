@@ -6,13 +6,28 @@ const { write, json } = require('./core');
 const { previousRuns, compareBaseline } = require('./baseline');
 const { provePerimeter, expectations } = require('./perimeter');
 const { verdict } = require('./verdict');
-const { canonicalize, compare } = require('./normalize');
+const { canonicalize, compare, findingKey } = require('./normalize');
 
 const visible = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 const escape = s => visible(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cell = s => visible(s ?? 'N/A').replace(/[&<>\[\]`*_\\|]/g, c => `&#${c.charCodeAt(0)};`).replace(/[\x00-\x1f\x7f]/g, ' ');
 const BY_ECOSYSTEM = ['common', 'commonAll', 'onlyVigieVuln', 'missedByVigieVuln', 'missedByAllReferences'];
 const COUNTS = ['common', 'commonAll', 'onlyVigieVuln', 'missedByVigieVuln', 'missedByAllReferences', 'absentNoted', 'absentOneReference', 'absentSeveralReferences'];
+
+// The findings the references agree on: on an input that at least two references read to the end, those that two of
+// them or more report (errata apart, as in the comparison), and how many of them VigieVuln reports. Measured whether or
+// not VigieVuln produced a report, so that a VigieVuln scan that failed counts against it.
+function agreement(documents, statuses) {
+  const keys = d => new Set(d.findings.filter(f => !f.erratum).map(findingKey));
+  const references = documents.filter(d => d.tool !== 'vigievuln' && statuses[d.tool] === 'completed');
+  if (references.length < 2) return null;
+  const own = documents.find(d => d.tool === 'vigievuln' && ['completed', 'partial'].includes(statuses[d.tool]));
+  const seen = new Map();
+  for (const d of references) for (const key of keys(d)) seen.set(key, (seen.get(key) || 0) + 1);
+  const agreed = [...seen].filter(([, n]) => n > 1).map(([key]) => key), reported = own ? keys(own) : new Set();
+  return { references: references.map(d => d.tool), vigievulnReport: Boolean(own), agreed: agreed.length,
+    reported: agreed.filter(key => reported.has(key)).length };
+}
 
 function regressionSections(proof, baseline, broken, outcome) {
   const sections = [];
@@ -58,8 +73,9 @@ function render(run, results, aliases, adjudication, runDir, options = {}) {
     rows.push({ input: input.id, mode, statuses, records: records.map(({ normalized, ...r }) => r),
       inventories: canonical.documents.map(d => ({ tool: d.tool, components: d.components.length,
         inventoryComplete: d.inventoryComplete, rawCount: d.rawCount, canonicalCount: d.findings.length,
+        errata: d.findings.filter(f => f.erratum).length,
         duplicatesRemoved: d.duplicateCount, scanReliable: d.scanReliable, notes: d.notes })),
-      unresolvedAliases: canonical.unresolved.length, ...comparison });
+      unresolvedAliases: canonical.unresolved.length, agreement: agreement(canonical.documents, statuses), ...comparison });
   }
   const totals = Object.create(null);
   for (const mode of run.modes) {
@@ -90,12 +106,12 @@ function render(run, results, aliases, adjudication, runDir, options = {}) {
   write(path.join(runDir, 'verdict.json'), outcome);
   write(path.join(runDir, 'comparison.json'), comparison);
   require('./summary').write(comparison, runDir);
-  const intro = 'Observed disagreements are not correctness verdicts. A finding is a component, its version and a vulnerability identifier, after reconciling aliases. "Common" is reported by VigieVuln and by at least one reference; "Absent from VigieVuln" by at least one reference and not by VigieVuln; "by all references" by every reference that completed. A VigieVuln report marked incomplete takes part and is flagged (†). Failed, timed-out, empty-inventory and unsupported scans are excluded, never converted to zero. Errata and tracker entries (DLA, USN, RHSA, TEMP…) are counted apart: one tool reports the erratum where another reports its CVE.';
+  const intro = 'Observed disagreements are not correctness verdicts. A finding is a component, its version and a vulnerability identifier, after reconciling aliases. "Common" is reported by VigieVuln and by at least one reference; "Absent from VigieVuln" by at least one reference and not by VigieVuln; "by all references" by every reference that completed. A VigieVuln report takes part whatever completeness it states. Failed, timed-out, empty-inventory and unsupported scans are excluded, never converted to zero. Errata and tracker entries (DLA, USN, RHSA, TEMP…) are counted apart: one tool reports the erratum where another reports its CVE.';
   const limits = 'This bench does not measure exploitability, report usefulness, false-positive rates or true recall. Human adjudication is required. Native parsers, development scopes and default advisory sources differ. The offline lane runs inside a hardened container with --network none. Failure to establish containment prevents execution; there is no host fallback.';
   const notes = run.notes || [];
   const md = ['# VigieVuln reference comparison', '', `Run: ${cell(run.id)}. Worktree: ${cell(run.worktree?.head || 'unknown')}.`, '', intro, '', ...notes.flatMap(note => [cell(note), '']), ...sections.md, '## Against the reference tools', '',
     '| Input | Lane | Participants | Common | VigieVuln only | Absent from VigieVuln | …noted by VigieVuln | …by one reference | …by several | …by all references | Errata apart (per tool) |', '| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
-    ...rows.map(r => `| ${cell(r.input)} | ${cell(r.mode)} | ${cell(r.comparable ? r.participants.map(t => t === 'vigievuln' && r.vigievulnIncomplete ? t + '†' : t).join(', ') : 'not comparable: ' + Object.entries(r.statuses).filter(([, s]) => s !== 'completed').map(([t, s]) => `${t} ${s}`).join(', '))} | ${cell(r.common)} | ${cell(r.onlyVigieVuln)} | ${cell(r.missedByVigieVuln)} | ${cell(r.absentNoted)} | ${cell(r.absentOneReference)} | ${cell(r.absentSeveralReferences)} | ${cell(r.missedByAllReferences)} | ${r.comparable ? cell(Object.entries(r.errata).filter(([, n]) => n).map(([t, n]) => `${t} ${n}`).join(', ') || '—') : 'N/A'} |`), '',
+    ...rows.map(r => `| ${cell(r.input)} | ${cell(r.mode)} | ${cell(r.comparable ? r.participants.join(', ') : 'not comparable: ' + Object.entries(r.statuses).filter(([, s]) => s !== 'completed').map(([t, s]) => `${t} ${s}`).join(', '))} | ${cell(r.common)} | ${cell(r.onlyVigieVuln)} | ${cell(r.missedByVigieVuln)} | ${cell(r.absentNoted)} | ${cell(r.absentOneReference)} | ${cell(r.absentSeveralReferences)} | ${cell(r.missedByAllReferences)} | ${r.comparable ? cell(Object.entries(r.errata).filter(([, n]) => n).map(([t, n]) => `${t} ${n}`).join(', ') || '—') : 'N/A'} |`), '',
     '## Totals by lane, reference and ecosystem', ''];
   for (const [mode, total] of Object.entries(totals)) {
     md.push(`### ${cell(mode)}: ${total.comparableInputs} comparable inputs (${total.incompleteVigieVulnInputs} with an incomplete VigieVuln report), ${total.excludedInputs} excluded`, '',
@@ -141,4 +157,4 @@ document.getElementById('filter').oninput=e=>{const q=e.target.value.toLowerCase
   require('./container').writeRegular(path.join(runDir, 'report.html'), html);
   return comparison;
 }
-module.exports = { render, escape, cell };
+module.exports = { render, escape, cell, agreement };

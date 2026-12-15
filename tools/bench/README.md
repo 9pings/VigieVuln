@@ -222,24 +222,46 @@ status file and are scanned on resume.
 
 Every run writes `summary.md` beside its report. `--summary-out docs/BENCH.md` also writes
 it to a file kept in the repository, so that a diff of that file shows what a change of the
-scanner broke or gained. It holds:
+scanner broke or gained. Everything in it is recomputed from `comparison.json`, for the
+`recommended` lane (the other lanes are in `report.md`). It holds, in this order:
 
-- the verdict in plain words: one line per point to look at (a row of the perimeter left
-  unproven, an expectation not met, a scan worse than before, a finding lost, a finding
-  every reference that read the input reports and VigieVuln does not), where `verdict.json`
-  has one entry per lane and advisory;
-- one line per row of the perimeter: proven or not, inputs scanned, components, findings,
-  common / VigieVuln only / absent, and what changed since the previous run at the same pins;
-- one line per project, with its pin and what each of the four tools reported on it. A tool
-  that could not read an input is named as such (`failed`, `nothing read`, `not supported`),
-  never counted as zero.
+- a headline: on how many inputs and rows of the perimeter, the share of the findings that
+  at least two reference tools agree on that VigieVuln reports (rounded down, with the
+  counts), how many of them it misses and how many it sets aside with a stated reason; the
+  findings each tool reports on the inputs it read, and how many inputs each read; the
+  findings VigieVuln reports that no reference reports;
+- one line per row of the perimeter, then one line per project further down, with the same
+  columns: the agreement measure first, the findings missed, the findings of each of the
+  four tools side by side, and VigieVuln's own. A tool that could not read an input is named
+  as such (`failed`, `nothing read`, `not supported`), never counted as zero; an input
+  VigieVuln did not read says so on its line, and what the references agree on there
+  counts as missed. A VigieVuln report takes part whatever completeness it states, unmarked;
+- every finding VigieVuln misses, with what the run's data shows about it (who lists the
+  component at that version);
+- what VigieVuln sets aside: grouped by the status and reason its report states, with the
+  tools that report them and the ones two references or more agree on;
+- what one tool alone reports, for each of the four: that tool's opinion, counted under the
+  first explanation the run's data supports (an erratum's list of CVEs, a withdrawn or
+  disputed record, a component the other tools do not list at that version, no fix under
+  the status the tool states), or else as listed by another tool that does not report it;
+- how to reproduce the figures, then the check: whether the perimeter is proven, the
+  expectations met, nothing lost or regressed since the previous run and nothing every
+  reference reports absent from VigieVuln, with one line per point to look at where
+  `verdict.json` has one entry per lane and advisory.
 
-What is absent from VigieVuln's findings is counted in three parts. **Noted**: VigieVuln's
-own report lists the advisory for that package as an observation, with the status and
-reason it states (`advisoryObservations`: a kernel advisory attached to a package of header
-files, a status the distribution has not decided); the bench reads that from the report, it
-holds no list of its own. **One reference**: a single reference reports it. **Several**:
-two or more do. `comparison.json` carries the same three counts per input
+The agreement measure: on an input that at least two references read to the end (status
+`completed`), the findings two of them or more report, errata apart. `comparison.json`
+carries it per input and lane as `agreement`: the references taking part, `agreed`,
+`reported` (those VigieVuln reports) and `vigievulnReport`; `null` when fewer than two
+references read the input. Each tool's findings are its reconciled findings less its errata
+(`canonicalCount` − `errata` in `inventories`).
+
+What is absent from VigieVuln's findings is counted in three parts. **Noted** (set aside):
+VigieVuln's own report lists the advisory for that package as an observation, with the
+status and reason it states (`advisoryObservations`: a kernel advisory attached to a package
+of header files, a status the distribution has not decided); the bench reads that from the
+report, it holds no list of its own. **One reference**: a single reference reports it.
+**Several**: two or more do. `comparison.json` carries the same three counts per input
 (`absentNoted`, `absentOneReference`, `absentSeveralReferences`) and, on each difference
 VigieVuln noted, `notedByVigieVuln`.
 
@@ -356,7 +378,7 @@ A finding is a component, its version and a vulnerability identifier. Before com
 - VigieVuln states an unfixed distribution status once per source package, with the
   installed packages it concerns: it is read once per installed package, as the others
   state it.
-- A VigieVuln report marked incomplete takes part and is flagged; failed, timed-out,
+- A VigieVuln report takes part whatever completeness it states; failed, timed-out,
   empty and unsupported scans are excluded, never converted to zero.
 
 The report gives, per input and lane: what VigieVuln and at least one reference both state,
