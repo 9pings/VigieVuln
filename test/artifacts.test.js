@@ -104,7 +104,7 @@ test('Docker diff_ids bind uncompressed layer bytes to configuration identity',a
  await make({rootfs:{type:'layers',diff_ids:[diff]}},zlib.gzipSync(layer));const valid=await openArtifact(file);await valid.cleanup();
  await make({rootfs:{type:'layers',diff_ids:[diff]}},await archive([['file','evil']]));await assert.rejects(openArtifact(file),/diff_id mismatch/);
  await make({rootfs:{type:'layers',diff_ids:[]}});await assert.rejects(openArtifact(file),/diff_ids count/);
- await make({});const unknown=await openArtifact(file);assert.ok(unknown.targets[0].metadata.warnings.some(w=>w.includes('does not declare layer diff_ids')));await unknown.cleanup();
+ await make({});const unknown=await openArtifact(file);assert.ok(unknown.targets[0].metadata.notices.some(n=>n.message.includes('does not declare layer diff_ids')));assert.deepEqual(unknown.targets[0].metadata.warnings,[]);await unknown.cleanup();
 });
 test('OCI descriptors support registered digest algorithms with verification',async t=>{
  const d=await fixture(t),dir=path.join(d,'layout'),blobs=path.join(dir,'blobs','sha512');await fsp.mkdir(blobs,{recursive:true});

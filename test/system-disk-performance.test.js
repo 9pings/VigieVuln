@@ -182,7 +182,7 @@ test('compressed GPT keeps readable partitions; boot partitions are stated, othe
       assert.equal(disk.targets.length,1);
       assert.ok(disk.targets[0].metadata.partition);
       assert.deepEqual(disk.targets[0].metadata.warnings,['1 partitions use unsupported filesystems']);
-      assert.deepEqual(disk.targets[0].metadata.notices,['2 boot partition(s) (BIOS boot, EFI system) were not read: they hold the boot loader, not the installed system.']);
+      assert.deepEqual(disk.targets[0].metadata.notices,[{reason:'boot-partitions-not-read',message:'2 boot partition(s) (BIOS boot, EFI system) were not read: they hold the boot loader, not the installed system.'}]);
       return comparable(await collectSystemTarget(disk.targets[0],{source:'fixture'}));
     } finally {await disk.cleanup();}
   };
