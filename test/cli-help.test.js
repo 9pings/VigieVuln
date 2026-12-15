@@ -87,3 +87,28 @@ test("the mini help and the full help agree on the version, and it is package.js
 		assert.ok(run(args).out.includes(`v${v}`), `${args[0] || "(no args)"} shows v${v}`);
 	}
 });
+
+test("serve-cache --help and diff --help print their usage and exit 0, without starting a server or a diff", () => {
+	// A regression would start a listening server: the timeout turns that into a failure, not a hang.
+	const runBounded = args => {
+		try {
+			return { out: execFileSync("node", [CLI, ...args], { env: { ...process.env, FORCE_COLOR: "0" }, encoding: "utf8", timeout: 30000 }), code: 0 };
+		} catch (e) {
+			return { out: `${e.stdout || ""}${e.stderr || ""}`, code: e.status, signal: e.signal };
+		}
+	};
+	for (const flag of ["--help", "-h"]) {
+		const serve = runBounded(["serve-cache", flag, "--port", "0"]);
+		assert.equal(serve.code, 0, serve.out);
+		assert.match(serve.out, /^Usage: vigievuln serve-cache \[options\]/);
+		for (const option of ["--port", "--host", "--token", "--cache-dir", "--upstream-proxy", "--seed"]) assert.match(serve.out, new RegExp(`\\s${option}\\b`));
+		assert.doesNotMatch(serve.out, /listening/);
+
+		const diff = runBounded(["diff", flag]);
+		assert.equal(diff.code, 0, diff.out);
+		assert.match(diff.out, /^Usage: vigievuln diff <baseline\.json> <current\.json>/);
+		assert.match(diff.out, /--fail-on-new/);
+	}
+	// Without its two inputs, diff is still a usage error.
+	assert.equal(runBounded(["diff"]).code, 2);
+});

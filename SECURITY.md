@@ -43,7 +43,7 @@ reports there are especially welcome. In particular:
   statistics and cache clearing. Use TLS termination when crossing an untrusted
   network; HTTP alone exposes tokens and forwarded source credentials. Upstream deadlines, transfer limits, a metadata/body/spool quota and concurrency
   limits bound shared-cache work; filesystem block overhead needs additional headroom. See the operating limits in
-  [`docs/USAGE.md`](docs/USAGE.md#shared-proxy-cache-server-serve-cache--proxy-cache).
+  [`docs/USAGE.md`](docs/USAGE.md#shared-proxy-cache-server-serve-cache----proxy-cache).
 
 ## What leaves your machine
 
