@@ -429,3 +429,14 @@ test('Gradle Android jar/aar packaging is one module identity, without suppressi
  await resolveTransitiveDeps(roots,{gradleComponents:true,fetcher:fakeFetcher(responses),cacheDir:freshCache(),onVariantCollision:x=>gradleWarnings.push(x)});
  assert.deepEqual(gradleWarnings,[{groupId:'g',artifactId:'android',versions:['1','3']}]);
 });
+
+test("a property written over CRLF lines resolves to a trimmed version, as Maven trims element text", async () => {
+	const { parsePomXml } = require("../lib/codecs/maven/transitive");
+	// RESTEasy 3.0.19's parent declares its spec versions this way; the untrimmed value asked Maven Central for a
+	// version ending in "\r\n        " and every repository answered 404.
+	const xml = "<project><modelVersion>4.0.0</modelVersion><groupId>g</groupId><artifactId>a</artifactId><version>1</version>\r\n" +
+		"<properties>\r\n  <version.spec>1.0.0.Final\r\n        </version.spec>\r\n</properties>\r\n" +
+		"<dependencies><dependency><groupId>org.jboss.spec.javax.annotation</groupId><artifactId>jboss-annotations-api_1.2_spec</artifactId><version>${version.spec}</version></dependency></dependencies></project>";
+	const pom = await parsePomXml(xml);
+	assert.equal(pom.properties["version.spec"], "1.0.0.Final");
+});

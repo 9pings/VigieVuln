@@ -1,5 +1,11 @@
 # Release notes — VigieVuln
 
+## [1.5.1] — 2026-12-15
+
+- Private packages: a module whose source is in the scanned tree (a sibling module of a Maven project, such as Apache Dubbo's `dubbo-demo-*`) is never listed as a private or missing package, and no advisory source is required for it; a dependency no repository publishes and whose source is not in the tree is listed as before.
+- Maven: property values are trimmed as Maven trims element text. A POM written with CRLF line endings (RESTEasy 3.0.19's parent) gave versions ending in a line break, so Maven Central was asked for a version that does not exist and two public JBoss specifications were reported as private.
+- The HTML report carries the VigieVuln icon inline for the browser tab.
+
 ## [1.5.0] — 2026-12-15
 
 - The overview has one row of charts per type of audit in the report, each under its heading, with at most four charts and only those that have data (a row with no finding is one line): the project (CWE of direct production CVEs, indirect CVEs per direct dependency, most vulnerable modules or direct vs transitive, fix priority); the sites (vulnerable core, plugins and themes, indirect CVEs per component, most vulnerable instances when there are several, fix priority; no CWE chart); images and Linux systems (fix availability from the fixed version or the distribution's status, never guessed when neither is known, operating-system packages vs libraries and programs, findings per image or system when there are several, else by severity, fix priority); Windows systems (CVEs per missing cumulative update by month and KB, installed programs with findings, findings by severity, fix priority); Android systems (CVEs per missing security bulletin, findings by severity, fix priority).

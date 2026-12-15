@@ -126,3 +126,12 @@ test('the summary says one component, one finding, without "1 … plural"', () =
 	assert.match(one.en, /is vulnerable to &quot;CWE-502: Deserialization of Untrusted Data&quot; \(CRITICAL\)/);
 	assert.match(one.fr, /est vulnérable à « CWE-502 : Désérialisation de données non fiables » \(CRITICAL\)/);
 });
+
+test('the HTML report carries its icon inline, so it stays a single self-contained file', () => {
+	const html = generateHtmlReport({cveMatches: [], projectInfo: {name: 'demo'}, locale: 'en'});
+	const m = /<link rel="icon" type="image\/png" href="data:image\/png;base64,([A-Za-z0-9+/=]+)">/.exec(html);
+	assert.ok(m, 'an inline icon');
+	const png = Buffer.from(m[1], 'base64');
+	assert.equal(png.subarray(1, 4).toString(), 'PNG');
+	assert.ok(png.length < 4096, 'small enough to inline');
+});

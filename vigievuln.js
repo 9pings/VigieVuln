@@ -1792,12 +1792,17 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// data. The former is an alert; the latter cancels report publication.
 	const missingMavenPoms = new Set();
 	const absentMavenPoms = new Set();
+	// The project's own modules: their source is in the scanned tree, so a repository that does not publish them
+	// says nothing private or missing (a sibling module resolved as a dependency, Apache Dubbo's dubbo-demo-*).
+	const localModuleGAs = new Set(Object.values(mavenStore?.byPath || {}).filter(m => m?.groupId && m?.artifactId)
+		.map(m => `${m.groupId}:${m.artifactId}`));
+	const isLocalModule = (groupId, artifactId) => localModuleGAs.has(`${groupId}:${artifactId}`);
 	const mavenVariantCollisions = new Set();
 	let mavenDepthLimited = false;
 	let mavenResolutionErrors = 0;
 	const mavenCoverage = {
-		onMissingPom: ({groupId, artifactId, version}) => missingMavenPoms.add(`${groupId}:${artifactId}:${version}`),
-		onAbsentPom: ({groupId, artifactId, version}) => absentMavenPoms.add(`${groupId}:${artifactId}:${version}`),
+		onMissingPom: ({groupId, artifactId, version}) => { if (!isLocalModule(groupId, artifactId)) missingMavenPoms.add(`${groupId}:${artifactId}:${version}`); },
+		onAbsentPom: ({groupId, artifactId, version}) => { if (!isLocalModule(groupId, artifactId)) absentMavenPoms.add(`${groupId}:${artifactId}:${version}`); },
 		onDepthLimit: count => { if (count > 0) mavenDepthLimited = true; },
 		onVariantCollision: ({groupId, artifactId}) => mavenVariantCollisions.add(`${groupId}:${artifactId}`),
 		onResolutionError: () => { mavenResolutionErrors++; },
@@ -2041,7 +2046,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// query transitives for the authoritative deprecation signal.
 	outdatedResults = outdatedResults.filter(r => r.dep.scope !== "transitive");
 
-	const privateDiscovery = {privateMavenIds:[...privateLibIds,...absentMavenPoms],
+	// The project's own modules are its code, not published packages: no advisory source is asked about them.
+	const privateDiscovery = {privateMavenIds:[...privateLibIds,...absentMavenPoms,...localModuleGAs],
 		privateDeps:registryPrivateHits.filter(h=>h.ecosystem===h.dep.ecosystem).map(h=>h.dep)};
 	const publicAdvisoryDeps = discoveryCoverage.publicDependencies(resolved,privateDiscovery);
 	const privateAdvisoryDeps = discoveryCoverage.publicDependencies(resolved,privateDiscovery,true);

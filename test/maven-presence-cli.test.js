@@ -239,3 +239,24 @@ test('CLI warns and fails strict inventory on colliding Maven classifiers', t =>
  assert.equal(result.status,2,result.stdout+result.stderr);
  assert.match(require('./helpers/cancelled-scan')(result,[s.report]),/classifiers/);
 });
+
+test('a module of the scanned project is never a missing or private package, even when no repository publishes it', t => {
+ const s=scenario(t), enabled=flags.filter(f=>f!=='--no-transitive'), multi=path.join(s.root,'multi');
+ // Apache Dubbo's dubbo-demo-* shape: a sibling module used as a dependency, never published.
+ write(path.join(multi,'pom.xml'),'<project><modelVersion>4.0.0</modelVersion><groupId>example</groupId><artifactId>parent</artifactId><version>1.0</version><packaging>pom</packaging><modules><module>a</module><module>b</module></modules></project>');
+ write(path.join(multi,'a','pom.xml'),'<project><modelVersion>4.0.0</modelVersion><parent><groupId>example</groupId><artifactId>parent</artifactId><version>1.0</version></parent><artifactId>a</artifactId></project>');
+ write(path.join(multi,'b','pom.xml'),'<project><modelVersion>4.0.0</modelVersion><parent><groupId>example</groupId><artifactId>parent</artifactId><version>1.0</version></parent><artifactId>b</artifactId><dependencies><dependency><groupId>example</groupId><artifactId>a</artifactId><version>${project.version}</version></dependency></dependencies></project>');
+ const result=s.run(['scan',multi,...enabled,'--offline','--report-json',s.report]);
+ assert.ok(fs.existsSync(s.report),result.stdout+result.stderr);
+ assert.doesNotMatch(result.stdout+result.stderr,/POM\(s\) could not be resolved/);
+ const doc=read(s.report);
+ const listed=(doc.warnings||[]).filter(w=>w.type==='private-libs').flatMap(w=>w.items.map(i=>i.id));
+ assert.ok(!listed.some(id=>/^example:a\b/.test(id)),listed.join(', '));
+ assert.equal(doc.summary.scanReliable,true);
+ // A dependency no repository publishes and whose source is not in the scanned tree is listed, as before.
+ write(path.join(multi,'b','pom.xml'),'<project><modelVersion>4.0.0</modelVersion><parent><groupId>example</groupId><artifactId>parent</artifactId><version>1.0</version></parent><artifactId>b</artifactId><dependencies><dependency><groupId>example</groupId><artifactId>a</artifactId><version>${project.version}</version></dependency><dependency><groupId>corp.internal</groupId><artifactId>secret</artifactId><version>2.0</version></dependency></dependencies></project>');
+ s.run(['scan',multi,...flags,'--report-json',s.report],'absent');
+ const absent=read(s.report).warnings.filter(w=>w.type==='private-libs').flatMap(w=>w.items.map(i=>i.id));
+ assert.ok(absent.some(id=>id.startsWith('corp.internal:secret')),absent.join(', '));
+ assert.ok(!absent.some(id=>/^example:a\b/.test(id)),absent.join(', '));
+});
