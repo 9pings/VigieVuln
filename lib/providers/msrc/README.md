@@ -35,7 +35,12 @@ if it may carry a Windows security update (an unreadable remediation list or ent
 a type 2 remediation for a Windows product of the guide or without a product scope).
 Microsoft's stray records, such as "CVE-2023-38039 mariner - do not use this one" in
 2023-Oct (CBL-Mariner fixes beside the real record) or the empty "CVE-2023-32002 - M"
-in 2023-Sep, are dropped without making the guide partial. Invalid JSON, missing document structure
+in 2023-Sep, are dropped without making the guide partial. Each projection records the
+rule that counted its omissions (`Projection.rule`, now 3; none recorded is rule 2). A
+cached or relayed projection of an earlier rule that counted omissions is not reused:
+online the guide is fetched again, offline it stays partial with a notice that it must
+be fetched once, and an earlier relay's answer is named as such. Without omissions both
+rules give the same projection, which is kept. Invalid JSON, missing document structure
 and invalid product trees still fail the document.
 
 The stop boundary is the newest guide containing product fixes that are all

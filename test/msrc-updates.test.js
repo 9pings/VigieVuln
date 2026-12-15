@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {assessWindowsUpdates}=require('../lib/providers/msrc/updates');
-const {projectIndex,projectDocument,compare,NAMESPACE}=require('../lib/providers/msrc/data');
+const {projectIndex,projectDocument,compare,NAMESPACE,PROJECTION_RULE}=require('../lib/providers/msrc/data');
 const provider=require('../lib/providers/msrc');
 const fixture=id=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/msrc',id+'.json'),'utf8'));
 const distribution=(revision=9300,installationType='Server')=>({id:'windows',versionId:'10.0.17763.'+revision,name:'Windows Server 2019',installationType});
@@ -205,6 +205,25 @@ test('stray records without a Windows security update are not omissions; one wit
  const r=await assessWindowsUpdates(distribution(),source([record]).options);assert.equal(r.consulted.documents[0].status,'consulted');assert.equal(r.coverage[0].execution,'completed');assert.equal(r.matches.length,1);
  for(const fix of [remediation('10.0.17763.9400'),{Type:2,FixedBuild:'10.0.17763.9400'},{Type:'2',ProductID:['m']},null])
   assert.equal(projectDocument({...record.document,Vulnerability:[{...mariner,Remediations:[fix]}]}).Projection.skippedVulnerabilities,1);
+});
+test('a cached projection counted by an earlier rule is not reused: fetched again online, named offline',async()=>{
+ const mariner={CVE:'CVE-2023-38039 mariner - do not use this one',Title:{Value:'curl'},Remediations:[{Type:2,ProductID:['m'],FixedBuild:'8.3.0-1'}],Threats:[],CVSSScoreSets:[]};
+ const record=synthetic('stray','2026-11-10T00:00:00Z',[product(),product('m','CBL Mariner 2.0 x64')],[mariner,vulnerability('CVE-2023-38039',[remediation('10.0.17763.9400')])]);
+ const s=source([record]),key='document:'+record.entry.CvrfUrl;let r=await assessWindowsUpdates(distribution(),s.options);
+ assert.equal(r.coverage[0].execution,'completed');assert.equal(s.calls.length,2);assert.deepEqual(s.repository.get(NAMESPACE,key).value.data.Projection,{skippedVulnerabilities:0,rule:PROJECTION_RULE});
+ // What an earlier release stored for this guide: no rule recorded, the stray record counted as omitted.
+ const earlier=structuredClone(s.repository.get(NAMESPACE,key).value);earlier.data.Projection={skippedVulnerabilities:1};s.repository.put(NAMESPACE,key,earlier);
+ const offline=await assessWindowsUpdates(distribution(),{cacheRepository:s.repository,offline:true});
+ assert.equal(offline.consulted.documents[0].status,'partial');assert.equal(offline.coverage[0].execution,'partial');assert.equal(offline.matches.length,1);
+ assert.ok(offline.warnings.some(w=>/earlier VigieVuln rule, which counted 1 omitted record.*fetched once online/.test(w.message)));assert.ok(!offline.warnings.some(w=>/Skipped/.test(w.message)));
+ r=await assessWindowsUpdates(distribution(),s.options);assert.equal(s.calls.length,3);assert.equal(s.calls.at(-1).params.url,record.entry.CvrfUrl);
+ assert.equal(r.consulted.documents[0].status,'consulted');assert.equal(r.coverage[0].execution,'completed');assert.equal(s.repository.get(NAMESPACE,key).value.data.Projection.rule,PROJECTION_RULE);
+ // Without omissions, both rules give the same projection: it is reused as it is.
+ const same=structuredClone(s.repository.get(NAMESPACE,key).value);same.data.Projection={skippedVulnerabilities:0};s.repository.put(NAMESPACE,key,same);
+ r=await assessWindowsUpdates(distribution(),s.options);assert.equal(s.calls.length,3);assert.equal(r.coverage[0].execution,'completed');
+ // A relay of an earlier release answers with its own count: named, never clean.
+ const relay=source([record]);relay.options.fetchResource=async type=>type==='index'?Response.json({value:[record.entry]}):Response.json({...projectDocument(record.document),Projection:{skippedVulnerabilities:1}});
+ r=await assessWindowsUpdates(distribution(),relay.options);assert.equal(r.coverage[0].execution,'partial');assert.ok(r.warnings.some(w=>/relay projected this guide with an earlier VigieVuln rule/.test(w.message)));
 });
 test('global metadata applies without overwriting explicit product scopes, and compact scopes preserve fixes',async()=>{
  const v=vulnerability('CVE-2026-1000',[remediation('10.0.17763.9400'),remediation('10.0.17763.9400','q')],{Threats:[{Type:1,Description:{Value:'Exploited:No;Publicly Disclosed:Yes'}},{Type:1,ProductID:['q'],Description:{Value:'Exploited:Yes'}}],CVSSScoreSets:[{ProductID:[],BaseScore:5,Vector:'global'},{ProductID:['q'],BaseScore:9,Vector:'q'}]});
