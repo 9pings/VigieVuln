@@ -2,6 +2,8 @@
 
 ## [1.5.0] — 2026-12-15
 
+- Report charts say under their title which CVEs they count (direct and indirect, direct only, of images), in English and French, and are 10% taller.
+
 - A package assessed by the only advisory source that covers it (OSV alone, a vendor's own feed, a product lane) is no longer listed under *Advisory sources per package*: only the packages no source could assess, and those the scan options left to one source, are. The block and its reasons are translated in French reports.
 
 - Windows: replacing the cache by an import (`--import-cache --replace`) and the end of a `system scan` close every connection VigieVuln holds to the cache, an advisory store's included, not only the shared ones: Windows cannot replace or remove a cache file that is still open.

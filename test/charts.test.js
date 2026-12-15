@@ -121,8 +121,8 @@ test("renderCharts: emits 4 SVG charts in one row, each with a copy button", () 
 		eolTotal: 1, obsoleteTotal: 0, outdatedTotal: 0, nativeBinaryCount: 0,
 	}, { formatDep: d => `${d.groupId}:${d.artifactId}` });
 	assert.equal((html.match(/<svg\b/g) || []).length, 4, "four SVG charts");
-	assert.equal((html.match(/<svg class="chart-svg"[^>]*height="250"/g) || []).length, 4,
-		"each exportable SVG keeps a 250px canvas");
+	assert.equal((html.match(/<svg class="chart-svg"[^>]*height="275"/g) || []).length, 4,
+		"each exportable SVG keeps a 275px canvas");
 	assert.ok((html.match(/chart-copy/g) || []).length >= 4, "a copy button per chart");
 	assert.match(html, /class="charts-row"/, "single-row container");
 	assert.ok(html.includes("CWE-79"), "CWE chart legend rendered");
@@ -444,4 +444,19 @@ test("a long legend entry wraps instead of shrinking the four charts of the row"
 	for (const name of moduleNames.values()) assert.ok(legend.some(line => line.includes(name)), name);
 	assert.ok(legend.filter(line => /acme-module-with-a-long-name-\d/.test(line)).length > 2, "the shared entry spans several lines");
 	assert.doesNotMatch(html, /…/);
+});
+
+test("each project chart says under its title which CVEs it counts, in the report language", () => {
+	const { renderCharts } = require("../lib/reports/charts");
+	const { makeT } = require("../lib/reports/i18n");
+	const dep = (name, scope) => ({ ecosystem: "maven", groupId: "g", artifactId: name, version: "1", scope, manifestPaths: ["pom.xml"] });
+	const match = (id, name, scope, severity) => ({ dep: dep(name, scope), cve: { id, severity, cwes: ["CWE-79"] } });
+	const prodMatches = [match("CVE-2026-1001", "a", "compile", "HIGH"), match("CVE-2026-1002", "b", "transitive", "CRITICAL")];
+	for (const [locale, words] of [["en", "Direct and indirect CVEs"], ["fr", "CVE directes et indirectes"]]) {
+		const html = renderCharts({ prodMatches, includeAllProjectFindings: true }, { t: makeT(locale) });
+		// CWE, findings per component and fix priority count every finding; the scope chart's title already says it.
+		assert.equal((html.match(new RegExp(`font-size="8\\.5" fill="#6b7280">${words}<`, "g")) || []).length, 3, locale);
+	}
+	const direct = renderCharts({ prodMatches }, {});
+	assert.match(direct, /CWE — direct vulns \(by criticality\)<\/text><text[^>]*>Direct CVEs</);
 });
