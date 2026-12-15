@@ -782,8 +782,10 @@ omit advisory text, references, applicability evidence, CVE/NVD evidence and EUV
 details. A detailed entry of the same advisory carries them only when it is within
 the limit.
 `summary.cve.compact` counts them. A distribution's per-CVE record (`DEBIAN-CVE-…`) and
-the CVE it names are one finding, shown under the CVE id; a DSA or DLA announcement
-whose CVEs are all listed for the package appears in their `related` field.
+the CVE it names are one finding, shown under the CVE id; a DSA, DLA or USN announcement
+whose CVEs are all listed for the package appears in their `related` field. An announcement
+lists only the CVEs the distribution's per-CVE records state for the package and release;
+those it names for other releases only are under `upstreamOmitted`.
 
 With an NVD API key, a batch of more than 200 CVE records is read from the NVD mirror
 first, then from NVD for what the mirror does not hold yet: NVD's limit of 50 requests

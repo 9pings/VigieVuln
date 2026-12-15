@@ -394,6 +394,16 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.deepEqual([r.common, r.onlyVigieVuln, r.missedByVigieVuln, r.errata.trivy], [2, 0, 0, 1]);
   });
 
+  test('an erratum states only the CVEs it lists for the package, not those its release does not have', () => {
+    // USN-8702-1 on Ubuntu 24.04: CVE-2026-3184 "only affected Ubuntu 26.04 LTS"; VigieVuln lists it apart.
+    const dep = { coord: 'bsdutils', version: '1:2.39.3-9ubuntu6.3', purl: 'pkg:deb/ubuntu/bsdutils@1%3A2.39.3-9ubuntu6.3', packageType: 'deb' };
+    const own = vv([{ id: 'USN-8702-1', aliases: [], upstream: ['CVE-2026-13595', 'UBUNTU-CVE-2026-13595'], upstreamOmitted: ['CVE-2026-3184'], dep }]);
+    const trivy = norm('trivy', { SchemaVersion: 2, ArtifactName: 'x', Results: [{ Type: 'ubuntu', Target: 't', Packages: [], Vulnerabilities: [
+      { VulnerabilityID: 'CVE-2026-13595', PkgName: 'bsdutils', InstalledVersion: '1:2.39.3-9ubuntu6.3', PkgIdentifier: { PURL: 'pkg:deb/ubuntu/bsdutils@1%3A2.39.3-9ubuntu6.3' } }] }] }, null, image);
+    const r = result([own, trivy]);
+    assert.deepEqual([r.common, r.onlyVigieVuln, r.missedByVigieVuln], [1, 0, 0]);
+  });
+
   test('a status stated once for a source package is read for each installed package it names', () => {
     const dep = { coord: 'glibc', version: '2.34-1.el9', purl: 'pkg:rpm/rhel/glibc@2.34-1.el9', packageType: 'rpm' };
     const own = vv([{ id: 'CVE-2026-9', aliases: [], distributionStatus: { state: 'Affected', packages: ['glibc', 'glibc-common'] }, dep }],

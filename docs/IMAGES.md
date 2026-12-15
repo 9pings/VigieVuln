@@ -967,8 +967,12 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   scope) and the installed packages concerned. A kernel carries several thousand of them.
   "Under investigation" is listed as an observation, not as a finding. The OVAL data is
   refreshed once a day: a fix published since is reflected at the next refresh.
-- **Errata granularity.** An erratum lists the CVEs of an update for all its packages: a
-  CVE can be shown on a package of the same update that it does not concern.
+- **Errata granularity.** An erratum lists the CVEs of an update for all its packages and
+  all the releases it covers. Where the distribution also publishes a record per CVE (Ubuntu,
+  Debian), an erratum's finding lists only the CVEs those records state for the package and
+  release (USN-8702-1 on Ubuntu 24.04 leaves out CVE-2026-3184, which "only affected Ubuntu
+  26.04 LTS"); the JSON report names the others under `upstreamOmitted`. Without such records
+  a CVE can be shown on a package of the same update that it does not concern.
 - **End-of-life release.** Its security tracker is frozen. The report says so and is
   marked incomplete: vulnerabilities published after the end-of-life date are not
   recorded for its packages. There is no fallback on upstream versions.

@@ -114,6 +114,28 @@ test('OSV upstream CVE relationships survive offline assessment and JSON export'
  assert.equal(assessed.matches.length,1);const cve=assessed.matches[0].cve;assert.equal(cve.id,'CVE-2009-1300','a per-CVE distribution record is shown under its CVE id');assert.equal(cve.sourceAdvisoryId,'DEBIAN-CVE-2009-1300');assert.deepEqual(cve.aliases,[]);assert.deepEqual(cve.upstream,['CVE-2009-1300','CVE-2024-12345']);
  const result=require('../lib/reports/json-export').buildFindings({cveMatches:assessed.matches});assert.deepEqual(result.cve[0].upstream,cve.upstream);
 });
+test('an Ubuntu notice lists for a package only the CVEs Ubuntu\'s own per-CVE records state for its release',async()=>{
+ // USN-8702-1 lists CVE-2026-3184 for util-linux on every release it covers; "this issue only affected Ubuntu 26.04
+ // LTS", and OSV's answer for 24.04's util-linux has no UBUNTU-CVE-2026-3184 (excerpt of 2026-12-14).
+ const {records}=require('./fixtures/ubuntu-usn/util-linux-24.04.json');
+ const distribution={id:'ubuntu',versionId:'24.04'};
+ const bsdutils={name:'bsdutils',version:'1:2.39.3-9ubuntu6.3',sourceName:'util-linux',sourceVersion:'2.39.3-9ubuntu6.3',manager:'dpkg',coordKey:'bsdutils'};
+ const assessed=await assessSystemInventory({distribution,packages:[bsdutils]},{records,complete:true});
+ const usn=assessed.matches.find(m=>m.cve.id==='USN-8702-1').cve;
+ assert.deepEqual(usn.upstream.filter(id=>id.startsWith('CVE-')),['CVE-2026-13595','CVE-2026-27456','CVE-2026-53612','CVE-2026-53613','CVE-2026-53614','CVE-2026-53615']);
+ assert.ok(!usn.upstream.includes('UBUNTU-CVE-2026-3184') && !usn.related.includes('UBUNTU-CVE-2026-3184'));
+ assert.deepEqual(usn.upstreamOmitted,['CVE-2026-3184']);
+ // Every CVE it still names is a finding of the package: the notice folds into them instead of a row of its own.
+ const folded=require('../lib/findings/merge').foldAnnouncements(assessed.matches);
+ assert.deepEqual(folded.map(m=>m.cve.id).sort(),['CVE-2026-13595','CVE-2026-27456','CVE-2026-53612','CVE-2026-53613','CVE-2026-53614','CVE-2026-53615']);
+ assert.ok(folded.every(m=>m.cve.related.includes('USN-8702-1')));
+ const exported=require('../lib/reports/json-export').buildFindings({cveMatches:assessed.matches}).cve.find(c=>c.id==='USN-8702-1');
+ assert.deepEqual(exported.upstreamOmitted,['CVE-2026-3184']);
+ // Without any per-CVE record of its CVEs, the notice's list stays as written.
+ const alone=await assessSystemInventory({distribution,packages:[bsdutils]},{records:records.filter(r=>r.id==='USN-8702-1'),complete:true});
+ assert.equal(alone.matches[0].cve.upstream.filter(id=>id.startsWith('CVE-')).length,7);
+ assert.equal(alone.matches[0].cve.upstreamOmitted,undefined);
+});
 test('fleet proxy serves and caches typed OSV distro archive without direct client access',async t=>{
  const dir=root(t),record={id:'ALPINE-X',affected:[{package:{ecosystem:'Alpine:v3.20',name:'foo'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'2-r0'}]}]}]};
  const zip=zipSync({'one.json':strToU8(JSON.stringify(record))});let hits=0;
