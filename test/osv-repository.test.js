@@ -168,6 +168,8 @@ test('stale or undated relay proof and max-age policy never count as a fresh ass
 	assert.ok(s.warnings.some(w => w.type === 'source-stale'));
 	const fresh = setup(t); await fresh.run({ fetcher });
 	fresh.consulted.length = 0;
+	// The saved answer must be older than the 1 ms limit: a fast machine reruns within the same millisecond.
+	await new Promise(resolve => setTimeout(resolve, 5));
 	await fresh.run({ offline: true, maxAdvisoryAgeMs: 1 });
 	assert.equal(fresh.consulted.length, 0);
 });
