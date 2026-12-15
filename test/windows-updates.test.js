@@ -136,13 +136,13 @@ test('indeterminate fixed builds and partial guides retain definite findings and
 
 test('a capped MSRC assessment reads as one translated sentence in each language, with one period',async t=>{
  const f=setup(t),r=await assessInventories([f.target],{...f.options,msrcMaxDocuments:2});
- blocked(r,/are assessed incompletely:.*maximum of 2 documents/);
+ blocked(r,/are assessed incompletely:.*requested maximum of 2 documents/);
  for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
   const body=text(render({...payload(r),locale}));
   assert.doesNotMatch(body,/\.\.\s|\.\. /,'no doubled period after the recorded reason');
   // The provider records two reasons as two sentences joined by "; ": they read as two sentences.
-  if(locale==='en'){assert.match(body,/assessed incompletely: MSRC assessment reached the maximum of 2 documents while still finding missing fixes; the missing-update list is a lower bound\. Microsoft publishes no updates for Windows Server 2019 in the newest guides read; the last observed update is 10\.0\.17763\.9487 \([^)]+\)\. Assessment covers/);continue;}
-  assert.match(body,/évaluées incomplètement : l’évaluation MSRC a atteint la limite de 2 documents alors qu’elle trouvait encore des correctifs manquants ; la liste des mises à jour manquantes est un minimum\. Microsoft ne publie aucune mise à jour pour Windows Server 2019 dans les guides lus les plus récents ; la dernière mise à jour observée est 10\.0\.17763\.9487 \([^)]+\)\. L’évaluation porte sur/);
+  if(locale==='en'){assert.match(body,/assessed incompletely: MSRC assessment reached the requested maximum of 2 documents while still finding missing fixes; the missing-update list is a lower bound\. Microsoft publishes no updates for Windows Server 2019 in the newest guides read; the last observed update is 10\.0\.17763\.9487 \([^)]+\)\. Assessment covers/);continue;}
+  assert.match(body,/évaluées incomplètement : l’évaluation MSRC a atteint la limite demandée de 2 documents alors qu’elle trouvait encore des correctifs manquants ; la liste des mises à jour manquantes est un minimum\. Microsoft ne publie aucune mise à jour pour Windows Server 2019 dans les guides lus les plus récents ; la dernière mise à jour observée est 10\.0\.17763\.9487 \([^)]+\)\. L’évaluation porte sur/);
   assert.doesNotMatch(body,/MSRC assessment|lower bound/,'the tool’s own sentence is translated');
   assert.match(body,/Couverture des avis incomplète|Données de source indisponibles ou incomplètes/);
  }

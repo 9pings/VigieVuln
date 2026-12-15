@@ -105,33 +105,30 @@ test('Android patch groups become one level row and one shared action in HTML, W
   }
  }
 });
-test('chapter 0 shows each incomplete Android check once, under a readable heading, in the report language',async t=>{
+test('chapter 0 states each Android limit once, as information, in the report language',async t=>{
  const f=setup(t);f.put('system/app/Example/base.apk',apk());
  const r=await cachedAssessment(f),p=payload(r),system=r.artifacts[0].id;
- // The scan data keeps every raw warning: the assessor's and the generic per-check ones.
- const raw=r.warnings.filter(w=>w.artifactTargetId===system && !require('../lib/scan/diagnostics').isInformational(w));
- const checks=[...new Set(r.artifacts[0].coverage.filter(c=>require('../lib/scan/reliability').incompleteCheck(c)).map(c=>c.collector))];
- assert.ok(checks.includes('android-vendor') && checks.includes('android-partitions') && checks.includes('android-app-state'));
- assert.ok(raw.length>checks.length,'the raw data repeats checks');
+ // What the input and the bulletins leave open is a limit, never an incomplete check (lib/scan/reliability.js).
+ assert.deepEqual(r.artifacts[0].coverage.filter(c=>require('../lib/scan/reliability').incompleteCheck(c)).map(c=>c.collector),[]);
+ const limits=r.warnings.filter(w=>w.artifactTargetId===system&&w.kind==='limit').map(w=>w.reason);
+ for(const reason of ['android-partitions','android-feed-horizon','android-feed-scope'])assert.equal(limits.filter(l=>l===reason).length,1,reason);
  for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
   const html=render({...p,locale}),chapter=DomUtils.getElementById('ch0',parseDocument(html).children);
   const blocks=DomUtils.findAll(n=>/\bwarn-block\b/.test(n.attribs?.class||''),chapter.children);
-  const heads=blocks.map(b=>DomUtils.textContent(DomUtils.findOne(n=>n.attribs?.class==='warn-head',b.children)));
-  const named=checks.map(c=>heads.filter(h=>h.includes(c)).length);
-  assert.deepEqual(named,checks.map(()=>1),`one entry per check: ${heads.join(' | ')}`);
-  assert.equal(blocks.length,checks.length);
-  assert.match(DomUtils.textContent(DomUtils.findOne(n=>n.name==='h2',chapter.children)),new RegExp(`\\(${checks.length}\\)`));
+  assert.equal(blocks.length,3);
+  assert.ok(blocks.every(b=>/\bwarn-limit\b/.test(b.attribs.class)),'every block is information');
   const body=DomUtils.textContent(chapter);
-  assert.doesNotMatch(body,/dependency-coverage|scan-reliability|coverage is incomplete|\((?:inventory|advisories)\)\./,'no raw code or generic suffix');
-  const head=heads.find(h=>h.includes('android-vendor')),partitions=heads.find(h=>h.includes('android-partitions'));
+  assert.doesNotMatch(body,/⚠️|dependency-coverage|scan-reliability|coverage is incomplete|\((?:inventory|advisories)\)\./,'no warning icon, raw code or generic suffix');
+  assert.match(DomUtils.textContent(DomUtils.findOne(n=>n.name==='h2',chapter.children)),locale==='en'?/What was assessed/:/Ce qui a été évalué/);
   if(locale==='en'){
-   assert.match(head,/Incomplete advisory coverage/);assert.match(partitions,/Incomplete inventory/);
-   assert.match(body,/Vendor and SoC applicability and vendor bulletin fixes are not assessed\./);
+   assert.match(body,/Inventory read from the supplied partitions \(system\)/);
+   assert.match(body,/Android security bulletins read up to 2025-06-05 \(SDK 34 feed of .+, read from saved data\)\./);
+   assert.match(body,/Not covered by the Android security bulletins: vendor and SoC fixes;.+the application \(APK\) inventoried/);
    continue;
   }
-  assert.match(head,/Couverture des avis incomplète/);assert.match(partitions,/Inventaire incomplet/);
-  assert.match(body,/L’applicabilité au constructeur et au SoC et les correctifs des bulletins des constructeurs ne sont pas évalués\./);
-  assert.match(body,/Seuls les fichiers fournis sont observés/);
+  assert.match(body,/Inventaire lu depuis les partitions fournies \(system\) ; les partitions non fournies/);
+  assert.match(body,/Bulletins de sécurité Android lus jusqu’au 2025-06-05 \(flux du SDK 34 du .+, lu depuis les données enregistrées\)\./);
+  assert.match(body,/Hors du champ des bulletins de sécurité Android : les correctifs du constructeur et du SoC ;.+l’application \(APK\) inventoriée/);
   const english=require('../lib/reports/tool-messages').MESSAGES.filter(m=>!m.includes('{')).filter(m=>body.includes(m));
   assert.deepEqual(english,[],'no English tool sentence in the French chapter');
   // The rest of the report: coverage tables and the CVE descriptions VigieVuln wrote.

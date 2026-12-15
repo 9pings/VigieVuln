@@ -24,17 +24,17 @@ test('recorded sentences, alone or combined, are translated; anything else is le
 	assert.equal(fr('Observed feed interval 2020-07-01 through 2026-11-05; bulletin reconciliation and current completeness are not established.'),
 		'Intervalle du flux observé du 2020-07-01 au 2026-11-05 ; le rapprochement avec les bulletins et l’exhaustivité actuelle du flux ne sont pas établis.');
 	// A head the producer already localised stays; the clause after the colon reads as one.
-	assert.equal(fr('Les mises à jour de sécurité Windows sont évaluées incomplètement : MSRC assessment reached the maximum of 36 documents while still finding missing fixes; the missing-update list is a lower bound.'),
-		'Les mises à jour de sécurité Windows sont évaluées incomplètement : l’évaluation MSRC a atteint la limite de 36 documents alors qu’elle trouvait encore des correctifs manquants ; la liste des mises à jour manquantes est un minimum.');
+	assert.equal(fr('Les mises à jour de sécurité Windows sont évaluées incomplètement : MSRC assessment reached the requested maximum of 36 documents while still finding missing fixes; the missing-update list is a lower bound.'),
+		'Les mises à jour de sécurité Windows sont évaluées incomplètement : l’évaluation MSRC a atteint la limite demandée de 36 documents alors qu’elle trouvait encore des correctifs manquants ; la liste des mises à jour manquantes est un minimum.');
 	// Counts pick the French number, and a loose placeholder never swallows a neighbour.
 	assert.equal(fr('468 of 468 CVEs consulted; 449 enriched; 38 stale'), '468 CVE consultées sur 468 ; 449 enrichies ; 38 périmées');
 	assert.equal(fr('1 of 1 CVEs consulted; 1 enriched'), '1 CVE consultée sur 1 ; 1 enrichie');
 	assert.equal(fr('26 EUVD detail request(s) failed: EUVD detail: source request failed (HTTP 403); ENISA EUVD already unreachable this run (HTTP 403) (--no-euvd to scan without it)'),
 		'26 requêtes de détail EUVD ont échoué : EUVD detail : échec de la requête à la source (HTTP 403) ; ENISA EUVD déjà injoignable pendant cette exécution (HTTP 403) (--no-euvd pour analyser sans cette source)');
 	// Two reasons recorded as sentences joined by "; " read as two sentences in both languages.
-	const joined = 'MSRC assessment reached the maximum of 2 documents; the missing-update list is a lower bound.; Some guides or servicing branches could not be assessed completely.';
-	assert.equal(localizeMessage(joined, 'en'), 'MSRC assessment reached the maximum of 2 documents; the missing-update list is a lower bound. Some guides or servicing branches could not be assessed completely.');
-	assert.equal(fr(joined), 'L’évaluation MSRC a atteint la limite de 2 documents ; la liste des mises à jour manquantes est un minimum. Certains guides ou branches de maintenance n’ont pas pu être évalués entièrement.');
+	const joined = 'MSRC assessment reached the requested maximum of 2 documents; the missing-update list is a lower bound.; Some guides or servicing branches could not be assessed completely.';
+	assert.equal(localizeMessage(joined, 'en'), 'MSRC assessment reached the requested maximum of 2 documents; the missing-update list is a lower bound. Some guides or servicing branches could not be assessed completely.');
+	assert.equal(fr(joined), 'L’évaluation MSRC a atteint la limite demandée de 2 documents ; la liste des mises à jour manquantes est un minimum. Certains guides ou branches de maintenance n’ont pas pu être évalués entièrement.');
 	// A part nobody wrote here stays as written; the rest is still translated.
 	assert.equal(fr('proxy said no; Feed freshness is not established'), 'proxy said no ; La fraîcheur du flux n’est pas établie');
 	// Advisory text and English reports are untouched.
@@ -89,18 +89,21 @@ test('one incomplete check is one entry that names the check and its capability 
 	assert.deepEqual(foldCheckWarnings([plain]), [plain]);
 });
 
-test('chapter 0 and the summary count folded entries, and every heading is words, not a type code', () => {
+test('chapter 0 counts folded failures only; the limits an older scan recorded read as what was assessed, under words, not a type code', () => {
 	const artifacts = [{id: target, kind: 'rootfs', distribution: {id: 'android', name: 'Android'}, metadata: {source: 'system.img', systemApplications: {applications: [], inventory: [], relations: []}}, coverage: [], components: []}];
 	for (const locale of ['en', 'fr']) {
 		const html = generateHtmlReport({cveMatches: [], projectInfo: {name: 'fixture', artifacts}, warnings: [...ANDROID, {type: 'go-coverage', message: 'Go module graph incomplete.'}], locale});
 		const chapter = html.slice(html.indexOf('id="ch0"'), html.indexOf('</details>', html.indexOf('class="warnings warnings-chapter"')));
-		assert.match(chapter, locale === "en" ? /Warnings & scan-completeness \(6\)/ : /Avertissements et complétude du scan \(6\)/);
-		assert.match(html, locale === 'en' ? /<strong>6<\/strong> scan alerts/ : /<strong>6<\/strong> alertes de scan/);
+		// The feed whose freshness is not established is the one failure; the partitions, the
+		// applications, the vendor scope and the Go graph are limits (lib/scan/reliability.js).
+		assert.match(chapter, locale === "en" ? /Warnings & scan-completeness \(1\)/ : /Avertissements et complétude du scan \(1\)/);
+		assert.match(html, locale === 'en' ? /<strong>1<\/strong> scan alert\b/ : /<strong>1<\/strong> alerte de scan\b/);
 		const heads = [...html.matchAll(/<div class="warn-head">([\s\S]*?)<\/div>/g)].map(m => m[1].replace(/<[^>]+>/g, '').trim());
 		assert.equal(heads.length, 6);
 		assert.ok(heads.every(h => !/dependency-coverage|scan-reliability|go-coverage/.test(h)), heads.join(' | '));
-		assert.ok(heads.includes(locale === 'en' ? '⚠️ Scan warning' : '⚠️ Avertissement du scan'));
-		assert.ok(heads.includes(locale === 'en' ? '⚠️ Incomplete inventory · android-app-state' : '⚠️ Inventaire incomplet · android-app-state'));
+		assert.deepEqual(heads.filter(h => h.startsWith('⚠️')), [locale === 'en' ? '⚠️ Incomplete advisory coverage · android-security-updates' : '⚠️ Couverture des avis incomplète · android-security-updates']);
+		assert.equal(heads.filter(h => h === (locale === 'en' ? 'ℹ️ Inventory scope' : 'ℹ️ Périmètre de l’inventaire')).length, 2);
+		assert.equal(heads.filter(h => h === (locale === 'en' ? 'ℹ️ Advisory scope' : 'ℹ️ Périmètre des avis')).length, 2);
 	}
 });
 
