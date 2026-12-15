@@ -1,0 +1,84 @@
+{
+  "id": "GO-2026-4970",
+  "summary": "Root escape via symlink plus trailing slash in os",
+  "aliases": [
+    "BIT-golang-2026-39822",
+    "CVE-2026-39822"
+  ],
+  "modified": "2026-11-23T21:12:28.520518797Z",
+  "published": "2026-07-07T21:34:47Z",
+  "schema_version": "1.7.5",
+  "database_specific": {
+    "url": "https://pkg.go.dev/vuln/GO-2026-4970",
+    "review_status": "REVIEWED"
+  },
+  "references": [
+    {
+      "type": "REPORT",
+      "url": "https://go.dev/issue/79005"
+    },
+    {
+      "type": "WEB",
+      "url": "https://groups.google.com/g/golang-announce/c/OrmQE_Yp5Sc"
+    },
+    {
+      "type": "FIX",
+      "url": "https://go.dev/cl/797880"
+    }
+  ],
+  "affected": [
+    {
+      "package": {
+        "name": "stdlib",
+        "ecosystem": "Go",
+        "purl": "pkg:golang/stdlib"
+      },
+      "ranges": [
+        {
+          "type": "SEMVER",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.25.12"
+            },
+            {
+              "introduced": "1.26.0-0"
+            },
+            {
+              "fixed": "1.26.5"
+            },
+            {
+              "introduced": "1.27.0-0"
+            },
+            {
+              "fixed": "1.27.0-rc.2"
+            }
+          ]
+        }
+      ],
+      "ecosystem_specific": {
+        "imports": [
+          {
+            "symbols": [
+              "OpenInRoot",
+              "Root.Create",
+              "Root.Open",
+              "Root.OpenFile",
+              "Root.OpenRoot",
+              "Root.ReadFile",
+              "Root.WriteFile",
+              "openRootInRoot",
+              "rootFS.Open",
+              "rootFS.ReadDir",
+              "rootFS.ReadFile",
+              "rootOpenFileNolog"
+            ],
+            "path": "os"
+          }
+        ]
+      }
+    }
+  ]
+}

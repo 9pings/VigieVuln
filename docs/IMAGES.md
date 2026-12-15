@@ -1021,7 +1021,11 @@ LGPL-2.1), compiled to WebAssembly and shipped with VigieVuln
   assessed like project dependencies (OSV, native CVE records, the Ruby advisory database).
 - **Go binaries.** Embedded modules and the standard library are assessed. The application
   itself is assessed when its version is proven (see below); otherwise it is named in the
-  notices.
+  notices. A standard library advisory names the packages and functions with the
+  vulnerable code (and sometimes the systems concerned); it is reported only when the
+  binary contains one of them, as its own function table shows (Go 1.16 and later,
+  inlined functions included). The others are listed in the notices. Without a readable
+  table, the version alone decides.
 - **Go components of an SBOM** whose package URL puts part of the module path in a
   subpath (`pkg:golang/golang.org/x/crypto@v0.0.0-…#x509roots/fallback`) are assessed
   under the module that subpath designates: the one a major version suffix leaves, or the

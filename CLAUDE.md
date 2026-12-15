@@ -56,7 +56,9 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   CMS instances, images, systems) with the direct changes to make, and explicit exceptions.
 - The binary codec uses hash lookups and also extracts bounded PE/ELF metadata and Go
   build information where available, including extensionless ELF executables. Metadata
-  is evidence, not a guarantee of package identity.
+  is evidence, not a guarantee of package identity. The function table of an ELF Go
+  binary (Go 1.16 and later) decides the standard library advisories that name
+  functions: one is reported only when the binary contains a function or package it names.
 - A Go SBOM component whose package URL has a subpath is assessed under the module path
   the subpath designates (major version suffix, else the Go module proxy, cached);
   undetermined, its advisories stay undecidable (`lib/artifacts/go-module-paths.js`).
