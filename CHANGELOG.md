@@ -1,6 +1,6 @@
 # Release notes — VigieVuln
 
-## Unreleased
+## [1.5.0] — 2026-12-15
 
 - Image and system reports count what the sources settle (not affected, fixed, kernel advisories attached to a headers package) per package instead of listing each advisory: a Debian image's evidence section went from 9,151 rows (3.3 MB of HTML) to one. Open statuses, conflicts with another source and kernel CVEs ruled out by the kernel CNA stay listed, up to 100 per image; findings.json keeps every one.
 
