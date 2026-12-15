@@ -78,6 +78,38 @@ test('cleanup also runs when the collector throws; overlap fails before invoking
   assert.equal(f.calls.length,before);
   assert.deepEqual(fs.readdirSync(f.dir),['drive']);
 });
+test('Windows PowerShell runs with its own module path, not one inherited from PowerShell 7', async t => {
+  // A pwsh prompt or CI step exports PowerShell 7's module directories first; Windows PowerShell then fails to
+  // load Microsoft.PowerShell.Security from there (Get-Acl on the windows-latest runner).
+  const saved = Object.entries(process.env).filter(([name]) => name.toLowerCase() === 'psmodulepath');
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-psmodule-'));
+  t.after(() => {
+    for (const name of Object.keys(process.env)) if (name.toLowerCase() === 'psmodulepath') delete process.env[name];
+    for (const [name, value] of saved) process.env[name] = value;
+    delete process.env.VIGIEVULN_TEST_KEPT;
+    fs.rmSync(temporary, {recursive:true, force:true});
+  });
+  process.env.PSModulePath = 'C:\\Users\\a\\Documents\\PowerShell\\Modules;C:\\Program Files\\PowerShell\\7\\Modules';
+  // Windows names environment variables in any case; elsewhere a second spelling is a second variable.
+  if (process.platform !== 'win32') process.env.psmodulepath = 'C:\\Program Files\\PowerShell\\7\\Modules';
+  process.env.VIGIEVULN_TEST_KEPT = 'kept';
+  const settings = [];
+  const runCommand = async (exe, args, options) => {
+    if (exe.endsWith('powershell.exe')) { settings.push(options); return {stdout:'False'}; }
+    throw Object.assign(Error('refused'), {code:1});
+  };
+  await powershell('[Console]::Write($true)', {systemRoot:'C:\\Windows With Spaces', runCommand});
+  // The elevation check after a refused export runs through the same helper.
+  await withLiveRegistry({platform:'linux', systemRoot:'C:\\Windows With Spaces', tempDirectory:temporary, runCommand},
+    async e => assert.match(e.reason, /elevated/));
+  assert.equal(settings.length, 2);
+  for (const options of settings) {
+    assert.deepEqual(Object.keys(options.env).filter(name => name.toLowerCase() === 'psmodulepath'), ['PSModulePath']);
+    assert.equal(options.env.PSModulePath, 'C:\\Windows With Spaces\\System32\\WindowsPowerShell\\v1.0\\Modules');
+    assert.equal(options.env.VIGIEVULN_TEST_KEPT, 'kept');
+    assert.equal(options.shell, false);
+  }
+});
 test('native Windows live export uses real reg.exe and a current-user-only DACL', {
   skip:process.platform !== 'win32' ? 'requires native Windows reg.exe and Windows ACLs' : false,
 }, async t => {
