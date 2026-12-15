@@ -8,7 +8,8 @@ const {inventoryTarget,writeSnapshot,readSnapshot}=require('../lib/artifacts/sca
 const fixture=name=>path.join(__dirname,'fixtures/windows-registry',name);
 function setup(t) {
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-software-'));
- t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ // Hooks run in registration order: the cache a test opens under root is closed before root is removed (Windows).
+ t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(root,{recursive:true,force:true});});
  return {root,kind:'rootfs',metadata:{format:'directory',platform:{os:'windows'}},windowsRegistry:{layers:[
   {layer:0,fullHives:{SOFTWARE:fixture('base.hive')}},{layer:1,hives:{Software_Delta:fixture('software.hive')}}]}};
 }
@@ -76,7 +77,6 @@ test('registry software assessment and registry evidence render in host HTML and
  const target=setup(t),inventory=await inventoryTarget(target,{});
  await require('../lib/artifacts/system-apps').inventoryApplications(target.root,inventory,[]);
  const cacheDir=path.join(target.root,'cache');
- t.after(()=>require('../lib/cache/db').closeCacheDbs());
  const result=await require('../lib/artifacts/scan').assessInventories([inventory],{cacheDir,offline:true,eol:false,enrich:[],publisherAdvisories:false,disableCveProject:true,disableGcve:true,distroAdvisories:false,nvd:false,fetcher:()=>assert.fail('network')});
  const artifact=result.artifacts[0],entries=artifact.productInventory.entries;
  assert.equal(entries.length,5);
@@ -100,7 +100,6 @@ test('registry components with no update revision do not claim a completed Windo
  target.windowsRegistry.layers[0].fullHives.SOFTWARE=fixture('delta3.hive');
  const inventory=await inventoryTarget(target,{});
  assert.equal(inventory.distribution.versionId,'6.3.9600');
- t.after(()=>require('../lib/cache/db').closeCacheDbs());
  const result=await require('../lib/artifacts/scan').assessInventories([inventory],{cacheDir:path.join(target.root,'cache'),offline:true,eol:false,enrich:[],publisherAdvisories:false,disableCveProject:true,disableGcve:true,nvd:false,fetcher:()=>assert.fail('network')});
  const artifact=result.artifacts[0];assert.equal(artifact.windowsUpdates.status,'not-assessed');
  const entries=artifact.productInventory.entries.filter(e=>e.registryEvidence?.kind==='windows-component');
@@ -152,7 +151,6 @@ test('Windows software documentation identifies the unavailable identity-based o
 
 test('a cached empty NVD version consultation stays incomplete on Windows replay',async t=>{
  const target=setup(t),cacheDir=path.join(target.root,'cache');
- t.after(()=>require('../lib/cache/db').closeCacheDbs());
  const repo=require('../lib/cache/repository').createCacheRepository(cacheDir);
  repo.put('image-product-nvd/3',JSON.stringify(['php:php','8.3.1']),{records:[],unknown:[]},{fetchedAt:Date.now()});
  const dep={coordKey:'php',artifactTargetId:'windows',name:'php.exe',ecosystem:'binary',version:'8.3.1',binaryEvidence:{product:'php'},artifactPath:'PHP/php.exe'};

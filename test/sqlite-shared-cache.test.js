@@ -8,12 +8,21 @@ const { openSqlite } = require('../lib/cache/sqlite-driver');
 // Two scans sharing a cache: the second writer used to give up after five seconds ("database is locked").
 test('a writer waits for another process holding the cache for more than five seconds', async t => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-sqlite-shared-'));
-	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	let db, holder;
+	// One hook, in this order: Windows cannot remove a database file the other process or this one still holds.
+	t.after(async () => {
+		if (holder && holder.exitCode === null && holder.signalCode === null) {
+			const exited = new Promise(resolve => holder.once('exit', resolve));
+			holder.kill();
+			await exited;
+		}
+		db?.close();
+		fs.rmSync(dir, { recursive: true, force: true });
+	});
 	const file = path.join(dir, 'cache.sqlite');
-	const db = openSqlite(file);
-	t.after(() => db.close());
+	db = openSqlite(file);
 	db.exec('CREATE TABLE t (v TEXT)');
-	const holder = spawn(process.execPath, ['-e', `
+	holder = spawn(process.execPath, ['-e', `
 		const { openSqlite } = require(${JSON.stringify(path.resolve(__dirname, '../lib/cache/sqlite-driver'))});
 		const db = openSqlite(${JSON.stringify(file)});
 		db.exec('BEGIN IMMEDIATE'); db.exec("INSERT INTO t VALUES ('holder')");

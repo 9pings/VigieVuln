@@ -27,14 +27,14 @@ for (const ecosystem of ["go", "nuget", "ruby", "pypi", "composer", "gradle"]) {
 		let expectedRoot, matches;
 		if (ecosystem === "gradle") {
 			root = fs.mkdtempSync(path.join(os.tmpdir(), "gradle-pipeline-"));
-			t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+			// Hooks run in registration order: the cache under root is closed before root is removed (Windows).
+			t.after(() => { require("../lib/cache/db").closeCacheDbs(); fs.rmSync(root, { recursive: true, force: true }); });
 			fs.copyFileSync(path.join(fixtures, "gradle-chains/build.gradle.kts"), path.join(root, "build.gradle.kts"));
 		}
 		const { deps, warnings } = await require(`../lib/codecs/${ecosystem}.codec`).collect(root, { offline: true });
 		if (ecosystem === "gradle") {
 			const cacheDir = path.join(root, "cache");
 			const cache = require("../lib/providers/maven/cache");
-			t.after(() => require("../lib/cache/db").closeCacheDbs());
 			for (const [coord, children] of Object.entries(require("./fixtures/gradle-chains/graph.json"))) {
 				const [g, a, v] = coord.split(":");
 				cache.write(path.join(cacheDir, `${g}__${a}__${v}.pom`),

@@ -9,7 +9,8 @@ const { expandWithTransitives, matchDepsAgainstCves } = require("../lib/advisori
 
 function tree(t, files) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "gradle-chains-"));
-	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	// Hooks run in registration order: a cache opened under root is closed before root is removed (Windows).
+	t.after(() => { require("../lib/cache/db").closeCacheDbs(); fs.rmSync(root, { recursive: true, force: true }); });
 	for (const [file, text] of Object.entries(files)) {
 		const fp = path.join(root, file);
 		fs.mkdirSync(path.dirname(fp), { recursive: true });
@@ -190,7 +191,6 @@ async function graphFixture(t, extra = {}) {
 	const graph = require("./fixtures/gradle-chains/graph.json");
 	const cacheDir = path.join(root, "cache");
 	const cache = require("../lib/providers/maven/cache");
-	t.after(() => require("../lib/cache/db").closeCacheDbs());
 	for (const [coord, children] of Object.entries(graph)) {
 		const [g, a, v] = coord.split(":");
 		const xml = `<project><modelVersion>4.0.0</modelVersion><groupId>${g}</groupId><artifactId>${a}</artifactId><version>${v}</version><dependencies>${children.map(c => {

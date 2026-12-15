@@ -14,7 +14,8 @@ const envelope = docs => ({ responseHeader: { status: 0 }, response: { start: 0,
 const docs = [fixture.response.docs[0]];
 function scenario(t, files) {
 	const root = fs.mkdtempSync(path.join(cacheDir, 'archives-'));
-	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	// Hooks run in registration order: an advisory store opened under root later is closed first (Windows).
+	t.after(() => { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(root, { recursive: true, force: true }); });
 	const hashes = {};
 	for (const [name, bytes] of Object.entries(files)) {
 		fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
