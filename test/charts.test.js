@@ -348,7 +348,9 @@ test("application scans group indirect CVEs by their introducing component", () 
 	assert.equal(chart.unknown, 1, "unattributed indirect CVEs are counted, never invented an origin for");
 	const html = renderCharts({ prodMatches: [indirect("wp:core"), indirect("wp:plugin:acme"), unknown],
 		applications: apps, applicationInventory: inventory, coverage: [] });
-	assert.match(html, /Findings per component/);
+	// The project row's second chart: indirect CVEs under the application component that brings them.
+	assert.match(html, /Indirect CVEs per direct dependency/);
+	assert.match(html, /plugin Acme/);
 	assert.match(html, /wordpress · wp/);
 });
 
@@ -374,7 +376,8 @@ test('component chart preserves images, applications, modules and shared or unkn
  const rows=findingsByComponent(matches,opts);assert.equal(rows.reduce((n,r)=>n+r.total,0),8);
  for(const label of ['image-a','image-b','wordpress · wp','module one','Shared: drupal, wp','Shared: module one, module two','Unattributed']) assert.ok(rows.some(r=>r.label===label),label);
  const html=renderCharts({prodMatches:matches,...opts,descriptorCount:2});
- assert.match(html,/Findings per component/);assert.match(html,/image-a/);assert.match(html,/wordpress · wp/);assert.match(html,/module one/);
+ // The image row groups its findings per component; the project row's second chart takes indirect CVEs per direct dependency.
+ assert.match(html,/Findings per component/);assert.match(html,/image-a/);assert.match(html,/wordpress · wp/);assert.match(html,/Indirect CVEs per direct dependency/);
 });
 
 test('component chart folds excess groups into an explicitly counted remainder',()=>{
@@ -400,7 +403,7 @@ test('synthetic mixed scan merges repeated physical finding IDs across proved ow
  assert.equal(modules.reduce((sum,r)=>sum+r.total,0),2);
  const html=renderCharts({prodMatches:[appA,appB,moduleA,moduleB,image,stray],...opts,descriptorCount:2});
  assert.equal((html.match(/class="chart-card"/g)||[]).length,8);
- assert.match(html,/Findings per component/);assert.match(html,/test-image/);assert.match(html,/Shared: app-a, app-b/);assert.match(html,/Shared: One, Two/);assert.match(html,/Unattributed/);
+ assert.match(html,/Findings per component/);assert.match(html,/test-image/);assert.match(html,/Indirect CVEs per direct dependency/);
 });
 
 test('image-only charts include a real severity chart rather than an inapplicable source-scope card',()=>{
@@ -432,17 +435,20 @@ test('CWE chart labels folded categories with the readable remainder, not an int
 });
 
 test("a long legend entry wraps instead of shrinking the four charts of the row", () => {
-	const paths = Array.from({ length: 9 }, (_, i) => `/p/module-with-a-long-name-${i}/pom.xml`);
-	const moduleNames = new Map(paths.map((path, i) => [path, `acme-module-with-a-long-name-${i}`]));
-	const html = renderCharts({ prodMatches: [hit("CRITICAL", paths), hit("HIGH", [paths[0]])], moduleNames, descriptorCount: 9 }, { interactive: false });
+	// Three modules whose names are far longer than a legend line: the module chart prints each in full.
+	const paths = Array.from({ length: 3 }, (_, i) => `/p/m${i}/pom.xml`);
+	const long = i => `acme-${i}-` + "module-with-a-very-long-descriptive-name-".repeat(4) + "end";
+	const moduleNames = new Map(paths.map((path, i) => [path, long(i)]));
+	const direct = (sev, path) => ({ cve: { severity: sev }, dep: { manifestPaths: [path], coordKey: "g:a", scope: "compile" } });
+	const html = renderCharts({ prodMatches: [direct("CRITICAL", paths[0]), direct("HIGH", paths[1]), direct("HIGH", paths[2])], moduleNames, descriptorCount: 3 }, { interactive: false });
 	const widths = [...html.matchAll(/<svg class="chart-svg"[^>]* viewBox="0 0 (\d+) /g)].map(m => Number(m[1]));
-	assert.equal(widths.length, 3, "components, sub-dependencies and fix priority; no CWE in this fixture");
+	assert.equal(widths.length, 2, "modules and fix priority; no CWE and no indirect CVE in this fixture");
 	assert.ok(widths.every(w => w === widths[0] && w <= 330), `one shared, bounded width: ${widths}`);
-	// Nothing is cut: every module of the shared entry is still printed, over several lines.
+	// Nothing is cut: every module name is printed whole, over several lines.
 	const legend = [...html.matchAll(/<text x="11"[^>]*>([^<]*)<\/text>/g)].map(m => m[1]);
 	assert.ok(legend.every(line => line.length <= 72), "no line exceeds the wrap length");
-	for (const name of moduleNames.values()) assert.ok(legend.some(line => line.includes(name)), name);
-	assert.ok(legend.filter(line => /acme-module-with-a-long-name-\d/.test(line)).length > 2, "the shared entry spans several lines");
+	for (const name of moduleNames.values()) assert.ok(legend.join(" ").replace(/\s+/g, "").includes(name), name);
+	assert.ok(legend.filter(line => /module-with-a-very-long/.test(line)).length > 3, "a long name spans several lines");
 	assert.doesNotMatch(html, /…/);
 });
 
@@ -454,9 +460,11 @@ test("each project chart says under its title which CVEs it counts, in the repor
 	const prodMatches = [match("CVE-2026-1001", "a", "compile", "HIGH"), match("CVE-2026-1002", "b", "transitive", "CRITICAL")];
 	for (const [locale, words] of [["en", "Direct and indirect CVEs"], ["fr", "CVE directes et indirectes"]]) {
 		const html = renderCharts({ prodMatches, includeAllProjectFindings: true }, { t: makeT(locale) });
-		// CWE, findings per component and fix priority count every finding; the scope chart's title already says it.
-		assert.equal((html.match(new RegExp(`font-size="8\\.5" fill="#6b7280">${words}<`, "g")) || []).length, 3, locale);
+		// CWE and fix priority count every finding; the indirect-CVE and scope charts' titles already say what they count.
+		assert.equal((html.match(new RegExp(`font-size="8\\.5" fill="#6b7280">${words}<`, "g")) || []).length, 2, locale);
 	}
 	const direct = renderCharts({ prodMatches }, {});
-	assert.match(direct, /CWE — direct vulns \(by criticality\)<\/text><text[^>]*>Direct CVEs</);
+	assert.match(direct, /CWE — direct vulns \(by criticality\)<\/text><text[^>]*>Direct production CVEs</);
+	assert.equal((direct.match(/>Production CVEs, direct and indirect</g) || []).length, 1, "fix priority");
+	assert.match(direct, /Indirect CVEs per direct dependency/);
 });

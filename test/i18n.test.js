@@ -230,7 +230,7 @@ const ENGLISH_CHROME = [
 	"Strong copyleft (GPL)", "Dispatch updates by owner",
 	"Target unknown", "Latest known; fix unverified", "Components and evidence", "Exceptions to resolve",
 	"Possibly private / internal packages", "Manifests without a lockfile", "ranges / no lockfile",
-	"Overview charts", "CWE — findings", "Most vulnerable components", "Fix priority",
+	"Overview charts", "CWE — direct vulns", "Most vulnerable components", "Fix priority", "Production CVEs, direct and indirect",
 	"not warmed", "ecosystems", "Vulns",
 ];
 

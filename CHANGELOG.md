@@ -2,7 +2,7 @@
 
 ## [1.5.0] — 2026-12-15
 
-- Report charts say under their title which CVEs they count (direct and indirect, direct only, of images), in English and French, and are 10% taller.
+- The project's overview charts show production exposure again, as they were designed: the CWE chart counts the direct production CVEs, the second chart the indirect CVEs per direct dependency (or per application component), the module chart the critical and high CVEs of each module's direct dependencies; development dependencies are left out. A subtitle under each title says what it counts (production, image or system CVEs), in English and French, and the charts are 10% taller.
 
 - A package assessed by the only advisory source that covers it (OSV alone, a vendor's own feed, a product lane) is no longer listed under *Advisory sources per package*: only the packages no source could assess, and those the scan options left to one source, are. The block and its reasons are translated in French reports.
 
