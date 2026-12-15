@@ -90,9 +90,39 @@ test('empty Windows months cannot establish the installed boundary or hide an ol
  const r=await assessWindowsUpdates(distribution(),source(records).options);assert.equal(r.consulted.documents.length,6);assert.equal(r.status,'up-to-date');assert.deepEqual(r.product.lastUpdate,{fixedBuild:'10.0.17763.9200',released:'2026-06-01T00:00:00Z'});assert.match(r.warnings.at(-1).message,/newest guides.*last observed update/);
  const empty=await assessWindowsUpdates(distribution(),source(records.slice(0,5)).options);assert.equal(empty.status,'unknown-product');assert.equal(empty.consulted.documents.length,5);
 });
-test('default cap limits unknown-build discovery to 36 documents and keeps uncertainty explicit',async()=>{
- const records=Array.from({length:40},(_,i)=>synthetic('empty-'+i,new Date(Date.UTC(2026,11-i,1)).toISOString()));
- const r=await assessWindowsUpdates(distribution(),source(records).options);assert.equal(r.status,'unknown-product');assert.equal(r.consulted.documents.length,36);assert.equal(r.coverage[0].execution,'partial');assert.ok(r.warnings.some(w=>w.message.includes('lower bound')));
+test('an old build reads every guide since its product first had fixes, and no further',async()=>{
+ // 45 monthly guides: 40 hold a fix for the product, the 5 older ones only fixes of another Windows product.
+ const month=i=>new Date(Date.UTC(2026,11-i,1)).toISOString();
+ const records=Array.from({length:45},(_,i)=>i<40?synthetic('guide-'+i,month(i),[product()],[vulnerability('CVE-2026-'+(1000+i),[remediation('10.0.17763.'+(9400-i*10))])])
+  :synthetic('guide-'+i,month(i),[product('other','Windows Server 2016')],[vulnerability('CVE-2026-'+(1000+i),[remediation('10.0.14393.9000','other')])]));
+ for(const revision of [0,1,8000]){
+  const s=source(records),r=await assessWindowsUpdates(distribution(revision),s.options);
+  assert.equal(r.status,'missing-updates');assert.equal(r.matches.length,40);assert.equal(r.missingUpdates.length,40);
+  assert.equal(r.consulted.documents.length,43);assert.equal(s.calls.length,44);assert.equal(r.coverage[0].execution,'completed');assert.ok(!r.warnings.some(w=>/lower bound/.test(w.message)));
+ }
+ // An absurdly high revision has every fix installed: the boundary is the newest guide.
+ const high=await assessWindowsUpdates(distribution(4294967295),source(records).options);assert.equal(high.status,'up-to-date');assert.equal(high.consulted.documents.length,4);
+ // A walk to the end of the index is not a lower bound either.
+ const all=await assessWindowsUpdates(distribution(0),source(records.slice(0,40)).options);assert.equal(all.consulted.documents.length,40);assert.equal(all.coverage[0].execution,'completed');
+});
+test('unknown, mismatched and ambiguous products stop discovery early; empty guides are read to the end of the index',async()=>{
+ const month=i=>new Date(Date.UTC(2026,11-i,1)).toISOString();
+ const records=Array.from({length:40},(_,i)=>synthetic('guide-'+i,month(i),[product(),product('core','Windows Server 2019 (Server Core installation)')],[vulnerability('CVE-2026-'+(1000+i),[remediation('10.0.17763.9400'),remediation('10.0.17763.9400','core')])]));
+ const ambiguous=await assessWindowsUpdates({...distribution(),installationType:undefined},source(records).options);
+ assert.equal(ambiguous.status,'unknown-product');assert.equal(ambiguous.consulted.documents.length,1);assert.match(ambiguous.warnings.at(-1).message,/unambiguous product/);
+ const client=await assessWindowsUpdates({...distribution(),installationType:'Client'},source(records).options);
+ assert.equal(client.status,'unknown-product');assert.equal(client.consulted.documents.length,3);
+ const empty=Array.from({length:40},(_,i)=>synthetic('empty-'+i,month(i)));
+ const r=await assessWindowsUpdates(distribution(),source(empty).options);assert.equal(r.status,'unknown-product');assert.equal(r.consulted.documents.length,40);assert.ok(!r.warnings.some(w=>/lower bound/.test(w.message)));
+});
+test('three consecutive unreadable guides end the walk as a lower bound, online and offline',async()=>{
+ const month=i=>new Date(Date.UTC(2026,11-i,1)).toISOString();
+ const records=Array.from({length:40},(_,i)=>synthetic('guide-'+i,month(i),[product()],[vulnerability('CVE-2026-'+(1000+i),[remediation('10.0.17763.9400')])]));
+ const s=source(records),fetchResource=async(type,params)=>type==='index'||params.url.endsWith('/guide-0')||params.url.endsWith('/guide-2')?s.options.fetchResource(type,params):new Response('',{status:503});
+ const r=await assessWindowsUpdates(distribution(),{...s.options,fetchResource});
+ assert.deepEqual(r.consulted.documents.map(d=>d.status),['consulted','unavailable','consulted','unavailable','unavailable','unavailable']);
+ assert.equal(r.matches.length,2);assert.equal(r.coverage[0].execution,'partial');assert.ok(r.warnings.some(w=>/stopped after 3 consecutive guides could not be read.*lower bound/.test(w.message)));
+ const offline=await assessWindowsUpdates(distribution(),{cacheRepository:s.repository,offline:true});assert.equal(offline.consulted.documents.length,6);assert.ok(offline.warnings.some(w=>/lower bound/.test(w.message)));
 });
 test('malformed documents are reported individually, never silently clean',async()=>{
  const records=fixtures();records.find(r=>r.entry.ID==='2026-Nov').document={error:'broken'};
@@ -164,6 +194,17 @@ test('three guides with Windows fixes stop absent build discovery, while empty g
  const partial=await assessWindowsUpdates(distribution(),source(records).options);assert.equal(partial.status,'unavailable');assert.equal(partial.coverage[0].execution,'partial');assert.equal(partial.consulted.documents.length,5);
  records[4]=synthetic('matching',records[4].entry.InitialReleaseDate,[product()],[vulnerability('CVE-2026-1001',[remediation('10.0.17763.9200')])]);
  const found=await assessWindowsUpdates(distribution(),source(records).options);assert.equal(found.status,'up-to-date');assert.equal(found.product.id,'p');assert.equal(found.consulted.documents.length,8);
+});
+test('stray records without a Windows security update are not omissions; one with a Windows fix is',async()=>{
+ // Shapes of 2023-Oct and 2023-Sep: a CBL-Mariner record under a non-CVE identifier, with Windows-scoped threats, and an empty one.
+ const mariner={CVE:'CVE-2023-38039 mariner - do not use this one',Title:{Value:'curl'},ReleaseDate:'0001-01-01T00:00:00',Remediations:[{Type:2,ProductID:['m'],FixedBuild:'8.3.0-1'},{Type:3,ProductID:['m'],URL:'https://nvd.nist.gov/vuln/detail/CVE-2023-38039'}],Threats:[{Type:3,ProductID:['p'],Description:{Value:'Low'}}],CVSSScoreSets:[]};
+ const empty={CVE:'CVE-2023-32002 - M',Title:{},Remediations:[],Threats:[],CVSSScoreSets:[]};
+ const real=vulnerability('CVE-2023-38039',[remediation('10.0.17763.9400')]);
+ const record=synthetic('stray','2026-11-10T00:00:00Z',[product(),product('m','CBL Mariner 2.0 x64')],[mariner,empty,real]);
+ const p=projectDocument(record.document);assert.equal(p.Projection.skippedVulnerabilities,0);assert.deepEqual(p.Vulnerability.map(v=>v.CVE),['CVE-2023-38039']);
+ const r=await assessWindowsUpdates(distribution(),source([record]).options);assert.equal(r.consulted.documents[0].status,'consulted');assert.equal(r.coverage[0].execution,'completed');assert.equal(r.matches.length,1);
+ for(const fix of [remediation('10.0.17763.9400'),{Type:2,FixedBuild:'10.0.17763.9400'},{Type:'2',ProductID:['m']},null])
+  assert.equal(projectDocument({...record.document,Vulnerability:[{...mariner,Remediations:[fix]}]}).Projection.skippedVulnerabilities,1);
 });
 test('global metadata applies without overwriting explicit product scopes, and compact scopes preserve fixes',async()=>{
  const v=vulnerability('CVE-2026-1000',[remediation('10.0.17763.9400'),remediation('10.0.17763.9400','q')],{Threats:[{Type:1,Description:{Value:'Exploited:No;Publicly Disclosed:Yes'}},{Type:1,ProductID:['q'],Description:{Value:'Exploited:Yes'}}],CVSSScoreSets:[{ProductID:[],BaseScore:5,Vector:'global'},{ProductID:['q'],BaseScore:9,Vector:'q'}]});

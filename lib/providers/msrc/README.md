@@ -30,18 +30,32 @@ not retained.
 Malformed vulnerability records are omitted individually. The projection preserves
 `Projection.skippedVulnerabilities` across relay and cache replay. Such documents
 have consultation status `partial`, and warnings name the guide and omission count;
-they cannot produce a clean assessment. Invalid JSON, missing document structure
+they cannot produce a clean assessment. A malformed record counts as an omission only
+if it may carry a Windows security update (an unreadable remediation list or entry, or
+a type 2 remediation for a Windows product of the guide or without a product scope).
+Microsoft's stray records, such as "CVE-2023-38039 mariner - do not use this one" in
+2023-Oct (CBL-Mariner fixes beside the real record) or the empty "CVE-2023-32002 - M"
+in 2023-Sep, are dropped without making the guide partial. Invalid JSON, missing document structure
 and invalid product trees still fail the document.
 
 The stop boundary is the newest guide containing product fixes that are all
 installed. After that boundary, three consecutive older guides with no missing
 fix end the walk. Empty guides cannot establish the boundary. A missing fix in
 an older guide resets the consecutive count, even if its CVE was already seen.
+A build older than every fix never reaches that boundary: once a guide has held a fix
+for the product, three consecutive older guides holding none (empty ones included)
+end the walk, since they predate the product's first build. There is no default
+document cap, so a build of any age reads every guide since its product's first one:
+10.0.17763.0 reads 103 guides (July 2018 to December 2026), a current build four.
 When three successfully read guides containing Windows security fixes have no fix
 for the system's build family, discovery stops with an unknown-product result and
-an old-or-unsupported warning. Empty Windows guides do not count toward this limit.
-The walk otherwise attempts at most 36 documents. A capped walk is partial and warns that
-its list is a lower bound. `up-to-date` refers only to the guides read. Source
+an old-or-unsupported warning; the same three guides end discovery when the family is
+known but no product matches the installation type and architecture. An ambiguous
+product ends it at once: products are only added, so it cannot become unambiguous.
+Empty Windows guides do not count toward this limit. Three consecutive guides that
+cannot be read (source failure, or offline without them) end the walk, and
+`msrcMaxDocuments` sets an explicit cap; either stop, with guides left in the index,
+is partial and warns that the list is a lower bound. `up-to-date` refers only to the guides read. Source
 failures, unavailable cache entries and unresolved servicing branches cannot
 produce that status; definite findings can still accompany partial coverage.
 
@@ -50,7 +64,7 @@ Options:
 | Option | Default / purpose |
 | --- | --- |
 | `msrcMonthsBeyond` | 3 consecutive older guides |
-| `msrcMaxDocuments` | 36 attempted documents |
+| `msrcMaxDocuments` | No cap; an explicit cap makes a truncated list a lower bound |
 | `msrcIndexTtlMs` / `msrcTtlMs` | 4 hours |
 | `msrcIndexMaxBytes` | 4 MiB |
 | `msrcDocumentMaxBytes` / `msrcMaxBytes` | 64 MiB |
@@ -89,6 +103,7 @@ TMPDIR=/home/da9pings/vv-tmp MSRC_LOCAL_FIXTURES=1 node --test test/msrc-local.t
 It reads the three original documents and index from
 `/home/da9pings/vv-tmp/win/msrc` without modifying or copying them. Absent files or
 missing opt-in produce an explicit skip reason. Every other index document returns
-HTTP 404; those failures remain in coverage, so build 9625 has no missing fixes but
-cannot be called up-to-date. Each assessment runs in a separate process and reports
+HTTP 404; those failures remain in coverage (three consecutive ones end the walk, after
+seven documents), so build 9625 has no missing fixes but cannot be called up-to-date.
+Each assessment runs in a separate process and reports
 elapsed assessment time and peak process RSS, including parsing and SQLite caching.
