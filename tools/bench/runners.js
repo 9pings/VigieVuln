@@ -10,7 +10,7 @@ const { outputDir, readRegular } = require('./container');
 // A directory that already holds the pinned executables (checked by their checksum) avoids downloading them.
 const LEGACY = process.env.VIGIEVULN_BENCH_TOOLS || null;
 const TOOLS = {
-  vigievuln: { version: '1.4.4' },
+  vigievuln: { version: '1.5.0' },
   trivy: { version: '0.76.2', repository: 'aquasecurity/trivy', asset: 'trivy_0.76.2_Linux-64bit.tar.gz',
     archiveSha256: 'bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf',
     sha256: '6a972c69606c7b3ea4c6bdcc6fc9332ea9ad38381624310c1e85cc77345909f3' },
