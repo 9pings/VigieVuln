@@ -415,6 +415,16 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.deepEqual([r.common, r.missedByVigieVuln], [2, 0]);
   });
 
+  test('a Go standard library advisory set aside for its absent functions is noted, under each of its identifiers', () => {
+    const img = { id: 'redis', kind: 'image', system: 'debian', platform: 'linux/amd64' };
+    const own = norm('vigievuln', { schema: 'fad-findings/1', cve: [], summary: { scanReliable: true }, warnings: [{ type: 'go-functions-absent', severity: 'info', items: [
+      { id: 'GO-2022-0525 · usr/local/bin/gosu (Go 1.18.2)', advisory: 'GO-2022-0525', aliases: ['CVE-2022-1705'], detail: 'net/http is not in the binary.',
+        component: { coord: 'stdlib', version: 'v1.18.2', purl: 'pkg:golang/stdlib@v1.18.2', ecosystem: 'go' } }, { id: 'no component' }] }] }, null, img);
+    assert.deepEqual(own.observations.map(o => [o.component, o.version, o.identifier, o.code]),
+      [['stdlib', '1.18.2', 'GO-2022-0525', 'go-functions-absent'], ['stdlib', '1.18.2', 'CVE-2022-1705', 'go-functions-absent']]);
+    assert.equal(own.observations[0].reason, 'net/http is not in the binary.');
+  });
+
   test('what is absent from VigieVuln is split: noted with its reason, reported by one reference, by several', () => {
     const deb = { id: 'deb', kind: 'image', system: 'debian', platform: 'linux/amd64' };
     const headers = { name: 'linux-libc-dev', version: '6.1.115-1', ecosystem: 'system', packageType: 'deb' };

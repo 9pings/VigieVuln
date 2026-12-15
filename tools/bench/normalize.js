@@ -96,6 +96,18 @@ function normalize(tool, raw, inventory, input) {
           identifier, status: o.status || null, code: o.evidence?.code || null, reason: o.reason || null, source: o.source || null });
       }
     }
+    // Go standard library advisories matched by version and set aside because the binary contains none of the
+    // functions they name (lib/providers/osv/go-functions.js): stated, with their reason, in an info notice.
+    for (const w of Array.isArray(raw.warnings) ? raw.warnings : []) if (w?.type === 'go-functions-absent') for (const item of Array.isArray(w.items) ? w.items : []) {
+      if (!item?.component || typeof item.advisory !== 'string') continue;
+      const row = identity(item.component, input);
+      for (const identifier of [item.advisory, ...(Array.isArray(item.aliases) ? item.aliases : [])]) {
+        if (typeof identifier !== 'string') continue;
+        if (observations.length >= 200000) throw Error('Normalized observation limit');
+        observations.push({ input: row.input, target: row.target, ecosystem: row.ecosystem, component: row.component, version: row.version,
+          identifier, status: 'not-reachable', code: 'go-functions-absent', reason: item.detail || 'The binary contains none of the functions the advisory names.', source: 'go-function-table' });
+      }
+    }
   } else if (tool === 'trivy') {
     if (raw.SchemaVersion !== 2 || !('ArtifactName' in raw)) throw Error('Unrecognized Trivy report');
     for (const r of raw.Results || []) {
