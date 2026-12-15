@@ -10,6 +10,8 @@ const identity=(spl='2025-05-05')=>({id:'android',versionId:'14',android:{schema
 function reset(){providers.configureResourceRoute({proxyUrl:null,hosted:false,store:null,hostedStore:null,token:null,fetcher:null,health:null});}
 function cache(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'android-feed-'));t.after(()=>{reset();closeCacheDbs();fs.rmSync(dir,{recursive:true,force:true});});return dir;}
 const count=r=>({missing:r.missingUpdates.reduce((n,g)=>n+g.cves.length,0),covered:r.covered.length,unknown:r.indeterminate.length,confirmed:r.matches.length});
+// An offline replay states that the feed was read from saved data; everything else is the same assessment.
+const replayed=r=>({...r,savedData:false,warnings:r.warnings.map(w=>w.reason==='android-feed-horizon'?{...w,savedData:false,message:w.message.replace(', read from saved data','')}:w)});
 test('three saved OSV records reconcile the sampled feed groups without positional pairing',()=>{
  const records=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/android/osv-june2025.json'),'utf8')),feed=fixture();
  for(const record of records){
@@ -56,7 +58,9 @@ test('direct route stores a reduced projection and export/import replays without
  assert.deepEqual(calls,['https://android-api.osv.dev/v1/android_sdk_34.json']);
  const saved=createCacheRepository(cacheDir).get(NAMESPACE,'sdk:34').value;assert.equal(saved.data.kernel_lts_versions,undefined);assert.equal(saved.validators.etag,'"study"');assert.match(saved.sha256,/^[a-f0-9]{64}$/);
  const bundle=path.join(dir,'cache.tar.gz'),target=path.join(dir,'imported');await exportCache(bundle,{sourceDir:cacheDir});await importCache(bundle,{targetDir:target});
- assert.deepEqual(await assessAndroidUpdates(identity(),{cacheDir:target,offline:true,fetcher:()=>assert.fail('offline network')}),online);
+ const replay=await assessAndroidUpdates(identity(),{cacheDir:target,offline:true,fetcher:()=>assert.fail('offline network')});
+ assert.equal(replay.savedData,true);assert.match(replay.warnings.find(w=>w.reason==='android-feed-horizon').message,/read from saved data/);
+ assert.deepEqual(replayed(replay),online);
 });
 test('relay route validates requests, preserves source hash and isolates origins',async t=>{
  const cacheDir=cache(t),requests=[];
@@ -68,26 +72,39 @@ test('relay route validates requests, preserves source hash and isolates origins
  const result=await assessAndroidUpdates(identity(),{cacheDir});assert.equal(result.status,'missing-updates');assert.equal(requests.length,1);assert.equal(result.consulted[0].sourceSha256,'a'.repeat(64));
  providers.configureResourceRoute({proxyUrl:'https://other.example',fetcher:async()=>new Response('',{status:404})});
  const missing=await assessAndroidUpdates(identity(),{cacheDir});assert.equal(missing.status,'unavailable');assert.equal(missing.missingUpdates.length,0);
- reset();const offline=await assessAndroidUpdates(identity(),{cacheDir,offline:true});assert.deepEqual(offline,result);
+ reset();const offline=await assessAndroidUpdates(identity(),{cacheDir,offline:true});assert.deepEqual(replayed(offline),result);
 });
-test('source failure, stale relay, expired cache, malformed feeds and offline miss are gaps',async t=>{
+test('source failure, stale relay, malformed feeds and offline miss are failures; saved data read offline states its date',async t=>{
  const dir=cache(t);
  for(const [name,fetcher] of [['failure',async()=>new Response('',{status:503})],['malformed',async()=>Response.json({error:'missing'})]]){
   const cacheDir=path.join(dir,name),r=await assessAndroidUpdates(identity(),{cacheDir,fetcher});assert.equal(r.status,'unavailable');assert.deepEqual(await assessAndroidUpdates(identity(),{cacheDir,offline:true}),r);
+  assert.ok(r.warnings.some(w=>w.kind==='failure'));
  }
  const missing=await assessAndroidUpdates(identity(),{cacheDir:path.join(dir,'empty'),offline:true,fetcher:()=>assert.fail('offline network')});assert.equal(missing.status,'unavailable');
  providers.configureResourceRoute({proxyUrl:'https://relay.example',hosted:true,fetcher:async()=>Response.json(fixture(),{headers:{'x-fad-proxy':'stale'}})});
- const r=await assessAndroidUpdates(identity('2025-06-05'),{cacheDir:path.join(dir,'stale')});assert.equal(r.status,'partial');assert.equal(r.coverage[0].execution,'partial');
- reset();assert.deepEqual(await assessAndroidUpdates(identity('2025-06-05'),{cacheDir:path.join(dir,'stale'),offline:true}),r);
+ const r=await assessAndroidUpdates(identity('2025-06-05'),{cacheDir:path.join(dir,'stale')});assert.equal(r.status,'partial');assert.equal(r.coverage[0].execution,'partial');assert.equal(r.coverage[0].kind,'failure');
+ // A relay copy without a trustworthy date is not current data, offline as well.
+ reset();const relayed=await assessAndroidUpdates(identity('2025-06-05'),{cacheDir:path.join(dir,'stale'),offline:true});
+ assert.equal(relayed.coverage[0].execution,'partial');assert.equal(relayed.coverage[0].kind,'failure');assert.deepEqual(count(relayed),count(r));
  const repo=createCacheRepository(path.join(dir,'stale')),saved=repo.get(NAMESPACE,'sdk:34').value;saved.stale=false;saved.staleReason=null;saved.fetchedAt=Date.now()-5*3600000;repo.put(NAMESPACE,'sdk:34',saved);
- const expired=await assessAndroidUpdates(identity(),{cacheDir:path.join(dir,'stale'),offline:true});assert.equal(expired.coverage[0].execution,'partial');
+ // Saved data older than its validity, read offline: the feed date is stated, the check is not a failure.
+ const expired=await assessAndroidUpdates(identity(),{cacheDir:path.join(dir,'stale'),offline:true});
+ assert.equal(expired.coverage[0].execution,'completed');assert.deepEqual(expired.coverage[0].notes,['Feed freshness is not established']);
+ assert.ok(expired.warnings.every(w=>w.kind==='limit'));
+ assert.match(expired.warnings.find(w=>w.reason==='android-feed-horizon').message,new RegExp(`feed of ${new Date(saved.fetchedAt).toISOString().replace(/[.]/g,'\\.')}, read from saved data`));
+ // The same data online, where a refresh is possible: a failed refresh leaves no current data.
+ const outage=await assessAndroidUpdates(identity(),{cacheDir:path.join(dir,'stale'),fetcher:async()=>new Response('',{status:503})});
+ assert.equal(outage.coverage[0].execution,'partial');assert.ok(outage.warnings.some(w=>w.kind==='failure'&&w.reason==='android-security-updates'));
 });
 test('refresh failure retains historical observations with partial coverage through offline replay',async t=>{
  const cacheDir=cache(t);
  await assessAndroidUpdates(identity(),{cacheDir,fetcher:async()=>Response.json(fixture())});
  const failed=await assessAndroidUpdates(identity(),{cacheDir,refresh:true,fetcher:async()=>{throw Error('synthetic outage');}});
  assert.equal(failed.status,'partial');assert.equal(count(failed).missing,14);assert.ok(failed.warnings.some(w=>w.message.includes('synthetic outage')));
- assert.deepEqual(await assessAndroidUpdates(identity(),{cacheDir,offline:true,fetcher:()=>assert.fail('offline network')}),failed);
+ // Read offline later, the saved feed states its date and the earlier refresh failure as information.
+ const offline=await assessAndroidUpdates(identity(),{cacheDir,offline:true,fetcher:()=>assert.fail('offline network')});
+ assert.equal(offline.coverage[0].execution,'completed');assert.ok(offline.coverage[0].notes.includes('synthetic outage'));
+ assert.deepEqual(count(offline),count(failed));assert.ok(offline.warnings.every(w=>w.kind==='limit'));
 });
 test('saved normalized fields cannot contradict the underlying property evidence',async t=>{
  const d=identity(),cacheDir=cache(t);d.android.securityPatch='2026-11-05';

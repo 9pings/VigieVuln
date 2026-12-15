@@ -1922,7 +1922,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				noteSourceLimitation('CVEProject','Some advisory candidates have insufficient product identity or version evidence to establish applicability; they were not reported as findings.');
 			}
 			if (r.meta?.stale || r.meta?.timestampUnknown) scanWarnings.push({type:"source-stale",message:`CVEProject: proxy response ${r.meta.timestampUnknown ? "has no trustworthy collection timestamp" : "is stale"}; advisory coverage may be outdated.`});
-			if (r.meta?.conflict) scanWarnings.push({type:"source-unavailable",message:"CVEProject: a native record conflicts with the proxy corpus; the native revision or rejection was used."});
+			// The native revision answered: a note on the data used, not a gap.
+			if (r.meta?.conflict) scanWarnings.push({type:"source-unavailable",severity:"info",kind:"limit",message:"CVEProject: a native record conflicts with the proxy corpus; the native revision or rejection was used."});
 			st.done(`${cveMatches.length} match(es)${cveDataDate ? ` · ${String(cveDataDate).slice(0, 10)}` : ""}`);
 		} catch (err) {
 			st.fail(err.message);
@@ -1931,7 +1932,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 
 
-	for (const warning of scanWarnings.slice(cveWarningStart)) if (warning.severity !== 'info') warning.reliabilityFailure = true;
+	for (const warning of scanWarnings.slice(cveWarningStart)) if (warning.severity !== 'info' && reliability.warningKind(warning) !== 'limit') warning.reliabilityFailure = true;
 
 	// 1c. Identify committed native binaries by checksum (deps.dev → CIRCL).
 	if (willBinaryId) {
@@ -2340,13 +2341,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 
 	for (const warning of scanWarnings.slice(advisoryWarningStart)) {
-		if (warning.severity !== 'info' && warning.affectsCompleteness !== false &&
+		if (warning.severity !== 'info' && warning.affectsCompleteness !== false && reliability.warningKind(warning) !== 'limit' &&
 			['source-unavailable','source-stale','osv-coverage'].includes(warning.type)) warning.reliabilityFailure=true;
 	}
-	const missingDiscovery = discoveryCoverage.assess(resolved,{store:cveStore,options,
+	scanWarnings.push(...discoveryCoverage.assessAll(resolved,{store:cveStore,options,
 		nativeSources:matchedNativeSources,completeSources:completeDiscoverySources,reviewed:reviewedMatched,
-		...privateDiscovery});
-	if (missingDiscovery) scanWarnings.push(missingDiscovery);
+		sourceFailure:scanWarnings.some(reliability.sourceFailed),...privateDiscovery}));
 	// 4e. EPSS — exploit-prediction percentile for each matched CVE (FIRST.org).
 	if (willEpss) {
 		const st = progress.start("EPSS (FIRST.org)");
@@ -2670,9 +2670,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	{ const split=require('./lib/scan/diagnostics').partitionDiagnostics(scanWarnings); scanWarnings=split.warnings; scanNotices.push(...split.notices); }
 	if (scanWarnings.length) {
 		console.log();
-		const groupedWarnings = require('./lib/reports/notices').groupReportWarnings(scanWarnings);
-		ui.warn(`${groupedWarnings.length} scan issue(s):`);
-		for (const w of groupedWarnings) {
+		// Limits of the input or of the sources are what was assessed, not issues (lib/scan/reliability.js).
+		const limits = scanWarnings.filter(w => reliability.warningKind(w) === 'limit');
+		const issues = require('./lib/reports/notices').groupReportWarnings(scanWarnings.filter(w => !limits.includes(w)));
+		const groupedLimits = require('./lib/reports/notices').groupReportWarnings(limits);
+		if (issues.length) ui.warn(`${issues.length} scan issue(s):`);
+		if (groupedLimits.length) ui.info(`What was assessed: ${groupedLimits.length} note(s) on the input and the sources.`);
+		for (const w of [...issues, ...groupedLimits]) {
 			ui.info(chalk.dim(`[${w.type}] ${w.message}`));
 			// Items may be plain strings or { id, manifestPaths } objects (the
 			// unresolved-versions warning carries the defining manifest paths).
@@ -2838,9 +2842,11 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 
 	const warmingOnly=options.importAnonymized && options.report===false && (!options.failOn || options.failOn==='none') && !options.failOnNew;
-	// An incomplete scan publishes its report marked incomplete (chapter 0 lists every
-	// gap, summary.scanReliable is false). It is cancelled only when nothing reliable can
-	// be shown, or when --fail-on-incomplete requires the missing capability.
+	// A scan that a failure of VigieVuln or of a source left incomplete publishes its report
+	// marked incomplete (chapter 0 lists every failure, summary.scanReliable is false). A limit
+	// of the input or of the sources is information on what was assessed, never incompleteness
+	// (lib/scan/reliability.js). The scan is cancelled only when nothing reliable can be shown,
+	// or when --fail-on-incomplete requires a capability a failure left incomplete.
 	const strictCapabilities = options.failOnIncomplete
 		? (options.failOnIncomplete === true ? "inventory,advisories,sources" : String(options.failOnIncomplete)).split(",").map(x => x.trim()).filter(Boolean)
 		: [];
@@ -2863,11 +2869,11 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			process.exitCode = 2;
 			console.error(reliability.cancellation([],options.lang));
 			return;
-		} else if (imageAcquisitionFailed || require("./lib/artifacts/scan").incompleteCapabilities(imageState,required).length || ((required.includes("inventory") || required.includes("sources")) && (mavenDepthLimited || reportWarnings.some(w => w.type === "dependency-coverage" || w.type === "go-coverage"))) || (required.includes("sources") && (sourceHealth.unreportedOutages(enrichmentRequestKeys).length || sourceHealth.unreportedStale(enrichmentRequestKeys).some(s=>s.blocking) || reportWarnings.some(w => w.affectsCompleteness !== false && (w.type === "source-unavailable" || w.type === "source-stale" || w.type === "osv-coverage" || w.type === "packagist-advisory-data-unknown")))) || (applicationCoverageRequired && !requiredCoverageComplete(appState.coverage, required.filter(x => x !== "sources")))) {
+		} else if (imageAcquisitionFailed || require("./lib/artifacts/scan").incompleteCapabilities(imageState,required).length || ((required.includes("inventory") || required.includes("sources")) && (mavenDepthLimited || reportWarnings.some(w => (w.type === "dependency-coverage" || w.type === "go-coverage") && reliability.warningKind(w) !== "limit"))) || (required.includes("sources") && (sourceHealth.unreportedOutages(enrichmentRequestKeys).length || sourceHealth.unreportedStale(enrichmentRequestKeys).some(s=>s.blocking) || reportWarnings.some(w => w.affectsCompleteness !== false && reliability.warningKind(w) !== "limit" && (w.type === "source-unavailable" || w.type === "source-stale" || w.type === "osv-coverage" || w.type === "packagist-advisory-data-unknown")))) || (applicationCoverageRequired && !requiredCoverageComplete(appState.coverage, required.filter(x => x !== "sources")))) {
 			ui.section("Coverage gate");
 			console.log(chalk.red(`✗ required scan checks incomplete: ${required.join(", ")}`));
 			process.exitCode = 2;
-			console.error(reliability.cancellation(reportWarnings.filter(w=>w.affectsCompleteness!==false),options.lang));
+			console.error(reliability.cancellation(reportWarnings.filter(w=>w.affectsCompleteness!==false && reliability.warningKind(w)!=='limit'),options.lang));
 			return;
 		}
 	}

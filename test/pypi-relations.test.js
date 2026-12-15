@@ -315,7 +315,8 @@ test("merged chain limits report a non-blocking relation notice", async t => {
 	const notices = warnings.filter(w => w.reason === "dependency-relations");
 	assert.ok(notices.some(w => /across manifests/.test(w.message)));
 	assert.ok(notices.every(w => !isBlocking(w)));
-	assert.ok(warnings.some(isBlocking), "existing no-lockfile warnings still block");
+	// Requirements without a lock are assessed for their pinned versions: a limit, stated, not a failure.
+	assert.ok(warnings.some(w => w.type === "no-lockfile") && !warnings.some(isBlocking));
 });
 
 test("shared lock parsers and system collect retain their existing inventory contract", async t => {

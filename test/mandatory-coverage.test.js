@@ -8,18 +8,28 @@ test('each installed version requires two discovery sources, including OSV, even
  const coverage=createDiscoveryCoverage();
  coverage.consulted(dep,'osv','1.0.0');
  coverage.consulted(dep,'vigievuln','2.0.0');
- const gap=coverage.assess(deps);
- assert.equal(isBlocking(gap),true);
- assert.deepEqual(gap.items.map(i=>i.missing),[['a second advisory source'],['OSV']]);
+ // A version without its OSV answer is a failure; a version OSV answered alone has a single source: a limit.
+ const [gap,single]=coverage.assessAll(deps);
+ assert.equal(isBlocking(gap),true);assert.equal(isBlocking(single),false);assert.equal(single.kind,'limit');
+ assert.deepEqual(gap.items.map(i=>i.missing),[['OSV']]);
+ assert.deepEqual(single.items.map(i=>[i.missing,i.reason]),[[['a second advisory source'],'single-source']]);
  coverage.consulted(dep,'cveproject','1.0.0');
  coverage.consulted(dep,'osv','2.0.0');
  assert.equal(coverage.assess(deps),null);
 });
-test('a missing exact CVE record blocks by default even with both enrichment providers disabled',()=>{
+test('a missing CVE record blocks when a record source failed, not when the user disabled them or for an alias',()=>{
  const id='CVE-2024-10001',row={source:'osv',cve:{id}};
- const missing=summarizeCveRecords([row],{nvd:false,euvd:false});
- assert.ok(isBlocking(missing.warning));
- assert.equal(missing.coverage.missing,1);
+ // Both record sources disabled by the user: stated, not a failure.
+ const disabled=summarizeCveRecords([row],{nvd:false,euvd:false});
+ assert.equal(isBlocking(disabled.warning),false);assert.equal(disabled.warning.kind,'limit');
+ assert.equal(disabled.coverage.missing,1);
+ // Offline without a saved record for the finding's own CVE: a failure.
+ const offline=summarizeCveRecords([row],{offline:true,euvd:false});
+ assert.ok(isBlocking(offline.warning));assert.equal(offline.warning.kind,'failure');
+ // An alias of a finding described by its own CVE record needs no record of its own.
+ const alias={source:'osv',cve:{id:'CVE-2024-10002',aliases:[id],description:'Heap overflow in the parser.',nvdEvidence:{records:[{id:'CVE-2024-10002'}]}}};
+ const aliased=summarizeCveRecords([alias],{offline:true,euvd:false});
+ assert.equal(isBlocking(aliased.warning),false);
  row.cve.sourceAdvisoryId='GHSA-fixture';
  assert.equal(isBlocking(summarizeCveRecords([row],{nvd:false,euvd:false}).warning),false);
 });
@@ -36,7 +46,7 @@ test('a required POM on a private Maven mirror retries a temporary 429 and keeps
  assert.notEqual(signals[0],signals[1]);
 });
 
-test('analyse publishes a host summary with one CVE record; a strict rerun without OSV is cancelled and preserves the previous reports, a default rerun publishes an incomplete report',async t=>{
+test('analyse publishes a host summary with one CVE record; OSV excluded by option is a limit; missing OSV data cancels a strict rerun and marks a default rerun incomplete',async t=>{
  const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), {spawnSync}=require('node:child_process');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-publish-host-'));t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(dir,{recursive:true,force:true});});
  const root=path.join(dir,'root'), cacheDir=path.join(dir,'cache'), out=path.join(dir,'out'), input=path.join(dir,'inventory.json');
@@ -52,25 +62,38 @@ test('analyse publishes a host summary with one CVE record; a strict rerun witho
   {distribution:targets[0].distribution,cacheDir,complete:true});
  const store=require('../lib/advisories/store').openAdvisoryStore({cacheDir});
  store.commit({queries:['system:deb:debian:12','system:deb:debian:*'].map(ecosystem=>({source:'cveproject',ecosystem,name:'fixture',version:'*',ids:[],complete:true,fetchedAt:Date.now()}))});store.close();
- const run=(extra=[])=>spawnSync(process.execPath,[path.resolve(__dirname,'../vigievuln.js'),'system','scan',input,'--offline','--lang','fr','--cache-dir',cacheDir,'--report-output',out,'--no-distro-advisories','--no-gcve','--enrich','none',...extra],
+ const run=(extra=[],cache=cacheDir)=>spawnSync(process.execPath,[path.resolve(__dirname,'../vigievuln.js'),'system','scan',input,'--offline','--lang','fr','--cache-dir',cache,'--report-output',out,'--no-distro-advisories','--no-gcve','--enrich','none',...extra],
   {cwd:dir,encoding:'utf8',env:{PATH:process.env.PATH,HOME:dir,USERPROFILE:dir}});
  const good=run();assert.equal(good.status,0,good.stderr+good.stdout);
  const files=fs.readdirSync(out);assert.deepEqual(files.sort(),['SHA256SUMS','cve-report.html','findings.json']);
  const before=new Map(files.map(file=>[file,fs.readFileSync(path.join(out,file))]));
  const doc=JSON.parse(before.get('findings.json'));assert.equal(doc.summary.scanReliable,true);assert.equal(doc.cve.length,1);
  const html=before.get('cve-report.html').toString();assert.match(html,/href="#chhost">CVE-2024-12345/);assert.match(html,/host-chart-priority/);
- // Without OSV the package lacks one of its two sources. Under --fail-on-incomplete the
- // scan is cancelled and the previous reports are left untouched.
- const cancelled=run(['--no-osv','--fail-on-incomplete','advisories']);
+ // OSV excluded by the user's option leaves the package one source: a limit, stated with what
+ // was assessed, that neither marks the report incomplete nor cancels a strict run.
+ const excluded=run(['--no-osv','--fail-on-incomplete','advisories']);
+ assert.equal(excluded.status,0,excluded.stderr);assert.doesNotMatch(excluded.stderr,/Scan annulé|Couverture incomplète/);
+ const limited=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.equal(limited.summary.scanReliable,true);assert.ok(limited.summary.assessmentLimits>=1);
+ assert.ok(limited.warnings.some(w=>w.code==='package-advisory-sources'&&w.kind==='limit'&&w.items.some(i=>i.id==='fixture@1.0-1'&&i.reason==='source-excluded')),JSON.stringify(limited.warnings));
+ const limitedHtml=fs.readFileSync(path.join(out,'cve-report.html'),'utf8');
+ assert.doesNotMatch(limitedHtml,/class="fp-intro incomplete-banner"/);assert.match(limitedHtml,/Ce qui a été évalué/);
+ // Offline data without the OSV answer the package needs is a failure. Under --fail-on-incomplete
+ // the scan is cancelled and the previous reports are left untouched.
+ const missingOsv=path.join(dir,'cache-without-osv');
+ const bare=require('../lib/advisories/store').openAdvisoryStore({cacheDir:missingOsv});
+ bare.commit({queries:['system:deb:debian:12','system:deb:debian:*'].map(ecosystem=>({source:'cveproject',ecosystem,name:'fixture',version:'*',ids:[],complete:true,fetchedAt:Date.now()}))});bare.close();
+ const kept=new Map(fs.readdirSync(out).map(file=>[file,fs.readFileSync(path.join(out,file))]));
+ const cancelled=run(['--fail-on-incomplete','advisories'],missingOsv);
  assert.equal(cancelled.status,2,cancelled.stderr);assert.match(cancelled.stderr,/Scan annulé/);
- for(const [file,body] of before)assert.deepEqual(fs.readFileSync(path.join(out,file)),body,file);
+ for(const [file,body] of kept)assert.deepEqual(fs.readFileSync(path.join(out,file)),body,file);
  // By default the same gap is not fatal (the native source assessed the package): the
  // report is replaced by one marked incomplete that names the missing OSV consultation.
- const incomplete=run(['--no-osv']);
+ const incomplete=run([],missingOsv);
  const {doc:partial}=require('./helpers/incomplete-scan')(incomplete,path.join(out,'findings.json'));
  assert.match(incomplete.stderr,/Couverture incomplète/);
- assert.ok(partial.warnings.some(w=>w.code==='package-advisory-coverage'&&w.fatal===false&&w.items.some(i=>i.id==='fixture@1.0-1'&&i.detail==='OSV')),JSON.stringify(partial.warnings));
- assert.match(fs.readFileSync(path.join(out,'cve-report.html'),'utf8'),/incomplete-banner/);
+ assert.ok(partial.warnings.some(w=>w.code==='package-advisory-coverage'&&w.kind==='failure'&&w.fatal===false&&w.items.some(i=>i.id==='fixture@1.0-1'&&i.detail==='OSV')),JSON.stringify(partial.warnings));
+ assert.match(fs.readFileSync(path.join(out,'cve-report.html'),'utf8'),/class="fp-intro incomplete-banner"/);
 });
 
 test('unsupported package managers still block while raw binary identities do not require package advisory coverage',()=>{
@@ -144,13 +167,70 @@ test('publication(): a fatal blocker, or no inventory with an inventory blocker,
  const other={type:'osv-coverage',message:'OSV gap'};
  const p=publication([other,fatal],{inventoryCount:2});
  assert.equal(p.cancel,true);assert.equal(p.incomplete,false);assert.deepEqual(p.reasons,[fatal,other],'decisive gap first, then every other gap');
- const noLock={type:'no-lockfile',message:'package.json without lockfile'};
- const empty=publication([noLock,other],{inventoryCount:0});
- assert.equal(empty.cancel,true);assert.deepEqual(empty.reasons,[noLock,other]);
+ const unreadable={type:'parse-error',message:'package-lock.json parse failed'};
+ const empty=publication([unreadable,other],{inventoryCount:0});
+ assert.equal(empty.cancel,true);assert.deepEqual(empty.reasons,[unreadable,other]);
  // An empty inventory with only an advisory-type blocker is not an inventory failure.
  assert.equal(publication([other],{inventoryCount:0}).cancel,false);
  // The same inventory blocker with an inventory publishes.
- assert.equal(publication([noLock],{inventoryCount:1}).incomplete,true);
+ assert.equal(publication([unreadable],{inventoryCount:1}).incomplete,true);
+ // A manifest without a lockfile is complete for what it declares: no cancellation, not incomplete,
+ // even when it pins nothing.
+ const noLock={type:'no-lockfile',message:'package.json without lockfile'};
+ assert.deepEqual(publication([noLock],{inventoryCount:0,strict:['inventory']}),{blockers:[],cancel:false,incomplete:false,reasons:[]});
+});
+
+test('the kinds: failures of VigieVuln or of a source it needed, limits of the input or of the sources',()=>{
+ const {warningKind,checkKind,classifyWarnings}=require('../lib/scan/reliability');
+ const failures=[{type:'parse-error',message:'poetry.lock parse failed'},
+  {type:'source-unavailable',reliabilityFailure:true,message:'OSV: refresh failed'},
+  {type:'osv-coverage',message:'OSV: offline coverage is incomplete for 2 PyPI package/version(s) without a verified consultation'},
+  {type:'dependency-coverage',reason:'maven-central-sha1-failed',message:'hash lookup failed'},
+  {type:'dependency-coverage',ecosystem:'cpp',reason:'conancenter-cached-evidence-unavailable',message:'C/C++: openssl is inventoried but not matchable'},
+  {type:'dependency-coverage',ecosystem:'cpp',kind:'failure',reason:'cpp-discovery-limit',message:'C/C++ discovery limit reached.'},
+  {type:'cms-coverage',code:'CMS_PROVIDER_FAILED',message:'provider failed'},
+  {type:'image-scan-failed',reason:'image-acquisition-failed',message:'HTTP 503'}];
+ const limits=[{type:'no-lockfile',message:'composer.json without composer.lock'},
+  {type:'unresolved-versions',message:'2 Maven dep(s) without a concrete version'},
+  {type:'go-coverage',reason:'workspace-graph-not-resolved',message:'Go workspace graph was not resolved'},
+  {type:'local-replace',message:'replaced by local path'},
+  {type:'packagist-non-packagist-package',message:'from another registry'},
+  {type:'dependency-coverage',reason:'android-vendor',reliabilityFailure:true,message:'Vendor and SoC fixes are not assessed.'},
+  {type:'dependency-coverage',reason:'sbom-unverified',message:'SBOM publisher identity and signatures were not verified.'},
+  {type:'dependency-coverage',ecosystem:'cpp',reason:'conancenter-upstream-repository-unmapped',message:'C/C++: eigen is not matchable'},
+  {type:'dependency-coverage',ecosystem:'cpp',reason:'conancenter-product-records-undetermined',message:'undetermined records'},
+  {type:'dependency-coverage',ecosystem:'cargo',message:'2 Cargo git/path/other-registry component(s) are not crates.io packages'},
+  {type:'scan-reliability',reliabilityFailure:true,code:'distribution-eol',message:'Alpine Linux v3.12 reached end of life'},
+  {type:'cms-coverage',code:'CMS_VERSION_UNKNOWN',message:'version unavailable'},
+  {type:'cms-coverage',code:'CMS_ADVISORY_NOT_QUALIFIED',message:'not qualified'}];
+ for(const w of failures)assert.equal(warningKind(w),'failure',w.message);
+ for(const w of limits)assert.equal(warningKind(w),'limit',w.message);
+ // A suppression note or an unpinned image says nothing about what was assessed.
+ assert.equal(warningKind({type:'suppressed',severity:'info',message:'note'}),null);
+ // The JSON keeps every fact with its kind; a limit never carries the failure flag.
+ const [eol]=classifyWarnings([limits[10]]);assert.equal(eol.kind,'limit');assert.equal(eol.reliabilityFailure,false);
+ assert.equal(checkKind({capability:'advisories',collector:'android-vendor',execution:'partial'}),'limit');
+ assert.equal(checkKind({capability:'advisories',collector:'alpine-tracker',execution:'partial',reason:'4 tracker requests failed'}),'failure');
+ assert.equal(checkKind({capability:'advisories',collector:'android-security-updates',execution:'failed'}),'failure');
+ assert.equal(checkKind({capability:'advisories',applicationId:'a',diagnostic:'CMS_PROVIDER_UNCONFIGURED',execution:'not-run'}),'limit');
+ assert.equal(checkKind({capability:'advisories',applicationId:'a',diagnostic:'CMS_ADVISORY_STALE',execution:'partial'}),'failure');
+ assert.equal(checkKind({capability:'advisories',execution:'completed'}),null);
+});
+
+test('package/version discovery: unknown versions, other vendors and C/C++ without identity are limits; a missing answer is a failure',()=>{
+ const coverage=createDiscoveryCoverage();
+ const unknown={ecosystem:'cargo',name:'aho-corasick',version:null,coordKey:'cargo:aho'};
+ const vendor={ecosystem:'system',manager:'apk',name:'nginx',version:'1.19.7-r1',distribution:{id:'alpine',versionId:'3.13.2'},packageOrigin:{status:'third-party'},coordKey:'apk:nginx'};
+ const theme={ecosystem:'cpp',name:'ghost/themes/casper',version:null,coordKey:'cpp:casper',packageMetadata:{cpp:{assessment:{reason:'Git metadata unavailable'}}}};
+ const failed={ecosystem:'npm',name:'left-pad',artifactId:'left-pad',version:'1.3.0',coordKey:'npm:left-pad'};
+ const only=coverage.assessAll(new Map([[unknown.coordKey,unknown],[vendor.coordKey,vendor],[theme.coordKey,theme]]));
+ assert.equal(only.length,1);assert.equal(only[0].kind,'limit');assert.equal(isBlocking(only[0]),false);assert.equal(only[0].fatal,false);
+ assert.deepEqual(only[0].items.map(i=>i.reason).sort(),['other-vendor','version-unknown','version-unknown']);
+ // Nothing assessed because of limits alone is not "nothing reliable": no cancellation.
+ assert.equal(require('../lib/scan/reliability').publication(only,{inventoryCount:3}).cancel,false);
+ const both=coverage.assessAll(new Map([[unknown.coordKey,unknown],[failed.coordKey,failed]]));
+ assert.deepEqual(both.map(w=>w.kind),['failure','limit']);assert.equal(both[0].fatal,true,'every version unassessed and a source failed');
+ assert.deepEqual(both[0].items.map(i=>i.id),['left-pad@1.3.0']);
 });
 
 test('publication(): --fail-on-incomplete cancels only when a blocker capability is required',()=>{

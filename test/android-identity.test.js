@@ -73,7 +73,7 @@ test('symlink escapes and oversized properties are unreadable evidence',async t=
  fs.unlinkSync(path.join(dir,'system/build.prop'));put(dir,'system/build.prop','a'.repeat(1024*1024+1));
  result=await collectSystemInventory(dir);assert.equal(result.distribution.android.files[0].status,'unreadable');
  put(dir,'system/build.prop','ro.build.version.sdk=34\n'.repeat(10001));
- result=await collectSystemInventory(dir);assert.equal(result.distribution.android.files[0].status,'unreadable');assert.ok(result.warnings.some(w=>w.includes('record limit')));
+ result=await collectSystemInventory(dir);assert.equal(result.distribution.android.files[0].status,'unreadable');const limit=result.warnings.find(w=>w.message?.includes('record limit'));assert.ok(limit);assert.equal(limit.kind,'failure','an unreadable property file is a failure');
 });
 test('saved inventory round-trip retains Android system, missing fields, conflicts and origins',async t=>{
  const dir=root(t);put(dir,'system/build.prop',props);put(dir,'vendor/build.prop','ro.build.version.security_patch=2025-04-05\n');

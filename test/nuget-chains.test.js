@@ -292,9 +292,10 @@ test("NuGet chain-only notices do not block inventory publication or mark report
 				assert.doesNotMatch(report, /class="fp-intro incomplete-banner"/);
 				assert.match(report, reason === "nuget-graph-parse" ? /NuGet dependency graph could not be read/ : /NuGet:/);
 			}
-			// Existing inventory gaps still block the strict gate.
+			// A project without packages.lock.json is assessed for its pinned versions: a limit, stated,
+			// that never cancels, even under the strict gate.
 			if (warnings.some(w => w.type === "no-lockfile")) {
-				assert.equal(publication(warnings, { inventoryCount: deps.size, strict: ["inventory"] }).cancel, true);
+				assert.equal(publication(warnings, { inventoryCount: deps.size, strict: ["inventory"] }).cancel, false);
 			}
 		});
 	}

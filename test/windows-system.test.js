@@ -41,7 +41,10 @@ function gap(result,expected=message) {
  const records=result.artifacts[0].coverage.filter(c=>c.collector==='windows-security-updates');
  assert.equal(records.length,1);assert.equal(records[0].execution,'not-run');assert.equal(records[0].result,'indeterminate');
  const warnings=result.warnings.filter(w=>/Windows security updates|windows-security-updates/.test(w.message));
- assert.equal(warnings.length,1,JSON.stringify(result.warnings));assert.equal(warnings[0].message,expected);assert.ok(isBlocking(warnings[0]));
+ // Guides missing from the offline data are a failure; a source the user excluded or a build the input
+ // does not establish is a limit, stated the same way and never clean.
+ assert.equal(warnings.length,1,JSON.stringify(result.warnings));assert.equal(warnings[0].message,expected);assert.equal(isBlocking(warnings[0]),expected===message);
+ assert.equal(warnings[0].kind,expected===message?'failure':'limit');
  assert.doesNotMatch(JSON.stringify(result),/os-release|package database/);
  return warnings[0];
 }
@@ -96,7 +99,7 @@ for(const windows of ['Windows','WINDOWS'])test('all content walkers prune '+win
  assert.ok(!plain.deps.some(d=>d.artifactPath?.startsWith('Users/')));assert.ok(!visited.some(inside));
 });
 
-test('one blocking Windows advisory gap survives inventory replay and every source exclusion; outside binaries retain their notice',async t=>{
+test('one Windows advisory gap survives inventory replay and every source exclusion; outside binaries retain their notice',async t=>{
  const f=setup(t);f.put('Windows/System32/app',elf());f.put('Program Files/App/app',elf());f.put('apps/Windows/app',elf());
  const target=await collectSystemTarget(f.target,f.options),file=path.join(f.dir,'inventory.json');
  await writeSnapshot(file,[target],{validate:true});
@@ -104,12 +107,13 @@ test('one blocking Windows advisory gap survives inventory replay and every sour
  assert.deepEqual(replay[0].distribution,target.distribution);assert.deepEqual(replay[0].metadata.systemDirectories,['Windows']);
  for(const targets of [[target],replay])for(const options of [{},{osv:false},{distroAdvisories:false},{osv:false,distroAdvisories:false}]) {
   const result=await assessInventories(targets,{...f.options,...options});const expected=options.distroAdvisories===false?disabled:message;const warning=gap(result,expected);
-  assert.equal(result.warnings.filter(isBlocking).length,1,JSON.stringify(result.warnings));
+  const failure=expected===message;
+  assert.equal(result.warnings.filter(isBlocking).length,failure?1:0,JSON.stringify(result.warnings));
   assert.equal(result.notices.filter(w=>w.message==='2 software folders (2 native files) have no supported package/version identity for advisory queries.').length,1);
-  assert.equal(publication(result.warnings,{inventoryCount:2}).incomplete,true);
-  assert.equal(publication(result.warnings,{inventoryCount:2,strict:['advisories']}).cancel,true);
+  assert.equal(publication(result.warnings,{inventoryCount:2}).incomplete,failure);
+  assert.equal(publication(result.warnings,{inventoryCount:2,strict:['advisories']}).cancel,failure);
   const doc=require('../lib/reports/json-export').buildFindings({...result,projectInfo:{artifacts:result.artifacts}});
-  assert.equal(doc.summary.scanReliable,false);
+  assert.equal(doc.summary.scanReliable,!failure);
   const repeated=structuredClone(target);repeated.warnings.push(warning,warning);repeated.coverage.push(...result.artifacts[0].coverage.filter(c=>c.collector==='windows-security-updates'));
   gap(await assessInventories([repeated],{...f.options,...options}),expected);
  }
@@ -124,7 +128,7 @@ test('one blocking Windows advisory gap survives inventory replay and every sour
  assert.ok(applyComponentScope({...fromSbom,evidence:'content-inventory',metadata:{platform:fromSbom.metadata.platform},deps:[],warnings:[],coverage:[]}).warnings.some(w=>/predates system directory/.test(w.message)));
 });
 
-test('system collect exports directory attribution; system scan publishes incomplete and strict replay exits 2',async t=>{
+test('system collect exports directory attribution; missing guides publish incomplete and strict replay exits 2, excluded sources do not',async t=>{
  const f=setup(t);f.put('Windows/System32/app',elf());f.put('Program Files/App/app',elf());
  f.put('Windows/compose.yaml','services:\n  app:\n    image: hidden:1\n');f.put('Program Files/App/compose.yaml','services:\n  app:\n    image: visible:1\n');
  const cli=path.resolve(__dirname,'../vigievuln.js'),file=path.join(f.dir,'inventory.json'),out=path.join(f.dir,'out'),hook=path.join(f.dir,'no-network.cjs');
@@ -136,9 +140,9 @@ test('system collect exports directory attribution; system scan publishes incomp
  const common=['--offline','--lang','en','--cache-dir',f.cacheDir,'--report-output',out,'--enrich','none','--no-eol','--no-gcve'];
  for(const input of [f.root,file])for(const extra of [[],['--no-osv','--no-distro-advisories']]) {
   const scanned=run(['scan',input,...common,...extra]);assert.equal(scanned.status,0,scanned.stderr+scanned.stdout);
-  const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.equal(doc.summary.scanReliable,false);
+  const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.equal(doc.summary.scanReliable,!!extra.length);
   assert.equal(doc.warnings.filter(w=>w.message===(extra.length?disabled:message)).length,1);assert.equal(doc.artifacts[0].coverage.filter(c=>c.collector==='windows-security-updates').length,1);
-  const strict=run(['scan',input,...common,...extra,'--fail-on-incomplete']);assert.equal(strict.status,2,strict.stderr+strict.stdout);
+  const strict=run(['scan',input,...common,...extra,'--fail-on-incomplete']);assert.equal(strict.status,extra.length?0:2,strict.stderr+strict.stdout);
  }
  const nested=path.join(f.dir,'nested.json');
  const excluded=run(['collect',f.root,'--projects',path.join(f.root,'Windows'),'-o',nested]);assert.equal(excluded.status,0,excluded.stderr);

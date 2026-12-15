@@ -8,7 +8,10 @@ const { makeSourceDependency, repositoryQuery } = require('../lib/codecs/cpp/ide
 const { reference } = require('../lib/codecs/cpp/conan-reference');
 const { queryOsvForDeps } = require('../lib/providers/osv/query');
 const { mergeBySource } = require('../lib/findings/merge');
-const { createDiscoveryCoverage, publication, isBlocking } = require('../lib/scan/reliability');
+const { createDiscoveryCoverage, publication, isBlocking, warningKind } = require('../lib/scan/reliability');
+// A gap stated in the report: a failure, or a limit of the declaration or of the sources (lib/scan/reliability.js).
+const stated = w => w.severity !== 'info' && ['failure', 'limit'].includes(warningKind(w));
+const limit = w => stated(w) && warningKind(w) === 'limit';
 const { configureResourceRoute } = require('../lib/providers');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-conancenter-cpe-'));
@@ -60,7 +63,9 @@ test('table components are assessed by product and version; both lanes add up in
 	// Collection already reported the declarations it could refuse on its own.
 	warnings.length = 0;
 	await codec.checkRegistry(deps, opts);
-	const repositoryGaps = warnings.filter(isBlocking).map(w => `${w.component}:${w.reason}`).sort();
+	// What a declaration does not establish is a limit: stated, never clean, never a failure.
+	assert.ok(warnings.filter(stated).every(limit));
+	const repositoryGaps = warnings.filter(stated).map(w => `${w.component}:${w.reason}`).sort();
 	assert.deepEqual(repositoryGaps, ['expat:conancenter-user-channel-provenance-unverified', 'gtest:conancenter-recipe-missing',
 		'hiredis:conancenter-patched-source-applicability-unknown', 'libjpeg:conancenter-recipe-missing', 'openssl:conancenter-recipe-missing',
 		'zlib:conancenter-version-entry-missing', 'zlib:conancenter-version-entry-missing']);
@@ -82,12 +87,12 @@ test('table components are assessed by product and version; both lanes add up in
 		records: { status: 'not-consulted', reason: 'conancenter-product-records-excluded' } });
 	// An undetermined configuration is a named gap, never a clean result.
 	const undetermined = warnings.find(w => w.reason === 'conancenter-product-configurations-undetermined');
-	assert.ok(isBlocking(undetermined) && /CVE-2015-3216/.test(undetermined.message) && undetermined.component === 'openssl');
+	assert.ok(limit(undetermined) && /CVE-2015-3216/.test(undetermined.message) && undetermined.component === 'openssl');
 	assert.deepEqual(checks.find(c => c.product === 'openssl'), { collector: 'nvd-conancenter-product', source: 'nvd', product: 'openssl', version: '1.1.1t',
 		cpe: 'openssl:openssl', scope: 'upstream-cpe-version', count: 1, execution: 'completed', result: 'affected', fetchedAt: product(openssl).fetchedAt,
 		unknown: 1, undecidableIds: ['CVE-2015-3216'], affectsAssessment: true, reason: 'Some CPE configuration conditions could not be established.' });
 	// The repository-lane reasons of assessed components are no longer gaps; the others remain.
-	assert.deepEqual(warnings.filter(isBlocking).map(w => `${w.component}:${w.reason}`).sort(), ['expat:conancenter-user-channel-provenance-unverified',
+	assert.deepEqual(warnings.filter(stated).map(w => `${w.component}:${w.reason}`).sort(), ['expat:conancenter-user-channel-provenance-unverified',
 		'gtest:conancenter-recipe-missing', 'libjpeg:conancenter-recipe-missing', 'openssl:conancenter-product-configurations-undetermined',
 		'zlib:conancenter-version-entry-missing']);
 	const superseded = warnings.filter(w => w.supersededBy === 'nvd-conancenter-product');
@@ -129,13 +134,14 @@ test('table components are assessed by product and version; both lanes add up in
 	for (const finding of both) assert.deepEqual(finding.cve.applicabilityEvidence.map(e => e.kind).sort(), ['declared-source', 'product-version']);
 	assert.deepEqual(mergeBySource(mergeBySource([], osv), matches).filter(m => m.dep.name === 'expat').map(m => m.cve.applicabilityEvidence.length), [2, 2]);
 
-	// Coverage: only expat has both sources; the report is published and incomplete.
+	// Coverage: only expat has both sources; the others are stated with the reason: the report is complete.
 	const gap = coverage.assess(deps);
 	assert.equal(gap.assessed, 8);
 	assert.equal(gap.unassessed, 4);
 	assert.equal(gap.fatal, false);
-	assert.deepEqual(gap.items.filter(i => i.detail === 'OSV').map(i => i.id.replace(/^cpp:[0-9a-f]+/, '')).length, 3);
-	assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).incomplete, true);
+	assert.equal(gap.kind, 'limit');
+	assert.deepEqual(gap.items.filter(i => i.missing.length === 1 && i.missing[0] === 'OSV').length, 3);
+	assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).incomplete, false);
 
 	// Offline replay from the cache: same findings, no request, dated notice.
 	const replay = await codec.collect(path.join(fixtures, 'project'));
@@ -150,7 +156,7 @@ test('table components are assessed by product and version; both lanes add up in
 	assert.equal(Date.parse(dated.oldestFetchedAt), Math.min(...[...deps.values()].map(d => product(d)?.fetchedAt).filter(Number.isFinite)));
 });
 
-test('offline without a saved consultation, NVD unavailable and NVD excluded never become clean', async () => {
+test('offline without a saved consultation, NVD unavailable and NVD excluded never become clean; only a failure cancels', async () => {
 	const cases = [
 		{ name: 'offline', opts: { offline: true }, reason: 'conancenter-product-cached-consultation-unavailable', requests: 0 },
 		{ name: 'outage', opts: {}, nvdStatus: 503, reason: 'conancenter-product-nvd-unavailable', requests: 4 },
@@ -171,10 +177,10 @@ test('offline without a saved consultation, NVD unavailable and NVD excluded nev
 		for (const [name, version] of [['openssl', '1.1.1t'], ['zlib', '1.2.11'], ['expat', '2.4.8'], ['hiredis', '1.0.0']])
 			assert.deepEqual([product(component(deps, name, version)).status, product(component(deps, name, version)).reason], ['not-assessed', item.reason], `${item.name} ${name}`);
 		assert.ok(checks.filter(c => c.reason && c.product !== 'libjpeg' && c.version !== 'cci.20200101').every(c => c.count === 0 && c.result !== 'no-match'), item.name);
-		// The repository-lane gaps are not superseded, and the report stays incomplete.
+		// The repository-lane gaps are not superseded and stay stated.
 		assert.equal(warnings.filter(w => w.supersededBy).length, 0, item.name);
 		for (const name of ['openssl', 'zlib', 'hiredis'])
-			assert.ok(warnings.some(w => isBlocking(w) && w.component === name && /^conancenter-(recipe-missing|version-entry-missing|patched-source)/.test(w.reason)), `${item.name} ${name}`);
+			assert.ok(warnings.some(w => limit(w) && w.component === name && /^conancenter-(recipe-missing|version-entry-missing|patched-source)/.test(w.reason)), `${item.name} ${name}`);
 		const own = warnings.filter(w => w.reason === item.reason);
 		if (item.reason === 'conancenter-product-nvd-excluded') {
 			assert.equal(own.length, 1, item.name);
@@ -186,7 +192,12 @@ test('offline without a saved consultation, NVD unavailable and NVD excluded nev
 		}
 		const gap = createDiscoveryCoverage().assess(deps);
 		assert.equal(gap.unassessed, 8, item.name);
+		// Nothing assessed: expat's repository consultation is not made here, a failure, so the scan is cancelled.
+		// NVD excluded by the user's options leaves the other components stated as limits, not failures.
 		assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).cancel, true, item.name);
+		const productFailure = !['conancenter-product-nvd-excluded'].includes(item.reason);
+		const failed = createDiscoveryCoverage().assessAll(deps).find(w => w.kind === 'failure').items.map(i => i.id).sort();
+		assert.deepEqual(failed, productFailure ? ['expat@2.4.8', 'hiredis@1.0.0', 'openssl@1.1.1t', 'zlib@1.2.11'] : ['expat@2.4.8'], item.name);
 	}
 });
 
@@ -291,7 +302,7 @@ test('the CVE record lane adds what the records state, with each lane\'s verdict
 	const state = product(openssl);
 	assert.deepEqual([state.status, state.records.status, state.records.findings, state.records.undetermined], ['assessed', 'assessed', 1, ['CVE-2016-7053']]);
 	const notice = warnings.find(w => w.reason === 'conancenter-product-records-undetermined');
-	assert.ok(isBlocking(notice) && notice.component === 'openssl' && /CVE-2016-7053/.test(notice.message));
+	assert.ok(limit(notice) && notice.component === 'openssl' && /CVE-2016-7053/.test(notice.message));
 	const check = coverage.find(c => c.collector === 'cve-record-conancenter-product' && c.product === 'openssl');
 	assert.deepEqual([check.execution, check.result, check.concerned, check.count, check.unknown], ['completed', 'affected', 3, 2, 1]);
 	assert.ok(consulted.includes('openssl@1.1.1t:cveproject') && consulted.includes('hiredis@1.0.0:cveproject'));

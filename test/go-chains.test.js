@@ -89,8 +89,10 @@ test("go.sum without a manifest retains its historical scope with unknown direct
 	assert.equal(get(result, "c").via, undefined);
 	assert.deepEqual(get(result, "c").versionRelations, { "2.0.0": ["unknown"] });
 	assert.match(result.warnings.find(w => w.reason === "dependency-chains-incomplete").message, /1 entries have uncertain directness/);
-	assert.equal(publication(result.warnings, { inventoryCount: 1 }).incomplete, true);
-	assert.equal(publication(result.warnings, { inventoryCount: 1, strict: ["inventory"] }).cancel, true);
+	// go.sum records checksums, not the selected graph: a limit of the input, stated, not incomplete.
+	assert.ok(result.warnings.some(w => w.reason === "module-graph-not-resolved"));
+	assert.equal(publication(result.warnings, { inventoryCount: 1 }).incomplete, false);
+	assert.equal(publication(result.warnings, { inventoryCount: 1, strict: ["inventory"] }).cancel, false);
 });
 
 test("pre-1.17 go.sum candidates gain chains only when the vendor version agrees", async t => {

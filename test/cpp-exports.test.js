@@ -49,7 +49,8 @@ test('unknown identities are exported as gaps, never findings or clean baseline 
 	const before = buildFindings({ resolvedDeps, cveMatches: mergeBySource([], matches) });
 	const unknown = makeSourceDependency({ ...input, tag: null });
 	const after = buildFindings({ resolvedDeps: new Map([[unknown.coordKey, unknown]]), cveMatches: [], warnings: [coverageWarning(unknown)] });
-	assert.equal(after.summary.scanReliable, false);
+	assert.equal(after.summary.scanReliable, true);
+	assert.equal(after.warnings[0].kind, 'limit');
 	assert.equal(after.summary.cve.total, 0);
 	assert.equal(after.warnings[0].evidence.assessment.status, 'not-matchable');
 	const diff = diffFindings(before, after);
@@ -58,7 +59,10 @@ test('unknown identities are exported as gaps, never findings or clean baseline 
 	const warnings = [];
 	await queryOsvForDeps(resolvedDeps, { cacheDir: path.join(root, 'empty'), fetcher: async () => Response.json({}), onWarning: w => warnings.push(w) });
 	const empty = buildFindings({ resolvedDeps, cveMatches: [], warnings });
-	assert.equal(empty.summary.scanReliable, false);
+	// OSV answered and attributes nothing to this repository: normal, stated, not incomplete; the baseline
+	// still does not count the earlier finding as resolved.
+	assert.equal(empty.summary.scanReliable, true);
+	assert.ok(empty.warnings.some(w => w.kind === 'limit' && /no repository advisory was established/.test(w.message)));
 	assert.equal(diffFindings(before, empty).cve.unassessed.length, 1);
 });
 

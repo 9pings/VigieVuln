@@ -146,13 +146,35 @@ test("findings JSON carries application inventory, warnings and coverage even wi
 	assert.equal(doc.schema, "fad-findings/1");
 	assert.deepEqual(doc.applications, applications);
 	assert.deepEqual(doc.applicationInventory, applicationInventory);
-	assert.deepEqual(doc.coverage, coverage);
+	// A check an unconfigured source left open is a limit: kept with its kind, never incomplete coverage.
+	assert.deepEqual(doc.coverage, [{ ...coverage[0], kind: "limit" }]);
 	assert.deepEqual(doc.warnings, warnings);
 	assert.equal(doc.summary.applications, 1);
 	assert.equal(doc.summary.applicationComponents, 1);
-	assert.equal(doc.summary.coverageIncomplete, 1);
-	assert.equal(doc.summary.applicationCoverageIncomplete, 1);
+	assert.equal(doc.summary.coverageIncomplete, 0);
+	assert.equal(doc.summary.applicationCoverageIncomplete, 0);
 	assert.equal(doc.summary.coverageWarnings, 0);
+	assert.equal(doc.summary.scanReliable, true);
+	// A check that failed (the provider did not answer) is incomplete coverage.
+	const failed = buildFindings({ applications, applicationInventory, warnings,
+		coverage: [{ ...coverage[0], execution: "failed", diagnostic: "CMS_PROVIDER_FAILED" }] });
+	assert.equal(failed.coverage[0].kind, "failure");
+	assert.equal(failed.summary.applicationCoverageIncomplete, 1);
+	assert.equal(failed.summary.coverageIncomplete, 1);
+});
+
+test("findings JSON keeps every warning with its kind and counts limits apart", () => {
+	const doc = buildFindings({ warnings: [
+		{ type: "no-lockfile", message: "package.json without lockfile" },
+		{ type: "parse-error", message: "package-lock.json parse failed" },
+		{ type: "suppressed", severity: "info", message: "note" },
+	] });
+	assert.deepEqual(doc.warnings.map(w => w.kind), ["limit", "failure"]);
+	assert.equal(doc.summary.scanReliable, false);
+	assert.equal(doc.summary.assessmentLimits, 1);
+	assert.equal(doc.summary.coverageWarnings, 1);
+	const limits = buildFindings({ warnings: [{ type: "no-lockfile", message: "package.json without lockfile" }] });
+	assert.equal(limits.summary.scanReliable, true);assert.equal(limits.summary.coverageIncomplete, 0);
 });
 
 test("findings JSON summary includes source and dependency coverage uncertainty", () => {

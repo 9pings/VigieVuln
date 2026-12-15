@@ -62,11 +62,15 @@ test('Conan text: old CVEs match, current controls do not; patches, aliases and 
 	assert.ok(warnings.some(w => w.reason === 'conancenter-user-channel-provenance-unverified'));
 	assert.ok(warnings.some(w => w.reason === 'conancenter-version-entry-missing'));
 	assert.ok(warnings.some(w => w.reason === 'conancenter-upstream-version-alias-unverified'));
+	// Components without an identity a source knows, or with OSV alone, are limits stated with what was
+	// assessed; never a clean verdict, never an incomplete report.
 	const gap = coverage.assess(deps);
 	assert.equal(gap.assessed, 8);
 	assert.equal(gap.unassessed, 4);
 	assert.equal(gap.fatal, false);
-	assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).incomplete, true);
+	assert.equal(gap.kind, 'limit');
+	assert.ok(gap.items.every(i => ['no-source-identity', 'single-source'].includes(i.reason)), JSON.stringify(gap.items));
+	assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).incomplete, false);
 	const replay = await codec.collect(path.join(fixtures, 'text'));
 	const trap = () => { throw Error('unexpected offline request'); };
 	await codec.checkRegistry(replay.deps, { ...opts, offline: true, fetcher: trap });

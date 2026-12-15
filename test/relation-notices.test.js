@@ -50,19 +50,19 @@ for (const [ecosystem, files, reason] of cases) test(`${ecosystem}: relation not
 	assert.ok(html.includes(warnings[0].message.split(/[<>&]/)[0]));
 });
 
-test("inventory and version gaps still block strict publication", async t => {
-	for (const [ecosystem, files, type] of [
-		["composer", { "composer.lock": "not JSON" }, "parse-error"],
-		["nuget", { "packages.lock.json": "not JSON" }, "parse-error"],
-		["pypi", { "poetry.lock": "[[invalid" }, "parse-error"],
-		["go", { "go.mod": "module example.com/app\ngo 1.21\nrequire example.com/leaf v1.0.0\nreplace example.com/leaf => ./local\n" }, "local-replace"],
-		["gradle", { "build.gradle": 'dependencies { implementation "example:leaf:$missing" }' }, "unresolved-versions"],
+test("unreadable files block strict publication; versions the input leaves open are stated limits", async t => {
+	for (const [ecosystem, files, type, failure] of [
+		["composer", { "composer.lock": "not JSON" }, "parse-error", true],
+		["nuget", { "packages.lock.json": "not JSON" }, "parse-error", true],
+		["pypi", { "poetry.lock": "[[invalid" }, "parse-error", true],
+		["go", { "go.mod": "module example.com/app\ngo 1.21\nrequire example.com/leaf v1.0.0\nreplace example.com/leaf => ./local\n" }, "local-replace", false],
+		["gradle", { "build.gradle": 'dependencies { implementation "example:leaf:$missing" }' }, "unresolved-versions", false],
 	]) {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "inventory-notices-"));
 		t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 		for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), content);
 		const { deps, warnings } = await require(`../lib/codecs/${ecosystem}.codec`).collect(dir, { offline: true });
-		assert.ok(warnings.some(w => w.type === type && isBlocking(w)), ecosystem);
-		assert.equal(publication(warnings, { inventoryCount: deps.size, strict: ["inventory"] }).cancel, true, ecosystem);
+		assert.ok(warnings.some(w => w.type === type && isBlocking(w) === failure), ecosystem);
+		assert.equal(publication(warnings, { inventoryCount: deps.size, strict: ["inventory"] }).cancel, failure, ecosystem);
 	}
 });

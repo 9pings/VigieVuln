@@ -149,13 +149,13 @@ test("the application synthesis lists every instance with counts, priority and c
 	assert.match(html, /9\.8/);
 	// site-b completed advisory search with no match is stated, never implied
 	assert.match(html, /No matching advisory in the consulted data\./);
-	// site-c was never checked: an incomplete evaluation, not a clean bill
-	assert.match(html, /Evaluation incomplete\./);
+	// site-c was never checked: its source is not configured, a limit stated as such, never a clean bill
+	assert.match(html, /Not every component could be evaluated; see the coverage column\./);assert.doesNotMatch(html, /Evaluation incomplete\./);
 	// the synthesis adds no CVE rows and no fabricated counts
 	assert.equal((html.match(/class="cve-row/g) || []).length, 1);
 	const word = generateWordReport({ cveMatches: [direct], applications: apps, applicationInventory: inventory, coverage, projectInfo });
 	assert.match(word, /Instance synthesis/);
-	assert.match(word, /Evaluation incomplete\./);
+	assert.match(word, /Not every component could be evaluated/);
 });
 
 test("a mixed-coverage instance reads as partial even when a core advisory matched", () => {
@@ -185,7 +185,7 @@ test("a mixed-coverage instance reads as partial even when a core advisory match
 		assert.match(report, /2 not evaluated/, "the number of unassessed components is shown");
 		assert.match(report, /CMS_IDENTITY_UNVERIFIED/);
 		// a finding on the core does not silence the incomplete-evaluation note
-		assert.match(report, /Evaluation incomplete\./);
+		assert.match(report, /Not every component could be evaluated/);
 	}
 });
 

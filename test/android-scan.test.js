@@ -25,7 +25,10 @@ test('system collection lists APK software including unknown versions and retain
   assert.equal(require('../lib/findings/gate').evaluateGate(result.cveMatches,'high').failed,true);
   assert.equal(artifact.components.filter(d=>d.manager==='android-apk').length,2);assert.equal(artifact.androidUpdates.inventoryEvidence,candidate.evidence);
   assert.equal(artifact.coverage.find(c=>c.collector==='android-applications').count,2);
-  const findings=require('../lib/reports/json-export').buildFindings({...result,projectInfo:{artifacts:result.artifacts}});assert.equal(findings.summary.scanReliable,false);
+  // What the bulletins do not cover is stated, not a failure: the report is complete for what was assessed.
+  const findings=require('../lib/reports/json-export').buildFindings({...result,projectInfo:{artifacts:result.artifacts}});assert.equal(findings.summary.scanReliable,true);
+  assert.ok(findings.warnings.length && findings.warnings.every(w=>w.kind==='limit'),JSON.stringify(findings.warnings));
+  assert.ok(findings.warnings.some(w=>w.reason==='android-feed-scope'&&/2 applications \(APK\)/.test(w.message)));
   assert.equal(findings.cve.length,14);assert.equal(result.resolvedDeps.size,3);
  }
 });
@@ -73,7 +76,7 @@ async function cachedAssessment(f,raw=feed()){
 test('Android patch groups become one level row and one shared action in HTML, Word, JSON and XLSX, in both languages',async t=>{
  const f=setup(t),r=await cachedAssessment(f),p=payload(r),a=r.artifacts[0];
  assert.equal(a.androidUpdates.missingUpdates.length,2);assert.equal(r.cveMatches.length,14);
- const doc=buildFindings(p);assert.equal(doc.summary.cve.total,14);assert.equal(doc.summary.cve.high,14);assert.equal(doc.summary.scanReliable,false);
+ const doc=buildFindings(p);assert.equal(doc.summary.cve.total,14);assert.equal(doc.summary.cve.high,14);assert.equal(doc.summary.scanReliable,true);
  const plan=doc.remediation;assert.equal(plan.summary.directChanges,1);assert.equal(plan.summary.exceptions,0);
  const action=plan.owners[0].changes[0];assert.equal(action.kind,'android-update');assert.equal(action.cveCount,14);
  assert.equal(action.installed,'2025-05-05');assert.equal(action.target,'2025-06-01');assert.equal(action.targetStatus,'latest-known');assert.equal(action.assessmentIncomplete,true);
@@ -147,7 +150,7 @@ test('completed Android system comparison verifies its target despite limits on 
  assert.equal(assessment.coverage.filter(c=>c.execution==='partial').length,4);assert.equal(assessment.indeterminate.length,0);
  const doc=buildFindings(p),action=doc.remediation.owners[0].changes[0];
  assert.equal(action.targetStatus,'verified');assert.equal(action.assessmentIncomplete,false);
- assert.equal(action.cveCount,14);assert.equal(action.target,'2025-06-01');assert.equal(doc.summary.scanReliable,false);
+ assert.equal(action.cveCount,14);assert.equal(action.target,'2025-06-01');assert.equal(doc.summary.scanReliable,true);
  const sheet=require('../lib/reports/xlsx-export').sheets(doc).find(([name])=>name==='Remediation');
  assert.ok(sheet[2][0].includes('verified'));
  for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
@@ -178,7 +181,9 @@ test('unavailable feed, unsupported SDK and indeterminate identity never render 
   f.put('system/build.prop',`ro.build.version.release=${release}\nro.build.version.sdk=${sdk}\nro.build.version.codename=REL\nro.build.version.security_patch=${patch}\n`);
   const target=await inventoryTarget(f.target,f.options),r=await assessInventories([target],f.options);
   assert.equal(r.artifacts[0].androidUpdates.status,state==='unavailable'?state:'indeterminate');assert.equal(r.cveMatches.length,0);
-  assert.equal(buildFindings(payload(r)).summary.scanReliable,false);
+  // A feed VigieVuln could not obtain is a failure; a release the feed does not carry or an identity
+  // the input does not establish is a limit, never shown as clean either.
+  assert.equal(buildFindings(payload(r)).summary.scanReliable,state!=='unavailable');
   for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
    const html=render({...payload(r),locale}),body=DomUtils.textContent(block(html));
    assert.match(body,locale==='en'?en:fr);assert.doesNotMatch(body,/No missing|Aucune mise à jour.*manquante/);assert.equal(rows(html).length,0);
@@ -197,7 +202,7 @@ test('covered system fixes with unknown vendor records remain incomplete; a cove
  // The same fixture restricted to system-assessable records isolates a covered interval.
  delete raw.vulnerabilities['2025-06-05'];
  const covered=await cachedAssessment(clean,raw);assert.equal(covered.cveMatches.length,0);assert.equal(covered.artifacts[0].androidUpdates.covered.length,14);
- assert.equal(buildFindings(payload(covered)).summary.scanReliable,false);
+ assert.equal(buildFindings(payload(covered)).summary.scanReliable,true);
  for(const render of [generateHtmlReport,generateWordReport])for(const locale of ['en','fr']){
   const html=render({...payload(covered),locale}),body=DomUtils.textContent(block(html));
   assert.match(body,locale==='en'?/No missing system security update in the feed interval read/:/Aucune mise à jour de sécurité système manquante dans l’intervalle du flux lu/);
@@ -208,7 +213,8 @@ test('covered system fixes with unknown vendor records remain incomplete; a cove
  const stale=await assessInventories([target],clean.options);
  for(const render of [generateHtmlReport,generateWordReport])for(const locale of ['en','fr']){
   const body=DomUtils.textContent(block(render({...payload(stale),locale})));
-  assert.match(body,/synthetic outage/);assert.doesNotMatch(body,/No missing|Aucune mise à jour.*manquante/);
+  // Read offline, the saved feed states its date and the earlier refresh failure (lib/scan/reliability.js).
+  assert.match(body,/synthetic outage/);assert.match(body,locale==='en'?/read from saved data/:/lu depuis les données enregistrées/);
  }
 });
 test('large Android assessments keep the normal 100-advisory detail limit, severity, all counts and one action',async t=>{

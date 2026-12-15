@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { parseGemfile, parseGemfileFile, MAX_BYTES, MAX_LINES } = require("../lib/codecs/ruby/gemfile");
-const { isBlocking, publication } = require("../lib/scan/reliability");
+const { isBlocking, publication, warningKind } = require("../lib/scan/reliability");
 const { detectCodecs } = require("../lib/codecs");
 const ruby = require("../lib/codecs/ruby.codec");
 const composer = require("../lib/codecs/composer.codec");
@@ -40,7 +40,7 @@ test("a Gemfile without Gemfile.lock gives its exactly pinned gems and a no-lock
 		message: 'Gemfile without Gemfile.lock — best-effort: 1 pinned, 9 not resolvable (range, no version, other source or unread declaration) skipped (run "bundle lock")' }]);
 });
 
-test("the Ruby no-lockfile warning marks the scan incomplete by the mechanism of the Composer one", async t => {
+test("the Ruby no-lockfile warning is treated like the Composer one: a limit, stated, never incomplete", async t => {
 	const dir = tmp(t, "vv-composer-nolock-");
 	fs.writeFileSync(path.join(dir, "composer.json"), JSON.stringify({ name: "x/y", require: { "a/pinned": "1.2.3", "b/range": "^2.0" } }));
 	const reference = (await composer.collect(dir, {})).warnings.find(w => w.type === "no-lockfile");
@@ -48,17 +48,19 @@ test("the Ruby no-lockfile warning marks the scan incomplete by the mechanism of
 	assert.equal(warnings.length, 1);
 	const { manifestPath, message, ...rest } = warnings[0], { manifestPath: p, message: m, ...expected } = reference;
 	assert.deepEqual(rest, expected); // same type, no field that would change its treatment
-	assert.equal(isBlocking(reference), true);
-	assert.equal(isBlocking(warnings[0]), true);
+	// Without a lock the report is complete for what the Gemfile pins (lib/scan/reliability.js).
+	assert.equal(isBlocking(reference), false);
+	assert.equal(isBlocking(warnings[0]), false);
+	assert.equal(warningKind(warnings[0]), "limit");
 	const policy = publication(warnings, { inventoryCount: deps.size });
 	assert.equal(policy.cancel, false);
-	assert.equal(policy.incomplete, true);
-	assert.deepEqual(policy.blockers, warnings);
-	// Under --fail-on-incomplete inventory it is a failure, like every structure gap.
-	assert.equal(publication(warnings, { inventoryCount: deps.size, strict: ["inventory"] }).cancel, true);
+	assert.equal(policy.incomplete, false);
+	assert.deepEqual(policy.blockers, []);
+	// Nor under --fail-on-incomplete inventory: only a failure counts there.
+	assert.equal(publication(warnings, { inventoryCount: deps.size, strict: ["inventory"] }).cancel, false);
 });
 
-test("CLI: a lockless Gemfile publishes a report marked incomplete, with the pinned gem", t => {
+test("CLI: a lockless Gemfile publishes a complete report with the pinned gem and what was not resolvable", t => {
 	const root = tmp(t, "vv-gemfile-nolock-"), home = path.join(root, "home"), hook = path.join(root, "hook.cjs"), out = path.join(root, "out");
 	fs.writeFileSync(hook, "require('node:os').homedir = () => process.env.GEMFILE_TEST_HOME;\nglobalThis.fetch = async () => { throw Error('Unexpected network request'); };\n");
 	// Cached consultations: the advisory sources answered for the one inventoried gem.
@@ -75,11 +77,12 @@ test("CLI: a lockless Gemfile publishes a report marked incomplete, with the pin
 	assert.equal(proc.status, 0, log);
 	const doc = JSON.parse(fs.readFileSync(path.join(out, "findings.json"), "utf8"));
 	assert.equal(doc.summary.dependencies, 1, log);
-	assert.equal(doc.summary.scanReliable, false);
-	const blocking = doc.warnings.filter(isBlocking);
-	assert.deepEqual(blocking.map(w => w.type), ["no-lockfile"], JSON.stringify(doc.warnings));
-	assert.match(blocking[0].message, /^Gemfile without Gemfile\.lock — best-effort: 1 pinned, 9 not resolvable/);
-	assert.match(log, /Coverage incomplete/);
+	assert.equal(doc.summary.scanReliable, true);
+	assert.deepEqual(doc.warnings.filter(isBlocking), [], JSON.stringify(doc.warnings));
+	const stated = doc.warnings.filter(w => w.type === "no-lockfile");
+	assert.deepEqual(stated.map(w => w.kind), ["limit"], JSON.stringify(doc.warnings));
+	assert.match(stated[0].message, /^Gemfile without Gemfile\.lock — best-effort: 1 pinned, 9 not resolvable/);
+	assert.doesNotMatch(log, /Coverage incomplete/);
 });
 
 test("a directory with Gemfile and Gemfile.lock is read from the lock only, as before", async t => {
@@ -188,7 +191,7 @@ test("gemspec alone is a declaration a lockfile would resolve: warning, no compo
 	assert.equal(warnings.length, 1);
 	assert.equal(warnings[0].type, "no-lockfile");
 	assert.match(warnings[0].message, /0 pinned, 1 not resolvable/);
-	assert.equal(isBlocking(warnings[0]), true);
+	assert.equal(warningKind(warnings[0]), "limit");
 });
 
 test("excluded gems are neither inventoried nor counted", async () => {

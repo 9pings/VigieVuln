@@ -51,7 +51,8 @@ test('OS-owned archive notice leaves alerts only after its installed package was
  const unprepared=await assessInventories([target],opts);assert.ok(unprepared.warnings.some(w=>w.manifestPath===warning.manifestPath));
  await require('../lib/system-inventory').importSystemAdvisories([{id:'TEST-unrelated',affected:[{package:{ecosystem:'Debian:12',name:'unrelated'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1-1'}]}]}]}],{cacheDir,distribution,complete:true});
  const assessed=await assessInventories([target],opts);
- assert.ok(assessed.warnings.every(w=>w.code==='package-advisory-coverage'));assert.equal(assessed.notices[0].type,'os-owned-component');
+ // The CVE list is excluded by the options: the package has OSV alone, a stated limit.
+ assert.ok(assessed.warnings.every(w=>w.code==='package-advisory-sources'&&w.kind==='limit'),JSON.stringify(assessed.warnings));assert.equal(assessed.notices[0].type,'os-owned-component');
  assert.equal(assessed.artifacts[0].coverage.find(c=>c.collector==='installed-applications').execution,'completed');
  const broken=await assessInventories([{...target,warnings:[{...warning,message:'invalid ZIP archive'}]}],opts);
  assert.ok(broken.warnings.some(w=>w.message==='invalid ZIP archive'));assert.equal(broken.notices.length,0);

@@ -28,6 +28,9 @@ test("coverage gate checks only capabilities requested by the caller", () => {
 	journal.record({ applicationId: "a", capability: "inventory", execution: "completed", result: "not-applicable", expected: 1, executed: 1 });
 	journal.record({ applicationId: "a", capability: "advisories", execution: "not-run", result: "indeterminate", diagnostic: "CMS_PROVIDER_UNCONFIGURED" });
 	assert.equal(requiredCoverageComplete(journal.records, ["inventory"]), true);
-	assert.equal(requiredCoverageComplete(journal.records, ["inventory", "advisories"]), false);
+	// An advisory source the application's catalogue has not configured is a limit, not a failure.
+	assert.equal(requiredCoverageComplete(journal.records, ["inventory", "advisories"]), true);
 	assert.equal(requiredCoverageComplete(journal.records, ["lifecycle"]), false, "an absent required check is incomplete");
+	journal.record({ applicationId: "a", capability: "advisories", sourceId: "provider", execution: "failed", result: "indeterminate", diagnostic: "CMS_PROVIDER_FAILED" });
+	assert.equal(requiredCoverageComplete(journal.records, ["inventory", "advisories"]), false);
 });

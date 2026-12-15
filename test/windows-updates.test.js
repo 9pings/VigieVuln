@@ -23,6 +23,8 @@ const payload=r=>({...r,projectInfo:{name:'Windows fixture',artifacts:r.artifact
 const text=html=>DomUtils.textContent(parseDocument(html));
 const tableRows=(html,cls)=>{const doc=parseDocument(html),table=DomUtils.findOne(n=>n.name==='table' && n.attribs.class===cls,doc.children);return table?DomUtils.findAll(n=>n.name==='tr' && n.children.some(c=>c.name==='td'),table.children):[];};
 const check=r=>r.artifacts[0].coverage.find(c=>c.collector==='windows-security-updates');
+// A source the user excluded, or a build the input does not establish: stated, never clean, not incomplete.
+function stated(r,reason){assert.equal(buildFindings(payload(r)).summary.scanReliable,true);const w=r.warnings.find(w=>w.reason==='windows-security-updates' && reason.test(w.message));assert.ok(w,JSON.stringify(r.warnings));assert.equal(w.kind,'limit');assert.notEqual(r.artifacts[0].windowsUpdates.status,'up-to-date');assert.doesNotMatch(text(generateHtmlReport(payload(r))),/No missing security update/);}
 function blocked(r,reason){assert.equal(buildFindings(payload(r)).summary.scanReliable,false);assert.ok(r.warnings.some(w=>w.reason==='windows-security-updates' && reason.test(w.message)),JSON.stringify(r.warnings));assert.notEqual(r.artifacts[0].windowsUpdates.status,'up-to-date');assert.doesNotMatch(text(generateHtmlReport(payload(r))),/No missing security update/);}
 
 test('current Windows consults guides, records the observed build and reports a qualified clean result in both languages',async t=>{
@@ -79,9 +81,9 @@ test('unreachable source, missing offline cache, partial guides and unknown iden
 
 test('source exclusion, incomplete identity and publisher SBOM say not assessed without consulting Microsoft',async t=>{
  const f=setup(t),noFetch={...f.options,fetchResource:()=>assert.fail('excluded source')};
- for(const options of [{distroAdvisories:false},{distributionSourceRegion:'eu'}]){const r=await assessInventories([f.target],{...noFetch,...options});blocked(r,/are not assessed:.*(disabled|US operator)/);assert.equal(check(r).execution,'not-run');}
- const incomplete=structuredClone(f.target);incomplete.distribution.versionId='10.0.17763';blocked(await assessInventories([incomplete],noFetch),/are not assessed:.*exact Windows version/);
- for(const evidence of ['sbom','cached-inventory']){const sbom={...f.target,evidence,originalEvidence:'sbom'};blocked(await assessInventories([sbom],noFetch),/are not assessed:.*publisher SBOM/);}
+ for(const options of [{distroAdvisories:false},{distributionSourceRegion:'eu'}]){const r=await assessInventories([f.target],{...noFetch,...options});stated(r,/are not assessed:.*(disabled|US operator)/);assert.equal(check(r).execution,'not-run');}
+ const incomplete=structuredClone(f.target);incomplete.distribution.versionId='10.0.17763';stated(await assessInventories([incomplete],noFetch),/are not assessed:.*exact Windows version/);
+ for(const evidence of ['sbom','cached-inventory']){const sbom={...f.target,evidence,originalEvidence:'sbom'};stated(await assessInventories([sbom],noFetch),/are not assessed:.*publisher SBOM/);}
 });
 
 test('saved inventory replays cached MSRC evidence, keeps component identity and replaces obsolete static gaps',async t=>{

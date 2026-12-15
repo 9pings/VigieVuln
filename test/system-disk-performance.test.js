@@ -168,23 +168,28 @@ test('compacted selectors still exclude nested links, empty directories and over
   });
 });
 
-test('compressed GPT keeps readable partitions and unsupported-partition warnings', {skip:(!mkfs || !fs.existsSync('/usr/sbin/sgdisk')) && 'mke2fs or sgdisk unavailable'}, async t=>{
+test('compressed GPT keeps readable partitions; boot partitions are stated, other filesystems are unsupported', {skip:(!mkfs || !fs.existsSync('/usr/sbin/sgdisk')) && 'mke2fs or sgdisk unavailable'}, async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'disk-gpt-test-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const root=path.join(dir,'tree');tree(root);
   const raw=path.join(dir,'disk.raw');ext4(root,raw,{mib:32,gpt:true});
-  execFileSync('/usr/sbin/sgdisk',['-n','2:63488:+512K','-t','2:ef00',raw]);
+  // An EFI system partition and a BIOS boot partition hold the boot loader: stated, not unsupported.
+  // A data partition without a filesystem VigieVuln reads is.
+  execFileSync('/usr/sbin/sgdisk',['-n','2:63488:+512K','-t','2:ef00','-n','3:0:+128K','-t','3:ef02','-n','4:0:+128K','-t','4:8300',raw]);
   const inventory=async file=>{
     const disk=await openDisk(file);
     try {
       assert.equal(disk.targets.length,1);
       assert.ok(disk.targets[0].metadata.partition);
       assert.deepEqual(disk.targets[0].metadata.warnings,['1 partitions use unsupported filesystems']);
+      assert.deepEqual(disk.targets[0].metadata.notices,['2 boot partition(s) (BIOS boot, EFI system) were not read: they hold the boot loader, not the installed system.']);
       return comparable(await collectSystemTarget(disk.targets[0],{source:'fixture'}));
     } finally {await disk.cleanup();}
   };
   const expected=await inventory(raw);
-  assert.equal(expected.packages.length,300);assert.equal(expected.deps.length,303);assert.equal(expected.warnings.length,3);
+  assert.equal(expected.packages.length,300);assert.equal(expected.deps.length,303);assert.equal(expected.warnings.length,4);
+  const boot=expected.warnings.find(w=>w.reason==='boot-partitions-not-read');
+  assert.equal(boot.kind,'limit');assert.equal(boot.severity,'info');
   await t.test('compressed QCOW2', {skip:!qemu && 'qemu-img unavailable'}, async()=>{
     const qcow=path.join(dir,'disk.qcow2');execFileSync('qemu-img',['convert','-c','-f','raw','-O','qcow2',raw,qcow]);
     assert.deepEqual(await inventory(qcow),expected);

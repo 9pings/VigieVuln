@@ -21,7 +21,8 @@ test('weak, patched and conflicting identities remain inventory, with no candida
 		const dep = makeSourceDependency({ ...base, ...input });
 		assert.equal(repositoryQuery(dep), null);
 		assert.equal(dep.packageMetadata.cpp.assessment.status, 'not-matchable');
-		assert.equal(require('../lib/scan/reliability').isBlocking(coverageWarning(dep)), true);
+		// An identity the declaration does not establish is a limit, stated and never clean.
+		assert.equal(require('../lib/scan/reliability').warningKind(coverageWarning(dep)), 'limit');
 	}
 });
 

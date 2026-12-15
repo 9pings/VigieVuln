@@ -34,7 +34,7 @@ test('supported server: completed lifecycle coverage, no EOL finding; mainstream
  assert.equal(support.warnings.length,0);
 });
 
-test('Server 2016 after its security deadline produces one EOL record and one blocking ESU notice',async()=>{
+test('Server 2016 after its security deadline produces one EOL record and one ESU notice stated with what was assessed',async()=>{
  const t=target({versionId:'10.0.14393.9999',name:'Windows Server 2016'}),before=structuredClone(t.distribution);
  assert.equal(findCycleForVersion(server,t.distribution.versionId),null,'the generic version matcher cannot match Windows builds');
  const r=await assessSystemMaintenance([t],options),[hit]=r.eolResults;
@@ -46,7 +46,8 @@ test('Server 2016 after its security deadline produces one EOL record and one bl
  assert.equal(r.warnings.length,1);assert.equal(r.warnings[0].code,'windows-eol');
  assert.match(r.warnings[0].message,/out of standard security support.*2027-01-12/);
  assert.match(r.warnings[0].message,/ESU.*2030-01-08; subscription is not established/);
- assert.equal(buildFindings(payload(t,r)).summary.scanReliable,false);
+ // Out of support, the guides no longer carry its fixes: a limit of the source, not a failure.
+ assert.equal(r.warnings[0].kind,'limit');assert.equal(buildFindings(payload(t,r)).summary.scanReliable,true);
  assert.deepEqual(t.distribution,before);
  const expired=await assessSystemMaintenance([target({versionId:'10.0.14393.9999'})],{...options,now:Date.parse('2030-02-01')});
  assert.equal(expired.eolResults[0].extendedSupport,null);assert.doesNotMatch(expired.warnings[0].message,/ESU/);

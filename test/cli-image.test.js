@@ -44,13 +44,15 @@ test('SBOM import is inventoried with explicit unverified evidence',t=>{
  const journal=require('../lib/advisories/store').openAdvisoryStore({cacheDir:cache});
  journal.commit({queries:[{source:'osv',ecosystem:'npm',name:'left-pad',version:'1.3.0',ids:[],fetchedAt:Date.now(),complete:true}]});journal.close();
  const published=run(['system','scan',file,'--sbom','--offline','--no-gcve','--cache-dir',cache,'--report-output',out],d);
- // The unverified publisher inventory no longer cancels: the report is published and marked incomplete.
- const {log,doc}=incomplete(published,path.join(out,'findings.json'));
- assert.match(log,/SBOM.*unverified/i);
+ // What a publisher SBOM does not establish is stated with what was assessed: the report is complete.
+ assert.equal(published.status,0,published.stdout+published.stderr);
+ const log=published.stdout+published.stderr,doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.match(log,/SBOM.*unverified/i);assert.doesNotMatch(log,/Coverage incomplete|Couverture incomplète/);assert.equal(doc.summary.scanReliable,true);
+ assert.ok(doc.warnings.filter(w=>/SBOM/.test(w.message)).every(w=>w.kind==='limit'));
  assert.equal(doc.artifacts.length,1);assert.equal(doc.artifacts[0].componentCount,1);
  assert.ok(doc.warnings.some(w=>w.type==='dependency-coverage'&&w.capability==='inventory'&&/SBOM has no artifact subject digest.*unverified/.test(w.message)),JSON.stringify(doc.warnings));
  assert.ok(doc.warnings.some(w=>w.type==='dependency-coverage'&&/SBOM publisher identity and signatures were not verified/.test(w.message)),JSON.stringify(doc.warnings));
- assert.match(fs.readFileSync(path.join(out,'cve-report.html'),'utf8'),/incomplete-banner/);
+ assert.doesNotMatch(fs.readFileSync(path.join(out,'cve-report.html'),'utf8'),/class="fp-intro incomplete-banner"/);
 });
 test('source image references appear in reports and fail incomplete sources gate',t=>{
  const {d}=fixture(t),src=path.join(d,'src'),out=path.join(d,'source');fs.mkdirSync(src);fs.writeFileSync(path.join(src,'Dockerfile'),'FROM alpine:3.20\n');
@@ -90,7 +92,7 @@ test('fleet proxy routes image advisories and isolates scoped offline cache',asy
  const inv=require('../lib/artifacts/scan');
  fs.writeFileSync(snapshot,JSON.stringify(inv.createSnapshot([inv.sbomTarget(sbom)])));
  const warm=await launch(['cache','prepare',snapshot,'--output',prepared,'--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--enrich','none']);assert.equal(warm.status,0,warm.output);assert.ok(fs.existsSync(prepared));
- const doc=JSON.parse(fs.readFileSync(snapshot)),target=doc.targets[0];target.coverage.push({artifactTargetId:target.id,capability:'advisories',collector:'native-binaries',execution:'partial',result:'indeterminate',reason:'Binary identity unavailable'});
+ const doc=JSON.parse(fs.readFileSync(snapshot)),target=doc.targets[0];target.coverage.push({artifactTargetId:target.id,capability:'advisories',collector:'osv-application',execution:'failed',result:'indeterminate',reason:'Binary identity unavailable'});
  fs.writeFileSync(snapshot,JSON.stringify(require('../lib/artifacts/scan').createSnapshot(doc.targets)));
  const partial=path.join(d,'partial.tar.gz'),partialRun=await launch(['cache','prepare',snapshot,'--output',partial,'--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--enrich','none']);assert.equal(partialRun.status,0,partialRun.output);assert.ok(fs.existsSync(partial));assert.match(partialRun.output,/incomplete advisory or source coverage/);
  const strictFile=path.join(d,'partial-strict.tar.gz'),strictRun=await launch(['cache','prepare',snapshot,'--output',strictFile,'--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--enrich','none','--fail-on-incomplete','advisories']);assert.equal(strictRun.status,2,strictRun.output);assert.equal(fs.existsSync(strictFile),false);
