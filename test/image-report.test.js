@@ -373,3 +373,16 @@ test('a designated image header uses its archive name and a project scan retains
  payload.projectInfo.src='/project';payload.projectInfo.name='dashboard';
  assert.match(header(),/Project:\s*<strong>dashboard<\/strong>/);
 });
+test('settled source observations are counted per package, not listed; open ones are listed up to 100',()=>{
+ const {renderAdvisoryObservations}=require('../lib/artifacts/report');
+ const dep={name:'linux-libc-dev',version:'6.1.115-1',sourceName:'linux',sourceVersion:'6.1.115-1'};
+ const headers=Array.from({length:500},(_,i)=>({dep,cveId:`CVE-2024-${10000+i}`,status:'source-package-only',evidence:{code:'kernel-headers-source-association'}}));
+ const open=Array.from({length:120},(_,i)=>({dep:{name:'busybox',version:'1.36.1-r1'},cveId:`CVE-2023-${20000+i}`,status:'unknown',source:'tracker'}));
+ for(const locale of ['en','fr']){
+  const html=renderAdvisoryObservations({advisoryObservations:[...headers,...open]},locale);
+  assert.equal((html.match(/<tr>/g)||[]).length-1,101,'100 open rows and one count for the headers');
+  assert.match(html,locale==='en'?/500 CVE.*linux@6\.1\.115-1.*kernel development headers.*findings\.json/s:/500 CVE.*linux@6\.1\.115-1.*en-têtes de développement du noyau.*findings\.json/s);
+  assert.doesNotMatch(html,/CVE-2024-10000/);
+  assert.match(html,locale==='en'?/And 20 more, in findings\.json\./:/Et 20 de plus, dans findings\.json\./);
+ }
+});
