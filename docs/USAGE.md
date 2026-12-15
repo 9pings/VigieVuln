@@ -289,18 +289,17 @@ Weak identities, failed reads and missing consultations are reported as
 **not matchable/unknown**, never clean. Cached ConanCenter metadata, complete exact
 OSV consultations and advisory details replay offline; arbitrary Git ancestry is
 not evaluated locally. A dated offline recipe remains usable with an age notice;
-a failed online refresh leaves identity assessment incomplete.
-An empty response does not prove safety or resolve an earlier finding. Advisory
-coverage requires OSV and a second source for every package: a component assessed
-by one lane only (NVD product without an OSV repository consultation, or the
-reverse) keeps C/C++ coverage incomplete. If no component has any assessing source,
-the existing publication policy intentionally cancels the report and prints the
-components, gaps and next actions. Retry online to warm both the recipe evidence
-and OSV consultations, then transfer/reuse the cache offline. If the recipe is
-missing, custom or patched, review the actual upstream source and patches; an
-exact unmodified repository/tag declaration is needed for assessment. Merely
-retrying cannot repair unsupported provenance. If at least one source assessed
-a component, remaining gaps publish an incomplete report as usual.
+a failed online refresh, or evidence missing from the offline cache, leaves identity
+assessment incomplete. An empty response does not prove safety or resolve an earlier
+finding. A component assessed by one lane only (NVD product without an OSV repository
+identity, or the reverse), and a declaration without an exact upstream identity, are
+stated with their reason under "What was assessed", never clean. If no component has
+any assessing source because a source or the cache failed, the publication policy
+cancels the report and prints the components, gaps and next actions. Retry online to
+warm both the recipe evidence and OSV consultations, then transfer/reuse the cache
+offline. If the recipe is missing, custom or patched, review the actual upstream
+source and patches; an exact unmodified repository/tag declaration is needed for
+assessment. Merely retrying cannot repair unsupported provenance.
 
 JSON findings retain the typed evidence in `dep.packageMetadata.cpp`; inventory
 gaps retain it in warnings. CycloneDX lists generic, occurrence-qualified
@@ -356,8 +355,9 @@ Native files over 512 MiB and unreadable files produce a coverage warning with t
 > text, never executed. Only a literal `gem "name", "x.y.z"` with one exact version is
 > checked; ranges, gems without a version, `git:`/`path:`/other-source gems, `gemspec`
 > and declarations the reader does not understand are counted and skipped, and a
-> `no-lockfile` warning marks the report incomplete. Development groups are not
-> established. Run `bundle lock` and scan again for the resolved gems.
+> `no-lockfile` note states what was read (the report is complete for the pinned gems).
+> Development groups are not established. Run `bundle lock` and scan again for the
+> resolved gems.
 
 > **Gradle:** reads `gradle.lockfile`, version catalogs and supported Groovy/Kotlin
 > declarations. Literal variables and supported BOMs supply managed versions;
@@ -460,7 +460,7 @@ When using the VigieVuln service, reviewed and published VigieVuln advisories fo
 | `--no-nvd-mirror` | Disable the [fkie-cad NVD mirror](https://github.com/fkie-cad/nvd-json-data-feeds). In direct mode the mirror is queried first without an API key or for a large batch; otherwise it is the fallback. Cached stale data may be used with a warning. Missing CVE enrichment is reported separately from discovery coverage. |
 | `--nvd-cpe-match` | Opt in to broad NVD CPE version-range matching; low precision, requiring manual triage. |
 | `--retries <n>` | Retries before a data source is marked unavailable (default `5`, waiting 5+n s each: 6, 7, 8, 9, 10 s). `0` = no retry — the first failed answer declares the source down. For direct 429/503 responses the scanner honors Retry-After. If the requested delay exceeds the remaining time budget (two minutes or the configured schedule, whichever is longer), it reports the exhausted budget and stops retrying. Shared per source, so one dead host runs ONE schedule however many lookups hit it. Requests whose caller rotates across mirrors/registries are not retried (the rotation moves on). Also settable as `"retries"` in a trusted file selected with `--config` |
-| *(source unavailable)* | **A scan with missing dependency structure, package advisory discovery or CVE record evidence still publishes its reports, marked incomplete**: a banner and chapter 0 list each gap, `summary.scanReliable` is `false` in the JSON export, and the terminal names the checks that did not complete. The scan is cancelled (exit 2, no report) only when it has no inventory at all or when no advisory source assessed any package. `--fail-on-incomplete [inventory,advisories,sources]` restores cancellation for the listed capabilities. This applies in every source profile, including offline scans. Invalid configuration and unusable explicitly supplied local snapshots still fail. |
+| *(source unavailable)* | **A report is marked incomplete only when VigieVuln itself failed**: a source or registry that should have answered was unreachable, refused or timed out and no current saved data covers it (offline: the cache lacks it); a refresh, download or parse of data it must read failed; a file it must read could not be read; one of its own limits truncated what it read; a lane crashed. The reports are still published: a banner and chapter 0 list each failure, `summary.scanReliable` is `false` in the JSON export, and the terminal names them. The scan is cancelled (exit 2, no report) only when such a failure leaves no inventory at all or no advisory source assessed any package. `--fail-on-incomplete [inventory,advisories,sources]` restores cancellation for the listed capabilities. **Limits of the input or of the sources are not incompleteness**: a manifest without a lockfile (pinned versions are assessed), ranges or unknown versions, a version no source attributes anything to, a package covered by one advisory source, record statements that cannot be evaluated, system parts a feed does not cover (Android vendor, kernel, Mainline and applications; Nano Server through Server Core), end-of-life distribution trackers, components without an identity any source knows, sources excluded by your options or source profile, and saved data read offline (its date is stated). They are listed in chapter 0 under "What was assessed", without warning icons, and in the JSON with `kind: "limit"` (failures carry `kind: "failure"`; `summary.assessmentLimits` counts the limits). A component nothing could assess is still said so where it is listed, never shown as clean. This applies in every source profile, including offline scans. Invalid configuration and unusable explicitly supplied local snapshots still fail. |
 | *(EOL + paid support)* | When endoflife.date lists **paid** support past the open-source end of life (`extendedSupport` — e.g. Broadcom for Spring 5.3/6.x), the EOL row stays an EOL finding (those fixes are builds from the vendor's private repository, for subscribers) and states: the support end date, the build of the dependency's own branch that fixes the CVEs found (`A 5.3 build > 5.3.40 fixes 7 of the 9 CVEs found`), and — when the vendor repository is configured with `--add-repo maven <name> <url> --token <TOKEN>` — the newest vendor build of the branch. A project already on a vendor build (newer than the branch's last public release and absent from Maven Central) is not reported as EOL; chapter 0 notes it. |
 | `--eol-support` | Also report frameworks/runtimes whose **active (bug-fix) support has ended** while security fixes are still provided (endoflife.date `support` field) — rendered as an "Out of active support" band under the maintenance chapter, status `unsupported` in the JSON. Off by default: the default EOL set is unchanged. |
 | `--ignore-test` | Drop test-scoped Maven deps and dev npm deps from the scan entirely (the dev-CVE section will be absent) |
@@ -572,9 +572,9 @@ installed package versions come from `composer.lock`, and extraction with `-t` m
 inventory membership; it does **not** verify that OSV or Packagist evaluated each
 package and version. The same limitation applies to dependency-lane rows for some
 Joomla and Magento components. The mandatory discovery check separately requires OSV and a second advisory source for each package/version. Publisher lanes that are unconfigured or
-unqualified remain `not-run` with their diagnostic. `--fail-on-incomplete` exits with code
-2 before publication when a requested capability is incomplete; its default
-capabilities are `inventory,advisories,sources`.
+unqualified remain `not-run` with their diagnostic; that is stated, not a failure.
+`--fail-on-incomplete` exits with code 2 before publication when a failure left a
+requested capability incomplete; its default capabilities are `inventory,advisories,sources`.
 
 Environment prerequisites in advisory configurations are assumed satisfied. OS, architecture and deployment restrictions remain documented in the source advisory. Matching still requires a vulnerable entry for the audited product and an affected version.
 
@@ -633,12 +633,14 @@ including components without findings. The project descriptor (`fad-deps/2`) con
 resolved dependencies, not the application inventory; a CMS component appears there
 only if it is also a resolved dependency. Its dependency-only scope is unchanged.
 
-In the findings JSON, `summary.coverageIncomplete` counts incomplete application
-capabilities plus warnings about dependency or source coverage and freshness. It is
-a count of diagnostic signals, not distinct missing packages or sources: multiple
-signals may describe the same gap. The component counts are available as
-`summary.applicationCoverageIncomplete` and `summary.coverageWarnings`; see
-`coverage[]` and `warnings[]` for details.
+In the findings JSON, `summary.coverageIncomplete` counts application capabilities
+that a failure left incomplete plus warnings about dependency or source coverage and
+freshness that are not limits. It is a count of diagnostic signals, not distinct
+missing packages or sources: multiple signals may describe the same gap. The component
+counts are available as `summary.applicationCoverageIncomplete` and
+`summary.coverageWarnings`; `summary.assessmentLimits` counts what the input or the
+sources leave open. Each warning and each open check in `coverage[]` carries `kind`
+(`failure` or `limit`); see `coverage[]` and `warnings[]` for details.
 
 JSON source locations use the project basename and relative paths; structured paths outside the source root are marked `[external]/<basename>`. Advisory text, identifiers and URLs remain unchanged: this is not an anonymized export. Excel cells exceeding 32,767 characters are truncated with an explicit marker; export JSON alongside the workbook to retain their full values.
 
@@ -751,8 +753,10 @@ update-advice chapter has one action to install the newest cumulative update or 
 on a base image at that build. The newest update includes the earlier fixes.
 
 “Up to date” means no missing security update in the guides read, whose month range and
-count are stated in the report. Unreachable sources, incomplete guides and indeterminate
-fixes keep the scan incomplete with their reason. Nano Server uses the same-build Server
+count are stated in the report. Unreachable sources, guides missing from the offline
+cache, incomplete guides and indeterminate fixes keep the scan incomplete with their
+reason; a source excluded by your options or a build the inventory does not establish
+is stated as not assessed, without marking the report incomplete. Nano Server uses the same-build Server
 Core product's fixes because Microsoft publishes no Nano Server list; the report names
 the product and warns that some fixes may concern absent components. The distribution
 source switch and source region apply (Microsoft is a US operator). MSRC uses the

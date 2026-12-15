@@ -890,7 +890,8 @@ an update layer: the revision of the update is only in that layer's delta hive.
   not read. Failed reads, partial guides and indeterminate servicing fixes are blocking
   gaps with their actual reason, even when definite missing updates are also listed.
   Disabled distribution sources, an incomplete identity or a publisher SBOM are labelled
-  “not assessed”. Microsoft is a US operator and is excluded by an EU-only source profile.
+  “not assessed”, a limit stated with what was assessed that does not mark the report
+  incomplete. Microsoft is a US operator and is excluded by an EU-only source profile.
 - **Nano Server.** Microsoft publishes no separate list for Nano Server. The fixes of
   the Server Core product at the same build are used, with a notice naming that product;
   a fix may concern a component that Nano Server does not contain.

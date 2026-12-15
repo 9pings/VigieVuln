@@ -58,7 +58,7 @@
       "pin": "fixed",
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -84,7 +84,7 @@
       "pin": "fixed",
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -294,7 +294,7 @@
       ],
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       },
       "pin": "fixed"
     },
@@ -321,7 +321,7 @@
       "pin": "fixed",
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -398,7 +398,7 @@
       "pin": "fixed",
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {

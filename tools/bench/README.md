@@ -321,7 +321,10 @@ A row is proven only with `minimum` nonempty VigieVuln inventories in `recommend
 No inputs, failed scans, missing inventory exports and empty inventories stay visible. A subset run still judges
 the entire perimeter. `expect: {"components": 1, "findings": 1, "incomplete": true}`
 asserts minimum counts and an explicit reliability state, in each requested lane.
-Unknown reliability cannot satisfy an expectation.
+Unknown reliability cannot satisfy an expectation. A report is incomplete only when
+VigieVuln or a source it needed failed; an unlocked project, an end-of-life system or
+an SBOM input gives a complete report that states its limits, so the corpus expects
+`"incomplete": false` for them in every lane.
 
 “Against the previous run” selects the most recent earlier VigieVuln report per
 input/lane **at the same commit or digest**. Different pins are not compared;

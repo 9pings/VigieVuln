@@ -79,14 +79,15 @@ reconstructed locally.
 
 ## Publication decision
 
-`createDiscoveryCoverage().assess()` deliberately sets `fatal` when all assessed
-package/version slots are unassessed; `publication()` cancels on that flag. Its
-comments, `CLAUDE.md` and the existing C/C++ usage section agree. This is the
-intended **no assessing advisory source** case, not an accidental Conan-only
-branch. Other ecosystems publish through a source outage when another source
-has assessed a component. Keep the rule unchanged. Explain how to obtain source
-evidence/warm a cache, and that unsupported or patched recipes need review.
-With at least one successful assessment, gaps still publish an incomplete report;
+`createDiscoveryCoverage().assessAll()` sets `fatal` when all assessed package/version
+slots are unassessed and a failure is among the causes (source evidence or a
+consultation VigieVuln could not obtain, offline or online); `publication()` cancels
+on that flag. This is the intended **no assessing advisory source** case. A recipe
+without an exact upstream identity, a patched or custom recipe, or a component
+assessed by one lane only is a limit: stated with its reason, never clean, never
+incomplete (`lib/scan/reliability.js`). Explain how to obtain source evidence/warm a
+cache, and that unsupported or patched recipes need review. With at least one
+successful assessment, failures still publish an incomplete report;
 `--fail-on-incomplete` remains stricter.
 
 ## Implemented transport and relay registration

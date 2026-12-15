@@ -50,7 +50,7 @@
       ],
       "expect": {
         "components": 4,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -201,7 +201,7 @@
         "cargo"
       ],
       "expect": {
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -226,7 +226,7 @@
       ],
       "expect": {
         "components": 7,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -252,7 +252,7 @@
       ],
       "expect": {
         "components": 50,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -279,7 +279,7 @@
       ],
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {

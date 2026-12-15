@@ -595,7 +595,7 @@
         "--images"
       ],
       "expect": {
-        "incomplete": true
+        "incomplete": false
       },
       "evidence": [
         "https://raw.githubusercontent.com/docker/awesome-compose/30f4b7f6a6c3b0c0ecf4d4efb0de203c48d11562/nginx-wsgi-flask/compose.yaml",
@@ -777,7 +777,7 @@
       ],
       "expect": {
         "components": 100,
-        "incomplete": true,
+        "incomplete": false,
         "findings": 1
       },
       "evidence": [
@@ -812,7 +812,7 @@
       ],
       "expect": {
         "components": 100,
-        "incomplete": true
+        "incomplete": false
       },
       "evidence": [
         "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.sbom (bomFormat=CycloneDX, specVersion=1.7, 150 components; exact versioned pkg:golang purls).",

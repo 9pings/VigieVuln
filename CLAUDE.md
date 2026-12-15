@@ -22,9 +22,10 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   `Windows/` directory is attributed to the system. Security updates are assessed against
   Microsoft MSRC guides using the full build and installation type. All missing CVEs
   belong to one direct OS component; cumulative updates have a compact table and one
-  update action. A clean result names the dates and number of guides read. Missing or
-  partial evidence keeps the report incomplete. Nano Server uses the same-build Server
-  Core product with an explicit approximation notice. Cached guides support offline
+  update action. A clean result names the dates and number of guides read. Guides that
+  could not be read keep the report incomplete; an excluded source or a build the
+  inventory does not establish is stated as not assessed. Nano Server uses the same-build
+  Server Core product with an explicit approximation notice. Cached guides support offline
   replay; large Windows reports use the normal 100-advisory detail limit. The programs
   recorded in the registry (Programs and Features, .NET Framework, IIS) are direct
   components of the system; a program gets a verdict only from a lane that establishes
@@ -71,7 +72,7 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
 - Without a Python lockfile, requirements and project manifests are parsed best-effort;
   the scanner does not run pip or resolve a complete Python dependency graph.
 - A `Gemfile` without `Gemfile.lock` is read as text, never executed: only gems pinned to
-  one exact version are inventoried, and a `no-lockfile` warning marks the report incomplete.
+  one exact version are inventoried, and a `no-lockfile` note states what was read.
 - CycloneDX exports retain each known version for Maven, npm and PyPI coordinate records;
   an export is limited by the evidence the scan collected.
 
@@ -85,9 +86,14 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
 - Preserve per-version manifest attribution and source evidence when merging findings.
 - Keep dependency discovery, advisory applicability and CVE record enrichment distinct.
 - Retain indeterminate verdicts; missing evidence must not become a clean result or a resolved baseline finding.
-- A scan with coverage gaps publishes its report marked incomplete (`summary.scanReliable` false, banner, chapter 0).
-  It is cancelled only without any inventory or any assessing advisory source, or under `--fail-on-incomplete`
-  (`lib/scan/reliability.js`, `publication`).
+- "Incomplete" means that VigieVuln itself failed: a source that should have answered was unreachable with no
+  current saved data, a refresh or parse failed, a file could not be read, a cap of its own truncated a read, a lane
+  crashed. Only then is a report marked incomplete (`summary.scanReliable` false, banner, chapter 0) and cancelled
+  when a failure leaves no inventory or no assessing source, or under `--fail-on-incomplete`. Limits of the input or
+  of the sources (no lockfile, unknown versions, one source, undecidable records, parts a feed does not cover, EOL
+  trackers, excluded sources, saved data read offline) are stated under "What was assessed", never as incompleteness.
+  Every warning and open check carries `kind: 'failure' | 'limit'` (`lib/scan/reliability.js`, `warningKind`,
+  `checkKind`, `publication`); a new check states its kind.
 - Keep source and image findings separate in executive summaries and charts.
 - Follow [release instructions](docs/RELEASING.md) for packaging and publication.
 

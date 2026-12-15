@@ -22,7 +22,7 @@
       ],
       "expect": {
         "components": 8,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -48,7 +48,7 @@
       "expect": {
         "components": 8,
         "findings": 1,
-        "incomplete": true
+        "incomplete": false
       },
       "pin": "fixed"
     },
@@ -98,7 +98,7 @@
       ],
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       },
       "pin": "fixed"
     },
@@ -174,7 +174,7 @@
       ],
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -199,7 +199,7 @@
       ],
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -377,7 +377,7 @@
       ],
       "expect": {
         "components": 20,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -402,7 +402,7 @@
       ],
       "expect": {
         "components": 20,
-        "incomplete": true
+        "incomplete": false
       },
       "pin": "fixed"
     },
@@ -428,7 +428,7 @@
       ],
       "expect": {
         "components": 20,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -454,7 +454,7 @@
       "expect": {
         "components": 20,
         "findings": 1,
-        "incomplete": true
+        "incomplete": false
       },
       "pin": "fixed"
     },
@@ -533,7 +533,7 @@
       ],
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       }
     },
     {
@@ -558,7 +558,7 @@
       ],
       "expect": {
         "components": 1,
-        "incomplete": true
+        "incomplete": false
       },
       "pin": "fixed"
     },
