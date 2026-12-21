@@ -111,6 +111,7 @@ All regularly tested and compared with Trivy, Grype and OSV-Scanner on 87 real p
 - **Supply-chain risk**; known-**malicious** advisories and suspected **typosquats** (`--typosquat`).
 - **Audit-grade**; every report carries a **provenance manifest** and a **Methodology & limitations** chapter; a `SHA256SUMS`;
 - **Differential audits** diff against a prior run (`--baseline`) and CI can gate on *new* findings only.
+- **Watch with alerts**; named projects, this host, inventories and images checked on a schedule or after each package installation, alerting by mail, program, webhook (Slack, ntfy) on new, worse, fixable and resolved findings → [watch](docs/USAGE.md#watch)
 - **Reports in English or French** (`--lang fr`)
 - **Outputs & CI**; Pro HTML report + JSON baseline by default + Word, Excel, CycloneDX 1.6 SBOM, CSAF 2.0 VEX, SARIF 2.1.0, JSON; gate with `--fail-on`, triage with `--ignore`/`--vex`.
 - Report **made for productivity**; every table / chart has a **Copy for word** button.
@@ -180,6 +181,20 @@ vigievuln scan ./proj --offline
 ```
 
 Review the descriptor before sharing and the report's coverage and freshness information after scanning. An incomplete or outdated cache can limit results. [Offline workflow and cache options](docs/USAGE.md).
+
+### Keep projects and systems under watch
+
+Name what to watch; each check scans it again, compares with the last check and alerts on what changed: a new finding at or above the level, one that became worse or known exploited, a fix published, a finding resolved.
+
+```bash
+vigievuln watch add shop ./shop --mail ops@example.org        # first check now: the baseline
+vigievuln watch schedule 6h                                   # systemd user timer (or a printed crontab line)
+sudo vigievuln system watch add prod-1 / --webhook https://ntfy.sh/my-topic --webhook-format ntfy
+sudo vigievuln system watch schedule 1d                       # collection without network, then the check
+sudo vigievuln system watch hooks on                          # also after each package installation
+```
+
+Everything runs locally; `--hosted` also hands the entry to the hosted service, which then e-mails you itself (a project's coordinates and versions, a system's distribution and packages; never source, paths or hostnames). [Watch guide](docs/USAGE.md#watch).
 
 ### More synthetic usage infos
 

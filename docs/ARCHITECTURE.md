@@ -11,7 +11,8 @@ and commit conventions are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 | `scan <path>` | `vigievuln.js` (routing in `lib/cli-command-routing.js`) | codecs, application plugins, findings, reports |
 | `system scan` | `lib/cli-image.js` | `lib/artifacts/scan.js` |
 | `system collect` | `lib/cli-collect.js` | `lib/system-inventory/`, `lib/artifacts/` |
-| `cache`, `setup`, `watch`, account | see [lib/README.md](../lib/README.md) | |
+| `watch`, `system watch` | `lib/cli-watch.js` | `lib/watch/`: each check runs `scan` / `system collect` / `system scan` as child processes |
+| `cache`, `setup`, account | see [lib/README.md](../lib/README.md) | |
 
 Options are resolved from the command line, the environment and configuration files in
 `lib/options-env.js` and `lib/config.js`.
@@ -88,8 +89,9 @@ coordinate".
   states its kind.
 - **One network door.** Every lookup goes through `lib/providers/index.js` (cache, proxy or
   direct). The only exception is the ADB loopback socket
-  (`lib/system-inventory/android/adb.js`). `--offline` makes no request;
-  `test/offline-guarantee.test.js` checks it.
+  (`lib/system-inventory/android/adb.js`); the account and project client (`lib/service/`) and the
+  watch's alert webhooks (`lib/watch/notify.js`) are not lookups of a data source. `--offline`
+  makes no request; `test/offline-guarantee.test.js` checks it.
 - **Nothing inspected is executed.** Parsers read bounded prefixes and sizes and refuse path
   traversal and links. Live Windows collection runs only the system's `reg.exe` and Windows
   PowerShell.

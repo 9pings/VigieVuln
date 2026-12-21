@@ -20,8 +20,11 @@ vigievuln
 ├── cache prepare <input> --output <file> online: build the offline archive for a descriptor or inventory
 ├── cache export | import <file>          copy the whole local cache to an archive, or merge one in
 ├── diff <baseline.json> <current.json>   compare two findings.json exports
-├── watch <dir> --name|--id|--export      send a project's dependencies to hosted monitoring
-├── project status | push                 list monitored projects, upload a reviewed descriptor
+├── watch list|add|update|rm|check|show|schedule|defaults
+│                                         keep named projects under watch, with alerts
+├── system watch <same verbs>|collect|hooks
+│                                         the same for this host, inventories and images
+├── project status | push                 list hosted projects, upload a reviewed descriptor
 ├── login | logout | whoami               account session (aliases of auth login | logout | status)
 ├── setup                                 choose the data sources: direct, hosted proxy or your server
 ├── config show                           print the saved configuration, credentials masked
@@ -222,24 +225,14 @@ reused offline; VigieVuln advisories appear as `VV:CVE-…`. Unattended runs nee
 (`--set-proxy-cache-token`) or `VIGIEVULN_PROXY_CACHE_TOKEN`. Limit: when rate-limited, the CLI
 waits at most 45 s per request; press S or Esc to go on with the data available.
 
-### Project monitoring
+### Watch projects and systems
 
-Send a project's dependencies to the hosted service, which watches them for new advisories.
+Keep a project or a system under watch and be alerted when its vulnerabilities change: see
+[Watch](#watch).
 
 ```bash
-vigievuln login
-vigievuln watch ./project --name 'My Project'        # collect locally, upload once
-vigievuln project status                             # your projects and their ids
-vigievuln watch ./project --id <project-id>          # update an existing project
-vigievuln watch ./project --export deps.json         # review first: no login, no upload
-vigievuln project push --file deps.json --name 'My Project'
+vigievuln watch add shop ./shop --mail ops@example.org && vigievuln watch schedule 6h
 ```
-
-`watch` uploads coordinates and versions (which can reveal private package names), never source,
-paths or credentials; filter with `-e`, `--exclude-path`, `--ecosystem`. It uploads once: run it
-again when dependencies change. A free account holds 1 project and 100 distinct direct
-coordinates; the [terms](https://www.vigievuln.fr/terms) apply. Limit: Python and Gradle
-inventories cannot yet tell direct dependencies reliably.
 
 ### Shared proxy-cache server (`serve-cache` / `--proxy-cache`)
 
@@ -342,6 +335,186 @@ Coordinates are `group:artifact` (Maven), `vendor/package` (Composer), the packa
 a global `*` rule triggers a warning. `--vex` suppresses what a CSAF VEX marks `known_not_affected`
 or `fixed` for a product purl. Suppressed findings leave the chapters, SARIF and the gates, but
 stay in JSON, Excel, SBOM and CSAF with their reason. `scan` only.
+
+## Watch
+
+`vigievuln watch` keeps named projects under watch, `vigievuln system watch` named systems: this
+host, an inventory, an image. Each check runs the ordinary scan, compares it with the previous
+check and alerts on what changed. Everything happens on your machine; the hosted service is an
+option (`--hosted`).
+
+```bash
+vigievuln watch add shop ./shop --mail ops@example.org         # first check now: the baseline
+vigievuln watch add api ~/src/api --level critical --webhook https://ntfy.sh/my-topic --webhook-format ntfy
+vigievuln watch list                                            # what is watched, last check, open findings
+vigievuln watch check                                           # check everything now
+vigievuln watch show shop                                       # the last check in detail
+vigievuln watch schedule 6h                                     # every 6 hours (systemd user timer)
+vigievuln watch update shop --level medium --no-mail --command /usr/local/bin/page-oncall
+vigievuln watch rm shop
+```
+
+The verbs are the same for both families: `list`, `add`, `update` (only the options given
+change), `rm`, `check`, `show`, `schedule`, `defaults`; systems also have `collect` and `hooks`.
+A name is 1 to 64 lowercase letters, digits, `.`, `_` or `-`. Tags (`--tag prod web` on `add`;
+`--tag`, `--add-tag`, `--remove-tag` on `update`) select entries in `list`, `check`, `collect`,
+`show` and `rm`: `system watch check --tag prod` checks the entries that have every tag given.
+
+### What a check does
+
+- **Project**: `scan <dir>` with the entry's `--exclude-path` and `--ignore-test`. A directory is
+  read again at each check.
+- **This host** (`system watch add <name> /`, as root): `system collect /` (with `--images`, the
+  local Docker images too, as `--docker`), then `system scan` of that inventory.
+- **An inventory file** written by `system collect`: read again at each check; refresh it by
+  writing it again.
+- **An image** (reference or archive) or a root directory: acquired again at each check.
+
+Checks use the same configuration as a scan you run by hand (`setup`, `config.json`,
+`VIGIEVULN_ENV`). The previous findings are the baseline, so the report has the changes chapter.
+Each entry keeps its state in `~/.vigie-vuln/watch/projects/<name>/` or `…/systems/<name>/` (as
+root: root's home): settings, the findings and HTML report of the last check, the inventory of a
+system, the last 200 alerts and the alerts still to deliver.
+
+**Collecting and assessing are separate for systems.** With `--collect on-request`, a check
+assesses the last collected inventory against today's advisories without collecting again; the
+inventory is refreshed when someone asks:
+
+```bash
+sudo vigievuln system watch add prod-1 / --collect on-request --mail ops@example.org
+sudo apt upgrade                          # an alert said what to update
+sudo vigievuln system watch collect prod-1
+#   prod-1: 1 resolved
+#   Resolved: 1. Still open at high or above: 0
+```
+
+`collect` collects again and runs the same comparison as `check`: it confirms what the update
+resolved and lists what is still open at or above the level. Every check, `show` and every alert
+give the date of the inventory assessed ("inventory collected 2026-12-21 08:14 UTC, 3 days ago").
+When that inventory is older than `--max-age` days (default 30), one reminder alert says so; it is
+a limit of what was assessed, not a failure. `/` and images default to `--collect each-check`.
+
+### Alerts
+
+| Event | When |
+| --- | --- |
+| new | a finding at or above the level that was never alerted |
+| worse | its severity rose to the level or above, or it became known exploited (KEV) |
+| fix available | an open finding at or above the level that had no fixed version now has one |
+| resolved | an alerted finding is gone, both checks being complete |
+| check failing | the third failed check in a row (once, until a check succeeds) |
+| old inventory | the inventory assessed is older than `--max-age` (once per collection) |
+
+`--level kev|critical|high|medium|low` (default `high`) is the minimum severity; a known exploited
+vulnerability (CISA KEV) and a known malicious package alert at every level. A finding is followed
+per target, advisory and package, not per version: an upgrade that leaves the same advisory open
+is not a new alert. The first check records the baseline and alerts nobody. An incomplete check
+(a source that failed, see [exit codes](#exit-codes-and-incomplete-reports)) says what was
+incomplete and resolves nothing. Development dependencies and suppressed findings do not alert.
+
+Where alerts go (`add`, `update`, and `defaults` for new entries):
+
+| Option | What it does |
+| --- | --- |
+| `--mail <address...>` | Plain-text e-mail through a sendmail-compatible program (`watch defaults --sendmail <program>`, default `/usr/sbin/sendmail`; `--mail-from <address>`). No SMTP credentials in VigieVuln. Subject: `[VigieVuln] prod-1: 2 alerts (1 critical)`. |
+| `--command <program>` | Runs the program, without a shell, with the alert JSON on standard input and `VIGIEVULN_WATCH_NAME`, `VIGIEVULN_WATCH_KIND`, `VIGIEVULN_WATCH_ALERTS`, `VIGIEVULN_WATCH_MAX_SEVERITY` set; 60 s at most. |
+| `--webhook <url>`, `--webhook-format json\|slack\|ntfy` | POSTs the alert JSON, a Slack message (`{"text": …}`) or an ntfy notification (text with `Title`, `Priority` high for KEV or critical, `Tags`). HTTPS only (plain HTTP to this machine only), 15 s, never redirected to another host. |
+| `--hosted` | Also monitored by the hosted service, which e-mails you itself (see below). |
+
+`update` takes `--no-mail`, `--no-command`, `--no-webhook`, `--no-hosted`. Without any channel,
+alerts are printed. A channel that fails keeps its alert pending; the next check sends it again
+(at least once: the alert id is stable), for 30 days at most.
+
+### Scheduling
+
+`watch schedule 6h` installs systemd user units (`vigievuln-watch.service`, `.timer`) that run
+`watch check --quiet`; `loginctl enable-linger $USER` lets them run while you are logged out.
+`sudo vigievuln system watch schedule 1d` installs system units: the collection of this host runs
+in its own unit with no network at all (`PrivateNetwork=yes`), a read-only view of the system
+(`ProtectSystem=strict`, only the watch directory writable), `NoNewPrivileges`, and the check
+follows. `schedule off` removes what was installed; `schedule` alone says what is. With `--print`,
+or without systemd, the units and a crontab line are printed and nothing is installed:
+
+```cron
+17 */6 * * * /usr/bin/node /usr/lib/node_modules/vigievuln/vigievuln.js watch check --quiet
+```
+
+`--quiet` prints only alerts and failures, so cron's `MAILTO` writes only when there is something.
+
+### After package installations (incremental)
+
+`sudo vigievuln system watch hooks on` adds a systemd path unit on the package databases present
+(`/var/lib/dpkg/status`, `/lib/apk/db/installed`, `/var/lib/rpm/rpmdb.sqlite`,
+`/usr/lib/sysimage/rpm/rpmdb.sqlite`, `/var/lib/rpm/Packages`). A minute after the last change,
+it runs `system watch check --packages-only`: only os-release and the package databases are read
+again, and their packages replace those of the last full inventory; binaries, applications,
+projects and images keep their last full collection until the next scheduled check. Without
+systemd, `hooks on --print` gives the apt (`DPkg::Post-Invoke`), apk (commit hook) and dnf
+(post-transaction action) equivalents.
+
+### Hosted copy
+
+`--hosted` also sends the entry to the hosted service (sign-in required), when its content
+changed since the last check, with the project's revision. A project sends its fad-deps/2
+descriptor: coordinates, versions and scopes, which can reveal private package names. A system
+sends `fad-system/1`: per target its kind (host or image), an image label (`nginx:1.27`, no
+registry), the distribution, the package manager and the packages (name, version, architecture,
+source package and version). No source code, path, hostname, file list, maintainer or credential
+leaves the machine. Packages whose name or version uses other characters are left out and said;
+more than 50 targets, 10,000 packages or 1.6 MB is refused rather than truncated. `rm` keeps the
+hosted copy unless `--delete-hosted`. `scan <dir> --prepare-project <file>` and `project push`
+remain for a reviewed one-off upload.
+
+### Exit codes of `check` and `collect`
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Nothing new. |
+| 1 | Alerts were emitted (a resolved finding is one). |
+| 2 | A check failed or was incomplete, or an alert or the hosted copy could not be sent (retried at the next check). Wins over 1. |
+
+### Status file (`vigievuln-watch-status/1`)
+
+After every `check`, `collect`, `add`, `update`, `rm`, `schedule` and `hooks`,
+`~/.vigie-vuln/watch/status.json` is written again (atomically) with every entry, projects and
+systems together: name, kind, tags, source (a URL without its password), level, collection policy
+(`each-check`, `on-request`, `re-read`), the last check (time, mode, `ok`, `alerts`, `incomplete`
+or `failed` with the reason, report path), for systems the date and age of the inventory assessed
+against `--max-age`, the open findings at or above the level by severity with the KEV and
+fix-available counts, the channels (webhook URLs shortened to their host), the hosted project,
+failed checks in a row, alerts waiting for delivery, the last 5 alerts, and what `schedule` and
+`hooks` installed. It is a view for a status screen; the entries' own files remain the state.
+
+### Alert JSON (`vigievuln-watch-alert/1`)
+
+What `--command` reads on standard input and `--webhook-format json` posts:
+
+```json
+{
+  "schema": "vigievuln-watch-alert/1",
+  "id": "1ca677fd9627b02b12de91d9b1b8b3b2",
+  "generator": "vigievuln 1.5.1",
+  "entry": { "name": "db", "kind": "system", "source": "/srv/inventory.json", "tags": ["prod"] },
+  "checkedAt": "2026-12-21T08:06:36.648Z",
+  "level": "high",
+  "check": { "complete": true, "incomplete": [] },
+  "collection": { "collectedAt": "2026-12-21T07:55:41.666Z", "packagesAt": null },
+  "summary": { "alerts": 1, "maxSeverity": "CRITICAL", "critical": 1, "high": 0, "medium": 0, "low": 0, "kev": 0, "resolved": 0 },
+  "events": [ {
+    "entry": "db", "type": "fix-available", "id": "CVE-2026-0001", "aliases": [],
+    "package": "specimen", "version": "1.0-1", "ecosystem": "deb", "distribution": "debian 12", "target": "host",
+    "severity": "CRITICAL", "score": 9.8, "kev": false, "malicious": false, "fixedIn": "1.0-2",
+    "link": "https://www.cve.org/CVERecord?id=CVE-2026-0001",
+    "previous": { "severity": "CRITICAL", "score": 9.8, "kev": false, "fixedIn": null }
+  } ],
+  "report": "/root/.vigie-vuln/watch/systems/db/report/cve-report.html"
+}
+```
+
+`type` is `new`, `worse`, `fix-available`, `resolved`, `check-failing` or `stale-inventory` (the
+last two carry a `message` instead of a finding). `fixedIn` is null when no fix is published yet;
+`previous` is the state last alerted, for `worse`, `fix-available` and `resolved`. `id` stays the
+same when a failed delivery is retried.
 
 ## Options reference
 
@@ -528,7 +701,7 @@ advisory snapshots), `--limits <file>` (resource limits).
 | `--root <path...>`, `--include-users` | Windows: application directories on the system volume; user profiles and hives | — |
 | `--adb [serial]` | Android: collect through an ADB server already running here | — |
 
-#### `cache`, `watch`, `project`, `login`
+#### `cache`, `project`, `login`
 
 `cache prepare <descriptor|inventory> --output <archive>` takes the `scan` source options
 (`--images`, `--proxy-cache`, `--wordfence-live`…). `cache export <file>` writes the whole local
@@ -537,11 +710,10 @@ cache, without configuration or keys. `cache import <file>` merges, keeping the 
 `--source-profile`, `--proxy-cache`, `--vigievuln-proxy` and `--cache-dir` to pick the cache (a
 proxy has its own), and `--verbose`.
 
-`watch <dir>` takes `--name <name>`, `--id <id>` or `--export <file>` (see
-[Project monitoring](#project-monitoring)) and the `scan` filters `-e`, `--exclude-path`,
-`--ecosystem`, `--no-default-excludes`, `--ignore-test`. `project push --file <descriptor>`
-takes `--name` or `--id`; `scan <dir> --prepare-project <file>` is the older way to write the
-descriptor. `login` accepts `--allow-insecure-http` for a server on plain HTTP.
+`watch` and `system watch` are described in [Watch](#watch); each verb prints its options with
+`--help`, grouped by purpose. `project push --file <descriptor>` takes `--name` or `--id`;
+`scan <dir> --prepare-project <file>` writes the descriptor. `login` accepts
+`--allow-insecure-http` for a server on plain HTTP.
 
 #### `setup` and `config`
 
@@ -654,8 +826,9 @@ VIGIEVULN_ENV='--fail-on high -d nuget' vigievuln scan ./proj
 | `GOWORK` | Go workspace file, as for Go (`off` ignores `go.work`) |
 | `TMPDIR` | Temporary space; decoding a VM disk needs room |
 
-`~/.vigie-vuln/` holds the cache (`cache.sqlite`), the configuration (`config.json`, mode 0600)
-and the account session; `~/.vigie-vuln-proxy-cache/` is the store of `serve-cache`.
+`~/.vigie-vuln/` holds the cache (`cache.sqlite`), the configuration (`config.json`, mode 0600),
+the account session and the watched entries (`watch/`); `~/.vigie-vuln-proxy-cache/` is the store
+of `serve-cache`.
 
 ## Where to read more
 

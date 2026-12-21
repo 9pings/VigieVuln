@@ -78,6 +78,10 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   the scanner does not run pip or resolve a complete Python dependency graph.
 - A `Gemfile` without `Gemfile.lock` is read as text, never executed: only gems pinned to
   one exact version are inventoried, and a `no-lockfile` note states what was read.
+- `watch` / `system watch` (`lib/watch/`) run the ordinary scans in child processes and compare them by
+  target, advisory and package; an incomplete check never resolves a finding. `fad-system/1` sends only
+  distribution and packages (`lib/inventory/system-descriptor.js`); the package-only refresh of a host
+  re-reads the package databases, never the rest of the filesystem.
 - CycloneDX exports retain each known version for Maven, npm and PyPI coordinate records;
   an export is limited by the evidence the scan collected.
 
