@@ -36,3 +36,34 @@ test('a crontab line only for intervals cron keeps; otherwise the nearest ones i
 	assert.equal(schedule.parseEvery('90m').systemd, '90min', 'a systemd timer keeps any interval');
 	assert.match(schedule.parseEvery('3d').cronNote, /restarts on the 1st of each month/);
 });
+
+test('a failed install leaves nothing behind, and an interrupted one stays removable by schedule off', async t => {
+	const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+	const store = require('../lib/watch/store');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-schedule-'));
+	store.setRoot(path.join(dir, 'watch'));
+	t.after(() => { store.setRoot(null); fs.rmSync(dir, { recursive: true, force: true }); });
+	const units = path.join(dir, 'units'), generated = schedule.units('project', '6h', { scope: 'user' });
+	const calls = [];
+	const failing = (cmd, args) => { calls.push(args.join(' ')); if (args.includes('enable')) { const e = new Error('Failed to enable unit'); e.stderr = 'Failed to connect to bus'; throw e; } return ''; };
+	assert.throws(() => schedule.install('project', { scope: 'user', files: generated.files, enable: generated.timer }, { run: failing, dir: units }), /Failed to enable/);
+	assert.deepEqual(fs.readdirSync(units), [], 'the unit files are removed');
+	assert.equal(schedule.readRecord().project, undefined);
+	assert.ok(calls.includes('--user disable --now vigievuln-watch.timer'));
+	// Stopped between writing the units and enabling them (a crash): the record already names them.
+	let recorded = null;
+	schedule.install('project', { scope: 'user', files: generated.files, enable: generated.timer }, { run: (cmd, args) => { if (args.includes('daemon-reload')) recorded = schedule.readRecord().project?.files || null; return ''; }, dir: units });
+	assert.deepEqual([...recorded].sort(), Object.keys(generated.files).map(f => path.join(units, f)).sort(), 'recorded before systemd is asked');
+	const removed = schedule.uninstall('project', { run: () => '' });
+	assert.equal(removed.files.length, 2);
+	assert.deepEqual(fs.readdirSync(units), []);
+});
+
+test('systemd is used only when the manager of the scope answers; projects are user units only', () => {
+	const answers = (cmd, args) => { if (args.join(' ') === '--user show --property=Version') return 'Version=257.13\n'; throw new Error('Failed to connect to bus: No medium found'); };
+	assert.equal(schedule.hasSystemd('user', { run: answers, booted: () => true }), true);
+	assert.equal(schedule.hasSystemd('system', { run: answers, booted: () => true }), false);
+	assert.equal(schedule.hasSystemd('user', { run: answers, booted: () => false }), false, 'not booted with systemd');
+	assert.equal(schedule.defaultScope('project'), 'user');
+	assert.throws(() => schedule.units('project', '6h', { scope: 'system' }), /user units only/);
+});
