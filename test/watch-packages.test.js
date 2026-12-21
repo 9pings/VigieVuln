@@ -49,6 +49,11 @@ test('the package databases are read through a reader, and spliced into the host
 	assert.deepEqual(after.deps.filter(d => d.ecosystem === 'system').map(d => `${d.name}@${d.version}`).sort(), ['added@2', 'distroless-pkg@3', 'specimen@1.0-2']);
 	assert.deepEqual(after.deps.filter(d => d.ecosystem !== 'system').map(d => d.coordKey), others.map(d => d.coordKey), 'applications and binaries stay as collected');
 	assert.equal(after.metadata.packagesInventoryAt, '2026-12-21T09:00:00.000Z');
+	assert.equal(after.metadata.runningKernel, undefined, 'no kernel evidence in this reader');
+	// A reboot since the full collection: the running kernel is read again with the packages.
+	const rebooted = await collectPackageDatabases('/', { reader: memoryReader({ '/etc/os-release': 'ID=debian\nVERSION_ID=13\n', '/proc/sys/kernel/osrelease': '6.12.63+deb13-amd64\n' }) });
+	assert.deepEqual(splicePackages([{ ...before, metadata: { ...before.metadata, runningKernel: { release: '6.12.57+deb13-amd64', source: 'proc/version' } } }], rebooted)[0].metadata.runningKernel,
+		{ release: '6.12.63+deb13-amd64', source: 'proc/sys/kernel/osrelease' });
 	assert.equal(after.coverage.filter(c => c.collector === 'dpkg').length, 1);
 	validateSnapshot(createSnapshot([after]));
 	assert.throws(() => splicePackages([{ ...before, metadata: { acquisition: { kind: 'archive' } } }], system), /host targets/);
