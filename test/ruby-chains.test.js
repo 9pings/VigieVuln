@@ -65,7 +65,7 @@ test("classification preserves existing development flags and direct scope", () 
 	assert.deepEqual(deps[1].via, ["ruby:rspec"]);
 });
 
-test("a lock does not establish development groups or execute a sibling Gemfile", async t => {
+test("development groups come from the sibling Gemfile read as text, never executed", async t => {
 	const dir = workspace(t, {
 		"Gemfile.lock": lock("    rspec (3)\n      child\n    child (1)", ["rspec"]),
 		"Gemfile": 'raise "must not execute"\ngroup :development, :test do\n  gem "rspec"\nend\n',
@@ -73,7 +73,9 @@ test("a lock does not establish development groups or execute a sibling Gemfile"
 	const { deps } = await ruby.collect(dir, { offline: true });
 	assert.equal(deps.get("ruby:rspec").scope, "compile");
 	assert.equal(deps.get("ruby:child").scope, "transitive");
-	assert.ok([...deps.values()].every(d => d.isDev === false), "no new scope inference from a gem's name or unread manifest");
+	// The Gemfile is text: its `raise` is never run; its development/test group marks rspec and
+	// what only rspec reaches as development gems. A gem's name never decides it.
+	assert.ok([...deps.values()].every(d => d.isDev === true), "rspec and its child are reachable only from the development group");
 });
 
 test("duplicate versions are not resolved by guessing; duplicate platform specs keep their inventory", () => {
