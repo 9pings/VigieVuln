@@ -404,7 +404,7 @@ a limit of what was assessed, not a failure. `/` and images default to `--collec
 | new | a finding at or above the level that was never alerted |
 | worse | its severity rose to the level or above, or it became known exploited (KEV) |
 | fix available | an open finding at or above the level that had no fixed version now has one |
-| resolved | an alerted finding is gone, both checks being complete |
+| resolved | an alerted finding is gone from a complete check |
 | check failing | the third failed check in a row (once, until a check succeeds) |
 | old inventory | the inventory assessed is older than `--max-age` (once per collection) |
 
@@ -413,7 +413,9 @@ vulnerability (CISA KEV) and a known malicious package alert at every level. A f
 per target, advisory and package, not per version: an upgrade that leaves the same advisory open
 is not a new alert. The first check records the baseline and alerts nobody. An incomplete check
 (a source that failed, see [exit codes](#exit-codes-and-incomplete-reports)) says what was
-incomplete and resolves nothing. Development dependencies and suppressed findings do not alert.
+incomplete and resolves nothing; the findings it did not show stay followed, as last observed, until
+a complete check establishes that they are gone. Development dependencies and suppressed findings
+do not alert.
 
 Where alerts go (`add`, `update`, and `defaults` for new entries):
 

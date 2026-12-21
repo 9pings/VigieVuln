@@ -1,13 +1,13 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { compareChecks, openFindings } = require('../lib/watch/compare');
+const { compareChecks, openFindings, carryForward } = require('../lib/watch/compare');
 
 const finding = (id, coord, version, severity, extra = {}) => ({ id, severity, cvss: { CRITICAL: 9.8, HIGH: 7.5, MEDIUM: 5.0, LOW: 2.0 }[severity] ?? null,
 	kev: false, fixVersion: null, references: [], aliases: [], ...extra,
 	dep: { ecosystem: 'npm', coord, version, scope: 'runtime', isDev: false, provenance: 'lockfile', ...(extra.dep || {}) } });
 const doc = (cve, extra = {}) => ({ schema: 'fad-findings/1', cve, summary: { scanReliable: true }, warnings: [], coverage: [], ...extra });
-const run = (previous, current, alerted, options = {}) => compareChecks({ previous, current, alerted, level: 'high', complete: true, previousComplete: true, ...options });
+const run = (previous, current, alerted, options = {}) => compareChecks({ previous, current, alerted, level: 'high', complete: true, ...options });
 const types = result => result.events.map(e => `${e.type}:${e.id}`).sort();
 
 test('the first check is a silent baseline of the findings at or above the level', () => {
@@ -32,16 +32,19 @@ test('new, worse, fix available; an upgrade that keeps the advisory open is not 
 	assert.deepEqual(run(after, after, r.alerted).events, []);
 });
 
-test('resolved only when both checks are complete and the diff counts it removed', () => {
+test('resolved only when the check is complete and the diff counts it removed', () => {
 	const before = doc([finding('CVE-1', 'a', '1', 'CRITICAL'), finding('CVE-2', 'b', '1', 'HIGH')]);
 	const base = compareChecks({ current: before, baseline: true, level: 'high' }).alerted;
 	const after = doc([finding('CVE-2', 'b', '1', 'HIGH')]);
 	assert.deepEqual(types(run(before, after, base)), ['resolved:CVE-1']);
-	for (const options of [{ complete: false }, { previousComplete: false }]) {
-		const r = run(before, after, base, options);
-		assert.deepEqual(r.events, [], JSON.stringify(options));
-		assert.equal(Object.keys(r.alerted).length, 2, 'kept until a complete check settles it');
-	}
+	const partial = run(before, after, base, { complete: false });
+	assert.deepEqual(partial.events, []);
+	assert.equal(Object.keys(partial.alerted).length, 2, 'kept until a complete check settles it');
+	// The next base carries the finding the incomplete check did not show; a complete check settles it.
+	const carried = carryForward(before, after, partial.alerted);
+	assert.deepEqual(carried.cve.map(f => f.id), ['CVE-2', 'CVE-1']);
+	assert.deepEqual(types(run(carried, after, partial.alerted)), ['resolved:CVE-1']);
+	assert.equal(carryForward(before, before, base), before, 'nothing to carry: the check itself');
 	// A source that failed for the package keeps it unassessed, even when the report says complete.
 	const gap = doc([finding('CVE-2', 'b', '1', 'HIGH')], { warnings: [{ type: 'source-unavailable', message: 'OSV down' }] });
 	assert.deepEqual(run(before, gap, base).events, []);
@@ -70,6 +73,11 @@ test('a host whose id changed with its packages is the same target', () => {
 	assert.equal(r.events[0].ecosystem, 'deb'); assert.equal(r.events[0].distribution, 'debian 12'); assert.equal(r.events[0].target, 'host');
 	const gone = doc([], { artifacts: [artifact('rootfs-inventory:sha256:c')] });
 	assert.deepEqual(types(run(after, gone, r.alerted)), ['resolved:CVE-1']);
+	// Not shown by an incomplete check: carried on the host's current id, resolved by the next complete check.
+	const partial = run(after, gone, r.alerted, { complete: false });
+	const carried = carryForward(after, gone, partial.alerted);
+	assert.deepEqual(carried.cve.map(f => f.dep.artifactTargetId), ['rootfs-inventory:sha256:c']);
+	assert.deepEqual(types(run(carried, doc([], { artifacts: [artifact('rootfs-inventory:sha256:d')] }), partial.alerted)), ['resolved:CVE-1']);
 	// Without the advisory source having answered for the host, absence proves nothing.
 	const unanswered = doc([], { artifacts: [artifact('rootfs-inventory:sha256:c', [{ capability: 'inventory', collector: 'dpkg', execution: 'completed' }])] });
 	assert.deepEqual(run(after, unanswered, r.alerted).events, []);

@@ -111,3 +111,24 @@ test('a check interrupted before it records its state leaves the previous data i
 	assert.deepEqual(r.events.map(e => `${e.type}:${e.id}`), ['new:CVE-2']);
 	assert.deepEqual(fs.readdirSync(path.join(dir, 'data')), [store.readState('system', 'db').generation], 'only the generation in force is kept');
 });
+
+test('a finding an incomplete check did not show is resolved by the next complete check that establishes it', async t => {
+	const { settings } = entry(t);
+	const run = (findings, incomplete) => checkEntry(settings, { notify: false, injected: { runScan: scan(findings, incomplete) } });
+	const events = r => r.events.map(e => `${e.type}:${e.id}`);
+	await run([finding('CVE-1', 'a'), finding('CVE-2', 'b')]);
+	// A source failed: CVE-1 is missing, nothing is resolved.
+	let r = await run([finding('CVE-2', 'b')], ['OSV did not answer']);
+	assert.deepEqual(events(r), []);
+	assert.ok(Object.values(store.readState('system', 'db').alerted).some(f => f.id === 'CVE-1'));
+	// Complete again, still without CVE-1: resolved now, not followed forever.
+	r = await run([finding('CVE-2', 'b')]);
+	assert.deepEqual(events(r), ['resolved:CVE-1']);
+	assert.deepEqual(Object.values(store.readState('system', 'db').alerted).map(f => f.id), ['CVE-2']);
+	// The report's changes chapter still compares with the last check as it was.
+	r = await checkEntry(settings, { notify: false, injected: { runScan: async (s, options) => {
+		assert.deepEqual(JSON.parse(fs.readFileSync(options.baseline, 'utf8')).cve.map(f => f.id), ['CVE-2']);
+		return scan([finding('CVE-2', 'b')])(s, options);
+	} } });
+	assert.deepEqual(events(r), []);
+});
