@@ -124,3 +124,16 @@ test('terminal rendering of a delta (vigievuln diff), both languages', () => {
 	assert.match(fr, /^Audit différentiel  shop/);
 	assert.match(fr, /Aggravées {13}1/);
 });
+
+test('every alert template of the default template exists in French and English, with the same names', () => {
+	const dir = path.join(channels.DEFAULT_DIR, 'alerts');
+	const files = fs.readdirSync(dir);
+	const stems = new Set(files.map(f => f.replace(/\.(fr|en)\.txt$/, '')));
+	for (const stem of stems) {
+		assert.ok(files.includes(`${stem}.fr.txt`) && files.includes(`${stem}.en.txt`), `${stem}: both languages`);
+		const names = lang => [...T.names(T.parse(fs.readFileSync(path.join(dir, `${stem}.${lang}.txt`), 'utf8')))].sort();
+		assert.deepEqual(names('en'), names('fr'), `${stem}: the same values and sections`);
+	}
+	assert.ok(stems.has('fleet.mail.body') && stems.has('fleet.slack') && stems.has('fleet.ntfy.body'));
+	assert.deepEqual(channels.validateAlertTemplates(channels.DEFAULT_DIR).errors, []);
+});

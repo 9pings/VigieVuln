@@ -1,0 +1,14 @@
+*{{entry.name}}* — {{headline}}
+{{#incomplete}}
+:warning: {{count}} host(s) not checked completely
+{{/incomplete}}
+{{#eol}}
+{{eolTag}} *{{product}}*: end of life since {{since}}, {{hosts}} hosts{{#moveTo}} → {{moveTo}}{{/moveTo}}
+{{/eol}}
+{{#events}}
+{{mark}}{{#kev}} *{{kevTag}}*{{/kev}} `{{id}}` {{severity}} — `{{package}} {{version}}`: *{{affected}}/{{of}}* hosts ({{tags}}) → fixed in `{{fixedIn}}`
+{{/events}}
+{{#more}}
+… and {{more}} more
+{{/more}}
+Report: {{report}}

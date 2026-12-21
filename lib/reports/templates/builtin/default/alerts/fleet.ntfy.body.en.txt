@@ -1,0 +1,9 @@
+{{#eol}}
+{{eolTag}} {{product}}: end of life since {{since}}, {{hosts}} hosts
+{{/eol}}
+{{#events}}
+{{mark}}{{#kev}} {{kevTag}}{{/kev}} {{id}} {{package}} {{version}}: {{affected}}/{{of}} hosts ({{tags}}), fix {{fixedIn}}
+{{/events}}
+{{#more}}
+… and {{more}} more
+{{/more}}
