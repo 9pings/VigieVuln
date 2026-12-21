@@ -209,6 +209,7 @@
     "lib/",
     "data/",
     "completions/",
+    "scripts/vigievuln-collect.sh",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

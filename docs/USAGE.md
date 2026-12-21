@@ -143,6 +143,9 @@ sudo vigievuln system collect / -o server.json  # live server: inventory only, n
 vigievuln system scan server.json               # ...assessed on your machine
 ```
 
+Without Node.js on the server, the shell collector copies the files to assess:
+[IMAGES.md](IMAGES.md#collect-without-nodejs-shell-collector).
+
 The report covers the operating system and its packages (against the distribution's own
 tracker), installed applications, runtimes and binaries. Distributions and limits:
 [IMAGES.md](IMAGES.md#supported-distributions).

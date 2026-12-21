@@ -129,6 +129,59 @@ vigievuln system scan server.json -o ./server-report
 - The same command collects a disk, an archive or an extracted root:
   `vigievuln system collect ./server.vhdx -o server.json`.
 
+#### Collect without Node.js (shell collector)
+
+On a host where VigieVuln is not installed, `scripts/vigievuln-collect.sh` (shipped in the
+npm package) copies the files `system scan` reads into a small archive. It is a POSIX `sh`
+script (dash, busybox ash, bash) that uses only standard utilities.
+
+```bash
+# On the host, as root
+sh vigievuln-collect.sh -o /mnt/audit/server.tar.gz
+sh vigievuln-collect.sh -o /mnt/audit/server.tar.gz -p /srv/app,/opt/api   # with projects
+sh vigievuln-collect.sh -d /mnt/audit/server                              # a directory, no tar
+
+# From the auditor's machine, nothing copied to the host (sudo must not prompt)
+ssh host sudo sh -s -- -o - < vigievuln-collect.sh > server.tar.gz
+
+# On the auditor's machine
+vigievuln system scan server.tar.gz -o ./server-report
+```
+
+- It reads only the files in the table below, contacts no network and runs no package
+  manager. It writes the output (`-o FILE`, `-o -` for stdout, or `-d DIR`), which must not
+  exist and must not lie inside a collected directory. A tar.gz is assembled in a staging
+  directory beside `FILE` (in `TMPDIR` for `-o -`), removed at the end.
+- Files are copied under their absolute path (`./etc/os-release`…); a system file that is
+  a symbolic link is copied as the content it points to. The archive is read as a root
+  filesystem archive.
+- `vigievuln-collect.txt` at the root of the output records the collector version, the UTC
+  date, `uname -m`, and each file collected or absent. The host name is recorded only with
+  `--hostname`.
+- `-p`/`--projects` takes absolute directories (comma-separated, repeatable). They are
+  searched `--max-depth` levels deep (default 6), without following symbolic links and
+  without entering `node_modules`, `vendor`, `.git` or other package stores. The runtime
+  version files of their parent directories, up to `/`, are copied too.
+- A non-empty `rpmdb.sqlite-wal` or `-journal` is copied and reported: an RPM transaction
+  was in progress, and `system scan` refuses that database as inconsistent. Collect again
+  once no `rpm`, `dnf`, `yum` or `zypper` command runs.
+- Exit codes: 0 done, 1 error (an unreadable file: run as root; nothing is left behind),
+  2 usage error or nothing to assess (no os-release and no package database).
+- Hosts without `tar` (minimal SUSE images) can only use `-d`.
+- `ssh host sh -s -- -o -` is the basis of the coming SSH collection.
+
+Files read per distribution:
+
+| System | Files |
+| --- | --- |
+| Every system | `/etc/os-release`, `/usr/lib/os-release` (identity); also, for the reader, `/etc/debian_version`, `/etc/alpine-release`, `/etc/redhat-release`, `/etc/system-release` |
+| Debian, Ubuntu | `/var/lib/dpkg/status` |
+| Distroless (dpkg) | every file of `/var/lib/dpkg/status.d/` except `*.md5sums` |
+| Alpine, Wolfi (APK) | `/lib/apk/db/installed` |
+| RHEL family, Fedora, SUSE (RPM) | the first present of `rpmdb.sqlite`, `Packages.db`, `Packages` in `/usr/lib/sysimage/rpm`, then `/var/lib/rpm`; its `-wal`/`-journal` when not empty |
+| Running kernel | `/proc/sys/kernel/osrelease`, `/proc/version` |
+| Projects (`-p`) | lock files: `Gemfile.lock`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `composer.lock`, `poetry.lock`, `uv.lock`, `pdm.lock`, `Pipfile.lock`, `go.mod`, `go.sum`, `go.work`, `Cargo.lock`, `packages.lock.json`, `project.assets.json`, `gradle.lockfile`, `conan.lock`; manifests: `Gemfile`, `package.json`, `composer.json`, `Pipfile`, `requirements*.txt`, `pyproject.toml`, `Cargo.toml`, `pom.xml`, `build.gradle(.kts)`, `settings.gradle(.kts)`, `*.versions.toml`, `*.csproj`, `*.fsproj`, `*.vbproj`, `packages.config`, `Directory.Packages.props`, `conanfile.txt`, `conanfile.py`, `.gitmodules`, `subprojects/*.wrap`; runtime versions: `.ruby-version`, `.node-version`, `.nvmrc`, `.tool-versions`, `.python-version`, `runtime.txt` |
+
 ### Collect a live Windows host
 
 Run from an elevated terminal (Run as administrator):
