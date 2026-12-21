@@ -1,0 +1,177 @@
+'use strict';
+// The decision view of a system: counts by (vulnerability, source package), the gesture closing
+// each (reboot onto an installed kernel, package update, no fix, kernel not running), the
+// running kernel, the end-of-life state kept apart from "no known vulnerability", the tracker's
+// own context next to a finding, the --fail-on eol gate and the remediation plan's reboot and
+// migration changes.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {systemSummary}=require('../lib/findings/system-summary');
+const {distributionContext,contextLabel}=require('../lib/findings/distribution-context');
+const {buildFindings}=require('../lib/reports/json-export');
+const {buildRemediationPlan}=require('../lib/findings/remediation-plan');
+const {evaluateGate,parseFailOn}=require('../lib/findings/gate');
+const terminal=require('../lib/reports/terminal');
+
+const T='host-1';
+const pkg=(name,version,sourceName,extra={})=>({ecosystem:'system',manager:'dpkg',packageType:'deb',name,artifactId:name,version,sourceName,sourceVersion:version,
+ architecture:'amd64',artifactTargetId:T,coordKey:`artifact:${T}:${name}:${version}`,manifestPaths:['/var/lib/dpkg/status'],artifactPath:'/var/lib/dpkg/status',...extra});
+const running=pkg('linux-image-6.12.57+deb13-amd64','6.12.57-1','linux');
+const newer=pkg('linux-image-6.12.63+deb13-amd64','6.12.63-1','linux');
+const older=pkg('linux-image-6.12.48+deb13-amd64','6.12.48-1','linux');
+const headers=pkg('linux-headers-6.12.57+deb13-amd64','6.12.57-1','linux');
+const libssl=pkg('libssl3t64','3.5.1-1','openssl'), openssl=pkg('openssl','3.5.1-1','openssl'), tar=pkg('tar','1.35-3','tar');
+const components=[running,newer,older,headers,libssl,openssl,tar];
+const m=(dep,id,extra={})=>({dep,cve:{id,severity:'HIGH',...extra},source:'osv'});
+const matches=[
+ // Kernel CVE fixed in 6.12.60: the running image, the older image and the headers are affected; 6.12.63 is installed.
+ m(running,'CVE-2025-1000',{fixVersion:'6.12.60-1',kev:true,severity:'CRITICAL'}),m(older,'CVE-2025-1000',{fixVersion:'6.12.60-1'}),m(headers,'CVE-2025-1000',{fixVersion:'6.12.60-1'}),
+ // Kernel CVE fixed after every installed image: an update is needed.
+ m(running,'CVE-2025-2000',{fixVersion:'6.12.70-1'}),m(newer,'CVE-2025-2000',{fixVersion:'6.12.70-1'}),
+ // Kernel CVE only the older image has.
+ m(older,'CVE-2025-3000',{fixVersion:'6.12.50-1'}),
+ // Kernel CVE without a fix.
+ m(running,'CVE-2025-4000'),
+ // One OpenSSL CVE on two binary packages of one source: one decision.
+ m(libssl,'CVE-2025-5000',{fixVersion:'3.5.4-1'}),m(openssl,'CVE-2025-5000',{fixVersion:'3.5.4-1'}),
+ // A Debian "unimportant" CVE without a fix, with a no-dsa note from the tracker history.
+ m(tar,'CVE-2005-2541',{distributionUrgency:{source:'Debian',release:'Debian:13',value:'unimportant'},
+  historicalEvidence:{distribution:{id:'debian',codename:'trixie'},annotations:[{kind:'no-dsa',note:'(Minor issue)'}]}}),
+];
+const artifact=(kernel,extra={})=>({id:T,kind:'rootfs',distribution:{id:'debian',versionId:'13',name:'Debian GNU/Linux 13 (trixie)'},
+ metadata:{source:'web1',...(kernel?{runningKernel:{release:kernel,source:'proc/sys/kernel/osrelease'}}:{})},components,coverage:[],...extra});
+const payload=(kernel,extra={})=>({cveMatches:matches,eolResults:[],warnings:[],projectInfo:{artifacts:[artifact(kernel)],src:'(artifact inventory)'},...extra});
+
+test('findings are counted by vulnerability and source package, with the gesture closing each',()=>{
+ const s=systemSummary(payload('6.12.57+deb13-amd64'));
+ const [sys]=s.systems;
+ assert.equal(sys.state,'vulnerable');
+ assert.deepEqual(sys.findings,{occurrences:10,osPackageOccurrences:10,vulnerabilityPackagePairs:10,vulnerabilitySourcePairs:6,sourcePackages:3,kev:1});
+ assert.deepEqual(sys.gestures,{reboot:{vulnerabilities:1,findings:1},'package-update':{vulnerabilities:2,findings:3},'no-fix':{vulnerabilities:2,findings:2},'not-running':{vulnerabilities:1,findings:4}});
+ assert.equal(sys.runningKernel.state,'installed');
+ assert.deepEqual(sys.runningKernel.rebootTargets,[{name:newer.name,version:'6.12.63-1',release:'6.12.63+deb13-amd64'}]);
+ // Per finding: the running image is closed by a reboot, the older image and the headers are not running.
+ assert.deepEqual(s.finding(matches[0]),{sourcePackage:'linux',gesture:'reboot',kernel:{role:'running',runningRelease:'6.12.57+deb13-amd64',fixInstalled:{name:newer.name,version:'6.12.63-1',release:'6.12.63+deb13-amd64'}}});
+ assert.equal(s.finding(matches[1]).kernel.role,'installed-not-running');
+ assert.equal(s.finding(matches[1]).gesture,'not-running');
+ assert.equal(s.finding(matches[2]).kernel.role,'kernel-package');
+ assert.equal(s.finding(matches[3]).gesture,'package-update');
+ assert.equal(s.finding(matches[6]).gesture,'no-fix');
+ assert.deepEqual(s.finding(matches[7]),{sourcePackage:'openssl',gesture:'package-update'});
+});
+
+test('without evidence of the running kernel, kernel findings go by their fix and the kernel is unknown',()=>{
+ const s=systemSummary(payload(null));
+ const [sys]=s.systems;
+ assert.equal(sys.runningKernel.state,'unknown');
+ assert.equal(sys.runningKernel.installedImages,3);
+ assert.deepEqual(sys.gestures,{reboot:{vulnerabilities:0,findings:0},'package-update':{vulnerabilities:4,findings:8},'no-fix':{vulnerabilities:2,findings:2},'not-running':{vulnerabilities:0,findings:0}});
+ assert.equal(s.finding(matches[0]).kernel.role,'running-unknown');
+});
+
+test('an end-of-life release is its own state, never "no known vulnerability"',()=>{
+ const eolResults=[{product:'Debian GNU/Linux 11 (bullseye)',productSlug:'debian',cycle:'11',status:'eol',eol:'2026-08-31',latest:'13.8',supportedCycle:'13',extendedSupport:'2031-06-30',via:'os-release',dep:{ecosystem:'system',name:'debian',version:'11',artifactTargetId:T}}];
+ const clean={...payload(null),cveMatches:[]};
+ assert.equal(systemSummary(clean).systems[0].state,'no-known-vulnerability');
+ const eol=systemSummary({...clean,eolResults});
+ assert.equal(eol.systems[0].state,'end-of-life');
+ assert.deepEqual(eol.systems[0].lifecycle,{status:'eol',product:'Debian GNU/Linux 11 (bullseye)',cycle:'11',eol:'2026-08-31',extendedSupport:'2031-06-30',supportedCycle:'13',latest:'13.8'});
+ // Out of active support with security fixes is not end of life.
+ assert.equal(systemSummary({...clean,eolResults:[{...eolResults[0],status:'unsupported'}]}).systems[0].state,'no-known-vulnerability');
+ // The gate.
+ assert.deepEqual(parseFailOn('high,EOL'),['high','eol']);
+ assert.equal(parseFailOn('high,eool'),null,'a typo never disables the gate');
+ assert.equal(evaluateGate([],'eol',{eolResults}).failed,true);
+ assert.match(evaluateGate([],'eol',{eolResults}).reason,/1 end-of-life component\(s\): Debian GNU\/Linux 11 \(bullseye\)$/);
+ assert.equal(evaluateGate([],'eol',{eolResults:[{...eolResults[0],status:'unsupported'}]}).failed,false);
+ assert.equal(evaluateGate([],'eol',{eolResults:[{...eolResults[0],dep:{isDev:true}}]}).failed,false,'a development dependency does not fail it');
+ const both=evaluateGate([{cve:{severity:'HIGH'}}],'critical,eol',{eolResults});
+ assert.equal(both.failed,true);assert.equal(both.level,'critical,eol');
+ assert.equal(evaluateGate([{cve:{severity:'HIGH'}}],'high,eol',{eolResults:[]}).failed,true);
+});
+
+test('the tracker context stands next to a finding; nothing is dropped for it',()=>{
+ const context=distributionContext(matches[9].cve);
+ assert.deepEqual(context,{source:'Debian',release:'Debian:13',urgency:'unimportant',noDsa:true,noDsaReason:'Minor issue',state:null,notes:['Minor issue']});
+ assert.equal(contextLabel(context),'Debian: unimportant · no-dsa (Minor issue)');
+ assert.equal(distributionContext({id:'CVE-1'}),null);
+ assert.equal(contextLabel(distributionContext({distributionStatus:{source:'Red Hat',release:'9',state:'Will not fix'}})),'Red Hat: will not fix');
+ assert.equal(contextLabel(distributionContext({historicalEvidence:{urgency:'low',nodsa:true,nodsaReason:'Minor issue'}})),'low · no-dsa (Minor issue)');
+});
+
+test('findings.json carries the decision view per system and per finding',()=>{
+ const doc=buildFindings(payload('6.12.57+deb13-amd64'));
+ assert.equal(doc.summary.systems.length,1);
+ assert.equal(doc.summary.systems[0].findings.vulnerabilitySourcePairs,6);
+ assert.equal(doc.summary.cve.total,10,'every occurrence is kept');
+ assert.equal(doc.summary.cve.development,0);
+ const byId=(id,name)=>doc.cve.find(c=>c.id===id && c.dep.coord===name);
+ assert.equal(byId('CVE-2025-1000',running.name).remediationGesture,'reboot');
+ assert.equal(byId('CVE-2025-1000',running.name).kernel.fixInstalled.release,'6.12.63+deb13-amd64');
+ assert.equal(byId('CVE-2025-1000',older.name).kernel.role,'installed-not-running');
+ assert.equal(byId('CVE-2025-5000','openssl').sourcePackage,'openssl');
+ assert.equal(byId('CVE-2005-2541','tar').distributionContext.urgency,'unimportant');
+ assert.equal(byId('CVE-2005-2541','tar').remediationGesture,'no-fix');
+ // A project scan has no systems.
+ assert.equal(buildFindings({cveMatches:[],projectInfo:{}}).summary.systems,undefined);
+});
+
+test('the remediation plan has a reboot change and a migration ranked after exploited or critical changes',()=>{
+ const eolResults=[{product:'Debian',productSlug:'debian',cycle:'13',status:'eol',eol:'2030-06-30',latest:'14.1',supportedCycle:'14',via:'os-release',dep:{ecosystem:'system',name:'debian',version:'13',artifactTargetId:T,manifestPaths:['etc/os-release']}}];
+ const plan=buildRemediationPlan(payload('6.12.57+deb13-amd64',{eolResults}));
+ const [host]=plan.owners;
+ const kinds=host.changes.map(c=>c.kind);
+ assert.deepEqual(kinds,['reboot','migration','system-packages'],'the exploited reboot first, the migration before the other updates');
+ const reboot=host.changes[0];
+ assert.equal(reboot.installed,'6.12.57+deb13-amd64');
+ assert.equal(reboot.target,'6.12.63+deb13-amd64');
+ assert.equal(reboot.targetStatus,'installed');
+ assert.equal(reboot.exploited,true);
+ const migration=host.changes[1];
+ assert.equal(migration.component,'Debian');
+ assert.equal(migration.installed,'13');
+ assert.equal(migration.target,'14.1');
+ assert.deepEqual(migration.lifecycle,{product:'Debian',productSlug:'debian',cycle:'13',installed:'13',eol:'2030-06-30',supportedCycle:'14',extendedSupport:null,via:'os-release'});
+ assert.equal(plan.summary.migrations,1);
+ assert.equal(plan.summary.reboots,1);
+ // A project's end-of-life runtime joins the project of the same directory.
+ const proj=buildRemediationPlan({projectInfo:{src:'/src'},cveMatches:[],eolResults:[{product:'Ruby',productSlug:'ruby',cycle:'2.7',status:'eol',eol:'2023-03-31',latest:'3.4.8',supportedCycle:'3.4',via:'runtime-version-file',
+  dep:{ecosystem:'ruby',name:'ruby',version:'2.7.8',manifestPaths:['/src/app/.ruby-version']}}]});
+ assert.equal(proj.owners[0].changes[0].kind,'migration');
+ assert.equal(proj.owners[0].changes[0].location,'app/.ruby-version');
+});
+
+test('the terminal shows the state, the decision counts, the gestures, the kernel and one line per source package',()=>{
+ const chunks=[],log=console.log;console.log=(...a)=>chunks.push(a.join(' '));
+ try{
+  const p=payload('6.12.57+deb13-amd64');
+  terminal.printSystemTargets({artifacts:p.projectInfo.artifacts,deps:components,matches,eolResults:[],name:()=>'web1',summary:systemSummary(p)});
+ }finally{console.log=log;}
+ const out=chunks.join('\n').replace(/\x1b\[[0-9;]*m/g,'');
+ assert.match(out,/to decide\s+6 vulnerability × source package pairs \(3 source packages\) · 10 × binary package · 10 occurrences/);
+ assert.match(out,/closed by\s+reboot onto the installed kernel 1 · package update 2 · no fix published 2 · kernel not running 1/);
+ assert.match(out,/kernel\s+running 6\.12\.57\+deb13-amd64 · fix installed \(6\.12\.63\+deb13-amd64\): reboot required/);
+ assert.match(out,/CVE-2025-1000\s+deb:linux-image-6\.12\.57\+deb13-amd64:6\.12\.57-1 .*\+2 package\(s\) of the same source.*fix installed, reboot required/);
+ assert.match(out,/CVE-2025-5000 .*\+1 package\(s\) of the same source/);
+ assert.match(out,/CVE-2005-2541 .*\[Debian: unimportant · no-dsa \(Minor issue\)\]/);
+ assert.equal((out.match(/CVE-2025-5000/g)||[]).length,1,'one line per source package');
+});
+
+test('what the running kernel leaves open is a note on what was assessed, never a failure',()=>{
+ const {runningKernelNotices}=require('../lib/findings/system-summary');
+ const reliability=require('../lib/scan/reliability');
+ const [unknown]=runningKernelNotices([artifact(null)]);
+ assert.equal(unknown.code,'running-kernel-unknown');
+ assert.equal(reliability.warningKind(unknown),'limit');
+ assert.equal(reliability.isBlocking(unknown),false);
+ assert.match(runningKernelNotices([artifact('6.12.40+deb13-amd64')])[0].message,/6\.12\.40\+deb13-amd64 is not an installed package/);
+ assert.deepEqual(runningKernelNotices([artifact('6.12.57+deb13-amd64')]),[]);
+ assert.deepEqual(runningKernelNotices([{...artifact(null),components:[libssl]}]),[],'a container without a kernel says nothing');
+});
+
+test('a runtime declared in two projects gives each project its migration',()=>{
+ const e={product:'Node.js',productSlug:'nodejs',cycle:'16',status:'eol',eol:'2023-09-11',latest:'24.12.0',supportedCycle:'24',via:'declared-runtime',
+  dep:{ecosystem:'runtime',name:'nodejs',version:'16',provenance:'declared-runtime',manifestPaths:['/src/api/.nvmrc','/src/api/package.json','/src/web/.nvmrc']}};
+ const plan=buildRemediationPlan({projectInfo:{src:'/src'},cveMatches:[],eolResults:[e]});
+ assert.deepEqual(plan.owners.flatMap(o=>o.changes.map(c=>[c.kind,c.location,c.target])),[['migration','api/.nvmrc','24.12.0'],['migration','web/.nvmrc','24.12.0']]);
+});

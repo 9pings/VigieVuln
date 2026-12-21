@@ -272,6 +272,48 @@ not listed.
 
 An optional `sourceUrl` (HTTPS) points to a mirror of a compatible dataset.
 
+### Running kernel, closing gestures and end of life
+
+A package database lists the kernels installed, not the one running. The running kernel is read
+from the system's own files: `/proc/sys/kernel/osrelease` and `/proc/version` on a live host (and
+in their copies, which `system collect` and the shell collector take), or a file
+`vigievuln-running-kernel` dropped at the root of a tree rebuilt from copied files, holding the
+output of `uname -r` or `uname -a`. It is matched to the installed kernel image
+(`linux-image-<release>`, RPM `kernel-core` `<version>.<arch>`, APK `linux-<flavour>`). An image
+or a disk has no running kernel.
+
+- **Fix installed, reboot required**: the running kernel is affected and a newer kernel image of
+  the same flavour that reaches the fixed version is installed. A reboot onto it closes the
+  vulnerability; the finding stays until then.
+- **Kernel installed, not running**: an older image or headers are affected but not the running
+  kernel. Still a finding, listed after those that expose the system now; removing or updating
+  the package closes it.
+- The running release is not an installed package any more (removed since boot), or runs an older
+  build than its package (upgraded in place, seen from Debian's `/proc/version`): a reboot is
+  pending, stated under "What was assessed". Without evidence, kernel findings are counted by
+  their fix and the running kernel is stated as unknown.
+
+Each binary package of a source package gets its own finding (a kernel CVE once per
+`linux-image`, `linux-headers`…, an OpenSSL CVE for `libssl3` and `openssl`). The findings stay;
+the terminal summary and `summary.systems` of `findings.json` also count what is decided, the
+vulnerability × source package pairs, and the gesture closing each: a reboot onto the kernel
+already installed, a package update, no fix published, kernel not running. The terminal lists one
+line per vulnerability and source package (`+2 package(s) of the same source`), with the
+tracker's urgency or no-DSA decision (`Debian: unimportant`, `no-dsa (Minor issue)`) and the
+kernel role next to it. Measured on a Debian 13 workstation with seven kernel images installed:
+39 110 findings, 7 692 vulnerability × source package pairs in 321 source packages; running the
+newest kernel, 5 042 pairs concern only kernels that do not run; running an older one
+(6.12.107), 5 018 pairs are closed by a reboot onto the newest kernel already installed.
+
+A system on a release past its end of life has the state **end of life**, kept apart from "no
+known vulnerability": its security tracker no longer records vulnerabilities, so the absence of
+findings proves nothing. `--fail-on eol` exits 1 for it (and for an end-of-life runtime, framework
+or CMS found), exit 2 when the end of life could not be established. The update advice ranks the
+migration to the newest supported release after exploited and critical changes.
+
+Services that keep an old library mapped after an update (what `needrestart` reads in
+`/proc/<pid>/maps`) are not covered: neither an inventory nor a copy of files establishes them.
+
 ### Windows images
 
 The same assessment applies to Windows container images, to a system drive given as a
@@ -425,7 +467,9 @@ never a silent truncation.
   server, not a real device.
 - Stripped or statically linked C/C++ binaries cannot always be tied to a package; they stay
   in the inventory without a verdict.
-- Live collections (Linux, Windows, ADB) are successive reads, not a snapshot. They do not
-  establish the running patch state or a pending reboot.
+- Live collections (Linux, Windows, ADB) are successive reads, not a snapshot. On Linux the
+  running kernel is recorded (see [Running kernel](#running-kernel-closing-gestures-and-end-of-life));
+  services still running an old library after an update, and a pending reboot on Windows, are not
+  established.
 - Publisher SBOM signatures are not verified.
 - Distributions outside the [table](#supported-distributions) are inventoried, not assessed.

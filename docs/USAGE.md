@@ -95,6 +95,7 @@ Use it in a pipeline to fail the job on findings.
 ```bash
 vigievuln scan . --fail-on high --no-report                  # exit 1 on a high or critical finding
 vigievuln scan . --fail-on kev --report-sarif vigievuln.sarif # known-exploited only; SARIF for code scanning
+vigievuln scan . --fail-on high,eol                         # also exit 1 on an end-of-life runtime or framework
 vigievuln scan . --fail-on critical --fail-on-incomplete     # also exit 2 when a failure left gaps
 vigievuln scan . --report-json current.json --baseline main.json --fail-on-new   # new findings only
 ```
@@ -363,6 +364,25 @@ Findings are grouped by component (a system source package with the packages bui
 HTML and Word reports detail the 100 highest-priority advisories of each group and count the
 others by severity; the exports keep every finding, those beyond the limit as compact entries
 (`detail: "compact"`, counted in `summary.cve.compact`).
+
+#### Decision fields of `findings.json`
+
+`findings.json` (`fad-findings/1`) keeps every finding (one per advisory and package). These
+fields add what a decision is made on; nothing is removed or re-rated because of them.
+
+| Field | Content |
+| --- | --- |
+| `summary.cve.development` | Findings of development dependencies (npm `dev`, Bundler `development`/`test` groups), counted in `total` |
+| `summary.systems[]` | One entry per assessed system (`system scan`, `scan --images`): `artifactTargetId`, `distribution`, `state`, `lifecycle`, `findings`, `gestures`, `runningKernel` |
+| `summary.systems[].state` | `end-of-life` (the release is past its end of life: its tracker no longer records vulnerabilities, so no finding proves nothing), `incomplete` (a failure of VigieVuln), `vulnerable`, `no-known-vulnerability` (in the sources consulted), `not-identified` |
+| `summary.systems[].lifecycle` | `status` (`eol`, `unsupported`), `product`, `cycle`, `eol` (date), `extendedSupport` (paid support, date), `supportedCycle` and `latest` (the migration target), or `null` |
+| `summary.systems[].findings` | `occurrences` (all findings of the system), `osPackageOccurrences`, `vulnerabilityPackagePairs` (vulnerability × binary package), `vulnerabilitySourcePairs` (vulnerability × source package: what is decided), `sourcePackages`, `kev` (KEV pairs) |
+| `summary.systems[].gestures` | Per gesture, `{vulnerabilities, findings}`: `reboot` (the running kernel is affected and a fixed kernel of its flavour is installed: closed by a reboot onto it), `package-update` (a fixed version is published), `no-fix` (none published), `not-running` (only kernel packages that do not run: an older image, headers). `vulnerabilities` counts vulnerability × source package pairs, `findings` the occurrences |
+| `summary.systems[].runningKernel` | `state` (`installed`, `build-differs`: same release but an older build than the package upgraded in place, `not-installed`: removed since boot, `unknown`, `no-kernel-package`), `release`, `build`, `source` (the file read), `package`, `installedImages`, `rebootTargets` |
+| `cve[].sourcePackage`, `cve[].remediationGesture` | Of an OS package finding: its source package and the gesture that closes it (above) |
+| `cve[].kernel` | Of a kernel package finding: `role` (`running`, `installed-not-running`, `kernel-package` for headers and the like, `running-unknown`), `runningRelease`, `fixInstalled` (`{name, version, release}` of the installed kernel that fixes it) |
+| `cve[].distributionContext` | What the distribution's tracker says next to the finding: `source`, `release`, `urgency` (`unimportant`, `low`…), `noDsa` and `noDsaReason`, `state` (Red Hat "Will not fix"…), `notes`. Free-text tracker notes are only those the consulted records carry |
+| `remediation` changes | Besides updates: `reboot` (one per system: reboot onto the installed fixed kernel, `target` its release, `targetStatus: "installed"`) and `migration` (an end-of-life release, runtime or framework: `target` the newest supported version, `lifecycle` with `product`, `cycle`, `eol`, `supportedCycle`, `extendedSupport`, `via`). Changes are ordered exploited, then critical, then migrations, then the others; `remediation.summary` counts `migrations` and `reboots` |
 
 ### Differential audits
 
@@ -735,7 +755,7 @@ configuration or keys.
 
 | Option | What it does | Default |
 | --- | --- | --- |
-| `--fail-on <level>` | Exit 1 when a production or embedded finding reaches `low`, `medium`, `high`, `critical`, or is known-exploited (`kev`) | `none` |
+| `--fail-on <level>` | Exit 1 when a production or embedded finding reaches `low`, `medium`, `high`, `critical`, or is known-exploited (`kev`); `eol`: when a component is past its end of life (a system's release, a runtime, a framework, a CMS; development dependencies and "out of active support" excluded). Levels combine with commas: `high,eol` | `none` |
 | `--fail-on-incomplete [list]` | Exit 2 when a failure left one of these incomplete: `inventory`, `advisories`, `recipes` (Symfony Flex), `sources` | all but `recipes` |
 | `--baseline <file>`, `--fail-on-new` | Compare with an earlier `findings.json`; exit 1 on a new production CVE | — |
 | `--ignore <file>`, `--vex <file>` | Suppress findings, see [Triage](#triage-with---ignore-and---vex) | — |

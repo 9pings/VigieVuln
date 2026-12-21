@@ -551,7 +551,7 @@ program
 	.option("--report-csaf [file]", "write a CSAF 2.0 VEX document (default: <report-output>/csaf-vex.json)")
 	.option("--report-json [file]", "write a flat machine-readable findings JSON (default: <report-output>/findings.json)")
 	.option("--report-sarif [file]", "write a SARIF 2.1.0 log for GitHub/GitLab code scanning (default: <report-output>/fad.sarif)")
-	.option("--fail-on <level>", "exit non-zero if a production finding meets <level>: low|medium|high|critical|kev|none", "none")
+	.option("--fail-on <level>", "exit non-zero if a production finding meets <level>: low|medium|high|critical|kev|none, or eol for an end-of-life runtime or framework; combine with commas", "none")
 	.option("--baseline <file>", "diff this scan against a prior findings.json (adds a Δ chapter)")
 	.option("--fail-on-new", "also fail on any NEW production CVE vs --baseline")
 	.option("--fail-on-incomplete [capabilities]", "exit 2 for incomplete checks (inventory,advisories,recipes,sources)")
@@ -924,13 +924,17 @@ function warnIfDegraded(handledKeys = []) {
 // Validate --fail-on early: an unrecognised value (typo like "hgih", wrong case)
 // must HARD-FAIL, never silently disable the CI gate.
 if (options.failOn) {
-	const FAIL_ON_LEVELS = ["none", "low", "medium", "high", "critical", "kev"];
-	const lvl = String(options.failOn).toLowerCase();
-	if (!FAIL_ON_LEVELS.includes(lvl)) {
-		console.error(chalk.red(`❌  invalid --fail-on "${options.failOn}" — expected one of: ${FAIL_ON_LEVELS.join(", ")}`));
+	const { parseFailOn, LEVELS: FAIL_ON_LEVELS } = require("./lib/findings/gate");
+	const levels = parseFailOn(options.failOn);
+	if (!levels) {
+		console.error(chalk.red(`❌  invalid --fail-on "${options.failOn}" — expected one of: ${FAIL_ON_LEVELS.join(", ")} (comma-separated)`));
 		process.exit(2);
 	}
-	options.failOn = lvl;
+	if (levels.includes("eol") && options.eol === false) {
+		console.error(chalk.red("❌  --fail-on eol needs the end-of-life check: remove --no-eol / -d eol"));
+		process.exit(2);
+	}
+	options.failOn = levels.join(",");
 }
 let baselineDoc = null;
 if (options.failOnNew && !options.baseline) {
@@ -3098,7 +3102,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const { evaluateGate } = require("./lib/findings/gate");
 		// Embedded-binary findings are real production risk → gate on them too.
 		const gate = (options.failOn && options.failOn !== "none")
-			? evaluateGate([...prodActive, ...embeddedActive], options.failOn)
+			? evaluateGate([...prodActive, ...embeddedActive], options.failOn, { eolResults })
 			: { failed: false, reason: "" };
 		if (gate.failed || maliciousActive.length || newProd > 0) {
 			ui.section("Gate");

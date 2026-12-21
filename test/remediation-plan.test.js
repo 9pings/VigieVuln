@@ -140,7 +140,9 @@ test('host packages batch once, images reuse unverified observations, and no-fix
 
 test('multi-ecosystem report fixture retains every active production finding',() => {
  const payload=require('./fixtures/report-payload/full')('en'); const plan=buildRemediationPlan(payload);reachable(payload,plan);
- assert.equal(plan.summary.owners,4);assert.equal(plan.summary.directChanges,6);assert.equal(plan.summary.exceptions,3);assert.equal(plan.summary.cveCount,7);
+ assert.equal(plan.summary.owners,4);assert.equal(plan.summary.exceptions,3);assert.equal(plan.summary.cveCount,7);
+ // Six updates, and a migration for each end-of-life framework (Node.js is only out of active support).
+ assert.equal(plan.summary.directChanges,8);assert.equal(plan.summary.migrations,2);
  assert.equal(plan.summary.findingIds.length,7);
 });
 
