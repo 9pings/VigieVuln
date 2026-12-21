@@ -610,8 +610,17 @@ Where alerts go (`add`, `update`, and `defaults` for new entries):
 | `--hosted` | Also monitored by the hosted service, which e-mails you itself (see below). |
 | `--exclude <regex>` | With `--hosted`: packages whose name matches are not sent (internal packages). A project matches `namespace:name` (or the name alone), a system the package or its source package. |
 
+Each entry has a language and a report template (`add`, `update`, and `defaults` for new entries):
+`--lang en|fr` (default `en`) and `--report-template <dir|name>` with its `--report-var key=value`
+choose the texts of its alerts (mail, Slack, ntfy) and the HTML report of each of its checks, which
+the scan writes with `--lang`, `--report-template` and `--report-var`. A template is validated with
+the entry's variables (and `reportVars` of the configuration) before it is saved; `--no-report-template`
+goes back to the default texts and report. A template removed since is replaced by the default texts,
+in the entry's language: an alert is never lost to its wording. The alert JSON is never translated.
+
 Mail, Slack, ntfy and terminal texts come from logic-free templates (`mail.subject`, `mail.body`,
-`slack`, `ntfy.title`, `ntfy.body`, `terminal`, each `.fr` and `.en`), with the marks of the
+`slack`, `ntfy.title`, `ntfy.body`, `terminal`, and for a fleet `fleet.mail.body`, `fleet.slack`,
+`fleet.ntfy.body`, each `.fr` and `.en`), with the marks of the
 severity scale (█ ▆ ▄ ▂ ·, ☢︎ KEV, ⌛ EOL). A report template overrides any of them in its `alerts/`
 directory (`<channel>[.fr|.en].txt`): `{{x}}`, `{{#x}}…{{/x}}`, `{{^x}}…{{/x}}` and nothing else;
 each channel escapes its own values (Slack `&<>`, headers on one line); a body template must show the
@@ -720,8 +729,13 @@ or `failed` with the reason, report path), for systems the date and age of the i
 against `--max-age`, the open findings at or above the level by severity with the KEV and
 fix-available counts, the channels (webhook URLs shortened to their host), the hosted project
 (its last error, and `retryAt` when the service asked to wait),
-failed checks in a row, alerts waiting for delivery, the last 5 alerts, and what `schedule` and
-`hooks` installed. It is a view for a status screen; the entries' own files remain the state.
+failed checks in a row, alerts waiting for delivery, the last 5 alerts (their subject in the entry's
+language and template), the end of life its last findings name (`eol`: product, cycle, date, `eol` or
+`soon`; null without readable findings), and what `schedule` and `hooks` installed: the interval
+(`every`) and, when systemd tells it, the next run of the timer (`next`). `machine` names the watching
+machine: `title` is its host name, or what `watch defaults --status-title <text>` set
+(`--no-status-title` goes back to the host name), and `hostname`. It is a view for a status screen;
+the entries' own files remain the state.
 
 ### Status page (`watch serve`)
 
@@ -738,7 +752,8 @@ into one card from five, counted in systems by their worst severity (vulnerabili
 hosts are never summed); the last alerts beside. The page reads `status.json` again every 60 s
 (`?refresh=15…3600`), says when it was written and keeps the last dated state with a banner when a
 read fails; opened from disk, it shows the snapshot written with it. `#wall` enlarges it for a wall
-screen. End of life comes from each entry's last findings.
+screen. The page draws what `status.json` says: the machine's title (`--title` overrides it), the next
+scheduled check when known, and each entry's end of life.
 
 `--host` (default `127.0.0.1`; any other address prints a warning), `--port` (default 8765),
 `--write <dir>`, `--lang`, `--title`, `--refresh`, `--report-template`, `--report-var`. Only `GET`

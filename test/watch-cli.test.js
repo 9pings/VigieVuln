@@ -293,3 +293,41 @@ test('an entry collected on request is never collected by a check; lowering the 
 	assert.equal(r.status, 2, out(r));
 	assert.match(r.stderr, /other\.json is not an inventory written by system collect/);
 });
+
+test('language and report template of an entry: add, update, defaults; a refused template is not saved', async t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-texts-'));
+	const store = require('../lib/watch/store');
+	store.setRoot(path.join(dir, 'watch'));
+	t.after(() => { store.setRoot(null); fs.rmSync(dir, { recursive: true, force: true }); });
+	const project = path.join(dir, 'shop'); fs.mkdirSync(project);
+	const logs = [], warns = [];
+	const io = { log: s => logs.push(s), warn: s => warns.push(s), out: s => logs.push(s), err: s => warns.push(s) };
+	const { run } = require('../lib/cli-watch');
+	assert.equal(await run('project', ['defaults', '--lang', 'fr'], io), 0);
+	assert.equal(await run('project', ['add', 'shop', project, '--no-check', '--report-template', 'atelier-exemple', '--report-var', 'client=ACME'], io), 0, warns.join('\n'));
+	let s = store.readSettings('project', 'shop');
+	assert.deepEqual([s.lang, s.reportTemplate, s.reportVars], ['fr', 'atelier-exemple', { client: 'ACME' }]);
+	// The template requires its variable: refused without it, and nothing saved.
+	assert.equal(await run('project', ['add', 'other', project, '--no-check', '--report-template', 'atelier-exemple'], io), 2);
+	assert.match(warns.join('\n'), /variables\.client: required/);
+	assert.ok(!store.exists('project', 'other'));
+	assert.equal(await run('project', ['update', 'shop', '--lang', 'en', '--report-template', 'nope-nope'], io), 2);
+	assert.match(warns.join('\n'), /report template not found: nope-nope/);
+	assert.equal(store.readSettings('project', 'shop').lang, 'fr', 'a refused update changes nothing');
+	assert.equal(await run('project', ['update', 'shop', '--lang', 'en', '--no-report-template'], io), 0);
+	s = store.readSettings('project', 'shop');
+	assert.deepEqual([s.lang, s.reportTemplate, s.reportVars], ['en', null, {}]);
+	// A template directory is kept by its absolute path.
+	const brand = require('../lib/reports/templates').initTemplate(path.join(dir, 'brand'));
+	assert.equal(await run('project', ['update', 'shop', '--report-template', path.relative(process.cwd(), brand)], io), 0);
+	assert.equal(store.readSettings('project', 'shop').reportTemplate, brand);
+	logs.length = 0;
+	assert.equal(await run('project', ['show', 'shop'], io), 0);
+	assert.match(logs.join('\n'), new RegExp(`Texts:\\s+en, template ${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+	// The machine's title in status.json: watch defaults --status-title, until --no-status-title.
+	assert.equal(await run('project', ['defaults', '--status-title', 'veille prod'], io), 0);
+	assert.equal(JSON.parse(fs.readFileSync(path.join(store.root(), 'status.json'), 'utf8')).machine.title, 'veille prod');
+	assert.equal(await run('project', ['defaults', '--status-title', 'bad\u0007'], io), 2);
+	assert.equal(await run('project', ['defaults', '--no-status-title'], io), 0);
+	assert.equal(JSON.parse(fs.readFileSync(path.join(store.root(), 'status.json'), 'utf8')).machine.title, os.hostname());
+});

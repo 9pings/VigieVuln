@@ -142,3 +142,29 @@ test('a delivery tries a failing channel once, sends the oldest first and at mos
 	assert.equal(notify.readPending('system', 'prod-1').length, 5);
 	assert.match(store.takeWarnings()[0], /could not be read .* set aside/);
 });
+
+test('an entry\'s language and report template choose the texts of its alerts, on every channel', async t => {
+	const dir = home(t), out = path.join(dir, 'mail.txt');
+	const sendmail = program(dir, 'sendmail', `cat > ${out}`);
+	const fr = { ...settings, lang: 'fr', reportTemplate: 'atelier-exemple', reportVars: { client: 'ACME' } };
+	const options = notify.textOptions(fr);
+	assert.deepEqual([options.lang, options.brand.name, path.basename(options.templateDir)], ['fr', 'Atelier Exemple', 'atelier-exemple']);
+	assert.equal((await notify.sendMail(alert(), ['ops@example.org'], { sendmail }, options)).ok, true);
+	const mail = fs.readFileSync(out, 'utf8');
+	assert.equal(decodeHeader(/\r\nSubject: ([^\r\n]+)\r\n/.exec(mail)[1]), '[Atelier Exemple] prod-1 : 1 alerte (\u2588 1 critique, \u2622\uFE0E 1 KEV)');
+	assert.match(mail, /Voici ce qui a changé pour prod-1/, 'the template\'s own French mail body');
+	const bodies = [];
+	const fetcher = async (url, init) => { bodies.push(init); return { status: 200, ok: true, headers: new Map(), body: null }; };
+	assert.equal((await notify.postWebhook(alert(), 'https://hooks.example/x', 'slack', { fetcher, textOptions: options })).ok, true);
+	assert.match(JSON.parse(bodies[0].body).text, /^\*\[Atelier Exemple\] prod-1 : 1 alerte/);
+	assert.equal((await notify.postWebhook(alert(), 'https://hooks.example/x', 'ntfy', { fetcher, textOptions: { lang: 'fr' } })).ok, true);
+	assert.match(bodies[1].body, /1 nouvelle/);
+	// JSON is a contract: never translated.
+	assert.equal((await notify.postWebhook(alert(), 'https://hooks.example/x', 'json', { fetcher, textOptions: options })).ok, true);
+	assert.deepEqual(JSON.parse(bodies[2].body), alert());
+	// A template gone since the entry was set: the default texts, in the entry's language, never a lost alert.
+	const gone = notify.textOptions({ ...fr, reportTemplate: path.join(dir, 'missing') });
+	assert.deepEqual([gone.lang, gone.templateDir, gone.brand], ['fr', undefined, undefined]);
+	assert.match(gone.fallback, /not found/);
+	assert.deepEqual(notify.textOptions(settings), { lang: 'en' });
+});

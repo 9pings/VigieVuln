@@ -113,3 +113,30 @@ test('written pages, the command, and the loopback names', async t => {
 	for (const h of ['127.0.0.1', '::1', '[::1]', 'localhost', '127.4.5.6']) assert.equal(isLoopback(h), true, h);
 	for (const h of ['0.0.0.0', '192.168.1.2', 'example.org', '::']) assert.equal(isLoopback(h), false, h);
 });
+
+test('status.json names the machine, the next scheduled check when known, and each entry\'s end of life', t => {
+	const dir = setup(t);
+	const { buildStatus } = require('../lib/watch/status');
+	const os = require('node:os');
+	let s = buildStatus({ nextRun: () => null });
+	assert.deepEqual(s.machine, { title: os.hostname(), hostname: os.hostname() });
+	assert.deepEqual(s.entries.find(e => e.name === 'api').eol, [{ product: 'Spring Framework', cycle: '5.3', date: '2024-08-31', state: 'eol' }]);
+	assert.equal(s.entries.find(e => e.name === 'web-01').eol[0].date, '2026-08-31');
+	assert.equal(s.entries.find(e => e.name === 'web-03').eol, null, 'no readable findings: nothing invented');
+	// The title set with watch defaults --status-title; the next check, from the timer the schedule installed.
+	store.writeDefaults({ statusTitle: 'veille-prod' });
+	fs.writeFileSync(path.join(store.root(), 'schedule.json'), JSON.stringify({ system: { scope: 'system', files: [], enabled: 'vigievuln-system-watch.timer', at: '2026-12-01T00:00:00.000Z', every: '1d' } }));
+	s = buildStatus({ nextRun: item => item.enabled === 'vigievuln-system-watch.timer' ? '2026-12-22T03:17:00.000Z' : null });
+	assert.equal(s.machine.title, 'veille-prod');
+	assert.deepEqual(s.schedule.system, { scope: 'system', enabled: 'vigievuln-system-watch.timer', at: '2026-12-01T00:00:00.000Z', every: '1d', next: '2026-12-22T03:17:00.000Z' });
+	// The page draws what status.json says: its title, the next check, the end of life; --title still wins.
+	const { statusPage } = require('../lib/reports/status');
+	const page = statusPage(s, { lang: 'en', now: Date.parse('2026-12-21T12:00:00Z') }).html;
+	assert.match(page, /<h1>veille-prod<\/h1>/);
+	assert.match(page, /Next scheduled check[^<]*<b>[^<]*2026[^<]*<\/b>/);
+	assert.match(page, /systems checked every 1d/);
+	assert.match(statusPage(s, { lang: 'en', title: 'autre' }).html, /<h1>autre<\/h1>/);
+	const written = writePages(path.join(dir, 'out'), { lang: 'fr' });
+	assert.match(fs.readFileSync(written.find(f => f.endsWith('status.html')), 'utf8'), /<h1>veille-prod<\/h1>/);
+	assert.equal(JSON.parse(fs.readFileSync(written.find(f => f.endsWith('status.json')), 'utf8')).machine.title, 'veille-prod');
+});
