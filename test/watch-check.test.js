@@ -48,3 +48,50 @@ test('an incomplete check never replaces the hosted copy', async t => {
 	assert.equal(pushes.length, 2, 'the next complete check sends it');
 	assert.equal(store.readState('system', 'db').hosted.skippedAt, undefined);
 });
+
+test('an alert is queued before the check records it: a check stopped while delivering loses nothing', async t => {
+	const { dir, settings } = entry(t);
+	const got = path.join(dir, 'got.json');
+	// The program that receives the alert stops the check that runs it, as a reboot would.
+	const killer = path.join(dir, 'kill-parent'), receiver = path.join(dir, 'receive');
+	fs.writeFileSync(killer, '#!/bin/sh\ncat > /dev/null\nkill -9 $PPID\nsleep 5\n', { mode: 0o755 });
+	fs.writeFileSync(receiver, `#!/bin/sh\ncat > ${got}\n`, { mode: 0o755 });
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	store.writeSettings('system', 'db', { ...settings, command: killer });
+	const current = doc([finding('CVE-1', 'a')]);
+	const script = `const fs = require('node:fs'), path = require('node:path');
+		const store = require(${JSON.stringify(require.resolve('../lib/watch/store'))}); store.setRoot(${JSON.stringify(store.root())});
+		const doc = ${JSON.stringify(current)};
+		require(${JSON.stringify(require.resolve('../lib/watch/check'))}).checkEntry(store.readSettings('system', 'db'), { injected: { runScan: async (s, { out }) => {
+			fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'findings.json'), JSON.stringify(doc));
+			return { doc, inventory: null, incomplete: [], failure: null };
+		} } }).then(() => process.stdout.write('survived'));`;
+	const child = require('node:child_process').spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 30000 });
+	assert.equal(child.signal, 'SIGKILL', child.stdout + child.stderr);
+	assert.ok(Object.values(store.readState('system', 'db').alerted).some(f => f.id === 'CVE-1'), 'the check recorded the finding as alerted');
+	const notify = require('../lib/watch/notify');
+	const pending = notify.readPending('system', 'db');
+	assert.deepEqual(pending.map(p => [p.alert.events.map(e => `${e.type}:${e.id}`), p.channels]), [[['new:CVE-1'], ['command']]], 'and kept it to deliver');
+	const delivered = await notify.deliver({ ...settings, command: receiver }, null);
+	assert.equal(delivered.delivered.length, 1);
+	assert.equal(JSON.parse(fs.readFileSync(got, 'utf8')).events[0].id, 'CVE-1');
+	assert.equal(notify.readPending('system', 'db').length, 0);
+});
+
+test('each channel is acknowledged as soon as it accepted the alert', async t => {
+	const { dir, settings } = entry(t);
+	const notify = require('../lib/watch/notify');
+	const ok = path.join(dir, 'ok'), seen = path.join(dir, 'seen');
+	fs.writeFileSync(ok, `#!/bin/sh\ncat > /dev/null\necho >> ${seen}\n`, { mode: 0o755 });
+	const s = { ...settings, command: ok, webhook: 'https://hooks.example.org/x' };
+	const alert = require('../lib/watch/alert').buildAlert({ settings: s, checkedAt: '2026-12-21T00:00:00.000Z', level: 'high', complete: true, events: [{ type: 'new', key: 'k', id: 'CVE-1', severity: 'HIGH' }] });
+	notify.enqueue(s, alert);
+	assert.deepEqual(notify.readPending('system', 'db').map(p => p.channels), [['command', 'webhook']]);
+	// The webhook is down: the command is acknowledged, only the webhook stays pending.
+	const r = await notify.deliver(s, null, { injected: { fetcher: async () => new Response('', { status: 503 }) } });
+	assert.deepEqual([r.delivered.length, r.failed.length], [1, 1]);
+	assert.deepEqual(notify.readPending('system', 'db').map(p => p.channels), [['webhook']]);
+	await notify.deliver(s, null, { injected: { fetcher: async () => new Response('', { status: 200 }) } });
+	assert.equal(fs.readFileSync(seen, 'utf8'), '\n', 'the command ran once');
+	assert.equal(notify.readPending('system', 'db').length, 0);
+});

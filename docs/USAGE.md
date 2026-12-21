@@ -423,8 +423,10 @@ Where alerts go (`add`, `update`, and `defaults` for new entries):
 | `--exclude <regex>` | With `--hosted`: packages whose name matches are not sent (internal packages). A project matches `namespace:name` (or the name alone), a system the package or its source package. |
 
 `update` takes `--no-mail`, `--no-command`, `--no-webhook`, `--no-hosted`, `--no-exclude`. Without any channel,
-alerts are printed. A channel that fails keeps its alert pending; the next check sends it again
-(at least once: the alert id is stable), for 30 days at most.
+alerts are printed. An alert is queued for each channel before the check records it as sent, and
+each channel is acknowledged as soon as it accepts it: a channel that fails, or a check interrupted
+while delivering (a reboot), keeps the alert pending for the channels that did not accept it, and
+the next check sends it again (at least once: the alert id is stable), for 30 days at most.
 
 ### Scheduling
 
