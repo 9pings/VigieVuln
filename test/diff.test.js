@@ -292,3 +292,17 @@ test('a failed unrelated image source does not invalidate a consulted vendor det
  const current={...doc([]),artifacts:[artifact],warnings:[{type:'source-unavailable',source:'system-osv',artifactTargetId:'a',message:'unavailable'}]};
  assert.equal(diffFindings({...doc([f]),artifacts:[artifact]},current).cve.removed.length,1);
 });
+
+test("a host collected again pairs with itself although its content-derived id changed; two candidates pair nothing", () => {
+	const coverage = [{ capability: "inventory", collector: "dpkg", execution: "completed" }, { capability: "advisories", collector: "system-osv", execution: "completed" }];
+	const host = (id, source = "/") => ({ id, kind: "rootfs", metadata: { acquisition: { kind: "rootfs-directory", source }, hostname: "db-01" }, coverage });
+	const hit = (target, version) => ({ ...cve("CVE-2026-1", "openssl", version, { ecosystem: "system" }), source: "osv", dep: { ecosystem: "system", coord: "openssl", version, manager: "dpkg", artifactTargetId: target } });
+	const before = { ...doc([hit("rootfs-inventory:sha256:a", "1"), { ...hit("rootfs-inventory:sha256:a", "1"), id: "CVE-2026-2" }]), artifacts: [host("rootfs-inventory:sha256:a")] };
+	const after = { ...doc([hit("rootfs-inventory:sha256:b", "1")]), artifacts: [host("rootfs-inventory:sha256:b")] };
+	const d = diffFindings(before, after);
+	assert.deepStrictEqual([d.cve.unchanged.length, d.cve.removed.map(f => f.id), d.cve.unassessed.length, d.cve.added.length], [1, ["CVE-2026-2"], 0, 0]);
+	// Another root collected beside it: the role is no longer unique, nothing is claimed fixed.
+	const two = { ...after, artifacts: [host("rootfs-inventory:sha256:b"), host("rootfs-inventory:sha256:c")] };
+	const ambiguous = diffFindings({ ...before, artifacts: [host("rootfs-inventory:sha256:a"), host("rootfs-inventory:sha256:d")] }, two);
+	assert.strictEqual(ambiguous.cve.removed.length, 0);
+});
