@@ -1,0 +1,9 @@
+{{#eol}}
+{{eolTag}} {{product}} : fin de vie depuis le {{since}}, {{hosts}} hôtes
+{{/eol}}
+{{#events}}
+{{mark}}{{#kev}} {{kevTag}}{{/kev}} {{id}} {{package}} {{version}} : {{affected}}/{{of}} hôtes ({{tags}}), correctif {{fixedIn}}
+{{/events}}
+{{#more}}
+… et {{more}} autre(s)
+{{/more}}

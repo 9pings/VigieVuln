@@ -1,0 +1,14 @@
+*{{entry.name}}* — {{headline}}
+{{#incomplete}}
+:warning: {{count}} hôte(s) non vérifiés complètement
+{{/incomplete}}
+{{#eol}}
+{{eolTag}} *{{product}}* : fin de vie depuis le {{since}}, {{hosts}} hôtes{{#moveTo}} → {{moveTo}}{{/moveTo}}
+{{/eol}}
+{{#events}}
+{{mark}}{{#kev}} *{{kevTag}}*{{/kev}} `{{id}}` {{severity}} — `{{package}} {{version}}` : *{{affected}}/{{of}}* hôtes ({{tags}}) → corrigé dans `{{fixedIn}}`
+{{/events}}
+{{#more}}
+… et {{more}} autre(s)
+{{/more}}
+Rapport : {{report}}

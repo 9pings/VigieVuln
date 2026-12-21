@@ -1,0 +1,18 @@
+*{{entry.name}}* — {{headline}}
+{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · :warning: vérification incomplète{{/incomplete}}
+{{#eol}}
+{{eolTag}} *{{product}}* : fin de vie depuis le {{since}}{{#moveTo}} → {{moveTo}}{{/moveTo}}
+{{/eol}}
+{{#groups}}
+
+*{{label}} ({{count}})*
+{{#events}}
+{{mark}}{{#kev}} *{{kevTag}}*{{/kev}} `{{id}}` {{severity}}{{#score}} {{score}}{{/score}} — `{{package}} {{version}}`{{#target}} dans {{target}}{{/target}}{{#fixedIn}} → corrigé dans `{{fixedIn}}`{{/fixedIn}}{{#noFix}} → pas de correctif publié{{/noFix}}
+{{/events}}
+{{#more}}
+… et {{more}} autre(s)
+{{/more}}
+{{/groups}}
+{{#report}}
+Rapport : {{report}}
+{{/report}}

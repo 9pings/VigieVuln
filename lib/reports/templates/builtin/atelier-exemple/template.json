@@ -1,0 +1,36 @@
+{
+  "schema": "vigievuln-report-template/1",
+  "name": "atelier-exemple",
+  "description": "Gabarit d'exemple d'un cabinet d'audit fictif. Habillage, page de garde et textes de marque uniquement.",
+  "brand": { "name": "Atelier Exemple", "logo": "logo.svg" },
+  "tokens": {
+    "accent": { "light": "#0d6b5c", "dark": "#58c9b1" },
+    "sidebar": "tinted",
+    "radius": 2,
+    "fonts": { "text": "system", "heading": "serif" }
+  },
+  "variables": {
+    "client": { "required": true },
+    "reference": { "default": "sans référence" }
+  },
+  "texts": {
+    "fr": {
+      "report.title": "Audit des dépendances — {{client}}",
+      "home.eyebrow": "Atelier Exemple · audit de sécurité",
+      "cover.subtitle": "État des vulnérabilités connues du code, des images et des systèmes confiés.",
+      "cover.lines": ["Client : {{client}}", "Référence : {{reference}}"],
+      "footer": "Atelier Exemple — {{reference}}",
+      "classification": "Diffusion restreinte",
+      "disclaimer.extra": "Ce document est remis à {{client}} dans le cadre de la mission {{reference}}. Il ne peut être transmis à un tiers sans accord écrit."
+    },
+    "en": {
+      "report.title": "Dependency audit — {{client}}",
+      "home.eyebrow": "Atelier Exemple · security audit",
+      "cover.subtitle": "Known vulnerabilities of the code, images and systems in scope.",
+      "cover.lines": ["Client: {{client}}", "Reference: {{reference}}"],
+      "footer": "Atelier Exemple — {{reference}}",
+      "classification": "Restricted distribution",
+      "disclaimer.extra": "This document is given to {{client}} for engagement {{reference}}. It may not be passed to a third party without written consent."
+    }
+  }
+}

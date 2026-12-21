@@ -1,0 +1,1 @@
+[{{brand.name}}] {{entry.name}} : {{headline}}

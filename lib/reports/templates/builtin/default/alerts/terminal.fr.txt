@@ -1,0 +1,24 @@
+Audit différentiel  {{entry.name}}
+  référence : {{baselineAt}}{{#baselineIncomplete}} (incomplet){{/baselineIncomplete}}
+  actuel    : {{checkedAt}}{{#incomplete}} (incomplet){{/incomplete}}
+
+  Nouvelles             {{counts.new}}
+  Aggravées             {{counts.worse}}
+  Correctif disponible  {{counts.fixAvailable}}
+  Résolues              {{counts.resolved}}
+  Inchangées            {{counts.unchanged}}
+  Non comparables       {{counts.unassessed}}
+{{#eol}}
+
+{{eolTag}}  {{product}}  fin de vie depuis le {{since}}{{#moveTo}}  → {{moveTo}}{{/moveTo}}
+{{/eol}}
+{{#groups}}
+
+{{label}} ({{count}})
+{{#events}}
+  {{mark}} {{severity}}  {{id}}{{#kev}}  {{kevTag}}{{/kev}}  {{package}} {{version}}{{#fixedIn}}  → {{fixedIn}}{{/fixedIn}}{{#before}}  (avant : {{before}}){{/before}}
+{{/events}}
+{{#more}}
+  … et {{more}} autre(s)
+{{/more}}
+{{/groups}}

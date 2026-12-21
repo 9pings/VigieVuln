@@ -1,0 +1,45 @@
+{{entry.kindLabel}} {{entry.name}} ({{entry.source}}), vérifié le {{checkedAt}}.
+Depuis la vérification du {{baselineAt}} : {{summaryLine}}.
+Niveau d'alerte : {{levelLabel}} et au-dessus.
+{{#incomplete}}
+
+Cette vérification est incomplète : {{reasons}}.
+Rien n'est annoncé comme résolu à partir d'elle.
+{{/incomplete}}
+{{#eol}}
+
+{{eolTag}} {{product}} : fin de vie depuis le {{since}}{{#moveTo}} — passer à {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
+{{/eol}}
+{{#groups}}
+
+{{label}} ({{count}})
+{{#events}}
+- {{mark}} {{severity}}{{#score}} {{score}}{{/score}}{{#kev}}  {{kevTag}} (exploitation connue){{/kev}}  {{id}}
+  {{package}} {{version}}{{#where}} ({{where}}){{/where}}{{#target}}, dans {{target}}{{/target}}
+{{#fixedIn}}
+  Corrigé dans : {{fixedIn}}
+{{/fixedIn}}
+{{#noFix}}
+  Pas de correctif publié
+{{/noFix}}
+{{#before}}
+  Avant : {{before}}
+{{/before}}
+{{#link}}
+  {{link}}
+{{/link}}
+{{/events}}
+{{#more}}
+  … et {{more}} autre(s), voir le rapport.
+{{/more}}
+{{/groups}}
+{{#unassessed}}
+
+{{unassessed}} entrée(s) ne sont pas comparables : l'un des deux audits ne permet pas de trancher. Elles ne sont comptées ni nouvelles ni résolues.
+{{/unassessed}}
+{{#report}}
+
+Rapport : {{report}}
+{{/report}}
+
+Envoyé par vigievuln watch. Pour changer ce qui est envoyé : vigievuln watch update {{entry.name}}

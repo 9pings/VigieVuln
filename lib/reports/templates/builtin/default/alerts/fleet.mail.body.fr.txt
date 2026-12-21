@@ -1,0 +1,27 @@
+Parc {{entry.name}} ({{hostsTotal}}), vérifié le {{checkedAt}}.
+{{headline}}.
+{{#incomplete}}
+
+{{count}} hôte(s) n'ont pas pu être vérifiés complètement. Rien n'est annoncé comme résolu pour eux :
+{{#hosts}}
+- {{.}}
+{{/hosts}}
+{{/incomplete}}
+{{#eol}}
+
+{{eolTag}} {{product}} : fin de vie depuis le {{since}}, {{hosts}} hôte(s){{#moveTo}} — passer à {{moveTo}}{{/moveTo}}
+{{/eol}}
+
+{{#events}}
+- {{mark}} {{severity}}{{#score}} {{score}}{{/score}}{{#kev}}  {{kevTag}}{{/kev}}  {{id}}
+  {{package}} {{version}} ({{distribution}}) : {{affected}} hôte(s) sur {{of}} — {{tags}}
+  Corrigé dans : {{fixedIn}}
+  Hôtes : {{sample}}
+{{/events}}
+{{#more}}
+… et {{more}} autre(s) vulnérabilité(s), voir le rapport.
+{{/more}}
+
+Rapport : {{report}}
+
+Une alerte par vulnérabilité, jamais une par hôte. Envoyé par vigievuln watch.

@@ -1,0 +1,45 @@
+{{entry.kindLabel}} {{entry.name}} ({{entry.source}}), checked {{checkedAt}}.
+Since the check of {{baselineAt}}: {{summaryLine}}.
+Alert level: {{levelLabel}} and above.
+{{#incomplete}}
+
+This check is incomplete: {{reasons}}.
+Nothing is reported resolved from it.
+{{/incomplete}}
+{{#eol}}
+
+{{eolTag}} {{product}}: end of life since {{since}}{{#moveTo}} — move to {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
+{{/eol}}
+{{#groups}}
+
+{{label}} ({{count}})
+{{#events}}
+- {{mark}} {{severity}}{{#score}} {{score}}{{/score}}{{#kev}}  {{kevTag}} (known exploited){{/kev}}  {{id}}
+  {{package}} {{version}}{{#where}} ({{where}}){{/where}}{{#target}}, in {{target}}{{/target}}
+{{#fixedIn}}
+  Fixed in: {{fixedIn}}
+{{/fixedIn}}
+{{#noFix}}
+  No fix published yet
+{{/noFix}}
+{{#before}}
+  Before: {{before}}
+{{/before}}
+{{#link}}
+  {{link}}
+{{/link}}
+{{/events}}
+{{#more}}
+  … and {{more}} more, see the report.
+{{/more}}
+{{/groups}}
+{{#unassessed}}
+
+{{unassessed}} entries cannot be compared: one of the two audits cannot tell. They are counted neither new nor resolved.
+{{/unassessed}}
+{{#report}}
+
+Report: {{report}}
+{{/report}}
+
+Sent by vigievuln watch. To change what is sent: vigievuln watch update {{entry.name}}

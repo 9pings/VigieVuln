@@ -1,0 +1,13 @@
+error    script: unknown key
+error    tokens.css: unknown token
+error    tokens.accent.light: expected a colour such as #1a2b3c
+error    tokens.accent.dark: contrast 1.43:1 against the page surface, 3:1 required
+error    tokens.accent.dark: links and the current menu entry would have a contrast of 2.40:1, 4.5:1 required
+error    tokens.radius: an integer from 0 to 12
+error    tokens.fonts.text: system, inter or serif
+error    texts.fr.status.incomplete: not a text a template may set
+error    texts.fr.report.title: unknown variable {{secret}}
+error    brand.logo: logo.svg contains a script element
+error    sections.hide: "assessed" cannot be hidden
+warning  texts.fr.footer: contains "<…": templates carry text only, it will be shown literally
+invalid: 11 error(s), the template is not applied

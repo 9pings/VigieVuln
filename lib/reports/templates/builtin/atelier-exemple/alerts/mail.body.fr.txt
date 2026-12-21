@@ -1,0 +1,30 @@
+Bonjour,
+
+Voici ce qui a changé pour {{entry.name}} depuis notre vérification du {{baselineAt}} : {{summaryLine}}.
+{{#incomplete}}
+
+Attention, cette vérification est incomplète ({{reasons}}) : rien n'est annoncé comme résolu à partir d'elle.
+{{/incomplete}}
+{{#eol}}
+
+{{eolTag}} {{product}} est en fin de vie depuis le {{since}}{{#moveTo}} : nous recommandons de passer à {{moveTo}}{{/moveTo}}.
+{{/eol}}
+{{#groups}}
+
+{{label}} ({{count}})
+{{#events}}
+- {{mark}} {{severity}}{{#kev}}  {{kevTag}} (exploitation connue){{/kev}}  {{id}} — {{package}} {{version}}{{#target}}, dans {{target}}{{/target}}{{#fixedIn}} — corrigé dans {{fixedIn}}{{/fixedIn}}{{#noFix}} — pas de correctif publié{{/noFix}}
+{{/events}}
+{{#more}}
+  … et {{more}} autre(s) dans le rapport joint.
+{{/more}}
+{{/groups}}
+{{#unassessed}}
+
+{{unassessed}} entrée(s) ne sont pas comparables entre les deux audits et ne sont comptées ni nouvelles ni résolues.
+{{/unassessed}}
+
+Le rapport détaillé est joint. Votre interlocuteur reste à votre disposition.
+
+{{brand.name}}
+{{brand.footer}}
