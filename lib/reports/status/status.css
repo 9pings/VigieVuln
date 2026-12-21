@@ -1,0 +1,50 @@
+/* lib/reports/status/status.css — the status page: one card per entry, nine rows shared by the whole wall. */
+.status { max-width: 1500px; }
+.status-top { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin-bottom: 18px; }
+.status-top h1 { font-size: 1.5rem; }
+.status-top .when { margin-left: auto; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+#vv-age, .status-top .when b { color: var(--ink); }
+.overall { display: flex; flex-wrap: wrap; gap: 8px; }
+.overall .chip { min-height: 28px; padding: 2px 12px; font-size: 0.95rem; }
+.status-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 14px; }
+/* Each card spans nine shared rows: the same fact sits at the same height across the wall. */
+.entry { display: grid; grid-template-rows: subgrid; grid-row: span 9; gap: 0; padding: 0 0 6px; border-left-width: 5px; overflow: hidden; }
+.entry.r-ok { border-left-color: var(--ok); }
+.entry.r-alerts { border-left-color: var(--sev-high); }
+.entry.r-incomplete, .entry.r-failed { border-left-color: var(--fail); }
+.e-title { display: flex; gap: 11px; align-items: flex-start; padding: 13px 16px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.e-title h2 { font-size: 1.18rem; font-weight: 750; letter-spacing: -0.015em; overflow-wrap: anywhere; line-height: 1.2; }
+.e-title .sub { font-size: 0.8rem; color: var(--ink-2); margin-top: 2px; overflow-wrap: anywhere; }
+.e-title .kind { background: var(--surface); }
+.e-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 16px; min-height: 34px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 0.9rem; }
+.e-k { color: var(--ink-2); font-size: 0.8rem; line-height: 1.15; }
+.e-k small { display: block; font-size: 0.7rem; color: var(--ink-3); }
+.e-v { min-width: 0; overflow-wrap: anywhere; }
+.e-none { color: var(--ink-3); }
+.e-small { font-size: 0.8rem; color: var(--ink-2); }
+.e-statebar { grid-template-columns: auto minmax(0, 1fr); padding-top: 9px; padding-bottom: 9px; }
+.e-when { text-align: right; color: var(--ink-2); font-size: 0.84rem; }
+.e-when b { color: var(--ink); }
+.e-states { display: flex; flex-wrap: wrap; gap: 4px; }
+.e-counts { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 4px 6px; align-items: center; }
+.e-note { display: block; border-bottom: 0; font-size: 0.84rem; min-height: 0; padding-top: 7px; }
+.e-note .msg { display: block; color: var(--fail); overflow-wrap: anywhere; margin-bottom: 4px; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; padding: 2px 10px; border-radius: 99px; border: 1.5px solid currentColor; font-size: 0.86rem; }
+.state.ok { color: var(--ok); } .state.alerts { color: var(--ink); background: color-mix(in srgb, var(--sev-high) 16%, transparent); border-color: var(--sev-high); } .state.incomplete, .state.failed { color: var(--fail); }
+.feed h2 { padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 1rem; }
+.feed ol { list-style: none; margin: 0; padding: 0; }
+.feed li { padding: 9px 16px; border-top: 1px solid var(--line); font-size: 0.9rem; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 8px; }
+.feed li:first-child { border-top: 0; }
+.feed .t { color: var(--ink-2); font-size: 0.8rem; }
+.feed .what { overflow-wrap: anywhere; }
+.status.old .cards, .status.old .feed { opacity: 0.55; }
+.status.wall { max-width: none; padding: 22px 30px; }
+.wall-on { font-size: 17px; }
+.status.wall .status-grid { grid-template-columns: minmax(0, 1fr) 30vw; }
+.status.wall .no-wall { display: none; }
+@media (max-width: 1100px) { .status-grid { grid-template-columns: minmax(0, 1fr); } }
+.status-top img { width: 34px; height: 34px; object-fit: contain; }
+.status-top .eyebrow .brand-name { letter-spacing: -0.01em; text-transform: none; }
+.wall-on .e-row { min-height: 40px; }
+@media print { .feed { display: none; } .status-grid { grid-template-columns: minmax(0, 1fr); } }
