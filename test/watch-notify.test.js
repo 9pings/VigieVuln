@@ -107,3 +107,30 @@ test('a failed channel keeps the alert pending; the next delivery retries it onc
 	const removed = await notify.deliver({ ...entry, command: null }, null);
 	assert.deepEqual([removed.failed.length, notify.readPending('project', 'shop').length], [0, 0]);
 });
+
+test('a delivery tries a failing channel once, sends the oldest first and at most its cap', async t => {
+	const dir = home(t);
+	const store = require('../lib/watch/store');
+	store.setRoot(path.join(dir, 'watch'));
+	t.after(() => store.setRoot(null));
+	const s = { ...settings, webhook: 'https://hooks.example.org/x', command: program(dir, 'ok', 'cat > /dev/null') };
+	const at = i => `2026-12-${String(i + 1).padStart(2, '0')}T00:00:00.000Z`;
+	for (let i = 0; i < 5; i++) {
+		const a = buildAlert({ settings: s, checkedAt: at(i), level: 'high', complete: true, events: [{ ...event, key: `k${i}`, id: `CVE-2026-000${i}` }] });
+		notify.enqueue(s, a, { now: Date.parse(at(i)) });
+	}
+	let calls = 0;
+	const r = await notify.deliver(s, null, { now: Date.parse('2026-12-20T00:00:00.000Z'), maxSends: 4, injected: { fetcher: async () => { calls++; return new Response('', { status: 503 }); } } });
+	assert.equal(calls, 1, 'the webhook failed once: not tried again in this delivery');
+	assert.equal(r.failed.length, 1);
+	assert.equal(r.delivered.length, 3, 'the command took the 3 oldest within the cap of 4 sends');
+	const order = notify.readPending('system', 'prod-1').map(p => p.createdAt);
+	assert.deepEqual(order, [...order].sort(), 'oldest first');
+	assert.equal(r.deferred.filter(d => /failed earlier/.test(d.reason)).length, 4);
+	assert.equal(r.deferred.filter(d => /more than 4 sends/.test(d.reason)).length, 2);
+	// A queued alert that cannot be read is set aside, not fatal.
+	fs.writeFileSync(path.join(store.entryDir('system', 'prod-1'), 'pending', 'f'.repeat(32) + '.json'), '{"alert":');
+	store.takeWarnings();
+	assert.equal(notify.readPending('system', 'prod-1').length, 5);
+	assert.match(store.takeWarnings()[0], /could not be read .* set aside/);
+});

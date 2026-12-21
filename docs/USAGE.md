@@ -377,7 +377,19 @@ root: root's home): settings, the findings and HTML report of the last check, th
 system, the last 200 alerts and the alerts still to deliver. The findings and inventories of a check
 are written whole in a new `data/<generation>/` directory before `state.json` names it, so an
 interrupted check leaves the previous one in force; findings of the last check that cannot be read
-any more are said, and the check compares with the alerts already recorded instead of failing.
+any more are said, and the check compares with the alerts already recorded instead of failing: the
+findings they followed are rebuilt from them, so a complete check can still establish that one is
+resolved. The scan's baseline (the report's changes chapter) is the same comparison base as the
+alerts'.
+
+Each entry is checked on its own. A state file that cannot be parsed (`state.json`, a queued alert
+in `pending/`, `defaults.json`, `schedule.json`) is renamed `<file>.damaged-<date>`, said, and read
+as absent (a damaged `state.json` makes the next check a new baseline); an entry whose
+`settings.json` cannot be read is not checked and says why (exit 2); an error that stops a check (a
+file it cannot write, a full disk) is that entry's failed check, counted toward the alert of three
+failures in a row; the other entries are checked in every case. A line of `history.jsonl` that
+cannot be parsed is skipped with a warning. A scan step that runs past its 6 hours gets SIGTERM, then
+SIGKILL 30 s later, and the check fails.
 
 **Collecting and assessing are separate for systems.** With `--collect on-request`, a check
 assesses the last collected inventory against today's advisories without collecting again; the
@@ -395,7 +407,10 @@ sudo vigievuln system watch collect prod-1
 resolved and lists what is still open at or above the level. Every check, `show` and every alert
 give the date of the inventory assessed ("inventory collected 2026-12-21 08:14 UTC, 3 days ago").
 When that inventory is older than `--max-age` days (default 30), one reminder alert says so; it is
-a limit of what was assessed, not a failure. `/` and images default to `--collect each-check`.
+a limit of what was assessed, not a failure: it is printed with that reminder only, not at every
+check. `/` and images default to `--collect each-check`. A check never collects an entry watched on
+request: before its first collection (`add --no-check`), the check fails with "no inventory collected
+yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects once.
 
 ### Alerts
 
@@ -415,7 +430,9 @@ is not a new alert. The first check records the baseline and alerts nobody. An i
 (a source that failed, see [exit codes](#exit-codes-and-incomplete-reports)) says what was
 incomplete and resolves nothing; the findings it did not show stay followed, as last observed, until
 a complete check establishes that they are gone. Development dependencies and suppressed findings
-do not alert.
+do not alert. Lowering the level with `update --level` records the open findings of the last check
+that it brings in as known: they do not alert as new, and `update` says how many ("2 open finding(s)
+of the last check now at medium or above were recorded as known"); `show` lists them.
 
 Where alerts go (`add`, `update`, and `defaults` for new entries):
 
@@ -431,17 +448,26 @@ Where alerts go (`add`, `update`, and `defaults` for new entries):
 alerts are printed. An alert is queued for each channel before the check records it as sent, and
 each channel is acknowledged as soon as it accepts it: a channel that fails, or a check interrupted
 while delivering (a reboot), keeps the alert pending for the channels that did not accept it, and
-the next check sends it again (at least once: the alert id is stable), for 30 days at most.
+the next check sends it again (at least once: the alert id is stable), for 30 days at most. Pending
+alerts go oldest first, at most 20 sends per check; a channel that fails is not tried again in that
+check (one timeout per failing channel, not one per alert). Delivery runs after the entry's check
+has released it, one delivery of an entry at a time.
 
 ### Scheduling
 
 `watch schedule 6h` installs systemd user units (`vigievuln-watch.service`, `.timer`) that run
 `watch check --quiet`; `loginctl enable-linger $USER` lets them run while you are logged out.
+Project checks are user units only: a project scan needs no root, and `watch schedule` refuses to
+run as root (schedule as the user who watches the projects; `--print` shows the user units).
 `sudo vigievuln system watch schedule 1d` installs system units: the collection of this host runs
 in its own unit with no network at all (`PrivateNetwork=yes`), a read-only view of the system
 (`ProtectSystem=strict`, only the watch directory writable), `NoNewPrivileges`, and the check
-follows. `schedule off` removes what was installed; `schedule` alone says what is. With `--print`,
-or without systemd, the units and a crontab line are printed and nothing is installed:
+follows. With `--images`, the collection still reaches the local Docker Engine socket
+(`/var/run/docker.sock`): a Unix socket in the filesystem is not cut off by `PrivateNetwork=yes`,
+and a read-only mount does not prevent connecting to it. `schedule off` removes what was installed,
+also what a failed or interrupted install left (an install that fails removes its units itself);
+`schedule` alone says what is. With `--print`, or when no systemd manager answers (as a user: no
+user manager in this session), the units and a crontab line are printed and nothing is installed:
 
 ```cron
 17 */6 * * * /usr/bin/node /usr/lib/node_modules/vigievuln/vigievuln.js watch check --quiet
@@ -489,18 +515,18 @@ machines of one account can both watch a `system host`). When the account alread
 that name, the new one gets the start of the entry's own random id, `system host (3f9a1c)`, and
 the check says so. To send an entry to an existing hosted project, attach it by its id
 (`vigievuln project status` lists them): `watch update <name> --hosted-project <id>` (it implies
-`--hosted`). The id is checked at the next push: one the account does not have is refused, never
-replaced by a new project. A project the entry created and that was deleted on the service is
-created again. `scan <dir> --prepare-project <file>` and `project push`
+`--hosted`). The id is checked at every push: one the account does not have (a typo, or
+a project deleted since) is refused, never replaced by a new project; the entry stays attached until
+another id is given. A project the entry created and that was deleted on the service is created again. `scan <dir> --prepare-project <file>` and `project push`
 remain for a reviewed one-off upload.
 
 ### Exit codes of `check` and `collect`
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Nothing new. |
+| 0 | Nothing new, or another check of the entry was running (skipped). |
 | 1 | Alerts were emitted (a resolved finding is one). |
-| 2 | A check failed or was incomplete, or an alert or the hosted copy could not be sent (retried at the next check). Wins over 1. |
+| 2 | A check failed or was incomplete, an entry could not be read, an alert or the hosted copy could not be sent (retried at the next check), or another check has held the entry for more than 13 hours (longer than a check can last; counted as a failed check). Wins over 1. |
 
 ### Status file (`vigievuln-watch-status/1`)
 

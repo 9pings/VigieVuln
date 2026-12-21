@@ -120,4 +120,32 @@ test('a hosted project is never adopted by its name: each entry creates its own,
 	const unknown = service();
 	await assert.rejects(pushHosted(settings, { inventory, hosted: { projectId: ID, attached: true }, session: unknown.session, fetcher: unknown.fetcher }), /no hosted project 12345678-.* --hosted-project/);
 	assert.ok(!unknown.calls.some(c => c.method === 'POST'));
+	// Attached, sent to, then deleted on the service: refused too, never created again.
+	const deleted = service();
+	await assert.rejects(pushHosted(settings, { inventory, hosted: { projectId: ID, attached: true, digest: 'old', pushedAt: '2026-12-01T00:00:00.000Z' }, session: deleted.session, fetcher: deleted.fetcher }),
+		/the hosted project 12345678-.* this entry is attached to is no longer on this account/);
+	assert.ok(!deleted.calls.some(c => c.method === 'POST'));
+});
+
+test('a check keeps the attachment of its hosted project after the first push', async t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-hosted-'));
+	const store = require('../lib/watch/store');
+	store.setRoot(path.join(dir, 'watch'));
+	t.after(() => { store.setRoot(null); fs.rmSync(dir, { recursive: true, force: true }); });
+	const settings = { name: 'db', kind: 'system', id: '3f9a1c0d2b7e4a51', source: path.join(dir, 'inventory.json'), sourceType: 'inventory', tags: [], watch: {},
+		level: 'high', mail: [], command: null, webhook: null, webhookFormat: 'json', hosted: true };
+	store.writeSettings('system', 'db', settings);
+	store.writeState('system', 'db', { hosted: { projectId: ID, attached: true, attachedAt: '2026-12-01T00:00:00.000Z' } });
+	const scan = async (s, { out }) => {
+		const doc = { schema: 'fad-findings/1', cve: [], summary: { scanReliable: true }, warnings: [], coverage: [] };
+		fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'findings.json'), JSON.stringify(doc));
+		return { doc, inventory: null, incomplete: [], failure: null };
+	};
+	const seen = [];
+	const pushHosted = async (s, { hosted }) => { seen.push(hosted); return { pushed: true, projectId: ID, revision: (hosted.revision || 0) + 1, digest: `d${seen.length}`, name: 'system host' }; };
+	const { checkEntry } = require('../lib/watch/check');
+	await checkEntry(settings, { notify: false, injected: { runScan: scan, pushHosted } });
+	assert.equal(store.readState('system', 'db').hosted.attached, true, 'still attached after the first push');
+	await checkEntry(settings, { notify: false, injected: { runScan: scan, pushHosted } });
+	assert.equal(seen[1].attached, true, 'the second push still knows it is attached');
 });

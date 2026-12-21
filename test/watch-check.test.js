@@ -132,3 +132,82 @@ test('a finding an incomplete check did not show is resolved by the next complet
 	} } });
 	assert.deepEqual(events(r), []);
 });
+
+test('findings of the last check that cannot be read: the followed findings are rebuilt, and a complete check resolves', async t => {
+	const { settings } = entry(t);
+	const run = (findings, incomplete) => checkEntry(settings, { notify: false, injected: { runScan: scan(findings, incomplete) } });
+	const events = r => r.events.map(e => `${e.type}:${e.id}`);
+	await run([finding('CVE-1', 'a'), finding('CVE-2', 'b')]);
+	const damage = () => { for (const file of ['findings.json', 'base.json']) if (fs.existsSync(path.join(store.dataDir('system', 'db'), file)) || file === 'findings.json') fs.writeFileSync(path.join(store.dataDir('system', 'db'), file), '{"schema":"fad-fin'); };
+	damage();
+	// An incomplete check settles nothing, recovered or not.
+	let r = await run([finding('CVE-2', 'b')], ['OSV did not answer']);
+	assert.match(r.recovered, /could not be read/);
+	assert.deepEqual(events(r), []);
+	damage();
+	// A complete check establishes that CVE-1 is gone.
+	r = await run([finding('CVE-2', 'b')]);
+	assert.match(r.recovered, /could not be read/);
+	assert.deepEqual(events(r), ['resolved:CVE-1']);
+	assert.deepEqual(Object.values(store.readState('system', 'db').alerted).map(f => f.id), ['CVE-2']);
+});
+
+test('the scan\'s baseline is the comparison base: the report\'s changes and the alerts agree', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a'), finding('CVE-2', 'b')]) } });
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-2', 'b')], ['OSV did not answer']) } });
+	let baseline = null;
+	const r = await checkEntry(settings, { notify: false, injected: { runScan: async (s, options) => { baseline = JSON.parse(fs.readFileSync(options.baseline, 'utf8')); return scan([finding('CVE-2', 'b')])(s, options); } } });
+	assert.deepEqual(r.events.map(e => `${e.type}:${e.id}`), ['resolved:CVE-1']);
+	assert.deepEqual(baseline.cve.map(f => f.id).sort(), ['CVE-1', 'CVE-2'], 'the report compares with what the alert resolved from');
+});
+
+test('a check that stops on an error is recorded as a failed check, and the third alerts', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	const broken = async () => { throw new Error('EACCES: permission denied, open next/findings.json'); };
+	for (let i = 1; i <= 3; i++) {
+		const r = await checkEntry(settings, { notify: false, injected: { runScan: broken } });
+		assert.equal(r.status, 'failed');
+		assert.match(r.failure, /^the check stopped: EACCES/);
+		assert.equal(store.readState('system', 'db').failures, i);
+		if (i === 3) assert.deepEqual(r.events.map(e => e.type), ['check-failing']);
+	}
+	assert.ok(!fs.existsSync(path.join(store.entryDir('system', 'db'), 'lock')), 'the lock is released');
+	// A damaged state file: set aside, said, and the check runs (a new baseline).
+	fs.writeFileSync(path.join(store.entryDir('system', 'db'), 'state.json'), '{"alerted":');
+	const r = await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a')]) } });
+	assert.equal(r.status, 'baseline');
+	assert.match(r.warnings.join('\n'), /state\.json could not be read .* set aside/);
+});
+
+test('a lock held longer than a check can last fails the check and counts toward the alert', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	const file = path.join(store.entryDir('system', 'db'), 'lock'), { BUSY_LIMIT_MS } = require('../lib/watch/check');
+	// A live holder (this process stands for a stuck check).
+	fs.writeFileSync(file, JSON.stringify({ pid: process.pid, boot: store.bootIdentity(), token: 'e'.repeat(32), at: new Date(Date.now() - 60000).toISOString() }));
+	let r = await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	assert.equal(r.status, 'busy', 'an ordinary concurrent check');
+	assert.equal(store.readState('system', 'db').failures || 0, 0);
+	fs.writeFileSync(file, JSON.stringify({ pid: process.pid, boot: store.bootIdentity(), token: 'e'.repeat(32), at: new Date(Date.now() - BUSY_LIMIT_MS - 60000).toISOString() }));
+	for (let i = 1; i <= 3; i++) {
+		r = await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+		assert.equal(r.status, 'failed');
+		assert.match(r.failure, /another check of this entry has held its lock since .* longer than a check can last/);
+	}
+	assert.deepEqual(r.events.map(e => e.type), ['check-failing']);
+	assert.equal(store.readState('system', 'db').failures, 3);
+	assert.ok(fs.existsSync(file), 'the holder\'s lock is not removed');
+});
+
+test('alerts are delivered outside the check\'s lock', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	store.writeSettings('system', 'db', { ...settings, webhook: 'https://hooks.example.org/x' });
+	let free = null;
+	const fetcher = async () => { const release = store.lock('system', 'db'); free = !!release; if (release) release(); return new Response('', { status: 200 }); };
+	const r = await checkEntry(store.readSettings('system', 'db'), { injected: { runScan: scan([finding('CVE-1', 'a')]), fetcher } });
+	assert.equal(r.deliveries.delivered.length, 1);
+	assert.equal(free, true, 'another check could take the entry while the webhook answered');
+});

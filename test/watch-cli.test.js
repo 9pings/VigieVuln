@@ -119,7 +119,7 @@ test('three failed checks alert once; an old inventory reminds once; a passive e
 	assert.match(r.stderr, /the inventory assessed is 40 days old \(limit 30\)/);
 	assert.match(r.stdout, /Old inventory: the inventory assessed was collected 40 days ago/);
 	r = f.run(['system', 'watch', 'check', 'db']);
-	assert.equal(r.status, 0, out(r)); assert.match(r.stderr, /40 days old/);
+	assert.equal(r.status, 0, out(r)); assert.doesNotMatch(r.stderr, /40 days old/, 'said once, with the reminder');
 	assert.equal(alerts().length, 2, 'one reminder, not one per check');
 	assert.match(f.run(['system', 'watch', 'show', 'db']).stdout, /Inventory:\s+collected .*, 40 days ago/);
 
@@ -151,6 +151,14 @@ test('a truncated findings file of the last check does not break the following c
 	assert.match(r.stdout, /nothing new at high or above/, 'compared with the alerts already recorded');
 	r = f.run(['system', 'watch', 'check', 'db']);
 	assert.equal(r.status, 0, out(r)); assert.doesNotMatch(r.stderr, /could not be read/, 'recovered');
+	// Damaged again, then the package is upgraded: the complete check still establishes the resolution.
+	for (const g of fs.readdirSync(data)) for (const file of ['findings.json', 'base.json'])
+		if (fs.existsSync(path.join(data, g, file))) fs.writeFileSync(path.join(data, g, file), '{"schema":"fad-findings/1","cve":[');
+	await f.seed(true); f.packages('1.0-2'); f.collect();
+	r = f.run(['system', 'watch', 'check', 'db']);
+	assert.equal(r.status, 1, out(r));
+	assert.match(r.stderr, /could not be read/);
+	assert.match(r.stdout, /Resolved: CVE-2026-0001/);
 });
 
 test('names, options and sources are validated; projects are added, updated and removed', async t => {
@@ -234,4 +242,53 @@ test('schedule and hooks print systemd units and crontab lines; the units pass s
 	const verified = spawnSync('systemd-analyze', ['verify', ...Object.keys(files).filter(n => !n.endsWith('.timer') && !n.endsWith('.path')).map(n => path.join(dir, n))], { encoding: 'utf8' });
 	assert.equal(verified.status, 0, verified.stderr);
 	assert.doesNotMatch(verified.stderr, /vigievuln/, verified.stderr);
+});
+
+test('one damaged entry never stops the checks of the others', async t => {
+	const f = await fixture(t);
+	for (const name of ['a', 'b', 'c']) assert.equal(f.run(['system', 'watch', 'add', name, f.inventory]).status, 0);
+	const watch = path.join(f.home, '.vigie-vuln/watch');
+	fs.writeFileSync(path.join(f.entry('systems', 'a'), 'settings.json'), '{"name": "a", "kind"');
+	fs.writeFileSync(path.join(f.entry('systems', 'b'), 'state.json'), '{"alerted": {');
+	fs.mkdirSync(path.join(f.entry('systems', 'c'), 'pending'), { recursive: true });
+	fs.writeFileSync(path.join(f.entry('systems', 'c'), 'pending', '0'.repeat(32) + '.json'), '{"alert":');
+	fs.writeFileSync(path.join(watch, 'defaults.json'), '{"system": {');
+	fs.appendFileSync(path.join(f.entry('systems', 'c'), 'history.jsonl'), '{"id":"torn","summ');
+	const r = f.run(['system', 'watch', 'check']);
+	assert.equal(r.status, 2, out(r));
+	assert.match(r.stderr, /a: not checked: cannot read .*settings\.json/);
+	assert.match(r.stderr, /state\.json could not be read .* set aside as state\.json\.damaged-/);
+	assert.match(r.stderr, /defaults\.json could not be read .* set aside/);
+	assert.match(r.stderr, /pending\/0{32}\.json could not be read .* set aside/);
+	assert.match(r.stdout, /b: baseline recorded/, 'b is checked again from a new baseline');
+	assert.match(r.stdout, /c: nothing new at high or above/, 'c, after the damaged ones, is checked');
+	assert.match(f.run(['system', 'watch', 'list']).stdout, /^a\s+-\s+\(settings unreadable: /m, 'listed, not fatal');
+	assert.match(f.run(['system', 'watch', 'list']).stdout, /^a\s+-\s+\(settings unreadable: /m, 'listed, not fatal');
+	const shown = f.run(['system', 'watch', 'show', 'c']);
+	assert.equal(shown.status, 0, out(shown));
+	assert.match(shown.stderr, /history\.jsonl: 1 line\(s\) that could not be read were skipped/);
+});
+
+test('an entry collected on request is never collected by a check; lowering the level says what became known', async t => {
+	const f = await fixture(t);
+	let r = f.run(['system', 'watch', 'add', 'box', f.root, '--collect', 'on-request', '--no-check', '--level', 'kev']);
+	assert.equal(r.status, 0, out(r));
+	r = f.run(['system', 'watch', 'check', 'box']);
+	assert.equal(r.status, 2, out(r));
+	assert.match(r.stdout, /checking the last collected inventory of/);
+	assert.match(r.stderr, /no inventory collected yet: vigievuln system watch collect box/);
+	r = f.run(['system', 'watch', 'collect', 'box']);
+	assert.equal(r.status, 0, out(r)); assert.match(r.stdout, /baseline recorded, 0 open finding/);
+	// The critical finding was under the kev level: lowering the level records it as known, and says so.
+	r = f.run(['system', 'watch', 'update', 'box', '--level', 'high']);
+	assert.equal(r.status, 0, out(r));
+	assert.match(r.stdout, /1 open finding\(s\) of the last check now at high or above were recorded as known: they do not alert as new/);
+	r = f.run(['system', 'watch', 'check', 'box']);
+	assert.equal(r.status, 0, out(r)); assert.match(r.stdout, /nothing new at high or above/);
+	// A JSON file that is not an inventory: said from its first bytes.
+	const other = path.join(f.home, 'other.json');
+	fs.writeFileSync(other, JSON.stringify({ name: 'x', padding: 'y'.repeat(1 << 20), schema: 'vigievuln-artifact-inventory/1' }));
+	r = f.run(['system', 'watch', 'add', 'other', other]);
+	assert.equal(r.status, 2, out(r));
+	assert.match(r.stderr, /other\.json is not an inventory written by system collect/);
 });

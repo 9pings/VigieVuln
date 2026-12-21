@@ -66,3 +66,57 @@ test('checks racing for a stale lock: exactly one holds it', async t => {
 	assert.equal(results.filter(r => r === 'held').length, 1, results.join(' '));
 	assert.equal(results.filter(r => r === 'busy').length, 7);
 });
+
+test('a lock written during another boot is taken over, even when its pid now names a live process', async t => {
+	root(t);
+	fs.mkdirSync(path.dirname(lockFile()), { recursive: true });
+	// After a reboot, the pid of the check that held the lock is this test's (no start time recorded:
+	// macOS, Windows or hidepid, where /proc cannot tell the processes apart).
+	fs.writeFileSync(lockFile(), JSON.stringify({ pid: process.pid, boot: '00000000-0000-4000-8000-000000000000', token: 'd'.repeat(32), at: new Date(Date.now() - 3600000).toISOString() }));
+	age(lockFile(), 10 * 60000);
+	const release = store.lock('system', 'db');
+	assert.equal(typeof release, 'function', 'another boot: its owner is gone');
+	assert.equal(JSON.parse(fs.readFileSync(lockFile(), 'utf8')).boot, store.bootIdentity());
+	// Written during this boot by a live process: kept.
+	age(lockFile(), 10 * 60000);
+	assert.equal(store.lock('system', 'db'), null);
+	release();
+	// Boot times read from the uptime are one boot within a few minutes of clock adjustment.
+	assert.equal(store.sameBoot('at:1000000', 'at:1000120'), true);
+	assert.equal(store.sameBoot('at:1000000', 'at:1090000'), false);
+	assert.equal(store.sameBoot(undefined, 'at:1'), true, 'a lock of an earlier release: unknown, judged by its pid');
+});
+
+test('a damaged state file is set aside with a warning instead of failing every reader', async t => {
+	const dir = root(t);
+	store.writeSettings('system', 'db', { name: 'db', kind: 'system' });
+	fs.writeFileSync(path.join(store.entryDir('system', 'db'), 'state.json'), '{"lastCheck": {"at"');
+	fs.writeFileSync(path.join(dir, 'defaults.json'), '[1, 2');
+	store.takeWarnings();
+	assert.deepEqual(store.readState('system', 'db'), {});
+	assert.equal(store.readDefaults().sendmail, '/usr/sbin/sendmail');
+	const warnings = store.takeWarnings();
+	assert.equal(warnings.length, 2, warnings.join('\n'));
+	assert.match(warnings[0], /state\.json could not be read .*set aside as state\.json\.damaged-/);
+	assert.ok(fs.readdirSync(store.entryDir('system', 'db')).some(f => f.startsWith('state.json.damaged-')), 'kept for inspection');
+	assert.ok(!fs.existsSync(path.join(store.entryDir('system', 'db'), 'state.json')));
+	// settings.json is never set aside: the entry would silently stop being watched.
+	fs.writeFileSync(path.join(store.entryDir('system', 'db'), 'settings.json'), '{');
+	assert.throws(() => store.readSettings('system', 'db'), /cannot read .*settings\.json/);
+	assert.ok(store.exists('system', 'db'));
+});
+
+test('history: written whole and renamed; a torn line is skipped with a warning', async t => {
+	root(t);
+	store.writeSettings('system', 'db', { name: 'db', kind: 'system' });
+	store.appendHistory('system', 'db', { id: 'a' });
+	const file = path.join(store.entryDir('system', 'db'), 'history.jsonl');
+	// A line cut by a crash during a write in place (earlier releases).
+	fs.appendFileSync(file, '{"id":"b","events":[{"ty');
+	store.takeWarnings();
+	assert.deepEqual(store.readHistory('system', 'db').map(a => a.id), ['a']);
+	assert.match(store.takeWarnings()[0], /1 line\(s\) that could not be read were skipped/);
+	store.appendHistory('system', 'db', { id: 'c' });
+	assert.equal(fs.readFileSync(file, 'utf8'), '{"id":"a"}\n{"id":"c"}\n', 'the torn line is dropped at the next write');
+	assert.deepEqual(fs.readdirSync(store.entryDir('system', 'db')).filter(f => f.endsWith('.tmp')), []);
+});
