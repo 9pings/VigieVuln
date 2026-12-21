@@ -50,7 +50,7 @@ test('each requested machine export failure returns code 2 while successful sibl
 test('direct scan hint is localized on stderr and absent from proxy, descriptor and help flows', t => {
 	const { root, run, flags } = fixture(t);
 	const en = 'For faster scans with the VigieVuln DB or a seed → vigievuln setup';
-	const fr = 'Pour des scans plus rapides avec la DB VigieVuln ou un seed → vigievuln setup';
+	const fr = 'Pour des scans plus rapides avec la base VigieVuln ou un seed → vigievuln setup';
 	for (const [lang, hint] of [['en', en], ['fr', fr]]) {
 		const r = run([...flags, '--no-report', '--lang', lang]);
 		assert.equal(r.status, 0, r.stdout + r.stderr);
