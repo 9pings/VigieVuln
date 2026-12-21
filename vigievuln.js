@@ -558,6 +558,9 @@ program
 	.option("--vex <file>", "ingest a CSAF VEX and suppress what it marks not-affected/fixed")
 	.option("--licenses", "run license detection + copyleft policy check (off by default)")
 	.option("--offline", "no network: use cached CVE/OSV/NVD/EPSS/KEV/POM data only")
+	.option("--timeout <duration>", "stop network lookups after this running time (90s, 15m, 2h); the report is still written, marked incomplete with what was not done")
+	.option("--source-timeout <source=duration,...>", "time budget per source, e.g. nvd=5m,osv=10m; a spent budget stops that source only")
+	.option("--reuse-cache", "use cached answers whatever their age (within --max-advisory-age); ask sources only for what is not cached")
 	.option("--no-nvd-mirror", "NVD only: don't fall back to the fkie-cad/nvd-json-data-feeds mirror when NVD does not answer")
 	.option("--retries <n>", "retries (waiting 5+n s each) before a data source is marked unavailable; 0 = none", "5")
 	.option("--proxy-cache <url|vigievuln|default>", "shared data-source cache or official VigieVuln proxy")
@@ -669,7 +672,7 @@ if (!process.argv.includes("--help-all")) {
 	const { ADMIN_FLAGS, REPORTS } = require("./lib/cli-groups");
 	const folded = new Set([...foldedFlags(), ...ADMIN_FLAGS, ...REPORTS.map(r => `--report-${r}`),
 		"--images", "--image-retire", "--no-image-retire", "--image-platform", "--reuse-stable-advisories", "--no-reuse-stable-advisories", "--stable-advisory-age-days", "--proxy-rate-limit-wait-ms",
-		"--source", "--list-app-plugins", "--scan-context", "--private-component", "--public-component", "--wordfence-live", "--wordfence-feed", "--drupal-advisories", "--wordfence-feed-url", "--drupal-advisories-live", "--prestashop-advisories", "--prestashop-advisories-live", "--typo3-advisories", "--typo3-advisories-live", "--spip-advisories", "--spip-advisories-live", "--wp-checksums", "--wp-checksums-live", "--wp-checksums-locale", "--max-advisory-age", "--fail-on-incomplete", "--proxy-cache-token", "--advisory-query-ttl", "--prepare-offline", "--output"]);
+		"--source", "--list-app-plugins", "--scan-context", "--private-component", "--public-component", "--wordfence-live", "--wordfence-feed", "--drupal-advisories", "--wordfence-feed-url", "--drupal-advisories-live", "--prestashop-advisories", "--prestashop-advisories-live", "--typo3-advisories", "--typo3-advisories-live", "--spip-advisories", "--spip-advisories-live", "--wp-checksums", "--wp-checksums-live", "--wp-checksums-locale", "--max-advisory-age", "--source-timeout", "--reuse-cache", "--vigievuln-proxy", "--fail-on-incomplete", "--proxy-cache-token", "--advisory-query-ttl", "--prepare-offline", "--output"]);
 	for (const opt of program.options) if (folded.has(opt.long)) opt.hidden = true;
 } else {
 	process.argv = process.argv.map(a => a === "--help-all" ? "--help" : a);
@@ -867,6 +870,13 @@ const officialAccountFetch = options.sourceProfile === 'proxy' && options.vigiev
 	? require('./lib/scan/source-profile').officialAccountFetch(globalThis.fetch) : null;
 try { setRetryAttempts(options.retries == null ? 5 : options.retries); }
 catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exit(2); }
+// Circuits per source, time budgets, the resume watch and the refresh policy of this run
+// (lib/scan/network-run.js). A source the proxy fails may be asked directly unless the
+// proxy-only profile forbids it.
+let networkRun;
+try { networkRun = require('./lib/scan/network-run').startNetworkRun(require('./lib/scan/network-run').networkOptions(options), {offline: !!options.offline}); }
+catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exit(2); }
+if (networkRun.circuits) require("./lib/providers").configureResourceRoute({circuits: networkRun.circuits, resumeWatch: networkRun.resumeWatch, directFallback: options.sourceProfile !== 'proxy', notify: null});
 if (!options.offline) {
 	// The mirror/registry rotations report their own exhaustion (their requests bypass the
 	// guard: they carry their own AbortSignal and failover).
@@ -2768,7 +2778,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	const reportWarnings = [
 		...triageWarnings,
 		...sourceHealth.unreportedOutages([...enrichmentRequestKeys,...scanWarnings.flatMap(w=>w.requestKeys||[])]).map(s => ({type:"source-unavailable",count:1,
-			message:`${s.id}: requested source data could not be retrieved (${s.codes.join(", ") || "no response"}).`})),
+			message:`${s.id}: requested source data could not be retrieved (${s.codes.join(", ") || "no response"}).${s.remedy ? ` Remedy: ${s.remedy}.` : ''}`})),
+		...require('./lib/scan/network-run').budgetWarnings(networkRun.circuits, networkRun.settings),
 		...sourceHealth.unreportedStale([...enrichmentRequestKeys,...scanWarnings.flatMap(w=>w.requestKeys||[])]).map(s => ({ type:"source-stale", count:1,...(!s.blocking?{severity:'info'}:{}),...(s.refreshFailure?{refreshFailure:s.refreshFailure}:{}),
 			message:s.blocking ? `${s.id}: source refresh failed${s.refreshFailure ? ` (${s.refreshFailure.cause}, HTTP ${s.refreshFailure.status}${s.refreshFailure.retryAfterSeconds!=null?`, retry after ${s.refreshFailure.retryAfterSeconds}s`:''})` : ''}; cached data${s.at ? ` from ${new Date(s.at).toISOString()}` : " of unknown age"} was used. Coverage may be incomplete.` : `${s.id}: cached data${s.at ? ` from ${new Date(s.at).toISOString()}` : " of unknown age"} was used; freshness was not confirmed.` })),
 		// A project already on a vendor build of an open-source-EOL cycle: covered by the paid

@@ -375,6 +375,7 @@ directory, archive or VM disk, and to a live host collected with `system collect
 | `--import-advisories <file>` | import an OSV JSON, JSONL or ZIP dataset | |
 | `--snapshot-complete` | declare that dataset complete for the release | off |
 | `--no-distro-advisories` | skip distribution sources other than OSV, and MSRC | on |
+| `-d <sources>` | leave out sources by name, e.g. `-d freexian` or `-d nvd,epss` ([list](USAGE.md#system-scan)) | |
 | `--no-publisher-advisories` | skip publisher feeds (GitHub advisories of Go applications) | on |
 | `--enrich <sources>` | `nvd,kev,epss,gcve,euvd,certfr` or `none` | all |
 | `--image-retire`, `--no-image-retire` | scan bundled JavaScript with RetireJS (also `scan`) | off |

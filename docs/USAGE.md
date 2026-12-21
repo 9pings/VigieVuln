@@ -220,10 +220,42 @@ vigievuln setup --mode direct --sources all      # back to direct sources
 
 The proxy (`vigievuln` or `default`: `https://api.vigievuln.fr`) receives package coordinates and
 vulnerability identifiers, never source code; private registries stay direct, and a failed proxy
-request never falls back to a direct one. Answers are cached locally for up to four hours and
-reused offline; VigieVuln advisories appear as `VV:CVE-…`. Unattended runs need a saved key
-(`--set-proxy-cache-token`) or `VIGIEVULN_PROXY_CACHE_TOKEN`. Limit: when rate-limited, the CLI
-waits at most 45 s per request; press S or Esc to go on with the data available.
+request never falls back to a direct one, except for NVD (below). Answers are cached locally for
+up to four hours and reused offline; VigieVuln advisories appear as `VV:CVE-…`. Unattended runs need
+a saved key (`--set-proxy-cache-token`) or `VIGIEVULN_PROXY_CACHE_TOKEN`. Limit: when rate-limited,
+the CLI waits at most 45 s per request; press S or Esc to go on with the data available.
+
+When a source does not answer through the proxy, see [When a source does not
+answer](#when-a-source-does-not-answer).
+
+### When a source does not answer
+
+- **A source that keeps failing is not asked again.** After three lookups of one source have
+  failed with no usable answer in between (5xx, an exhausted proxy budget, 403, no network), the
+  source is not asked again during the scan. One line says so at once, with the probable cause
+  and the remedy (`--no-nvd`, `--set-nvd-key`, retry later…). Its remaining lookups use the cache
+  when it holds them. NVD and its mirror are then asked directly when the scan may do so (a
+  project scan whose source profile is not `proxy`); a system scan through a proxy never asks a
+  source directly and goes on without it.
+- **A refusal by the proxy itself stops every lookup through it at the first answer**: unknown or
+  revoked key, current terms not accepted (`vigievuln login`), a session token instead of a proxy
+  key, an outdated CLI. The line names the cause from the proxy's answer.
+- **Rate limits.** A `Retry-After` is honoured for that source only: its next requests wait for
+  it (within the 45 s budget of each request) or are not sent; the other sources go on.
+- **Saved data at once.** When the cache holds an older answer, the source is asked once; if that
+  fails, the saved answer is used at once, with its date in the report. A proxy answer that holds
+  saved data because its own refresh failed is used as it is, never waited for.
+- **Time budgets.** `--timeout 15m` stops all lookups after fifteen minutes of running time (a
+  suspended machine does not count); `--source-timeout nvd=5m,freexian=2m` stops one source. The
+  scan goes on with what it has, writes its report marked incomplete and lists the lookups not
+  made, per source. Everything fetched is cached: the next run asks only for the rest.
+- **Sleep.** A request in flight while the machine slept is sent again once on resume.
+- **Progress.** Every 30 s a system scan prints the stage, its running time, the requests done out
+  of the total where known, and the lookups of each source so far.
+- **Classification.** A spent time budget is a failure (the report is incomplete). A source left
+  out after failures is reported by the checks that needed it, as before. Saved data used because
+  a refresh failed is a failure; saved data reused under `--reuse-cache` is a limit, stated with
+  its date.
 
 ### Watch projects and systems
 
@@ -626,6 +658,11 @@ prevent them; `-e` prevents the JAR lookup when it matches the archive's group. 
 | `-d packagist-audit`, `-d ruby-advisories` | Skip the Packagist feed (Composer), the Ruby advisory database | on |
 | `--set-nvd-key <key>` | Save an NVD key: 50 requests per 30 s instead of 5 (or `NVD_API_KEY`) | — |
 
+Without NVD, a finding keeps its advisory's own rating, else EUVD's, else the CNA or ADP metric of
+the CVE record (local CVE list), and the report names which; CVEs that only NVD rates stay
+UNKNOWN, with the distribution urgency shown separately where the distribution gives one, never
+as a CVSS rating.
+
 ### Offline / cache control
 
 | Option | What it does | Default |
@@ -633,6 +670,8 @@ prevent them; `-e` prevents the JAR lookup when it matches the archive's group. 
 | `--offline` | No network access; local cache only, missing data reported | off |
 | `--force-update` | Revalidate every source consulted, keeping cached data on failure | off |
 | `--advisory-query-ttl <hours>` | Refresh an advisory lookup after this age (0 to 8760; 0: every scan) | `4` |
+| `--reuse-cache` | Use cached answers whatever their age (within `--max-advisory-age`): only what is not cached is asked. Between the default and `--offline`; the dates are in the report | off |
+| `--max-advisory-age <duration>` | Never use advisory data older than this (`72h`, `30d`): snapshots, and cached answers, fresh or as a fallback | — |
 | `--reuse-stable-advisories`, `--no-reuse-stable-advisories`, `--stable-advisory-age-days <days>` | Advisories unchanged for this long are reused as they are; the `--no-` form refreshes them too | reuse, `365` |
 | `-a cve-refresh`, `-a cve-offline` | Download the CVE list again; use the saved one only | — |
 | `-a gcve-offline`, `-a osv-db-refresh`, `-a retire-refresh` | Saved GCVE data only; revalidate OSV lookups; ignore saved retire.js results | off |
@@ -673,6 +712,8 @@ configuration or keys.
 | `--vigievuln-proxy [fr\|com]` | Older form of `--proxy-cache vigievuln` | — |
 | `--allow-insecure-http` | Allow plain HTTP to the proxy for this run | off |
 | `--retries <n>` | Retries before a source is unavailable, waiting 5+n s each | `5` |
+| `--timeout <duration>` | Stop all lookups after this running time (`90s`, `15m`, `2h`); the report is still written, marked incomplete with what was not done | — |
+| `--source-timeout <source=duration,...>` | Time budget per source, e.g. `nvd=5m,osv=10m` | — |
 | `--proxy-rate-limit-wait-ms <ms>` | Longest wait per request when the proxy rate-limits | `45000` |
 | `--repo <eco=url...>` | Extra registry for this scan; repeatable | — |
 | `--add-repo <eco> <name> <url>` (`--auth <user:pass>` or `--token <token>`), `--remove-repo <eco> <name>`, `--list-repos` | Save, remove, list registries ([details](#private-registries)) | — |
@@ -693,7 +734,7 @@ Options of the CMS and framework plugins; what each detects: [CMS-FRAMEWORKS.md]
 | `--drupal-advisories <file>`, `--prestashop-advisories <file>`, `--typo3-advisories <file>`, `--spip-advisories <file>` | Local snapshot instead of the live query | — |
 | `--drupal-advisories-live [url]`, `--prestashop-advisories-live [url]`, `--typo3-advisories-live [url]`, `--spip-advisories-live [url]` | Live query; with a URL, from a mirror of the same API (online, the official API is queried without the flag) | official |
 | `--wp-checksums <file>`, `--wp-checksums-live [url]`, `--wp-checksums-locale <locale>` | Compare WordPress core files with the official checksums (diagnostics, not CVEs) | off, `en_US` |
-| `--max-advisory-age <duration>` | Refuse snapshots older than this (`72h`, `30d`) | — |
+| `--max-advisory-age <duration>` | Refuse snapshots older than this (`72h`, `30d`); also bounds cached answers | — |
 
 An invalid or unreadable snapshot stops the scan with exit 2. Formats: Drupal
 `{ "queriedPackages": [...], "advisories": {...} }` (every package asked, those without
@@ -718,9 +759,10 @@ in `"_fadSnapshot": { "collectedAt": "..." }`.
 #### `system scan`
 
 Options shared with `scan` keep their meaning: sources, offline and cache, network, outputs,
-gates, `--lang`, `--licenses`, `--exclude-path` and the CMS snapshot files. There is no `-d` or
-`-a`: write `--no-osv`, `--no-nvd`, `--no-kev`, `--no-epss`, `--no-gcve`, `--no-euvd`,
-`--no-certfr`, `--no-eol`, `--no-all-libs` in full.
+gates, `--lang`, `--licenses`, `--exclude-path`, `--timeout`, `--source-timeout`, `--reuse-cache`,
+`--max-advisory-age` and the CMS snapshot files. There is no `-a`; `-d` names sources, as below, and
+the `--no-osv`, `--no-nvd`, `--no-kev`, `--no-epss`, `--no-gcve`, `--no-euvd`, `--no-certfr`,
+`--no-eol`, `--no-all-libs` flags remain.
 
 | Option | What it does | Default |
 | --- | --- | --- |
@@ -736,6 +778,7 @@ gates, `--lang`, `--licenses`, `--exclude-path` and the CMS snapshot files. Ther
 | `--prepare-cache <file>`, `--cache-dir <dir>` | Write an offline archive for an inventory (what `cache prepare` runs); use another cache directory | — |
 | `--enrich <sources>` | `nvd,kev,epss,gcve,euvd,certfr` or `none` | all six |
 | `--no-distro-advisories`, `--no-publisher-advisories` | Skip distribution trackers, publisher feeds | on |
+| `-d, --disable <sources>` | Leave out sources: `osv`, `nvd`, `kev`, `epss`, `gcve`, `euvd`, `certfr`, `eol`, `distro-advisories`, `publisher-advisories`, or one distribution tracker by id: `freexian` (its ELA, tracker and release pages), `freexian-ela`, `freexian-tracker`, `freexian-release-evidence`, `debian-security-tracker-history`, `debian-security-tracker-current-candidates`, `redhat-errata`, `redhat-oval`, `azurelinux-oval`, `alpine-tracker`, `nginx-vendor-advisories`. A source left out is stated under "What was assessed" | — |
 | `--eol-support`, `--no-eol-support` | Also report versions out of active support | on |
 
 Advanced, see [IMAGES.md](IMAGES.md): `--insecure` (HTTP registries), `--expected-digest
