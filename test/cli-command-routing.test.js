@@ -178,7 +178,7 @@ test('top-level login prompts only when necessary and persists an account sessio
   const first=f.run(['login']);success(first);assert.match(first.stderr,/Register:/);
   const stored=f.session();
   assert.deepEqual(Object.keys(stored).sort(),['expiresAt','token']);
-  const second=f.run(['login']);success(second);assert.doesNotMatch(second.stderr,/Register:|Email:|Password:/);
+  const second=f.run(['login']);success(second);assert.doesNotMatch(second.stderr,/Register:|E-mail:|Password:/);
   assert.deepEqual(f.calls().map(c=>c.url.split('/').pop()),['login','me']);
   assert.equal(JSON.parse(fs.readFileSync(path.join(f.home,'.vigie-vuln/config.json'))).proxyCache,'vigievuln');
 });

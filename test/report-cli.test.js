@@ -52,7 +52,7 @@ test('report templates: list, validate (exit 0 or 1, the rejected example gives 
 	const bad = run(['report', 'templates', 'validate', REJECTED]);
 	assert.equal(bad.status, 1);
 	assert.equal((bad.stdout.match(/^error /gm) || []).length, 11);
-	assert.match(bad.stdout, /invalid: 11 error\(s\), the template is not applied/);
+	assert.match(bad.stdout, /invalid: 11 errors, the template is not applied/);
 	const init = run(['report', 'templates', 'init', 'brand']);
 	assert.equal(init.status, 0, init.stderr);
 	const good = run(['report', 'templates', 'validate', path.join(dir, 'brand')]);
@@ -71,7 +71,7 @@ test('report render: one or several findings documents, another language and bra
 	assert.match(html, /<html lang="fr">/); assert.match(markup(html), /Atelier Exemple/); assert.match(markup(html), /href="#\/changes"/);
 	const two = run(['report', 'render', file, file, '-o', 'portfolio.html', '--title', 'Portefeuille']);
 	assert.equal(two.status, 0, two.stderr);
-	assert.match(two.stdout, /2 document\(s\)/);
+	assert.match(two.stdout, /2 documents/);
 	assert.match(markup(fs.readFileSync(path.join(dir, 'portfolio.html'), 'utf8')), /Portefeuille/);
 	assert.equal(run(['report', 'render', file, file, '--baseline', file]).status, 2);
 	assert.equal(run(['report', 'render', path.join(dir, 'missing.json')]).status, 2);

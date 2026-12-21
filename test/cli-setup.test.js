@@ -104,7 +104,7 @@ test('interactive setup displays the sign-in guidance once and asks for credenti
  const prompts=[];const ask=d.ask;d.ask=async (label,secret)=>{prompts.push({label,secret});return ask(label,secret);};
  await run([],d);
  assert.equal(d.output.filter(s=>/Sign in.*Register:/.test(s)).length,1);
- assert.deepEqual(prompts,[{label:'Email: ',secret:undefined},{label:'Password: ',secret:true}]);
+ assert.deepEqual(prompts,[{label:'E-mail: ',secret:undefined},{label:'Password: ',secret:true}]);
 });
 
 test('a failed seed leaves old config and session untouched', async () => {
