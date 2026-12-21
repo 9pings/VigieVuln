@@ -57,6 +57,16 @@ test('collect preserves paths and replays CVEs on a separate auditor without ini
   const env = {...process.env,HOME:home,USERPROFILE:home,TMPDIR:tmp,TEMP:tmp,TMP:tmp};
   const collected = await exec(process.execPath,['--require',hook,cli,'system','collect',root,'--output',output],{cwd:dir,env});
   assert.match(collected.stdout, /vigievuln system scan \.\/out\.json/);
+  // The scans' presentation at the scale of a collection: banner, what is collected, one step, a short summary.
+  const shown = collected.stdout.replace(/\x1b\[[0-9;]*m/g, '');
+  assert.match(shown, new RegExp('VigieVuln v' + require('../package.json').version.replaceAll('.', '\\.') + ' '));
+  assert.match(shown, /collect\s+root filesystem\s+\S*server/);
+  assert.match(shown, /mode\s+offline/);
+  assert.match(shown, /\[1\/1\] ✓ Collection — 1 target\(s\) · \d+ file\(s\) examined/);
+  assert.match(shown, /system\s+[Dd]ebian/);
+  assert.match(shown, /components\s+\d+ — \d+ OS packages \(dpkg\)/);
+  assert.match(shown, /Inventory → \S*out\.json \(1 target\(s\)\)/);
+  assert.doesNotMatch(shown, /\r/, 'no live line outside a terminal');
   assert.deepEqual(fs.readdirSync(home),['.fad-checker']);
   assert.equal(fs.readFileSync(path.join(home,'.fad-checker','sentinel'),'utf8'),'preserve');
   const [target] = require('../lib/artifacts/scan').readSnapshot(output);
@@ -166,7 +176,11 @@ test('Docker cache and local archive are inspected locally, deduplicated and lin
   assert.equal(fs.existsSync(env.HOME),false);
   fs.writeFileSync(path.join(root,'Dockerfile'),'FROM unavailable:local\n');
   calls.length=0;
-  await assert.rejects(exec(process.execPath,[cli,'system','collect',root,'--images','--docker-socket',socket,'--output',out],{env}),{code:2});
+  const missing=await exec(process.execPath,[cli,'system','collect',root,'--images','--docker-socket',socket,'--output',out],{env}).then(()=>assert.fail('a partial collection exits 2'),error=>error);
+  assert.equal(missing.code,2);
+  assert.match(missing.stdout.replace(/\x1b\[[0-9;]*m/g,''),/warnings\s+\d+ \(listed at the end\)/);
+  // A watch keeps the end of the log as the reason: what made the collection partial comes last.
+  assert.match(missing.stderr.trim().split('\n').at(-1),/unavailable:local/);
   assert.deepEqual(calls,['GET /images/json?all=1']);
   assert.ok(require('../lib/artifacts/scan').readSnapshot(out)[0].warnings.some(w=>w.message.includes('unavailable:local')));
   await assert.rejects(exec(process.execPath,[cli,'system','collect',root,'--docker','--docker-socket',socket+'.missing','--output',out],{env}),{code:2});

@@ -130,3 +130,74 @@ test('image advisory reuse defaults on and explicit flags override configuration
   assert.equal(applyLayers(command,{fileLayer:config}).reuseStableAdvisories,expected);
  }
 });
+// The terminal output of system scan: the project scan's banner, header, steps and end summary.
+const plain=text=>text.replace(/\x1b\[[0-9;]*m/g,'');
+const version=require('../package.json').version.replaceAll('.','\\.');
+async function seedFinding(cacheDir){
+ seedNative(cacheDir);
+ await require('../lib/system-inventory').importSystemAdvisories([{id:'CVE-2024-12345',summary:'Example advisory',affected:[{package:{ecosystem:'Debian:12',name:'specimen'},versions:['1.0-1']}]}],{cacheDir,distribution:{id:'debian',versionId:'12'},complete:true});
+}
+test('system scan shows the banner, what is scanned, the steps and a complete summary per target',async t=>{
+ const {d,root,cache}=fixture(t),out=path.join(d,'out');
+ await seedFinding(cache);
+ const p=run(['system','scan',root,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--report-output',out],d);ok(p);
+ const shown=plain(p.stdout);
+ assert.match(shown,new RegExp(`VigieVuln v${version} · Autonomous Dependency Checker`));
+ assert.match(shown,new RegExp(`input\\s+root filesystem\\s+${root.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}`));
+ assert.match(shown,/mode\s+offline/);
+ assert.match(shown,/\[1\/3\] ✓ Inventory — 1 target\(s\) · 1 component\(s\)/);
+ assert.match(shown,/\[2\/3\] ✓ Vulnerability analysis — 1 finding\(s\) · 1 advisory ID\(s\)/);
+ assert.match(shown,/\[3\/3\] ✓ Reports — 3 file\(s\) written/);
+ assert.match(shown,/▸ Results\n\n  \S+  root filesystem\n/);
+ assert.match(shown,/system\s+debian \(12\)|system\s+Debian/i);
+ assert.match(shown,/components\s+1 — 1 OS packages \(dpkg\)/);
+ assert.match(shown,/findings\s+1  1 unknown/);
+ assert.match(shown,/assessment\s+complete/);
+ assert.match(shown,/UNKNOWN\s+CVE-2024-12345\s+deb:specimen:1\.0-1/);
+ assert.match(shown,new RegExp(`Findings JSON → ${path.join(out,'findings.json').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}`));
+ assert.match(shown,/Integrity \(SHA-256\) → \S+SHA256SUMS/);
+ // Outside a terminal: no live line, nothing about completeness on stderr.
+ assert.doesNotMatch(p.stdout,/\r/);assert.doesNotMatch(p.stderr,/Coverage incomplete/);
+ // Ordered as the project scan: header, steps, results, output.
+ const at=label=>shown.indexOf(label);assert.ok(at('input')<at('▸ Assessment') && at('▸ Assessment')<at('▸ Results') && at('▸ Results')<at('▸ Output'));
+ // The gate says why it fails, as in the project scan; the exit code is unchanged.
+ const gated=run(['system','scan',root,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--no-report','--fail-on','low'],d);
+ assert.equal(gated.status,0,'an UNKNOWN finding does not meet --fail-on low');
+ assert.match(plain(gated.stdout),/fail-on\s+low/);assert.doesNotMatch(plain(gated.stdout),/▸ Output/);
+ assert.match(plain(gated.stdout),/\[1\/2\][\s\S]*\[2\/2\]/);assert.doesNotMatch(plain(gated.stdout),/\[3\/3\]/);
+});
+test('an incomplete system scan says so per target, lists its issues and keeps its notice on stderr',t=>{
+ const {d,root,cache}=fixture(t),out=path.join(d,'out');
+ // The CVE list answered for the package, but no distribution snapshot nor OSV answer is saved: a failure
+ // of sources that should have answered, not fatal, so the report is published marked incomplete.
+ const store=require('../lib/advisories/store').openAdvisoryStore({cacheDir:cache});
+ store.commit({queries:['system:deb:debian:12','system:deb:debian:*'].map(ecosystem=>({source:'cveproject',ecosystem,name:'specimen',version:'*',ids:[],complete:true,fetchedAt:Date.now()}))});store.close();
+ const p=run(['system','scan',root,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--report-output',out],d);
+ incomplete(p,path.join(out,'findings.json'));
+ const shown=plain(p.stdout);
+ assert.match(shown,/assessment\s+incomplete — \d+ check\(s\) failed \(scan issues below\)/);
+ assert.match(shown,/⚠ \d+ scan issue\(s\):/);
+ assert.match(p.stderr,/Coverage incomplete/);
+ assert.match(shown,/Findings JSON → /,'the report is still published');
+});
+test('a multi-platform image shows one block per platform',async t=>{
+ const {d,cache}=fixture(t),dir=path.join(d,'layout'),out=path.join(d,'out');
+ await seedFinding(cache);
+ const crypto=require('node:crypto'),zlib=require('node:zlib');
+ fs.mkdirSync(path.join(dir,'blobs','sha256'),{recursive:true});
+ const blob=(data,mediaType,platform)=>{const b=Buffer.isBuffer(data)?data:Buffer.from(JSON.stringify(data)),hash=crypto.createHash('sha256').update(b).digest('hex');fs.writeFileSync(path.join(dir,'blobs','sha256',hash),b);return {mediaType,digest:`sha256:${hash}`,size:b.length,...(platform?{platform}:{})};};
+ const layerTar=async()=>{const pack=tar.pack(),chunks=[];pack.on('data',c=>chunks.push(c));const done=new Promise((r,j)=>{pack.on('end',r);pack.on('error',j)});pack.entry({name:'etc/os-release'},'ID=debian\nVERSION_ID=12\n');pack.entry({name:'var/lib/dpkg/status'},'Package: specimen\nStatus: install ok installed\nVersion: 1.0-1\nArchitecture: amd64\n\n');pack.finalize();await done;return Buffer.concat(chunks);};
+ const content=await layerTar(),diffId='sha256:'+crypto.createHash('sha256').update(content).digest('hex');
+ const layer=blob(zlib.gzipSync(content),'application/vnd.oci.image.layer.v1.tar+gzip');
+ const manifests=['amd64','arm64'].map(architecture=>blob({schemaVersion:2,config:blob({os:'linux',architecture,rootfs:{type:'layers',diff_ids:[diffId]}},'application/vnd.oci.image.config.v1+json'),layers:[layer]},'application/vnd.oci.image.manifest.v1+json',{os:'linux',architecture}));
+ fs.writeFileSync(path.join(dir,'oci-layout'),JSON.stringify({imageLayoutVersion:'1.0.0'}));fs.writeFileSync(path.join(dir,'index.json'),JSON.stringify({schemaVersion:2,manifests}));
+ const p=run(['system','scan',dir,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--report-output',out],d);ok(p);
+ const shown=plain(p.stdout);
+ assert.match(shown,/input\s+OCI image layout\s+/);
+ assert.match(shown,/\[1\/3\] ✓ Inventory — 2 target\(s\)/);
+ assert.match(shown,/  \S+  image · linux\/amd64\n/);
+ assert.match(shown,/  \S+  image · linux\/arm64\n/);
+ assert.equal((shown.match(/assessment\s+complete/g)||[]).length,2);
+ assert.equal((shown.match(/CVE-2024-12345/g)||[]).length,2,'each platform lists its own finding');
+ assert.equal(JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8')).artifacts.length,2);
+});

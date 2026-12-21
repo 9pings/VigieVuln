@@ -1172,11 +1172,8 @@ let preparedSource;
 	if (!defaultExcludes) ui.kv("default-excludes", chalk.yellow("off (walking node_modules/vendor/.git/…)"));
 	ui.kv("mode", chalk.white(runMode));
 	if (options.imagesOnly) ui.kv("scope", chalk.white("container images only") + chalk.dim(" — dependencies are scanned without --images-only"));
-	if (options.proxyCache && !options.offline) {
-		let proxyDisplay = 'configured';
-		try { const url = new URL(options.proxyCache); url.username = ''; url.password = ''; url.search = ''; url.hash = ''; proxyDisplay = url.toString(); } catch { /* do not print malformed credentials */ }
-		ui.kv("proxy", chalk.white(proxyDisplay));
-	}
+	// Never prints credentials, nor a URL that does not parse.
+	if (options.proxyCache && !options.offline) ui.kv("proxy", chalk.white(require("./lib/reports/terminal").proxyLabel(options.proxyCache)));
 
 	let wrotePom = 0;
 
@@ -2648,8 +2645,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	const stats = computeStats(prodActive);
 	const devStats = computeStats(devActive);
 	const sev = ui.sevColor;
-	// A vendor-less coord (the PHP runtime finding: namespace "" / name "php") has no group to show.
-	const depLabel = d => d.ecosystem === "npm" ? `npm:${d.artifactId}` : d.groupId ? `${d.groupId}:${d.artifactId}` : `${d.ecosystem}:${d.artifactId}`;
+	const terminal = require("./lib/reports/terminal");
+	const { depLabel, fmtStats, heading } = terminal;
 	const coordOf = depLabel;   // npm deps show as "npm:name", others as "g:a"
 	// Where a finding's dependency was declared — the pom.xml / package.json / jar
 	// (embedded jars carry a "app.jar!/BOOT-INF/lib/…" manifestPath). Shown so EOL /
@@ -2660,14 +2657,6 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const rel = paths.map(p => { try { return path.relative(options.src, p); } catch { return p; } });
 		return chalk.dim(`  ← ${rel[0]}${rel.length > 1 ? ` (+${rel.length - 1})` : ""}`);
 	};
-	const fmtStats = s => [
-		s.critical ? sev("CRITICAL")(`${s.critical} critical`) : null,
-		s.high ? sev("HIGH")(`${s.high} high`) : null,
-		s.medium ? sev("MEDIUM")(`${s.medium} medium`) : null,
-		s.low ? sev("LOW")(`${s.low} low`) : null,
-		s.unknown ? chalk.gray(`${s.unknown} unknown`) : null,
-	].filter(Boolean).join("  ") || chalk.gray("none");
-	const heading = (label, n, extra = "") => console.log("\n  " + chalk.bold(label) + chalk.dim(`  (${n})`) + (extra ? "  " + extra : ""));
 
 	if (undecidableAdvisories.length) scanWarnings.push(require('./lib/scan/diagnostics').advisoryEvidenceDiagnostic(undecidableAdvisories));
 	const durableIssues = require('./lib/inventory/package-versions').drainIssues();
@@ -2683,25 +2672,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	if (recordSummary.warning) scanWarnings.push(recordSummary.warning);
 	sourceConsultations.push(recordSummary.coverage);
 	{ const split=require('./lib/scan/diagnostics').partitionDiagnostics(scanWarnings); scanWarnings=split.warnings; scanNotices.push(...split.notices); }
-	if (scanWarnings.length) {
-		console.log();
-		// Limits of the input or of the sources are what was assessed, not issues (lib/scan/reliability.js).
-		const limits = scanWarnings.filter(w => reliability.warningKind(w) === 'limit');
-		const issues = require('./lib/reports/notices').groupReportWarnings(scanWarnings.filter(w => !limits.includes(w)));
-		const groupedLimits = require('./lib/reports/notices').groupReportWarnings(limits);
-		if (issues.length) ui.warn(`${issues.length} scan issue(s):`);
-		if (groupedLimits.length) ui.info(`What was assessed: ${groupedLimits.length} note(s) on the input and the sources.`);
-		for (const w of [...issues, ...groupedLimits]) {
-			ui.info(chalk.dim(`[${w.type}] ${w.message}`));
-			// Items may be plain strings or { id, manifestPaths } objects (the
-			// unresolved-versions warning carries the defining manifest paths).
-			for (const it of (w.items || []).slice(0, 4)) {
-				const id = typeof it === "string" ? it : it.id;
-				console.log("      " + chalk.dim(`· ${id}`));
-			}
-			if ((w.items || []).length > 4) console.log("      " + chalk.dim(`· …and ${w.items.length - 4} more`));
-		}
-	}
+	// Limits of the input or of the sources are what was assessed, not issues (lib/scan/reliability.js).
+	terminal.printScanWarnings(scanWarnings);
 
 	// License assessment — Maven licenses come (network-free) from cached POMs;
 	// the registry passes already filled licenseFindings for the other ecosystems.
@@ -2925,14 +2897,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 	ui.section("Results");
 
-	heading("CVE · production", prodActive.length, fmtStats(stats) + (kevCount ? "  " + chalk.bgRed.white(` ${kevCount} KEV `) : ""));
-	for (const m of prodActive.slice(0, 12)) {
-		const epss = m.cve?.epssPercentile != null ? chalk.dim(` epss ${Math.round(m.cve.epssPercentile * 100)}%`) : "";
-		const kevProduct = m.cve?.kev ? require("./lib/providers/kev/enrich").kevProductLabel(m.cve) : "";
-		const kev = m.cve?.kev ? " " + chalk.bgRed.white(" KEV ") + (kevProduct ? chalk.dim(` ${kevProduct}`) : "") : "";
-		console.log("    " + sev(m.cve.severity)((m.cve.severity || "UNKNOWN").padEnd(8)) + " " + chalk.white(m.cve.id) + "  " + chalk.dim(`${depLabel(m.dep)}:${m.dep.version}`) + epss + kev);
-	}
-	if (prodActive.length > 12) console.log(chalk.dim(`    …and ${prodActive.length - 12} more (see report)`));
+	heading("CVE · production", prodActive.length, fmtStats(stats) + (kevCount ? "  " + terminal.kevBadge(kevCount) : ""));
+	terminal.printFindings(prodActive, 12);
 	if (cpeFilteredCount) console.log(chalk.dim(`    ${cpeFilteredCount} likely false positive(s) → report appendix`));
 
 	heading("CVE · dev", devActive.length, devActive.length ? fmtStats(devStats) : "");
@@ -2941,7 +2907,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		heading("CVE · embedded binaries", embeddedActive.length, fmtStats(computeStats(embeddedActive)));
 		for (const m of embeddedActive.slice(0, 8)) {
 			const top = (m.dep.manifestPaths?.[0] || "").split("!/")[0];
-			console.log("    " + sev(m.cve.severity)((m.cve.severity || "UNKNOWN").padEnd(8)) + " " + chalk.white(m.cve.id) + "  " + chalk.dim(`${depLabel(m.dep)}:${m.dep.version}`) + chalk.dim(`  ⊂ ${top}`));
+			console.log(terminal.findingLine(m, { scores: false, suffix: chalk.dim(`  ⊂ ${top}`) }));
 		}
 		if (embeddedActive.length > 8) console.log(chalk.dim(`    …and ${embeddedActive.length - 8} more (see report ch.1B)`));
 	}
@@ -2984,7 +2950,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 
 	const eolDirectN = eolResults.filter(e => e.dep?.scope !== "transitive").length;
 	heading("EOL frameworks", eolResults.length, eolResults.length ? chalk.dim(`${eolDirectN} direct, ${eolResults.length - eolDirectN} transitive`) : "");
-	const eolWhenText = e => e.status === "unsupported" ? `support ended ${e.support}` : (e.eol === true || e.eol === "true" ? "EOL" : `EOL ${e.eol}`);
+	const { eolWhenText } = terminal;
 	for (const e of eolResults.slice(0, 8)) console.log("    " + chalk.yellow(e.product.padEnd(18)) + " " + chalk.dim(`${coordOf(e.dep)}:${e.dep.version}`) + " " + chalk.dim(eolWhenText(e)) + (e.components?.length > 1 ? chalk.dim(` (+${e.components.length - 1} components)`) : "") + definedInOf(e.dep));
 	if (eolResults.length > 8) console.log(chalk.dim(`    …and ${eolResults.length - 8} more`));
 
@@ -3088,8 +3054,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 
 	if (wrote.length) {
-		ui.section("Output");
-		for (const [label, p] of wrote) ui.ok(`${label} → ${chalk.white(p)}`);
+		terminal.printOutput(wrote);
 	} else if (options.report === false) {
 		ui.info(chalk.dim(options.importAnonymized
 			? (options.prepareOffline ? "descriptor prepared; building the offline archive" : "import-anonymized: caches warmed, no report written (pair with --export-cache, then report offline from the real source tree)")
