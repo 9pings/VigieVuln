@@ -5,5 +5,5 @@
 {{mark}}{{#kev}} {{kevTag}}{{/kev}} {{id}} {{package}} {{version}} : {{affected}}/{{of}} hôtes ({{tags}}), correctif {{fixedIn}}
 {{/events}}
 {{#more}}
-… et {{more}} autre(s)
+… et {{more}} de plus
 {{/more}}

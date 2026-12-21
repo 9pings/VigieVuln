@@ -1,5 +1,5 @@
 *[{{brand.name}}] {{entry.name}}: {{headline}}*
-{{summaryLine}} · checked {{checkedAt}}{{#incomplete}} · :warning: incomplete check, nothing reported resolved: {{reasons}}{{/incomplete}}
+{{summaryLine}} · checked {{checkedAt}}{{#incomplete}} · :warning: incomplete check, nothing is reported resolved: {{reasons}}{{/incomplete}}
 {{#collection}}
 Inventory {{text}}
 {{/collection}}
@@ -13,7 +13,7 @@ Inventory {{text}}
 
 *{{label}} ({{count}})*
 {{#events}}
-{{severityText}}{{#kev}} *{{kevTag}}*{{/kev}}{{#malicious}} *{{malTag}}*{{/malicious}} `{{id}}`{{#score}} {{score}}{{/score}} — `{{package}} {{version}}`{{#target}} in {{target}}{{/target}}{{#fixedIn}} → fixed in `{{fixedIn}}`{{/fixedIn}}{{#noFix}} → no fix published yet{{/noFix}}{{#before}} (before: {{before}}){{/before}}
+{{severityText}}{{#kev}} *{{kevTag}}*{{/kev}}{{#malicious}} *{{malTag}}*{{/malicious}} `{{id}}`{{#score}} {{score}}{{/score}} — `{{package}} {{version}}`{{#target}} in {{target}}{{/target}}{{#fixedIn}} → fixed in `{{fixedIn}}`{{/fixedIn}}{{#noFix}} → no published fix yet{{/noFix}}{{#before}} (before: {{before}}){{/before}}
 {{/events}}
 {{#more}}
 … and {{more}} more

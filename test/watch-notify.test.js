@@ -36,7 +36,7 @@ test('the alert names its entry in every event and keeps a stable id', () => {
 	// The marks of the severity scale: the gauge of critical, the radioactive sign of KEV.
 	assert.equal(subject(a), '[VigieVuln] prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)');
 	assert.match(text(a), /Inventory collected 2026-12-18 07:14 UTC, 3 days ago/);
-	assert.match(text(a), /Fixed in: no fix published yet/);
+	assert.match(text(a), /No published fix yet\./);
 	assert.equal(subject(alert([{ ...event, type: 'resolved' }])), '[VigieVuln] prod-1: 1 resolved');
 	// An HTTP header carries ASCII only: the title is RFC 2047 encoded, and reads back as written.
 	assert.deepEqual(ntfy(a).headers, { Title: headerValue('prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)'), Priority: 'high', Tags: 'rotating_light' });
@@ -151,12 +151,12 @@ test('an entry\'s language and report template choose the texts of its alerts, o
 	assert.deepEqual([options.lang, options.brand.name, path.basename(options.templateDir)], ['fr', 'Atelier Exemple', 'atelier-exemple']);
 	assert.equal((await notify.sendMail(alert(), ['ops@example.org'], { sendmail }, options)).ok, true);
 	const mail = fs.readFileSync(out, 'utf8');
-	assert.equal(decodeHeader(/\r\nSubject: ([^\r\n]+)\r\n/.exec(mail)[1]), '[Atelier Exemple] prod-1 : 1 alerte (\u2588 1 critique, \u2622\uFE0E 1 KEV)');
+	assert.equal(decodeHeader(/\r\nSubject: ([^\r\n]+)\r\n/.exec(mail)[1]), '[Atelier Exemple] prod-1\u00a0: 1 alerte (\u2588 1 critique, \u2622\uFE0E 1 KEV)');
 	assert.match(mail, /Voici ce qui a changé pour prod-1/, 'the template\'s own French mail body');
 	const bodies = [];
 	const fetcher = async (url, init) => { bodies.push(init); return { status: 200, ok: true, headers: new Map(), body: null }; };
 	assert.equal((await notify.postWebhook(alert(), 'https://hooks.example/x', 'slack', { fetcher, textOptions: options })).ok, true);
-	assert.match(JSON.parse(bodies[0].body).text, /^\*\[Atelier Exemple\] prod-1 : 1 alerte/);
+	assert.match(JSON.parse(bodies[0].body).text, /^\*\[Atelier Exemple\] prod-1\u00a0: 1 alerte/);
 	assert.equal((await notify.postWebhook(alert(), 'https://hooks.example/x', 'ntfy', { fetcher, textOptions: { lang: 'fr' } })).ok, true);
 	assert.match(bodies[1].body, /1 nouvelle/);
 	// JSON is a contract: never translated.

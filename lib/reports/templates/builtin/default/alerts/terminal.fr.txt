@@ -7,9 +7,9 @@ Audit différentiel  {{entry.name}}
   Correctif disponible  {{counts.fixAvailable}}
   Résolues              {{counts.resolved}}
   Inchangées            {{counts.unchanged}}
-  Non comparables       {{counts.unassessed}}{{#counts.unassessed}}  ({{counts.unassessedBaseline}} de la référence, {{counts.unassessedCurrent}} de l'audit actuel){{/counts.unassessed}}
+  Non comparables       {{counts.unassessed}}{{#counts.unassessed}}  (référence : {{counts.unassessedBaseline}}, audit actuel : {{counts.unassessedCurrent}}){{/counts.unassessed}}
 {{#other}}
-  {{label}} : +{{added}} nouvelles  -{{removed}} disparues  {{unchanged}} inchangées
+  {{label}} : {{added}} en plus, {{removed}} en moins, {{unchanged}} sans changement
 {{/other}}
 {{#eol}}
 
@@ -22,12 +22,12 @@ Audit différentiel  {{entry.name}}
   {{severityText}}  {{id}}{{#kev}}  {{kevTag}}{{/kev}}{{#malicious}}  {{malTag}}{{/malicious}}  {{package}} {{version}}{{#fixedIn}}  → {{fixedIn}}{{/fixedIn}}{{#before}}  (avant : {{before}}){{/before}}
 {{/events}}
 {{#more}}
-  … et {{more}} autre(s)
+  … et {{more}} de plus
 {{/more}}
 {{/groups}}
 {{#unassessed}}
 
-Non comparables ({{unassessed}}) : l'un des deux audits ne permet pas de trancher ; comptées ni nouvelles ni résolues.
+Non comparables ({{unassessed}}) : l’un des deux audits ne permet pas de trancher ; elles ne sont comptées ni nouvelles ni résolues.
 {{#unassessedList}}
   {{severityText}}  {{id}}  {{package}} {{version}}  — {{side}}
 {{/unassessedList}}

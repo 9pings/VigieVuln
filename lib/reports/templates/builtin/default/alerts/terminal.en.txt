@@ -7,7 +7,7 @@ Differential audit  {{entry.name}}
   Fix now available     {{counts.fixAvailable}}
   Resolved              {{counts.resolved}}
   Unchanged             {{counts.unchanged}}
-  Not comparable        {{counts.unassessed}}{{#counts.unassessed}}  ({{counts.unassessedBaseline}} previous unassessed, {{counts.unassessedCurrent}} current unassessed){{/counts.unassessed}}
+  Not comparable        {{counts.unassessed}}{{#counts.unassessed}}  (baseline: {{counts.unassessedBaseline}}, current audit: {{counts.unassessedCurrent}}){{/counts.unassessed}}
 {{#other}}
   {{label}}: +{{added}} new  -{{removed}} gone  {{unchanged}} unchanged
 {{/other}}
@@ -27,7 +27,7 @@ Differential audit  {{entry.name}}
 {{/groups}}
 {{#unassessed}}
 
-Not comparable ({{unassessed}}): one of the two audits cannot tell; counted neither new nor resolved.
+Not comparable ({{unassessed}}): one of the two audits cannot tell; they are counted neither new nor resolved.
 {{#unassessedList}}
   {{severityText}}  {{id}}  {{package}} {{version}}  — {{side}}
 {{/unassessedList}}

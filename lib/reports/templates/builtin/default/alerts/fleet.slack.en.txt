@@ -1,6 +1,6 @@
 *{{entry.name}}* — {{headline}}
 {{#incomplete}}
-:warning: {{count}} host(s) not checked completely
+:warning: hosts not checked completely: {{count}}
 {{/incomplete}}
 {{#eol}}
 {{eolTag}} *{{product}}*: end of life since {{since}}, {{hosts}} hosts{{#moveTo}} → {{moveTo}}{{/moveTo}}

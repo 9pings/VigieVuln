@@ -78,7 +78,7 @@ test('views and page: five views, EOL block, self-contained page; hand-over text
 	assert.ok(prompt.length < 1500, 'short');
 	assert.doesNotMatch(prompt, /`\|x/, 'a host name cannot break the table');
 	const ticket = handover(fleet, 'db/prod', 'ticket', { lang: 'fr', assign: { 'db/prod': 'équipe base' } });
-	assert.match(ticket, /^## \[Sécurité\] db\/prod — 1 paquet\(s\) à mettre à niveau sur 1 hôte\(s\)/); assert.match(ticket, /équipe base/);
+	assert.match(ticket, /^## \[Sécurité\] db\/prod — 1 paquet à mettre à niveau sur 1 hôte/); assert.match(ticket, /équipe base/);
 	const { html, csp } = fleetPage(fleet, { lang: 'en' });
 	assert.match(csp, /^default-src 'none'; script-src 'sha256-/);
 	assert.doesNotMatch(csp, /connect-src/, 'the fleet page reads nothing');

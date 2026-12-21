@@ -2,24 +2,24 @@ Fleet {{entry.name}} ({{hostsTotal}}), checked {{checkedAt}}.
 {{headline}}.
 {{#incomplete}}
 
-{{count}} host(s) could not be checked completely. Nothing is reported resolved for them:
+Hosts not checked completely: {{count}}. Nothing is reported resolved for them:
 {{#hosts}}
 - {{.}}
 {{/hosts}}
 {{/incomplete}}
 {{#eol}}
 
-{{eolTag}} {{product}}: end of life since {{since}}, {{hosts}} host(s){{#moveTo}} — move to {{moveTo}}{{/moveTo}}
+{{eolTag}} {{product}}: end of life since {{since}}, hosts concerned: {{hosts}}{{#moveTo}} — move to {{moveTo}}{{/moveTo}}
 {{/eol}}
 
 {{#events}}
 - {{mark}} {{severity}}{{#score}} {{score}}{{/score}}{{#kev}}  {{kevTag}}{{/kev}}  {{id}}
-  {{package}} {{version}} ({{distribution}}): {{affected}} host(s) of {{of}} — {{tags}}
+  {{package}} {{version}} ({{distribution}}): {{affected}}/{{of}} hosts — {{tags}}
   Fixed in: {{fixedIn}}
   Hosts: {{sample}}
 {{/events}}
 {{#more}}
-… and {{more}} more vulnerabilities, see the report.
+… and {{more}} more vulnerabilities: see the report.
 {{/more}}
 
 Report: {{report}}

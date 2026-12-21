@@ -87,7 +87,7 @@ test('fleet pages for the systems that share tags; an unknown group is not found
 	assert.equal(index.status, 200); assert.match(index.body, /fleet\.html\?group=prod%2Fweb/);
 	const fleet = await request(running.url, { path: '/fleet.html?group=prod%2Fweb' });
 	assert.equal(fleet.status, 200);
-	assert.match(fleet.body, /Parc incomplet : 1 hôte n’a pas pu être vérifié complètement/);
+	assert.match(fleet.body, /Parc incomplet\u00a0: 1 hôte n’a pas pu être vérifié complètement/);
 	assert.match(fleet.body, /ssh: connection refused/);
 	const model = JSON.parse(fleet.body.match(/<script type="application\/json" id="vv-fleet">([\s\S]*?)<\/script>/)[1]);
 	assert.deepEqual(model.packages[0].rung, [1, 0], 'one rung per host of the distribution');

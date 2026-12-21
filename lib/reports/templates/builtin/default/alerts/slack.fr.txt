@@ -1,5 +1,5 @@
 *[{{brand.name}}] {{entry.name}} : {{headline}}*
-{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · :warning: vérification incomplète, rien n'est annoncé résolu : {{reasons}}{{/incomplete}}
+{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · :warning: vérification incomplète, rien n’est annoncé comme résolu : {{reasons}}{{/incomplete}}
 {{#collection}}
 Inventaire {{text}}
 {{/collection}}
@@ -13,10 +13,10 @@ Inventaire {{text}}
 
 *{{label}} ({{count}})*
 {{#events}}
-{{severityText}}{{#kev}} *{{kevTag}}*{{/kev}}{{#malicious}} *{{malTag}}*{{/malicious}} `{{id}}`{{#score}} {{score}}{{/score}} — `{{package}} {{version}}`{{#target}} dans {{target}}{{/target}}{{#fixedIn}} → corrigé dans `{{fixedIn}}`{{/fixedIn}}{{#noFix}} → pas de correctif publié{{/noFix}}{{#before}} (avant : {{before}}){{/before}}
+{{severityText}}{{#kev}} *{{kevTag}}*{{/kev}}{{#malicious}} *{{malTag}}*{{/malicious}} `{{id}}`{{#score}} {{score}}{{/score}} — `{{package}} {{version}}`{{#target}} dans {{target}}{{/target}}{{#fixedIn}} → corrigé dans `{{fixedIn}}`{{/fixedIn}}{{#noFix}} → sans correctif publié{{/noFix}}{{#before}} (avant : {{before}}){{/before}}
 {{/events}}
 {{#more}}
-… et {{more}} autre(s)
+… et {{more}} de plus
 {{/more}}
 {{/groups}}
 {{#report}}

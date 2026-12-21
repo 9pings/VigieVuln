@@ -1,6 +1,6 @@
 {{entry.kindLabel}} {{entry.name}} ({{entry.source}}), checked {{checkedAt}}.
 {{#findingAlerts}}
-{{alertsLine}} at level {{levelLabel}} or above{{#kev}}, {{kevTag}}: {{kev}} known exploited{{/kev}}.
+{{alertsLine}} (level followed: {{levelLabel}}){{#kev}}, {{kevTag}}: {{kevLine}}{{/kev}}.
 {{/findingAlerts}}
 {{#collection}}
 Inventory {{text}}.
@@ -25,7 +25,7 @@ This check is incomplete: {{reasons}}. Nothing is reported resolved from it.
   Fixed in: {{fixedIn}}
 {{/fixedIn}}
 {{#noFix}}
-  Fixed in: no fix published yet
+  No published fix yet.
 {{/noFix}}
 {{#resolved}}
   No longer reported.
@@ -38,12 +38,12 @@ This check is incomplete: {{reasons}}. Nothing is reported resolved from it.
 {{/link}}
 {{/events}}
 {{#more}}
-  … and {{more}} more, see the report.
+  … and {{more}} more: see the report.
 {{/more}}
 {{/groups}}
 {{#unassessed}}
 
-{{unassessed}} entries cannot be compared: one of the two audits cannot tell. They are counted neither new nor resolved.
+Entries not comparable: {{unassessed}}. One of the two audits cannot tell: they are counted neither new nor resolved.
 {{/unassessed}}
 {{#report}}
 

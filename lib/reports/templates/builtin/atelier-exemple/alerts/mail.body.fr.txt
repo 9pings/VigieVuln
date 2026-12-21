@@ -3,7 +3,7 @@ Bonjour,
 Voici ce qui a changé pour {{entry.name}} depuis notre vérification du {{baselineAt}} : {{summaryLine}}.
 {{#incomplete}}
 
-Attention, cette vérification est incomplète ({{reasons}}) : rien n'est annoncé comme résolu à partir d'elle.
+Attention, cette vérification est incomplète ({{reasons}}) : rien n’est donc annoncé comme résolu.
 {{/incomplete}}
 {{#eol}}
 
@@ -16,12 +16,12 @@ Attention, cette vérification est incomplète ({{reasons}}) : rien n'est annonc
 - {{mark}} {{severity}}{{#kev}}  {{kevTag}} (exploitation connue){{/kev}}  {{id}} — {{package}} {{version}}{{#target}}, dans {{target}}{{/target}}{{#fixedIn}} — corrigé dans {{fixedIn}}{{/fixedIn}}{{#noFix}} — pas de correctif publié{{/noFix}}
 {{/events}}
 {{#more}}
-  … et {{more}} autre(s) dans le rapport joint.
+  … et {{more}} de plus dans le rapport joint.
 {{/more}}
 {{/groups}}
 {{#unassessed}}
 
-{{unassessed}} entrée(s) ne sont pas comparables entre les deux audits et ne sont comptées ni nouvelles ni résolues.
+Entrées non comparables entre les deux audits : {{unassessed}} ; elles ne sont comptées ni nouvelles ni résolues.
 {{/unassessed}}
 
 Le rapport détaillé est joint. Votre interlocuteur reste à votre disposition.

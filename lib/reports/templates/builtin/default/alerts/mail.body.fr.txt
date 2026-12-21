@@ -1,12 +1,12 @@
 {{entry.kindLabel}} {{entry.name}} ({{entry.source}}), vérifié le {{checkedAt}}.
 {{#findingAlerts}}
-{{alertsLine}} au niveau {{levelLabel}} ou au-dessus{{#kev}}, {{kevTag}} : {{kev}} exploitée(s) connue(s){{/kev}}.
+{{alertsLine}} (seuil suivi : {{levelLabel}}){{#kev}}, {{kevTag}} : {{kevLine}}{{/kev}}.
 {{/findingAlerts}}
 {{#collection}}
 Inventaire {{text}}.
 {{/collection}}
 {{#incomplete}}
-Cette vérification est incomplète : {{reasons}}. Rien n'est annoncé comme résolu à partir d'elle.
+Cette vérification est incomplète : {{reasons}}. Rien n’est donc annoncé comme résolu.
 {{/incomplete}}
 {{#eol}}
 {{eolTag}} {{product}} : {{#soon}}fin de vie le {{since}}{{/soon}}{{^soon}}fin de vie depuis le {{since}}{{/soon}}{{#moveTo}} — passer à {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
@@ -25,10 +25,10 @@ Cette vérification est incomplète : {{reasons}}. Rien n'est annoncé comme ré
   Corrigé dans : {{fixedIn}}
 {{/fixedIn}}
 {{#noFix}}
-  Corrigé dans : pas de correctif publié à ce jour
+  Sans correctif publié à ce jour.
 {{/noFix}}
 {{#resolved}}
-  N'est plus signalée.
+  N’est plus signalée.
 {{/resolved}}
 {{#before}}
   Avant : {{before}}
@@ -38,12 +38,12 @@ Cette vérification est incomplète : {{reasons}}. Rien n'est annoncé comme ré
 {{/link}}
 {{/events}}
 {{#more}}
-  … et {{more}} autre(s), voir le rapport.
+  … et {{more}} de plus : voir le rapport.
 {{/more}}
 {{/groups}}
 {{#unassessed}}
 
-{{unassessed}} entrée(s) ne sont pas comparables : l'un des deux audits ne permet pas de trancher. Elles ne sont comptées ni nouvelles ni résolues.
+Entrées non comparables : {{unassessed}}. L’un des deux audits ne permet pas de trancher : elles ne sont comptées ni nouvelles ni résolues.
 {{/unassessed}}
 {{#report}}
 

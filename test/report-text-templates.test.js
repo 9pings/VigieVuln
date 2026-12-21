@@ -71,11 +71,11 @@ test('per-channel truncation: 20 events per group by mail, 6 on Slack, 3 on ntfy
 	const alert = alertOf(Array.from({ length: 30 }, (_, i) => event(i)));
 	const out = channels.renderAlert(alert, { lang: 'en' });
 	const ids = text => (text.match(/CVE-2026-1\d{3}/g) || []).length;
-	assert.equal(ids(out.text), 20); assert.match(out.text, /… and 10 more, see the report\./);
+	assert.equal(ids(out.text), 20); assert.match(out.text, /… and 10 more: see the report\./);
 	assert.equal(ids(out.slack.text), 6); assert.match(out.slack.text, /… and 24 more/);
 	assert.equal(ids(out.ntfy.body), 3); assert.match(out.ntfy.body, /… and 27 more/);
 	const fr = channels.renderAlert(alert, { lang: 'fr' });
-	assert.match(fr.text, /… et 10 autre\(s\), voir le rapport\./);
+	assert.match(fr.text, /… et 10 de plus\u00a0: voir le rapport\./);
 });
 
 test('hostile values from advisories and scanned content stay values in every channel', () => {
