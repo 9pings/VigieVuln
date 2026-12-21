@@ -114,3 +114,28 @@ test('decision fields of the document are on screen: system state and gestures, 
 	assert.ok(dev > 0, 'the corpus has development findings');
 	t.diagnostic(`systems ${systems}, distribution contexts ${contexts}, development findings ${dev}`);
 });
+
+test('report render: the overview charts from findings.json alone are the scan\'s, by its rules; a limit is said under its chart', async t => {
+	const { buildFindings } = require('../lib/reports/json-export');
+	const { allMatches } = require('../lib/reports/model/extras');
+	const { chartsData } = require('../lib/reports/model/charts-data');
+	const { buildReportModel } = require('../lib/reports/model');
+	const flat = rows => rows.flatMap(r => r.charts.map(c => [r.prefix + c.id, c.title, c.subtitle, c.centerValue ?? null, c.slices.map(s => [s.label, s.name, s.value, s.sev, s.color])]));
+	let compared = 0;
+	for (const e of await entries(t)) {
+		const scan = chartsData(e.payload), doc = buildFindings({ ...e.payload, cveMatches: allMatches(e.payload) });
+		const { core } = buildReportModel([doc]);
+		assert.equal(core.charts.from, 'findings', e.name);
+		for (const lang of ['en', 'fr']) {
+			const own = flat(scan[lang]), fromDoc = flat(core.charts[lang]);
+			assert.deepEqual(core.charts[lang].map(r => r.prefix + r.heading), scan[lang].map(r => r.prefix + r.heading), `${e.name} ${lang}: the same rows`);
+			// The one chart findings.json cannot always rebuild: the direct dependency that brings an indirect CVE.
+			const differ = fromDoc.filter(x => !own.some(y => JSON.stringify(y) === JSON.stringify(x))).map(x => x[0]);
+			assert.ok(differ.every(id => id === 'subdeps'), `${e.name} ${lang}: ${differ.join(', ')} differ from the scan`);
+			const subdeps = core.charts[lang].find(r => r.prefix === '')?.charts.find(c => c.id === 'subdeps');
+			if (differ.includes('subdeps')) assert.match(subdeps.note, lang === 'fr' ? /findings\.json ne nomme pas la dépendance directe/ : /findings\.json does not name the direct dependency/);
+			compared += own.length;
+		}
+	}
+	assert.ok(compared > 50, `charts compared: ${compared}`);
+});

@@ -101,3 +101,28 @@ test('report help: every level prints the full command name and exits 0, without
 	assert.equal(run(['report', 'templates', 'nope']).status, 2);
 	assert.equal(run(['report', 'nope']).status, 2);
 });
+
+test('report render draws the scan\'s overview charts; without them, a family\'s chart says it is an approximation', t => {
+	const { dir, run, file } = setup(t);
+	assert.equal(run(['report', 'render', file, '-o', 'r.html']).status, 0);
+	const html = fs.readFileSync(path.join(dir, 'r.html'), 'utf8');
+	const model = JSON.parse(/<script type="application\/json" id="vv-model">([\s\S]*?)<\/script>/.exec(html)[1]);
+	assert.equal(model.charts.from, 'findings');
+	const project = model.charts.en.find(r => r.prefix === '');
+	assert.ok(project.charts.some(c => c.id === 'cwe') && project.charts.some(c => c.id === 'priority'));
+	// A portfolio: the findings of its documents together, by the same rules, each descriptor named after its document.
+	fs.mkdirSync(path.join(dir, 'b')); fs.copyFileSync(file, path.join(dir, 'b', 'other.json'));
+	assert.equal(run(['report', 'render', file, path.join(dir, 'b', 'other.json'), '-o', 'p.html']).status, 0);
+	const portfolio = JSON.parse(/<script type="application\/json" id="vv-model">([\s\S]*?)<\/script>/.exec(fs.readFileSync(path.join(dir, 'p.html'), 'utf8'))[1]);
+	assert.equal(portfolio.charts.from, 'findings');
+	const priority = c => c.slices.reduce((n, s) => n + s.value, 0);
+	assert.equal(priority(portfolio.charts.en.find(r => r.prefix === '').charts.find(c => c.id === 'priority')), 2 * priority(project.charts.find(c => c.id === 'priority')));
+	// The page's own drawing, when the model has no rows: its caption says so.
+	const { renderHtml } = require('../lib/reports/html');
+	const CH = require('../lib/reports/html/app/charts.js');
+	const r = renderHtml([JSON.parse(fs.readFileSync(file, 'utf8'))], { lang: 'en' });
+	const c = { ...r.context, m: { ...r.context.m, charts: null } };
+	assert.match(CH.chart(c, 'lane:source', 'cwe').svg, /Approximation drawn in the page/);
+	assert.doesNotMatch(CH.chart(r.context, 'lane:source', 'cwe').svg, /Approximation/);
+	assert.doesNotMatch(CH.chart(c, 'lane:source', 'severity').svg, /Approximation/);
+});

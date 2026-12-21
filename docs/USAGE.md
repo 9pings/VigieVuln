@@ -434,6 +434,13 @@ alone); without `--title` a portfolio is titled with the names of its scans, or 
 are more than three or too long. `--fleet <file>` also writes the fleet view of the systems among
 them. `vigievuln report <command> --help` describes each command (exit 0).
 
+The overview charts of `report render` follow the scan's own rules (the same rows, slices and
+colours), computed from `findings.json` alone; a portfolio's charts count the findings of its
+documents together. What a findings document does not carry is said under the chart it concerns:
+the direct dependency that brings an indirect CVE when no dependency path names it, and, for the
+modules chart, that modules are named by their descriptor file and counted only when they have a
+finding. A chart the page has to approximate says so in its caption.
+
 Copied tickets, prompts and summaries name a known exploitation with its sources: "☢︎ exploited
 (KEV, EUVD)", "☢︎ exploited (EUVD)"; KEV is written only for a vulnerability CISA KEV lists. The
 work items (JSON) carry `exploitedBy` per vulnerability. The configuration
