@@ -64,3 +64,23 @@ test('settle waits until the databases have been quiet long enough, and no longe
 	await settle({ quietMs: 60000, maxMs: 20000, pollMs: 5000, reader: busy, now: () => clock, sleep: async ms => { clock += ms; } });
 	assert.equal(clock, 20000);
 });
+
+test('a package refresh keeps the date of the full collection; the refresh has its own date', async t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-packages-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const { refreshHostInventory } = require('../lib/watch/packages');
+	const { inventoryDate, inventoryPackagesDate } = require('../lib/watch/runner');
+	const full = path.join(dir, 'inventory-full.json'), refreshed = path.join(dir, 'inventory.json');
+	const collectedAt = '2026-08-01T10:00:00.000Z';
+	const { integrity, ...content } = createSnapshot([{ id: 'rootfs-inventory:sha256:x', kind: 'rootfs', metadata: { acquisition: { kind: 'rootfs-directory', source: '/' } },
+		distribution: { id: 'debian', versionId: '12' }, packages: [], deps: [], coverage: [], warnings: [] }]);
+	void integrity;
+	content.generatedAt = collectedAt;
+	fs.writeFileSync(full, JSON.stringify({ ...content, integrity: { algorithm: 'sha256', digest: require('node:crypto').createHash('sha256').update(JSON.stringify(content)).digest('hex') } }));
+	const reader = memoryReader({ '/etc/os-release': 'ID=debian\nVERSION_ID=12\n', '/var/lib/dpkg/status': 'Package: specimen\nStatus: install ok installed\nVersion: 1.0-2\nArchitecture: amd64\n\n' });
+	const before = Date.now();
+	await refreshHostInventory(full, refreshed, { reader });
+	assert.equal(inventoryDate(refreshed), collectedAt, 'an assessment of the refreshed inventory states the full collection');
+	assert.ok(Date.parse(inventoryPackagesDate(refreshed)) >= before - 1000, 'and when the packages were read again');
+	assert.equal(inventoryPackagesDate(full), null);
+});

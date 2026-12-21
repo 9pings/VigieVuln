@@ -456,7 +456,10 @@ or without systemd, the units and a crontab line are printed and nothing is inst
 `/usr/lib/sysimage/rpm/rpmdb.sqlite`, `/var/lib/rpm/Packages`). A minute after the last change,
 it runs `system watch check --packages-only`: only os-release and the package databases are read
 again, and their packages replace those of the last full inventory; binaries, applications,
-projects and images keep their last full collection until the next scheduled check. Without
+projects and images keep their last full collection until the next scheduled check. The inventory
+keeps the date of that full collection, which the `--max-age` reminder follows; the package refresh
+is dated apart ("collected 2026-11-02 03:17 UTC, 49 days ago; packages read again 2026-12-21 08:14
+UTC"). Without
 systemd, `hooks on --print` gives the apt (`DPkg::Post-Invoke`), apk (commit hook) and dnf
 (post-transaction action) equivalents.
 
