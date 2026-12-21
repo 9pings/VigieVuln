@@ -456,7 +456,9 @@ systemd, `hooks on --print` gives the apt (`DPkg::Post-Invoke`), apk (commit hoo
 ### Hosted copy
 
 `--hosted` also sends the entry to the hosted service (sign-in required), when its content
-changed since the last check, with the project's revision. A project sends its fad-deps/2
+changed since the last check, with the project's revision. Only a complete check sends it: an
+incomplete one (a Docker Engine that did not answer, a part of the collection that failed) would
+drop what it missed, so the service keeps the last complete copy and the check says so. A project sends its fad-deps/2
 descriptor: coordinates, versions and scopes, which can reveal private package names; keep them
 off with `--exclude '^(@acme/|com\.acme:)'`, also settable in `watch defaults`. A system
 sends `fad-system/1`: per target its kind (host or image), an image label (`nginx:1.27`, no
