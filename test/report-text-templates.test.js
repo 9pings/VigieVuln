@@ -1,0 +1,126 @@
+'use strict';
+// Logic-free text templates of the alert channels (mail, Slack, ntfy, terminal): the engine, the
+// escaping of each channel, the truncation, both languages, and the override by a report template.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const T = require('../lib/reports/text/engine');
+const channels = require('../lib/reports/text');
+const { buildAlert } = require('../lib/watch/alert');
+const { buildDelta } = require('../lib/reports/delta');
+
+test('engine: the subset only; raw output, partials, comments and broken sections are refused', () => {
+	assert.equal(T.render('{{a.b}} {{#l}}[{{.}}]{{/l}}{{^e}}none{{/e}}', { a: { b: 'x' }, l: [1, 2], e: [] }, 'text'), 'x [1][2]none');
+	for (const bad of ['{{{x}}}', '{{&x}}', '{{ { x } }}', '{{>partial}}', '{{!comment}}', '{{=<% %>=}}', '{{#a}}open', '{{#a}}{{/b}}', '{{/a}}', '{{a b}}', '}} stray', '{{x'])
+		assert.throws(() => T.parse(bad), /not allowed|not closed|unexpected|malformed/, bad);
+	assert.throws(() => T.parse('x'.repeat(17 * 1024)), /larger than/);
+	// An object or a boolean is never printed; a missing name is empty; no prototype lookup.
+	assert.equal(T.render('[{{o}}][{{b}}][{{missing}}][{{constructor}}][{{toString}}]', { o: { a: 1 }, b: true }, 'text'), '[][][][][]');
+});
+
+test('escaping belongs to the channel: one line, no injected header, no Slack mention, inert Markdown', () => {
+	const hostile = '<b>x</b>\r\nBcc: evil\u202e`|*';
+	assert.equal(T.render('{{v}}', { v: hostile }, 'header'), '<b>x</b> Bcc: evil`|*');
+	assert.doesNotMatch(T.render('{{v}}', { v: hostile }, 'text'), /[\r\n\u202e]/);
+	assert.equal(T.render('{{v}}', { v: '<!channel> & `x`' }, 'slack'), '&lt;!channel&gt; &amp; ʼxʼ');
+	assert.equal(T.render('{{v}}', { v: '# a|b `c` *d*' }, 'markdown'), '\\# a\\|b \\`c\\` \\*d\\*');
+	assert.equal(T.render('{{v}}', { v: '<img onerror="x">' }, 'html'), '&lt;img onerror=&quot;x&quot;&gt;');
+	assert.equal(T.render('{{v}}', { v: 'x'.repeat(300) }, 'header').length, 180);
+	// Header values: ASCII on the wire, RFC 2047 encoded-words of at most 75 characters, read back as written.
+	const subject = '[VigieVuln] prod: 3 alerts (\u2588 1 critical, \u2622\uFE0E 1 KEV, \u231B 1 EOL) ' + 'é'.repeat(40);
+	const header = T.headerValue(subject);
+	assert.match(header, /^[\x20-\x7e]+$/);
+	for (const word of header.split(' ')) assert.ok(word.length <= 75, word);
+	assert.equal(T.decodeHeader(header), subject);
+	assert.equal(T.headerValue('plain ascii'), 'plain ascii');
+});
+
+const settings = { name: 'prod-1', kind: 'system', source: '/', tags: ['prod'], level: 'high' };
+const event = (i, o = {}) => ({ type: 'new', key: 'k' + i, id: `CVE-2026-${1000 + i}`, aliases: [], package: 'openssl', version: '3.0.1', ecosystem: 'deb', distribution: 'debian 12', target: 'host',
+	severity: 'HIGH', score: 7.5, kev: false, malicious: false, fixedIn: null, link: null, ...o });
+const alertOf = (events, o = {}) => buildAlert({ settings, checkedAt: '2026-12-21T08:00:00.000Z', level: 'high', complete: true, events, report: '/r/cve-report.html',
+	collection: { collectedAt: '2026-12-18T07:14:00.000Z', packagesAt: null }, ...o });
+
+test('every channel, in French and English, with the marks of the severity scale and no unresolved tag', () => {
+	const alert = alertOf([event(1, { severity: 'CRITICAL', kev: true }), event(2, { type: 'worse', previous: { severity: 'MEDIUM' }, fixedIn: '3.0.2' }),
+		event(3, { type: 'resolved', severity: 'LOW' }), { type: 'stale-inventory', message: 'the inventory is 40 days old' }]);
+	for (const lang of ['en', 'fr']) {
+		const out = channels.renderAlert(alert, { lang });
+		const all = [out.subject, out.text, out.slack.text, out.ntfy.title, out.ntfy.body];
+		for (const text of all) { assert.doesNotMatch(text, /\{\{|\}\}/); assert.ok(text.trim()); }
+		assert.ok(out.subject.includes('\u2588 1') && out.subject.includes('\u2622\uFE0E 1 KEV'), out.subject);
+		assert.ok(out.text.includes(lang === 'fr' ? '\u2588 Critique' : '\u2588 Critical'));
+		assert.ok(out.text.includes(lang === 'fr' ? '\u2584 Modérée' : '\u2584 Medium'), 'the severity before a worse event');
+		assert.ok(out.text.includes('the inventory is 40 days old'));
+		assert.ok(out.text.includes(lang === 'fr' ? 'Inventaire collecté le 2026-12-18 07:14 UTC, il y a 3 jours' : 'Inventory collected 2026-12-18 07:14 UTC, 3 days ago'));
+		assert.equal(out.ntfy.priority, 'high');
+	}
+	const ascii = channels.renderAlert(alert, { lang: 'en', ascii: true });
+	assert.ok(ascii.text.includes('[####] Critical') && ascii.text.includes('[KEV]'));
+	assert.match(ascii.subject, /^[\x20-\x7e]+$/);
+	// An incomplete check says so in every channel, and never announces anything resolved from it.
+	const incomplete = channels.renderAlert(alertOf([event(1)], { complete: false, incomplete: ['NVD unreachable'] }), { lang: 'en' });
+	assert.match(incomplete.text, /This check is incomplete: NVD unreachable\. Nothing is reported resolved from it\./);
+	assert.match(incomplete.slack.text, /incomplete check/);
+	assert.match(incomplete.ntfy.body, /Incomplete check/);
+});
+
+test('per-channel truncation: 20 events per group by mail, 6 on Slack, 3 on ntfy, then the count of the rest', () => {
+	const alert = alertOf(Array.from({ length: 30 }, (_, i) => event(i)));
+	const out = channels.renderAlert(alert, { lang: 'en' });
+	const ids = text => (text.match(/CVE-2026-1\d{3}/g) || []).length;
+	assert.equal(ids(out.text), 20); assert.match(out.text, /… and 10 more, see the report\./);
+	assert.equal(ids(out.slack.text), 6); assert.match(out.slack.text, /… and 24 more/);
+	assert.equal(ids(out.ntfy.body), 3); assert.match(out.ntfy.body, /… and 27 more/);
+	const fr = channels.renderAlert(alert, { lang: 'fr' });
+	assert.match(fr.text, /… et 10 autre\(s\), voir le rapport\./);
+});
+
+test('hostile values from advisories and scanned content stay values in every channel', () => {
+	const alert = alertOf([event(1, { package: '<!channel>', version: '<b>x</b>\r\nBcc: evil', id: 'CVE-2026-9999`', severity: 'CRITICAL' })]);
+	const out = channels.renderAlert(alert, { lang: 'en' });
+	assert.ok(out.slack.text.includes('&lt;!channel&gt;'));
+	assert.doesNotMatch(out.slack.text, /<!channel>/);
+	assert.ok(out.text.includes('<b>x</b> Bcc: evil'), 'the value is on one line in the mail body');
+	assert.doesNotMatch(out.text, /\nBcc:/);
+	assert.doesNotMatch(out.subject, /[\r\n]/);
+});
+
+test('a report template overrides one channel file; a template that would hide the state of a check is refused', t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-alert-tpl-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	fs.mkdirSync(path.join(dir, 'alerts'));
+	fs.writeFileSync(path.join(dir, 'alerts', 'mail.body.en.txt'), 'ACME {{entry.name}}{{#incomplete}} INCOMPLETE{{/incomplete}}\n{{#groups}}{{label}}: {{count}}\n{{/groups}}');
+	const alert = alertOf([event(1)]);
+	const out = channels.renderAlert(alert, { lang: 'en', templateDir: dir, brand: { name: 'ACME' } });
+	assert.equal(out.text, 'ACME prod-1\nNew: 1\n');
+	assert.match(out.subject, /^\[ACME\] prod-1: 1 alert/, 'the other channels come from the default template');
+	assert.deepEqual(channels.validateAlertTemplates(dir), { errors: [], warnings: [] });
+	fs.writeFileSync(path.join(dir, 'alerts', 'slack.en.txt'), '{{#groups}}{{label}}{{/groups}}');
+	fs.writeFileSync(path.join(dir, 'alerts', 'ntfy.body.txt'), '{{{headline}}}');
+	fs.writeFileSync(path.join(dir, 'alerts', 'script.js'), 'alert(1)');
+	const { errors } = channels.validateAlertTemplates(dir);
+	assert.equal(errors.length, 3, errors.join('\n'));
+	assert.ok(errors.some(e => /slack\.en\.txt: must show \{\{#incomplete\}\}/.test(e)));
+	assert.ok(errors.some(e => /ntfy\.body\.txt: raw output/.test(e)));
+	assert.ok(errors.some(e => /script\.js: not an alert template/.test(e)));
+	assert.throws(() => channels.renderAlert(alert, { templateDir: dir }), /are refused/);
+	// The default templates pass their own validator.
+	assert.deepEqual(channels.validateAlertTemplates(channels.DEFAULT_DIR).errors, []);
+});
+
+test('terminal rendering of a delta (vigievuln diff), both languages', () => {
+	const f = (id, coord, o = {}) => ({ id, severity: 'HIGH', cvss: 7.5, kev: false, fixVersion: null, aliases: [], references: [], dep: { ecosystem: 'npm', coord, version: '1', manifestPaths: ['package.json'] }, ...o });
+	const doc = (cve, o = {}) => ({ schema: 'fad-findings/1', generatedAt: '2026-12-21T08:00:00.000Z', tool: { version: '1.6.0' }, project: { name: 'shop' }, summary: { scanReliable: true }, cve, warnings: [], ...o });
+	const delta = buildDelta(doc([f('CVE-1', 'a'), f('CVE-3', 'c')]), doc([f('CVE-1', 'a', { severity: 'CRITICAL' }), f('CVE-2', 'b', { fixVersion: '2' })]));
+	const en = channels.renderTerminal(delta, { lang: 'en', extra: { files: { baseline: 'a.json', current: 'b.json' }, production: { added: 1, bySeverity: '1 high' } } });
+	assert.match(en, /^Differential audit  shop/);
+	assert.match(en, /New {19}1\n  Worse {17}1\n  Fix now available {5}0\n  Resolved {14}1\n  Unchanged {13}0/);
+	assert.match(en, /\u2588 Critical  CVE-1 .* \(before: \u2586 High\)/u);
+	assert.match(en, /New production CVE findings: 1  \(1 high\)/);
+	const fr = channels.renderTerminal(delta, { lang: 'fr' });
+	assert.match(fr, /^Audit différentiel  shop/);
+	assert.match(fr, /Aggravées {13}1/);
+});

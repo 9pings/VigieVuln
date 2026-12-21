@@ -1,24 +1,38 @@
 Audit différentiel  {{entry.name}}
-  référence : {{baselineAt}}{{#baselineIncomplete}} (incomplet){{/baselineIncomplete}}
-  actuel    : {{checkedAt}}{{#incomplete}} (incomplet){{/incomplete}}
+  référence : {{baselineAt}}{{#baselineIncomplete}} (incomplet){{/baselineIncomplete}}{{#files}}  {{baseline}}{{/files}}
+  actuel    : {{checkedAt}}{{#incomplete}} (incomplet : {{reasons}}){{/incomplete}}{{#files}}  {{current}}{{/files}}
 
   Nouvelles             {{counts.new}}
   Aggravées             {{counts.worse}}
   Correctif disponible  {{counts.fixAvailable}}
   Résolues              {{counts.resolved}}
   Inchangées            {{counts.unchanged}}
-  Non comparables       {{counts.unassessed}}
+  Non comparables       {{counts.unassessed}}{{#counts.unassessed}}  ({{counts.unassessedBaseline}} de la référence, {{counts.unassessedCurrent}} de l'audit actuel){{/counts.unassessed}}
+{{#other}}
+  {{label}} : +{{added}} nouvelles  -{{removed}} disparues  {{unchanged}} inchangées
+{{/other}}
 {{#eol}}
 
-{{eolTag}}  {{product}}  fin de vie depuis le {{since}}{{#moveTo}}  → {{moveTo}}{{/moveTo}}
+{{eolTag}}  {{product}}  {{#soon}}fin de vie le{{/soon}}{{^soon}}fin de vie depuis le{{/soon}} {{since}}{{#moveTo}}  → {{moveTo}}{{/moveTo}}
 {{/eol}}
 {{#groups}}
 
 {{label}} ({{count}})
 {{#events}}
-  {{mark}} {{severity}}  {{id}}{{#kev}}  {{kevTag}}{{/kev}}  {{package}} {{version}}{{#fixedIn}}  → {{fixedIn}}{{/fixedIn}}{{#before}}  (avant : {{before}}){{/before}}
+  {{severityText}}  {{id}}{{#kev}}  {{kevTag}}{{/kev}}{{#malicious}}  {{malTag}}{{/malicious}}  {{package}} {{version}}{{#fixedIn}}  → {{fixedIn}}{{/fixedIn}}{{#before}}  (avant : {{before}}){{/before}}
 {{/events}}
 {{#more}}
   … et {{more}} autre(s)
 {{/more}}
 {{/groups}}
+{{#unassessed}}
+
+Non comparables ({{unassessed}}) : l'un des deux audits ne permet pas de trancher ; comptées ni nouvelles ni résolues.
+{{#unassessedList}}
+  {{severityText}}  {{id}}  {{package}} {{version}}  — {{side}}
+{{/unassessedList}}
+{{/unassessed}}
+{{#production}}
+
+  Nouvelles vulnérabilités CVE en production : {{added}}  ({{bySeverity}})
+{{/production}}

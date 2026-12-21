@@ -358,7 +358,11 @@ if (process.argv.includes("--export-cache") || process.argv.includes("--import-c
 if (process.argv[2] === "diff") {
 	const { diffFindings, summarizeDiff, newProductionCveCount, isProductionCve, validateFindingsDocument, baselineProjectWarning } = require("./lib/findings/diff");
 	const rest = process.argv.slice(3);
-	const positionals = rest.filter(a => !a.startsWith("-"));
+	// The value of an option is not an input file.
+	const valued = new Set(["--report-json", "--lang"]);
+	const positionals = rest.filter((a, i) => !a.startsWith("-") && !valued.has(rest[i - 1]));
+	const lIdx = rest.indexOf("--lang");
+	const lang = require("./lib/reports/i18n").normaliseLocale(lIdx > -1 ? rest[lIdx + 1] : "en");
 	const [basePath, curPath] = positionals;
 	const failOnNew = rest.includes("--fail-on-new");
 	const jIdx = rest.indexOf("--report-json");
@@ -377,15 +381,13 @@ if (process.argv[2] === "diff") {
 	const d = diffFindings(baseDoc, curDoc);
 	const s = summarizeDiff(d);
 	const newProd = newProductionCveCount(d);
-	console.log(chalk.bold(`\nDifferential audit  ${chalk.dim(basePath)} → ${chalk.dim(curPath)}\n`));
-	const line = (label, c) => console.log(`  ${label.padEnd(10)} ${chalk.red(`+${c.added} new`)}  ${chalk.green(`-${c.removed} fixed`)}  ${chalk.dim(`${c.unchanged} unchanged`)}${c.unassessed ? `  ${c.unassessed} previous unassessed` : ''}${c.unassessedAdded ? `  ${c.unassessedAdded} current unassessed` : ''}`);
-	line("CVE", s.cve); line("EOL", s.eol); line("Obsolete", s.obsolete); line("Outdated", s.outdated); line("Licenses", s.licenses);
-	console.log();
-	const sev = Object.entries(s.cve.addedBySeverity).filter(([, n]) => n).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ") || "none";
-	console.log(`  ${chalk.bold("New production CVE findings:")} ${newProd ? chalk.red.bold(newProd) : chalk.green("0")}  ${chalk.dim(`(${sev})`)}`);
-	const newCves = (d.cve.added || []).filter(isProductionCve);
-	for (const f of newCves.slice(0, 25)) console.log(`    ${chalk.red("•")} ${f.id}  ${chalk.dim((f.severity || "") + " · " + ((f.dep && f.dep.coord) || "") + "@" + ((f.dep && f.dep.version) || ""))}`);
-	if (newCves.length > 25) console.log(chalk.dim(`    …and ${newCves.length - 25} more`));
+	// The terminal rendering of the delta (vigievuln-delta/1, lib/reports/delta): the template of
+	// lib/reports/templates/builtin/default/alerts/terminal.<lang>.txt, every event at every level.
+	const word = require("./lib/reports/html/app/severity.js").word;
+	const sev = Object.entries(s.cve.addedBySeverity).filter(([, n]) => n).map(([k, n]) => `${n} ${word(k, lang).toLowerCase()}`).join(", ") || (lang === "fr" ? "aucune" : "none");
+	const delta = require("./lib/reports/delta").buildDelta(baseDoc, curDoc, { level: "low" });
+	process.stdout.write("\n" + require("./lib/reports/text").renderTerminal(delta, { lang, ascii: !/utf-?8/i.test(process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "UTF-8"),
+		extra: { files: { baseline: basePath, current: curPath }, production: { added: newProd, bySeverity: sev } } }) + "\n");
 	if (jsonOut) {
 		const out = { tool: "vigievuln", kind: "fad-diff/1", baseline: basePath, current: curPath, summary: s, diff: d,
 			warnings: baselineWarning ? [baselineWarning] : [] };

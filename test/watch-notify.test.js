@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const { buildAlert, subject, text, ntfy } = require('../lib/watch/alert');
+const { headerValue, decodeHeader } = require('../lib/reports/text');
 const notify = require('../lib/watch/notify');
 
 function home(t) {
@@ -32,11 +33,15 @@ test('the alert names its entry in every event and keeps a stable id', () => {
 	assert.equal(a.id, alert().id); assert.match(a.id, /^[0-9a-f]{32}$/);
 	assert.equal(a.events[0].entry, 'prod-1'); assert.deepEqual(a.entry.tags, ['prod']); assert.equal(a.events[0].key, undefined);
 	assert.deepEqual(a.summary, { alerts: 1, maxSeverity: 'CRITICAL', critical: 1, high: 0, medium: 0, low: 0, kev: 1, resolved: 0 });
-	assert.equal(subject(a), '[VigieVuln] prod-1: 1 alert (1 critical, 1 KEV)');
+	// The marks of the severity scale: the gauge of critical, the radioactive sign of KEV.
+	assert.equal(subject(a), '[VigieVuln] prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)');
 	assert.match(text(a), /Inventory collected 2026-12-18 07:14 UTC, 3 days ago/);
 	assert.match(text(a), /Fixed in: no fix published yet/);
 	assert.equal(subject(alert([{ ...event, type: 'resolved' }])), '[VigieVuln] prod-1: 1 resolved');
-	assert.deepEqual(ntfy(a).headers, { Title: subject(a), Priority: 'high', Tags: 'rotating_light' });
+	// An HTTP header carries ASCII only: the title is RFC 2047 encoded, and reads back as written.
+	assert.deepEqual(ntfy(a).headers, { Title: headerValue('prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)'), Priority: 'high', Tags: 'rotating_light' });
+	assert.match(ntfy(a).headers.Title, /^[\x20-\x7e]+$/);
+	assert.equal(decodeHeader(ntfy(a).headers.Title), 'prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)');
 });
 
 test('mail goes through the sendmail program with recipients as arguments; a missing program is said', async t => {
@@ -45,7 +50,9 @@ test('mail goes through the sendmail program with recipients as arguments; a mis
 	assert.deepEqual(await notify.sendMail(alert(), ['ops@example.org'], { sendmail, mailFrom: 'vigie@example.org' }), { ok: true });
 	const mail = fs.readFileSync(out, 'utf8');
 	assert.match(mail, /^-i -f vigie@example.org -- ops@example.org\n/);
-	assert.match(mail, /\r\nSubject: \[VigieVuln\] prod-1: 1 alert \(1 critical, 1 KEV\)\r\n/);
+	const header = /\r\nSubject: ([^\r\n]+)\r\n/.exec(mail)[1];
+	assert.match(header, /^[\x20-\x7e]+$/, 'the subject header is RFC 2047 encoded');
+	assert.equal(decodeHeader(header), '[VigieVuln] prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)');
 	assert.match(mail, /Content-Type: text\/plain; charset=utf-8/);
 	const missing = await notify.sendMail(alert(), ['ops@example.org'], { sendmail: path.join(dir, 'none') });
 	assert.equal(missing.ok, false); assert.match(missing.error, /no sendmail program at .*--sendmail/);
@@ -82,7 +89,8 @@ test('webhooks: HTTPS or loopback only, json, Slack and ntfy bodies, no redirect
 	await notify.postWebhook(alert(), `${base}/hook`, 'slack');
 	assert.match(JSON.parse(received.at(-1).body).text, /^\*\[VigieVuln\] prod-1: 1 alert/);
 	await notify.postWebhook(alert(), `${base}/hook`, 'ntfy');
-	assert.equal(received.at(-1).headers.priority, 'high'); assert.match(received.at(-1).body, /^System prod-1/);
+	assert.equal(received.at(-1).headers.priority, 'high'); assert.match(received.at(-1).body, /^1 new\.\nNew:\n\u2588 Critical \u2622\uFE0E KEV CVE-2026-0001/);
+	assert.match(decodeHeader(received.at(-1).headers.title), /^prod-1: 1 alert/);
 	assert.deepEqual(await notify.postWebhook(alert(), `${base}/moved`, 'json'), { ok: true }, 'a redirect on the same host is followed');
 	assert.match((await notify.postWebhook(alert(), `${base}/away`, 'json')).error, /refused a redirect to another host/);
 	assert.deepEqual(await notify.postWebhook(alert(), `${base}/error`, 'json'), { ok: false, error: 'HTTP 500' });

@@ -1,11 +1,17 @@
 {{summaryLine}}.
+{{#incomplete}}
+Vérification incomplète : rien n'est annoncé résolu.
+{{/incomplete}}
 {{#eol}}
-{{eolTag}} {{product}} : fin de vie depuis le {{since}}
+{{eolTag}} {{product}} : fin de vie {{#soon}}le{{/soon}}{{^soon}}depuis le{{/soon}} {{since}}
 {{/eol}}
+{{#notices}}
+{{label}} : {{message}}
+{{/notices}}
 {{#groups}}
 {{label}} :
 {{#events}}
-{{mark}}{{#kev}} {{kevTag}}{{/kev}} {{id}} {{severity}} — {{package}} {{version}}{{#fixedIn}} → {{fixedIn}}{{/fixedIn}}
+{{severityText}}{{#kev}} {{kevTag}}{{/kev}} {{id}} — {{package}} {{version}}{{#fixedIn}} → {{fixedIn}}{{/fixedIn}}
 {{/events}}
 {{#more}}
 … et {{more}} autre(s)

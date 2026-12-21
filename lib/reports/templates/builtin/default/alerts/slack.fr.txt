@@ -1,13 +1,19 @@
-*{{entry.name}}* — {{headline}}
-{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · :warning: vérification incomplète{{/incomplete}}
+*[{{brand.name}}] {{entry.name}} : {{headline}}*
+{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · :warning: vérification incomplète, rien n'est annoncé résolu : {{reasons}}{{/incomplete}}
+{{#collection}}
+Inventaire {{text}}
+{{/collection}}
 {{#eol}}
-{{eolTag}} *{{product}}* : fin de vie depuis le {{since}}{{#moveTo}} → {{moveTo}}{{/moveTo}}
+{{eolTag}} *{{product}}* : {{#soon}}fin de vie le {{since}}{{/soon}}{{^soon}}fin de vie depuis le {{since}}{{/soon}}{{#moveTo}} → {{moveTo}}{{/moveTo}}
 {{/eol}}
+{{#notices}}
+:warning: *{{label}}* : {{message}}
+{{/notices}}
 {{#groups}}
 
 *{{label}} ({{count}})*
 {{#events}}
-{{mark}}{{#kev}} *{{kevTag}}*{{/kev}} `{{id}}` {{severity}}{{#score}} {{score}}{{/score}} — `{{package}} {{version}}`{{#target}} dans {{target}}{{/target}}{{#fixedIn}} → corrigé dans `{{fixedIn}}`{{/fixedIn}}{{#noFix}} → pas de correctif publié{{/noFix}}
+{{severityText}}{{#kev}} *{{kevTag}}*{{/kev}}{{#malicious}} *{{malTag}}*{{/malicious}} `{{id}}`{{#score}} {{score}}{{/score}} — `{{package}} {{version}}`{{#target}} dans {{target}}{{/target}}{{#fixedIn}} → corrigé dans `{{fixedIn}}`{{/fixedIn}}{{#noFix}} → pas de correctif publié{{/noFix}}{{#before}} (avant : {{before}}){{/before}}
 {{/events}}
 {{#more}}
 … et {{more}} autre(s)

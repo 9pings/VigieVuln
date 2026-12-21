@@ -1,0 +1,38 @@
+Differential audit  {{entry.name}}
+  baseline: {{baselineAt}}{{#baselineIncomplete}} (incomplete){{/baselineIncomplete}}{{#files}}  {{baseline}}{{/files}}
+  current:  {{checkedAt}}{{#incomplete}} (incomplete: {{reasons}}){{/incomplete}}{{#files}}  {{current}}{{/files}}
+
+  New                   {{counts.new}}
+  Worse                 {{counts.worse}}
+  Fix now available     {{counts.fixAvailable}}
+  Resolved              {{counts.resolved}}
+  Unchanged             {{counts.unchanged}}
+  Not comparable        {{counts.unassessed}}{{#counts.unassessed}}  ({{counts.unassessedBaseline}} previous unassessed, {{counts.unassessedCurrent}} current unassessed){{/counts.unassessed}}
+{{#other}}
+  {{label}}: +{{added}} new  -{{removed}} gone  {{unchanged}} unchanged
+{{/other}}
+{{#eol}}
+
+{{eolTag}}  {{product}}  {{#soon}}end of life on{{/soon}}{{^soon}}end of life since{{/soon}} {{since}}{{#moveTo}}  → {{moveTo}}{{/moveTo}}
+{{/eol}}
+{{#groups}}
+
+{{label}} ({{count}})
+{{#events}}
+  {{severityText}}  {{id}}{{#kev}}  {{kevTag}}{{/kev}}{{#malicious}}  {{malTag}}{{/malicious}}  {{package}} {{version}}{{#fixedIn}}  → {{fixedIn}}{{/fixedIn}}{{#before}}  (before: {{before}}){{/before}}
+{{/events}}
+{{#more}}
+  … and {{more}} more
+{{/more}}
+{{/groups}}
+{{#unassessed}}
+
+Not comparable ({{unassessed}}): one of the two audits cannot tell; counted neither new nor resolved.
+{{#unassessedList}}
+  {{severityText}}  {{id}}  {{package}} {{version}}  — {{side}}
+{{/unassessedList}}
+{{/unassessed}}
+{{#production}}
+
+  New production CVE findings: {{added}}  ({{bySeverity}})
+{{/production}}

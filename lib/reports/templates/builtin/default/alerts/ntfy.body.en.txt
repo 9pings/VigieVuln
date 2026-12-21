@@ -1,0 +1,19 @@
+{{summaryLine}}.
+{{#incomplete}}
+Incomplete check: nothing reported resolved.
+{{/incomplete}}
+{{#eol}}
+{{eolTag}} {{product}}: end of life {{#soon}}on{{/soon}}{{^soon}}since{{/soon}} {{since}}
+{{/eol}}
+{{#notices}}
+{{label}}: {{message}}
+{{/notices}}
+{{#groups}}
+{{label}}:
+{{#events}}
+{{severityText}}{{#kev}} {{kevTag}}{{/kev}} {{id}} — {{package}} {{version}}{{#fixedIn}} → {{fixedIn}}{{/fixedIn}}
+{{/events}}
+{{#more}}
+… and {{more}} more
+{{/more}}
+{{/groups}}

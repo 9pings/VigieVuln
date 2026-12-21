@@ -1,27 +1,33 @@
 {{entry.kindLabel}} {{entry.name}} ({{entry.source}}), vérifié le {{checkedAt}}.
-Depuis la vérification du {{baselineAt}} : {{summaryLine}}.
-Niveau d'alerte : {{levelLabel}} et au-dessus.
+{{alertsLine}} au niveau {{levelLabel}} ou au-dessus{{#kev}}, {{kevTag}} : {{kev}} exploitée(s) connue(s){{/kev}}.
+{{#collection}}
+Inventaire {{text}}.
+{{/collection}}
 {{#incomplete}}
-
-Cette vérification est incomplète : {{reasons}}.
-Rien n'est annoncé comme résolu à partir d'elle.
+Cette vérification est incomplète : {{reasons}}. Rien n'est annoncé comme résolu à partir d'elle.
 {{/incomplete}}
 {{#eol}}
-
-{{eolTag}} {{product}} : fin de vie depuis le {{since}}{{#moveTo}} — passer à {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
+{{eolTag}} {{product}} : {{#soon}}fin de vie le {{since}}{{/soon}}{{^soon}}fin de vie depuis le {{since}}{{/soon}}{{#moveTo}} — passer à {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
 {{/eol}}
+{{#notices}}
+
+- {{label}} : {{message}}
+{{/notices}}
 {{#groups}}
 
 {{label}} ({{count}})
 {{#events}}
-- {{mark}} {{severity}}{{#score}} {{score}}{{/score}}{{#kev}}  {{kevTag}} (exploitation connue){{/kev}}  {{id}}
-  {{package}} {{version}}{{#where}} ({{where}}){{/where}}{{#target}}, dans {{target}}{{/target}}
+- {{id}}{{#kev}} {{kevTag}} (exploitation connue){{/kev}}{{#malicious}} {{malTag}} (paquet malveillant){{/malicious}} — {{severityText}}{{#score}} {{score}}{{/score}}
+  {{package}} {{version}}{{#where}} ({{where}}){{/where}}{{#target}} dans {{target}}{{/target}}
 {{#fixedIn}}
   Corrigé dans : {{fixedIn}}
 {{/fixedIn}}
 {{#noFix}}
-  Pas de correctif publié
+  Corrigé dans : pas de correctif publié à ce jour
 {{/noFix}}
+{{#resolved}}
+  N'est plus signalée.
+{{/resolved}}
 {{#before}}
   Avant : {{before}}
 {{/before}}
@@ -42,4 +48,4 @@ Rien n'est annoncé comme résolu à partir d'elle.
 Rapport : {{report}}
 {{/report}}
 
-Envoyé par vigievuln watch. Pour changer ce qui est envoyé : vigievuln watch update {{entry.name}}
+Envoyé par vigievuln watch. Pour changer ce qui est envoyé : `{{watchCommand}}`.

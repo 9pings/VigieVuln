@@ -1,27 +1,33 @@
 {{entry.kindLabel}} {{entry.name}} ({{entry.source}}), checked {{checkedAt}}.
-Since the check of {{baselineAt}}: {{summaryLine}}.
-Alert level: {{levelLabel}} and above.
+{{alertsLine}} at level {{levelLabel}} or above{{#kev}}, {{kevTag}}: {{kev}} known exploited{{/kev}}.
+{{#collection}}
+Inventory {{text}}.
+{{/collection}}
 {{#incomplete}}
-
-This check is incomplete: {{reasons}}.
-Nothing is reported resolved from it.
+This check is incomplete: {{reasons}}. Nothing is reported resolved from it.
 {{/incomplete}}
 {{#eol}}
-
-{{eolTag}} {{product}}: end of life since {{since}}{{#moveTo}} — move to {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
+{{eolTag}} {{product}}: {{#soon}}end of life on {{since}}{{/soon}}{{^soon}}end of life since {{since}}{{/soon}}{{#moveTo}} — move to {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
 {{/eol}}
+{{#notices}}
+
+- {{label}}: {{message}}
+{{/notices}}
 {{#groups}}
 
 {{label}} ({{count}})
 {{#events}}
-- {{mark}} {{severity}}{{#score}} {{score}}{{/score}}{{#kev}}  {{kevTag}} (known exploited){{/kev}}  {{id}}
-  {{package}} {{version}}{{#where}} ({{where}}){{/where}}{{#target}}, in {{target}}{{/target}}
+- {{id}}{{#kev}} {{kevTag}} (known exploited){{/kev}}{{#malicious}} {{malTag}} (malicious package){{/malicious}} — {{severityText}}{{#score}} {{score}}{{/score}}
+  {{package}} {{version}}{{#where}} ({{where}}){{/where}}{{#target}} in {{target}}{{/target}}
 {{#fixedIn}}
   Fixed in: {{fixedIn}}
 {{/fixedIn}}
 {{#noFix}}
-  No fix published yet
+  Fixed in: no fix published yet
 {{/noFix}}
+{{#resolved}}
+  No longer reported.
+{{/resolved}}
 {{#before}}
   Before: {{before}}
 {{/before}}
@@ -42,4 +48,4 @@ Nothing is reported resolved from it.
 Report: {{report}}
 {{/report}}
 
-Sent by vigievuln watch. To change what is sent: vigievuln watch update {{entry.name}}
+Sent by vigievuln watch. Change what is sent with `{{watchCommand}}`.

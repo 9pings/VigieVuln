@@ -1,0 +1,24 @@
+*[{{brand.name}}] {{entry.name}}: {{headline}}*
+{{summaryLine}} · checked {{checkedAt}}{{#incomplete}} · :warning: incomplete check, nothing reported resolved: {{reasons}}{{/incomplete}}
+{{#collection}}
+Inventory {{text}}
+{{/collection}}
+{{#eol}}
+{{eolTag}} *{{product}}*: {{#soon}}end of life on {{since}}{{/soon}}{{^soon}}end of life since {{since}}{{/soon}}{{#moveTo}} → {{moveTo}}{{/moveTo}}
+{{/eol}}
+{{#notices}}
+:warning: *{{label}}*: {{message}}
+{{/notices}}
+{{#groups}}
+
+*{{label}} ({{count}})*
+{{#events}}
+{{severityText}}{{#kev}} *{{kevTag}}*{{/kev}}{{#malicious}} *{{malTag}}*{{/malicious}} `{{id}}`{{#score}} {{score}}{{/score}} — `{{package}} {{version}}`{{#target}} in {{target}}{{/target}}{{#fixedIn}} → fixed in `{{fixedIn}}`{{/fixedIn}}{{#noFix}} → no fix published yet{{/noFix}}{{#before}} (before: {{before}}){{/before}}
+{{/events}}
+{{#more}}
+… and {{more}} more
+{{/more}}
+{{/groups}}
+{{#report}}
+Report: {{report}}
+{{/report}}
