@@ -1,0 +1,132 @@
+'use strict';
+// The new HTML report (lib/reports/html): one self-contained page, offline, escaped, both languages,
+// first screen readable without script, every view rendered by the same functions in Node.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { buildFindings } = require('../lib/reports/json-export');
+const { payloadExtras, allMatches } = require('../lib/reports/model/extras');
+const { renderHtml, generateHtmlReport, normalizeReportUrl } = require('../lib/reports/html');
+const R = require('../lib/reports/html/app/render.js');
+const DICT = require('../lib/reports/html/app/i18n.js');
+require('../lib/reports/html/app/evidence.js'); require('../lib/reports/html/app/annex.js');
+const { renderAllViews, textOf } = require('./helpers/report-parity');
+
+const fullPayload = (lang = 'en') => { const p = require('./fixtures/report-payload/full')(lang); p.licenseResults = null; return p; };
+function render(payload, options = {}) {
+	const doc = buildFindings({ ...payload, cveMatches: allMatches(payload) });
+	return renderHtml([doc], { lang: payload.locale || 'en', extras: [payloadExtras(payload, doc)], ...options });
+}
+
+test('the page is self-contained: CSP with hashes, nothing loadable, script and styles matching their hashes', () => {
+	const { html } = render(fullPayload());
+	const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)[1];
+	assert.match(csp, /default-src 'none'/); assert.match(csp, /base-uri 'none'/); assert.match(csp, /form-action 'none'/);
+	assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
+	const hash = text => "'sha256-" + crypto.createHash('sha256').update(text, 'utf8').digest('base64') + "'";
+	const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+	assert.equal(scripts.length, 1);
+	assert.ok(csp.includes(hash(scripts[0])), 'the script hash is in the policy');
+	for (const [, css] of html.matchAll(/<style>([\s\S]*?)<\/style>/g)) assert.ok(csp.includes(hash(css)), 'each style hash is in the policy');
+	// Nothing that a browser would fetch: no src, no stylesheet link, no url() but data:, no @import.
+	const markup = html.replace(/<script[\s\S]*?<\/script>/g, '');
+	assert.doesNotMatch(markup, /\ssrc="(?!data:)/);
+	assert.doesNotMatch(markup, /<link[^>]+rel="stylesheet"/);
+	assert.doesNotMatch(markup, /url\((?!["']?(?:data:|#))/);
+	assert.doesNotMatch(markup, /@import/);
+	assert.doesNotMatch(markup, /\sstyle="/, 'no style attribute: the policy forbids them');
+});
+
+test('the first screen is complete without script: both families, their totals and the targets', () => {
+	const result = render(fullPayload('fr'));
+	const body = result.html.replace(/<script[\s\S]*?<\/script>/g, '');
+	const text = textOf(body);
+	assert.ok(text.includes('Code source'));
+	assert.ok(text.includes(String(result.core.lanes.source.findings)));
+	for (const t of result.core.targets) assert.ok(text.includes(t.name), t.name);
+	assert.match(result.html, /<html lang="fr">/);
+});
+
+test('every view renders in Node in both languages, and no interface key is shown raw', () => {
+	for (const lang of ['fr', 'en']) {
+		const result = render(fullPayload(lang));
+		const text = renderAllViews(result);
+		const raw = text.match(/\b(?:nav|home|plan|f|d|a|c|x|e|ax|chart|eol|kind|lane|act|to|t|m|ex|sev|rel|jump|fmt|summary|status|banner|app|copy)\.[a-z][a-zA-Z0-9.-]*[a-z]\b/g) || [];
+		const keys = new Set([...Object.keys(DICT.fr), ...Object.keys(DICT.en)]);
+		assert.deepEqual([...new Set(raw.filter(k => keys.has(k)))], [], `${lang}: raw keys`);
+	}
+});
+
+test('French and English interface dictionaries have the same keys', () => {
+	assert.deepEqual(Object.keys(DICT.fr).sort(), Object.keys(DICT.en).sort());
+});
+
+test('the side panel of a finding carries every fact of the previous panel', () => {
+	const result = render(fullPayload('en'));
+	const c = result.context; c.details = result.details;
+	const i = result.core.dict.adv.indexOf('CVE-2021-44228');
+	const at = result.core.F.a.indexOf(i);
+	const panel = textOf(String(R.drawer(c, at)));
+	for (const fact of ['cpe:2.3:a:apache:log4j:2.14.1', '2021-12-10', 'used by ransomware', 'CVSS 3.1', 'GHSA-jfh8-c2jp-5v3q', 'EUVD-2021-34768', 'GCVE-0-2021-44228',
+		'CERTFR-2021-ALE-022', 'EVIDENCE_certfr_title', 'https://github.com/x/y/commit/abc', 'Patch / Commit', 'Mailing list', 'Deserialization of Untrusted Data', '100th percentile'])
+		assert.ok(panel.includes(fact), fact);
+});
+
+test('scanned content is escaped everywhere: HTML, attributes, the script block', () => {
+	const payload = fullPayload('en');
+	const hostile = '<img src=x onerror=alert(1)>';
+	payload.cveMatches[0] = { ...payload.cveMatches[0], dep: { ...payload.cveMatches[0].dep, name: hostile }, cve: { ...payload.cveMatches[0].cve, description: 'end </script><script>alert(2)</script>' } };
+	const result = render(payload);
+	assert.doesNotMatch(result.html, /<img src=x/);
+	assert.doesNotMatch(result.html.replace(/<script>[\s\S]*<\/script>\s*<\/body>/, ''), /<\/script><script>alert/);
+	const c = result.context; c.details = result.details;
+	const views = [...Array(result.core.F.n).keys()].map(i => String(R.drawer(c, i))).join('') + String(R.page(c, R.parseRoute('#/plan?all=1')));
+	assert.doesNotMatch(views, /<img src=x/);
+	assert.match(views, /&lt;img src=x onerror=alert\(1\)&gt;/);
+});
+
+test('--report-url: an http(s) base without credentials or fragment, else refused; without it no link is copied', () => {
+	assert.equal(normalizeReportUrl(null), null);
+	assert.equal(normalizeReportUrl('https://reports.example/a/cve-report.html'), 'https://reports.example/a/cve-report.html');
+	for (const bad of ['file:///tmp/x.html', 'javascript:alert(1)', 'https://u:p@h.example/', 'https://h.example/#x', 'not a url']) assert.throws(() => normalizeReportUrl(bad));
+	const without = render(fullPayload('en')), c = without.context; c.details = without.details;
+	assert.doesNotMatch(String(R.drawer(c, 0)) + String(R.page(c, R.parseRoute('#/findings'))), /data-act="copylink"/);
+	const withUrl = render(fullPayload('en'), { reportUrl: 'https://reports.example/a/cve-report.html' });
+	assert.match(withUrl.html, /"reportUrl":"https:\/\/reports.example\/a\/cve-report.html"/);
+});
+
+test('a refused template stops the report; a template changes the brand, never the model', () => {
+	const path = require('node:path');
+	assert.throws(() => render(fullPayload('fr'), { template: path.join(__dirname, 'fixtures/report-templates/rejected-example') }), e => e.code === 'VV_TEMPLATE_INVALID');
+	const plain = render(fullPayload('fr'));
+	const branded = render(fullPayload('fr'), { template: 'atelier-exemple', vars: { client: 'Société Exemple' } });
+	assert.deepEqual(branded.core, plain.core);
+	assert.match(branded.html, /Atelier Exemple/);
+	assert.doesNotMatch(plain.html, /Atelier Exemple/);
+});
+
+test('small details are written in clear, large ones compressed', () => {
+	const small = render(fullPayload('en'));
+	assert.match(small.html, /id="vv-details" data-encoding="json"/);
+	const large = render(fullPayload('en'), { plainDetails: false });
+	assert.match(large.html, /id="vv-details" data-encoding="gzip-base64"/);
+	assert.equal(generateHtmlReport(fullPayload('en')).length > 1000, true);
+});
+
+test('the minified script renders exactly what the modules render', () => {
+	const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+	const { minifyJs, minifyCss } = require('../lib/reports/html/minify');
+	const dir = path.join(__dirname, '../lib/reports/html/app');
+	const sandbox = { URL, Intl }; sandbox.self = sandbox; vm.createContext(sandbox);
+	for (const file of ['i18n.js', 'severity.js', 'render.js', 'evidence.js', 'annex.js', 'dispatch.js', 'charts.js']) {
+		const source = fs.readFileSync(path.join(dir, file), 'utf8'), min = minifyJs(source);
+		assert.ok(min.length < source.length, file);
+		vm.runInContext(min, sandbox, { filename: file + ' (minified)' });
+	}
+	const result = render(fullPayload('fr'));
+	const both = R2 => { const c = R2.makeContext(result.core, 'fr', R2 === R ? DICT : sandbox.VVI18n, { brand: result.template.brand, details: result.details, charts: R2 === R ? require('../lib/reports/html/app/charts.js') : sandbox.VVCharts,
+		evidence: R2 === R ? require('../lib/reports/html/app/evidence.js') : sandbox.VVEvidence, annex: R2 === R ? require('../lib/reports/html/app/annex.js') : sandbox.VVAnnex, chartMode: 'light' }); c.reportTitle = 'T';
+		return ['#/', '#/plan?all=1', '#/charts', '#/annex/context', '#/print'].map(h => String(R2.page(c, R2.parseRoute(h)))).join('\n') + String(R2.drawer(c, 0)); };
+	assert.equal(both(sandbox.VVRender), both(R));
+	assert.equal(minifyCss('a { color: red; } /* x */ b > c { x: 1 }'), 'a{color: red}b>c{x: 1}');
+});

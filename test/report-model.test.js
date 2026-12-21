@@ -22,7 +22,8 @@ test('the model keeps one lane per family and counts the production findings of 
 	const prod = core.F.st.filter(s => s === 0).length;
 	assert.equal(core.lanes.source.findings + core.lanes.system.findings, prod);
 	assert.equal(core.F.n, core.F.a.length);
-	assert.equal(details.length, core.dict.adv.length);
+	assert.ok(details.adv.length > 0 && details.adv.length <= core.F.n);
+	assert.equal(details.scans.length, 1);
 });
 
 test('severity scale: gauge marks, the words of the maintainer, KEV radioactive, ASCII fallbacks', () => {
