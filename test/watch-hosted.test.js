@@ -48,8 +48,6 @@ test('a project is created under its entry name, then updated with its revision 
 	assert.equal(s2.calls[1].body.revision, 3);
 	const s3 = service({ projects: [{ id: ID, name: 'project shop', revision: 3 }], conflict: true });
 	await assert.rejects(pushHosted(settings, { hosted: { projectId: ID }, session: s3.session, fetcher: s3.fetcher }), /revision conflict/);
-	const s4 = service({ projects: [{ id: ID, name: 'project shop', revision: 1 }, { id: 'aaaaaaaa-1234-1234-1234-123456789abc', name: 'project shop', revision: 1 }] });
-	await assert.rejects(pushHosted(settings, { session: s4.session, fetcher: s4.fetcher }), /several hosted projects/);
 	const s5 = service(); await deleteHosted(ID, { session: s5.session, fetcher: s5.fetcher });
 	assert.deepEqual(s5.calls.map(c => `${c.method} ${c.path}`), [`DELETE /v1/projects/${ID}`]);
 });
@@ -91,4 +89,35 @@ test('--exclude keeps internal packages off the hosted service, for a project an
 	const system = await pushHosted({ kind: 'system', name: 'db', source: '/', hostedExclude: '^acme-agent$' }, { inventory, session: s2.session, fetcher: s2.fetcher });
 	assert.deepEqual(s2.calls[1].body.descriptor.targets[0].packages.map(p => p[0]), ['openssl'], 'matched through its source package');
 	assert.deepEqual(system.leftOut, [{ target: 'host', reason: 'excluded by --exclude', count: 1 }]);
+});
+
+test('a hosted project is never adopted by its name: each entry creates its own, or attaches by id when told', async t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-hosted-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const inventory = path.join(dir, 'inventory.json');
+	fs.writeFileSync(inventory, JSON.stringify(createSnapshot([{ id: 'rootfs-inventory:sha256:x', kind: 'rootfs', metadata: { acquisition: { kind: 'rootfs-directory', source: '/' } },
+		distribution: { id: 'debian', versionId: '12' }, packages: [{ name: 'openssl', version: '3.0.15-1~deb12u1', architecture: 'amd64', manager: 'dpkg', sourceName: 'openssl', sourceVersion: '3.0.15-1~deb12u1' }],
+		deps: [], coverage: [], warnings: [] }])));
+	const OTHER = 'aaaaaaaa-1234-1234-1234-123456789abc';
+	const settings = { kind: 'system', name: 'host', id: '3f9a1c0d2b7e4a51', source: '/' };
+	// Another machine of the account already watches its own "system host".
+	const s = service({ projects: [{ id: OTHER, name: 'system host', revision: 7 }] });
+	const pushed = await pushHosted(settings, { inventory, session: s.session, fetcher: s.fetcher });
+	assert.deepEqual(s.calls.map(c => `${c.method} ${c.path}`), ['GET /v1/projects', 'POST /v1/projects'], 'the other machine\'s project is not touched');
+	assert.equal(s.calls[1].body.name, 'system host (3f9a1c)');
+	assert.deepEqual([pushed.projectId, pushed.created, pushed.name], [ID, true, 'system host (3f9a1c)']);
+	// The project it remembers was deleted on the service: a new one, said.
+	const gone = service();
+	const again = await pushHosted(settings, { inventory, hosted: { projectId: ID, digest: 'old', pushedAt: '2026-12-01T00:00:00.000Z' }, session: gone.session, fetcher: gone.fetcher });
+	assert.deepEqual(gone.calls.map(c => `${c.method} ${c.path}`), [`GET /v1/projects/${ID}`, 'GET /v1/projects', 'POST /v1/projects']);
+	assert.equal(again.created, true); assert.equal(gone.calls[2].body.name, 'system host');
+	// Attached on purpose (watch update --hosted-project): updated with its revision.
+	const attached = service({ projects: [{ id: ID, name: 'system host', revision: 3 }] });
+	const updated = await pushHosted(settings, { inventory, hosted: { projectId: ID, attached: true }, session: attached.session, fetcher: attached.fetcher });
+	assert.deepEqual(attached.calls.map(c => `${c.method} ${c.path}`), [`GET /v1/projects/${ID}`, `PUT /v1/projects/${ID}`]);
+	assert.deepEqual([updated.revision, updated.created], [4, false]);
+	// An id given that the service does not know is refused, never replaced by a new project.
+	const unknown = service();
+	await assert.rejects(pushHosted(settings, { inventory, hosted: { projectId: ID, attached: true }, session: unknown.session, fetcher: unknown.fetcher }), /no hosted project 12345678-.* --hosted-project/);
+	assert.ok(!unknown.calls.some(c => c.method === 'POST'));
 });

@@ -481,7 +481,17 @@ registry), the distribution, the package manager and the packages (name, version
 source package and version). No source code, path, hostname, file list, maintainer or credential
 leaves the machine. Packages whose name or version uses other characters are left out and said;
 more than 50 targets, 10,000 packages or 1.6 MB is refused rather than truncated. `rm` keeps the
-hosted copy unless `--delete-hosted`. `scan <dir> --prepare-project <file>` and `project push`
+hosted copy unless `--delete-hosted`.
+
+Each entry creates its own hosted project at its first push, named `project <name>` or
+`system <name>`; an existing project is never taken over because it has the same name (two
+machines of one account can both watch a `system host`). When the account already has a project of
+that name, the new one gets the start of the entry's own random id, `system host (3f9a1c)`, and
+the check says so. To send an entry to an existing hosted project, attach it by its id
+(`vigievuln project status` lists them): `watch update <name> --hosted-project <id>` (it implies
+`--hosted`). The id is checked at the next push: one the account does not have is refused, never
+replaced by a new project. A project the entry created and that was deleted on the service is
+created again. `scan <dir> --prepare-project <file>` and `project push`
 remain for a reviewed one-off upload.
 
 ### Exit codes of `check` and `collect`

@@ -178,6 +178,14 @@ test('names, options and sources are validated; projects are added, updated and 
 	assert.equal(r.status, 2, out(r)); assert.match(r.stderr, /shop: check failed: the scan ended with exit code 2/);
 	assert.equal(f.run(['watch', 'check', '--packages-only']).status, 2, 'package databases belong to systems');
 	assert.equal(f.run(['system', 'watch', 'add', 'img', f.inventory, '--images']).status, 2, '--images is for this host');
+	// A hosted project is attached only by its id, on request.
+	assert.equal(f.run(['watch', 'update', 'shop', '--hosted-project', 'project shop']).status, 2);
+	assert.equal(f.run(['watch', 'update', 'shop', '--hosted-project', '12345678-1234-1234-1234-123456789abc', '--no-hosted']).status, 2);
+	r = f.run(['watch', 'update', 'shop', '--hosted-project', '12345678-1234-1234-1234-123456789ABC']);
+	assert.equal(r.status, 0, out(r)); assert.match(r.stdout, /attached to the hosted project 12345678-1234-1234-1234-123456789abc/);
+	assert.equal(JSON.parse(fs.readFileSync(path.join(f.entry('projects', 'shop'), 'settings.json'), 'utf8')).hosted, true);
+	assert.match(JSON.parse(fs.readFileSync(path.join(f.entry('projects', 'shop'), 'settings.json'), 'utf8')).id, /^[0-9a-f]{16}$/);
+	assert.match(f.run(['watch', 'show', 'shop']).stdout, /Hosted:\s+project 12345678-1234-1234-1234-123456789abc \(attached, not sent yet\)/);
 	r = f.run(['watch', 'rm', 'shop']);
 	assert.equal(r.status, 0, out(r)); assert.match(r.stdout, /shop is no longer watched/);
 	assert.equal(f.run(['watch', 'rm']).status, 2);
