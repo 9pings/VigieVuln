@@ -195,6 +195,10 @@ test('schedule and hooks print systemd units and crontab lines; the units pass s
 	assert.match(r.stdout, /SuccessExitStatus=1/); assert.match(r.stdout, /ExecStart=.*vigievuln\.js watch check --quiet/);
 	assert.match(r.stdout, /\n17 \*\/6 \* \* \* .*vigievuln\.js watch check --quiet\n/);
 	assert.equal(f.run(['watch', 'schedule', '5m', '--print']).status, 2, 'at most every 15 minutes');
+	r = f.run(['watch', 'schedule', '90m', '--print']);
+	assert.equal(r.status, 0, out(r)); assert.match(r.stdout, /OnUnitActiveSec=90min/);
+	assert.match(r.stdout, /\n# crontab: cron cannot run a check every 90m; the nearest intervals it keeps are 1h or 2h\n/);
+	assert.doesNotMatch(r.stdout, /\*\/59/);
 	assert.match(f.run(['watch', 'schedule']).stdout, /No schedule installed/);
 	assert.equal(f.run(['system', 'watch', 'hooks', 'on', '--print']).status, 2, 'no watched host');
 

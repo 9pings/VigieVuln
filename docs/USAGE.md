@@ -447,6 +447,11 @@ or without systemd, the units and a crontab line are printed and nothing is inst
 17 */6 * * * /usr/bin/node /usr/lib/node_modules/vigievuln/vigievuln.js watch check --quiet
 ```
 
+A crontab line is given only for an interval cron keeps: minutes that divide an hour (`15m`,
+`20m`, `30m`), hours that divide a day (`1h`, `2h`, `3h`, `4h`, `6h`, `8h`, `12h`), whole days (`1d`;
+`7d` is weekly; another number of days restarts on the 1st of each month, which the line's comment
+says). For another interval (`90m`), `--print` gives the systemd units and names the nearest
+intervals cron keeps (`1h or 2h`); without systemd, such an interval is refused rather than rounded.
 `--quiet` prints only alerts and failures, so cron's `MAILTO` writes only when there is something.
 
 ### After package installations (incremental)
