@@ -374,7 +374,10 @@ Checks use the same configuration as a scan you run by hand (`setup`, `config.js
 `VIGIEVULN_ENV`). The previous findings are the baseline, so the report has the changes chapter.
 Each entry keeps its state in `~/.vigie-vuln/watch/projects/<name>/` or `…/systems/<name>/` (as
 root: root's home): settings, the findings and HTML report of the last check, the inventory of a
-system, the last 200 alerts and the alerts still to deliver.
+system, the last 200 alerts and the alerts still to deliver. The findings and inventories of a check
+are written whole in a new `data/<generation>/` directory before `state.json` names it, so an
+interrupted check leaves the previous one in force; findings of the last check that cannot be read
+any more are said, and the check compares with the alerts already recorded instead of failing.
 
 **Collecting and assessing are separate for systems.** With `--collect on-request`, a check
 assesses the last collected inventory against today's advisories without collecting again; the

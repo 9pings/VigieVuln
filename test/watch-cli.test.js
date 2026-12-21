@@ -137,6 +137,22 @@ test('three failed checks alert once; an old inventory reminds once; a passive e
 	assert.equal(f.run(['system', 'watch', 'update', 'db', '--collect', 'on-request']).status, 2, 'an inventory file is read again');
 });
 
+test('a truncated findings file of the last check does not break the following checks', async t => {
+	const f = await fixture(t);
+	assert.equal(f.run(['system', 'watch', 'add', 'db', f.inventory]).status, 0);
+	// The findings the next check compares with, cut in the middle of a write.
+	const dir = f.entry('systems', 'db'), data = path.join(dir, 'data');
+	const kept = [path.join(dir, 'findings.json'), ...(fs.existsSync(data) ? fs.readdirSync(data).map(g => path.join(data, g, 'findings.json')) : [])].filter(file => fs.existsSync(file));
+	assert.equal(kept.length, 1);
+	fs.writeFileSync(kept[0], fs.readFileSync(kept[0], 'utf8').slice(0, 200));
+	let r = f.run(['system', 'watch', 'check', 'db']);
+	assert.equal(r.status, 0, out(r));
+	assert.match(r.stderr, /the findings of the last check could not be read/);
+	assert.match(r.stdout, /nothing new at high or above/, 'compared with the alerts already recorded');
+	r = f.run(['system', 'watch', 'check', 'db']);
+	assert.equal(r.status, 0, out(r)); assert.doesNotMatch(r.stderr, /could not be read/, 'recovered');
+});
+
 test('names, options and sources are validated; projects are added, updated and removed', async t => {
 	const f = await fixture(t);
 	const src = path.join(f.home, 'shop');

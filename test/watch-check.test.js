@@ -95,3 +95,19 @@ test('each channel is acknowledged as soon as it accepted the alert', async t =>
 	assert.equal(fs.readFileSync(seen, 'utf8'), '\n', 'the command ran once');
 	assert.equal(notify.readPending('system', 'db').length, 0);
 });
+
+test('a check interrupted before it records its state leaves the previous data in force', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a')]) } });
+	const dir = store.entryDir('system', 'db'), state = store.readState('system', 'db');
+	assert.match(state.generation, store.GENERATION);
+	assert.equal(store.dataDir('system', 'db'), path.join(dir, 'data', state.generation));
+	// What an interrupted check leaves: a half-written generation the state does not name.
+	const orphan = path.join(dir, 'data', store.newGeneration());
+	fs.mkdirSync(orphan); fs.writeFileSync(path.join(orphan, 'findings.json'), '{"schema":"fad-fin');
+	let baseline = null;
+	const r = await checkEntry(settings, { notify: false, injected: { runScan: async (s, options) => { baseline = options.baseline; return scan([finding('CVE-1', 'a'), finding('CVE-2', 'b')])(s, options); } } });
+	assert.equal(baseline, path.join(dir, 'data', state.generation, 'findings.json'));
+	assert.deepEqual(r.events.map(e => `${e.type}:${e.id}`), ['new:CVE-2']);
+	assert.deepEqual(fs.readdirSync(path.join(dir, 'data')), [store.readState('system', 'db').generation], 'only the generation in force is kept');
+});
