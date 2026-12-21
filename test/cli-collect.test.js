@@ -62,10 +62,10 @@ test('collect preserves paths and replays CVEs on a separate auditor without ini
   assert.match(shown, new RegExp('VigieVuln v' + require('../package.json').version.replaceAll('.', '\\.') + ' '));
   assert.match(shown, /collect\s+root filesystem\s+\S*server/);
   assert.match(shown, /mode\s+offline/);
-  assert.match(shown, /\[1\/1\] ✓ Collection — 1 target\(s\) · \d+ file\(s\) examined/);
+  assert.match(shown, /\[1\/1\] ✓ Collection — 1 target · \d+ files? examined/);
   assert.match(shown, /system\s+[Dd]ebian/);
   assert.match(shown, /components\s+\d+ — \d+ OS packages \(dpkg\)/);
-  assert.match(shown, /Inventory → \S*out\.json \(1 target\(s\)\)/);
+  assert.match(shown, /Inventory → \S*out\.json \(1 target\)/);
   assert.doesNotMatch(shown, /\r/, 'no live line outside a terminal');
   assert.deepEqual(fs.readdirSync(home),['.fad-checker']);
   assert.equal(fs.readFileSync(path.join(home,'.fad-checker','sentinel'),'utf8'),'preserve');

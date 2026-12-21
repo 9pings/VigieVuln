@@ -75,7 +75,7 @@ test("main and scan help put scan/watch/login before the legacy options", () => 
 		assert.ok(introduction.indexOf("watch <command>") < introduction.indexOf("login | logout"));
 		assert.doesNotMatch(introduction, /vigievuln -s/);
 		assert.doesNotMatch(out.slice(optionsStart), /-s, --src <src>/);
-		assert.match(out.slice(optionsStart), /-t, --target <target>/);
+		assert.match(out.slice(optionsStart), /-t, --target <dir>/);
 	}
 	assert.equal(run(["scan", "--help"]).out, run(["--help"]).out);
 });

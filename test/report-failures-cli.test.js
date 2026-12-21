@@ -137,5 +137,5 @@ test('fail-on-new returns 2 when baseline coverage cannot establish a current pr
 	fs.writeFileSync(current, JSON.stringify({cve:[{id:'CVE-2026-12345',dep:{ecosystem:'npm',coord:'demo',version:'1.0',isDev:false}}]}));
 	const result=run(['diff',base,current,'--fail-on-new']);
 	assert.equal(result.status,2,result.stderr);
-	assert.match(result.stderr,/Cannot determine/);
+	assert.match(result.stderr,/Cannot tell whether every current production finding is new/);
 });

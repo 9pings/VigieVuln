@@ -174,7 +174,7 @@ if (process.argv.includes("--set-nvd-key")) {
 	}
 	config.set("nvd_api_key", key);
 	console.log(chalk.green("✅ NVD API key saved to") + " " + chalk.cyan(config.CONFIG_PATH));
-	console.log(chalk.gray("   Rate limit: 50 req / 30 s instead of 5 req / 30 s."));
+	console.log(chalk.gray("   Rate limit: 50 requests per 30 s instead of 5."));
 	process.exit(0);
 }
 if (process.argv.includes("--show-config")) {
@@ -372,7 +372,7 @@ if (process.argv[2] === "diff") {
 	const jIdx = rest.indexOf("--report-json");
 	const jsonOut = jIdx > -1 && rest[jIdx + 1] && !rest[jIdx + 1].startsWith("-") ? rest[jIdx + 1] : null;
 	if (!basePath || !curPath) {
-		console.error(chalk.red("❌  usage: vigievuln diff <baseline.json> <current.json> [--report-json <out>] [--fail-on-new]"));
+		console.error(chalk.red("❌  usage: vigievuln diff <baseline.json> <current.json> [--report-json <file>] [--fail-on-new] [--lang <code>]"));
 		process.exit(2);
 	}
 	let baseDoc, curDoc;
@@ -387,8 +387,11 @@ if (process.argv[2] === "diff") {
 	const newProd = newProductionCveCount(d);
 	// The terminal rendering of the delta (vigievuln-delta/1, lib/reports/delta): the template of
 	// lib/reports/templates/builtin/default/alerts/terminal.<lang>.txt, every event at every level.
-	const word = require("./lib/reports/html/app/severity.js").word;
-	const sev = Object.entries(s.cve.addedBySeverity).filter(([, n]) => n).map(([k, n]) => `${n} ${word(k, lang).toLowerCase()}`).join(", ") || (lang === "fr" ? "aucune" : "none");
+	// "1 critique, 2 majeures": the severity words of the scale, in the form that agrees with the count.
+	const S = require("./lib/reports/html/app/severity.js");
+	const plurals = S.SETS.final.plurals[lang] || S.SETS.final.plurals.en;
+	const counted = (k, n) => { const [one, many] = plurals[S.indexOf(k)].split("|"); return `${n.toLocaleString(lang === "fr" ? "fr-FR" : "en-US")} ${(lang === "fr" ? n < 2 : n === 1) ? one : many}`; };
+	const sev = Object.entries(s.cve.addedBySeverity).filter(([, n]) => n).map(([k, n]) => counted(k, n)).join(", ") || (lang === "fr" ? "aucune" : "none");
 	const delta = require("./lib/reports/delta").buildDelta(baseDoc, curDoc, { level: "low" });
 	process.stdout.write("\n" + require("./lib/reports/text").renderTerminal(delta, { lang, ascii: !/utf-?8/i.test(process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "UTF-8"),
 		extra: { files: { baseline: basePath, current: curPath }, production: { added: newProd, bySeverity: sev } } }) + "\n");
@@ -402,11 +405,12 @@ if (process.argv[2] === "diff") {
 			console.error(chalk.red(`❌  cannot write diff report to ${jsonOut}: ${err.message}`));
 			process.exit(2);
 		}
-		console.log(chalk.green(`\n✅ diff written → ${jsonOut}`));
+		console.log(chalk.green(`\n✅ ${lang === "fr" ? "Différences écrites" : "Differences written"} → ${jsonOut}`));
 	}
 	console.log();
 	if (failOnNew && s.cve.unassessedAddedProduction) {
-		console.error("Cannot determine whether all current production findings are new against this baseline.");
+		console.error(lang === "fr" ? "Impossible de dire si toutes les vulnérabilités de production actuelles sont nouvelles\u00a0: la référence est incomplète ou ne les couvre pas toutes."
+			: "Cannot tell whether every current production finding is new: the baseline is incomplete or does not cover them all.");
 		process.exit(2);
 	}
 	process.exit(failOnNew && newProd > 0 ? 1 : 0);
@@ -506,42 +510,42 @@ const TITLE_LINE = `${ui.TITLE_A} v${pkg.version} · ${ui.TITLE_B}`;
 
 program
 	.name(pkg.name)
-	.version(pkg.version, "-v, --version", "output the version number")
+	.version(pkg.version, "-v, --version", "print the version number")
 	.showHelpAfterError()
 	.addHelpText("beforeAll", () => chalk.cyan(TITLE_LINE) + "\n")
 	.usage(USAGE)
 	.description(require("./lib/cli-command-routing").COMMAND_HELP.trim())
-	.option("-t, --target <target>", "EXTRACTION mode: write the cleaned tree to <dir>; non-empty dir requires --force")
+	.option("-t, --target <dir>", "extraction mode: write the cleaned tree to this directory (a non-empty one requires --force)")
 	// Not a requiredOption: --import-anonymized scans a descriptor with no source tree.
 	.addOption(new (require("commander").Option)("--src <src>", "internal source argument").hideHelp())
 	.option("--config <file>", "load default options from a trusted JSON file")
-	.option("--source-profile <profile>", "vulnerability service operators: all (default), us, eu or proxy")
-	.option("-d, --disable <list>", "turn features OFF (comma-separated) — see the token list below")
-	.option("-a, --activate <list>", "turn ON what is off by default (comma-separated) — see below")
+	.option("--source-profile <profile>", "operators of the data sources to use: all (default), us, eu or proxy")
+	.option("-d, --disable <list>", "turn off features that are on by default (comma-separated; tokens below)")
+	.option("-a, --activate <list>", "turn on features that are off by default (comma-separated; tokens below)")
 	.option("-r, --report <list>", "outputs to write, comma-separated: html,doc,xlsx,sbom,csaf,json,sarif (default: html,json)")
-	.option("--help-all", "show all flags, cache and config commands")
-	.option("-e, --exclude <exclude>", "regex of groupId/name to exclude, e.g. '^(client|private)\\.'")
-	.option("--exclude-path <glob...>", "ignore sub-paths during the walk (gitignore-style glob, relative to --src). Repeatable")
+	.option("--help-all", "show every option, including the cache and configuration ones")
+	.option("-e, --exclude <regex>", "leave out the dependencies whose groupId or name matches, e.g. '^(client|private)\\.'")
+	.option("--exclude-path <glob...>", "leave sub-paths out of the walk (gitignore-style glob, relative to the scanned directory); repeatable")
 	.option("--no-default-excludes", "walk everything, including node_modules/vendor/target/…")
-	.option("--verbose", "verbose")   // -v is the version flag; verbose is long-form only
+	.option("--verbose", "print more detail while scanning")   // -v is the version flag; verbose is long-form only
 	.option("--force-update", "revalidate all consulted online sources, retaining cached data on failure")
 	.option("--reuse-stable-advisories", "reuse cached individual advisories unchanged for at least the configured age", true)
 	.option("--no-reuse-stable-advisories", "refresh older individual advisories using normal cache lifetimes")
 	.option("--stable-advisory-age-days <days>", "minimum unchanged advisory age for reuse (default: 365)", Number)
 	// Defaults: report + transitive + allLibs all ON. Use --no-* to disable.
-	.option("--no-report", "write NO output files at all — the scan, terminal summary and --fail-on gate still run (gate-only / CI mode)")
+	.option("--no-report", "write no output file; the scan, the terminal summary and the --fail-on gate still run (CI gate)")
 	.option("--no-transitive", "skip transitive dependency resolution")
-	.option("--no-all-libs", "skip Maven Central queries (outdated check + missing-on-central check)")
-	.option("--no-osv", "skip OSV.dev (Google/GitHub aggregated Maven CVE feed)")
+	.option("--no-all-libs", "skip the registry queries: newer versions (outdated check) and presence on Maven Central")
+	.option("--no-osv", "skip OSV.dev, the aggregated open-source advisory database")
 	.option("--advisory-query-ttl <hours>", "hours before refreshing advisory consultations (0–8760; default 4; 0 always refreshes)")
-	.option("--no-ruby-advisories", "skip the Ruby advisory database lane for RubyGems deps (rubysec/ruby-advisory-db, the data `bundler-audit` reads — advisories OSV does not carry)")
-	.option("--no-packagist-audit", "skip the Packagist security-advisories lane for Composer deps (the data `composer audit` queries — closes CVEs OSV carries without composer coordinates)")
+	.option("--no-ruby-advisories", "skip the Ruby advisory database for RubyGems dependencies (rubysec/ruby-advisory-db, the data `bundler-audit` reads: advisories OSV does not carry)")
+	.option("--no-packagist-audit", "skip the Packagist security advisories for Composer dependencies (the data `composer audit` queries: CVEs that OSV carries without Composer coordinates)")
 	.option("--no-nvd", "skip NIST NVD enrichment of matched CVEs")
-	.option("--nvd-cpe-match", "ALSO match deps against NVD CPE version ranges (opt-in, LOW PRECISION: ~12% of the findings it adds were corroborated by another scanner — triage aid, not a default)")
+	.option("--nvd-cpe-match", "also match dependencies against NVD CPE version ranges (low precision: about 12% of the findings it adds were corroborated by another scanner; a triage aid)")
 	.option("--no-epss", "skip EPSS (FIRST.org exploit-prediction) enrichment")
 	.option("--no-eol", "skip the end-of-life check (endoflife.date)")
 	.option("--no-kev", "skip CISA KEV (known-exploited) enrichment")
-	.option("--no-euvd", "skip ENISA EUVD enrichment (EUVD id + ENISA exploited catalogue)")
+	.option("--no-euvd", "skip ENISA EUVD enrichment (EUVD ID and ENISA catalogue of exploited vulnerabilities)")
 	.option("--no-gcve", "skip independent GCVE advisory collection and matching")
 	.option("--gcve-offline", "use the local GCVE index without refreshing it")
 	.option("--no-certfr", "skip CERT-FR (ANSSI) advisory references")
@@ -550,7 +554,7 @@ program
 	// by default. --no-report writes nothing (scan + gate only).
 	.option("--report-html [file]", "write the self-contained HTML report (default: <report-output>/cve-report.html)")
 	.option("--report-template <dir|name>", "brand template of the HTML report: a directory with template.json, or a name (~/.vigie-vuln/templates/<name>, or bundled: default, atelier-exemple)")
-	.option("--report-var <key=value>", "value of a variable the report template declares (repeatable)", (v, p) => [...(p || []), v], [])
+	.option("--report-var <key=value>", "value of a variable the report template declares (repeatable)", (v, p) => [...(p || []), v])
 	.option("--report-url <url>", "where the HTML report will be published (http/https): copied tickets, prompts and JSON then carry links to it")
 	.option("--report-html-legacy", "write the HTML report with the previous renderer (kept for one minor version)")
 	.option("--report-doc [file]", "write the Word-compatible .doc report (default: <report-output>/cve-report.doc)")
@@ -559,20 +563,20 @@ program
 	.option("--report-csaf [file]", "write a CSAF 2.0 VEX document (default: <report-output>/csaf-vex.json)")
 	.option("--report-json [file]", "write a flat machine-readable findings JSON (default: <report-output>/findings.json)")
 	.option("--report-sarif [file]", "write a SARIF 2.1.0 log for GitHub/GitLab code scanning (default: <report-output>/fad.sarif)")
-	.option("--fail-on <level>", "exit non-zero if a production finding meets <level>: low|medium|high|critical|kev|none, or eol for an end-of-life runtime or framework; combine with commas", "none")
-	.option("--baseline <file>", "diff this scan against a prior findings.json (adds a Δ chapter)")
-	.option("--fail-on-new", "also fail on any NEW production CVE vs --baseline")
-	.option("--fail-on-incomplete [capabilities]", "exit 2 for incomplete checks (inventory,advisories,recipes,sources)")
+	.option("--fail-on <level>", "exit 1 when a production finding reaches <level>: low, medium, high, critical, kev (known exploited) or none, or eol for an end-of-life runtime or framework; combine with commas", "none")
+	.option("--baseline <file>", "compare this scan with a previous findings.json (adds the changes chapter)")
+	.option("--fail-on-new", "exit 1 when a production CVE finding is new since --baseline")
+	.option("--fail-on-incomplete [capabilities]", "exit 2 when a check is incomplete for these capabilities: inventory, advisories, recipes, sources (default: inventory,advisories,sources)")
 	.option("--no-checksums", "don't write a SHA256SUMS integrity manifest alongside the report files")
-	.option("--ignore <file>", "triage file: CVE ids / coord globs to suppress")
-	.option("--vex <file>", "ingest a CSAF VEX and suppress what it marks not-affected/fixed")
-	.option("--licenses", "run license detection + copyleft policy check (off by default)")
+	.option("--ignore <file>", "triage file: CVE IDs and coordinate globs to suppress")
+	.option("--vex <file>", "read a CSAF VEX document and suppress what it marks not affected or fixed")
+	.option("--licenses", "detect licenses and check the copyleft policy (off by default)")
 	.option("--offline", "no network: use cached CVE/OSV/NVD/EPSS/KEV/POM data only")
 	.option("--timeout <duration>", "stop network lookups after this running time (90s, 15m, 2h); the report is still written, marked incomplete with what was not done")
 	.option("--source-timeout <source=duration,...>", "time budget per source, e.g. nvd=5m,osv=10m; a spent budget stops that source only")
 	.option("--reuse-cache", "use cached answers whatever their age (within --max-advisory-age); ask sources only for what is not cached")
-	.option("--no-nvd-mirror", "NVD only: don't fall back to the fkie-cad/nvd-json-data-feeds mirror when NVD does not answer")
-	.option("--retries <n>", "retries (waiting 5+n s each) before a data source is marked unavailable; 0 = none", "5")
+	.option("--no-nvd-mirror", "do not fall back to the fkie-cad/nvd-json-data-feeds mirror when NVD does not answer")
+	.option("--retries <n>", "retries before a data source is marked unavailable, waiting 5+n s each; 0 for none", "5")
 	.option("--proxy-cache <url|vigievuln|default>", "shared data-source cache or official VigieVuln proxy")
 	.option("--proxy-rate-limit-wait-ms <milliseconds>", "maximum proxy retry wait per request (default: 45000)", Number)
 	.option("--allow-insecure-http", "allow unencrypted HTTP to the selected proxy for this invocation")
@@ -583,52 +587,52 @@ program
 	.option("--vigievuln-proxy [domain]", "legacy hosted cache option: fr or com")
 	.option("--proxy-cache-token <token>", "authenticate to a shared proxy-cache server (or set VIGIEVULN_PROXY_CACHE_TOKEN)")
 	.option("--proxy <url>", "corporate proxy for all requests")
-	.option("--set-nvd-key <key>", "save NVD API key to ~/.vigie-vuln/config.json (10× faster NVD enrichment)")
+	.option("--set-nvd-key <key>", "save an NVD API key in ~/.vigie-vuln/config.json (10× faster NVD enrichment)")
 	.option("--show-config", "print the persisted ~/.vigie-vuln/config.json")
 	.option("--export-cache <file>", "export the SQLite cache as a tar.gz bundle (excludes local configuration)")
-	.option("--import-cache <file>", "merge a previously exported archive into ~/.vigie-vuln/ (keeps the local cache + config.json; newest entry wins)")
-	.option("--replace", "with --import-cache: replace ~/.vigie-vuln/ wholesale instead of merging (previous dir kept as .bak unless --force)")
+	.option("--import-cache <file>", "merge a previously exported archive into ~/.vigie-vuln/ (keeps the local cache and config.json; the newest entry wins)")
+	.option("--replace", "with --import-cache: replace ~/.vigie-vuln/ entirely instead of merging (the previous directory is kept as .bak unless --force)")
 	.option("--include-config", "deprecated, ignored: the cache bundle never contains config.json (it holds API keys)")
 	.option("--export-anonymized <file>", "offline: write a path-free dependency descriptor and exit")
 	.option("--prepare-project <file>", "offline: prepare a path-free project descriptor for review")
-	.option("--import-anonymized <file>", "online, no --src: scan a descriptor to warm the caches")
+	.option("--import-anonymized <file>", "online, without a source tree: scan a descriptor to warm the caches")
 	.option("--prepare-offline <file>", "prepare a project archive from an anonymized descriptor")
 	.option("--output <file>", "archive destination for --prepare-offline")
-	.option("--force", "allow replacing a non-empty --target directory; with --import-cache --replace, skip backup")
+	.option("--force", "allow replacing a non-empty --target directory; with --import-cache --replace, skip the backup")
 	.option("-o, --report-output <dir>", "report output directory", "./vigievuln-report")
-	.option("--ignore-test", "skip test-scoped dependencies in report")
-	.option("--cve-refresh", "force re-download of CVE database")
-	.option("--cve-offline", "use cached CVE index only (no download)")
+	.option("--ignore-test", "leave test-scoped dependencies out of the report")
+	.option("--cve-refresh", "download the CVE database again")
+	.option("--cve-offline", "use the cached CVE index only (no download)")
 	.option("--osv-db", "enable matching against locally stored OSV advisories")
 	.option("--no-osv-db", "skip range matching against locally stored OSV advisories")
 	.option("--osv-db-refresh", "revalidate OSV package/version queries online")
-	.option("--snyk", "run snyk on cleaned POMs and merge into report (requires --target)")
-	.option("--typosquat", "flag npm/PyPI deps whose name is one edit from a popular package (heuristic typosquat/slopsquat detection)")
-	.option("--no-retire", "skip retire.js vendored-JS scan")
-	.option("--no-vendored-js-inventory", "don't list ALL identified vendored JS libs (chapter 1D) — keep only the vulnerable ones (chapter 2)")
-	.option("--retire-refresh", "ignore retire cache and re-scan")
-	.option("--transitive-depth <n>", "max transitive resolution depth", "20")
-	.option("--ecosystem <list>", "auto (default) | all | comma list of codec ids", "auto")
-	.option("--app-plugins <list>", "auto (default) | none | all | comma list of bundled application plugins", "auto")
-	.option("--scan-context <kind>", "application input context: source (default) | installation | component", "source")
+	.option("--snyk", "run Snyk on the cleaned POMs and merge its findings into the report (requires --target)")
+	.option("--typosquat", "flag npm and PyPI dependencies whose name is one edit away from a popular package (heuristic typosquat/slopsquat detection)")
+	.option("--no-retire", "skip the retire.js scan of vendored JavaScript")
+	.option("--no-vendored-js-inventory", "list only the vulnerable vendored JavaScript libraries, not every one identified")
+	.option("--retire-refresh", "ignore the retire.js cache and scan again")
+	.option("--transitive-depth <n>", "maximum depth of transitive resolution", "20")
+	.option("--ecosystem <list>", "auto, all, or a comma-separated list of codec IDs", "auto")
+	.option("--app-plugins <list>", "auto, none, all, or a comma-separated list of bundled application plugins", "auto")
+	.option("--scan-context <kind>", "what the application input is: source, installation or component", "source")
 	.option("--list-app-plugins", "list bundled application plugins and their qualified capabilities")
-	.option("--private-component <path>", "mark an application component path private; repeatable", (value, list) => [...list, value], [])
-	.option("--public-component <path=slug>", "verify a public WordPress plugin/theme catalogue slug; repeatable", (value, list) => [...list, value], [])
+	.option("--private-component <path>", "mark an application component path private; repeatable", (value, list = []) => [...list, value])
+	.option("--public-component <path=slug>", "verify a public WordPress plugin/theme catalogue slug; repeatable", (value, list = []) => [...list, value])
 	.option("--wordfence-feed <file>", "local Wordfence v3 vulnerability feed JSON snapshot for WordPress advisories")
 	.option("--drupal-advisories <file>", "local packages.drupal.org security-advisories JSON snapshot")
 	.option("--wordfence-live", "query Wordfence advisories (targeted software projection through a proxy; direct feed requires a client key)")
 	.option("--wordfence-feed-url <url>", "override the official Wordfence v3 production-feed URL for a live scan; custom URLs require a client API key")
 	.option("--wordfence-api-key <key>", "Wordfence v3 bearer key for a live feed (or set WORDFENCE_API_KEY)")
 	.option("--drupal-advisories-live [url]", "query the official packages.drupal.org security-advisories API live for the inventoried Drupal packages")
-	.option("--prestashop-advisories <file>", "local PrestaShop Github security-advisories JSON snapshot (the publisher's own machine feed)")
-	.option("--prestashop-advisories-live [url]", "query the official PrestaShop Github security-advisories feed live for the inventoried PrestaShop components")
-	.option("--typo3-advisories <file>", "local TYPO3 Github security-advisories JSON snapshot (the publisher's own machine feed)")
-	.option("--typo3-advisories-live [url]", "query the official TYPO3 Github security-advisories feed live for the inventoried TYPO3 components")
+	.option("--prestashop-advisories <file>", "local PrestaShop GitHub security-advisories JSON snapshot (the publisher's own machine feed)")
+	.option("--prestashop-advisories-live [url]", "query the official PrestaShop GitHub security-advisories feed live for the inventoried PrestaShop components")
+	.option("--typo3-advisories <file>", "local TYPO3 GitHub security-advisories JSON snapshot (the publisher's own machine feed)")
+	.option("--typo3-advisories-live [url]", "query the official TYPO3 GitHub security-advisories feed live for the inventoried TYPO3 components")
 	.option("--spip-advisories <file>", "local NVD SPIP security-advisories JSON snapshot (the only machine-readable SPIP source)")
 	.option("--spip-advisories-live [url]", "query the NVD SPIP product CVEs (cpe:2.3:a:spip:spip) live for the observed SPIP core version")
 	.option("--wp-checksums <file>", "local api.wordpress.org core checksums JSON snapshot to compare the WordPress core files against")
 	.option("--wp-checksums-live [url]", "fetch the official api.wordpress.org core checksums live and compare the WordPress core files; divergences are diagnostics, not CVEs")
-	.option("--wp-checksums-locale <locale>", "locale of the WordPress distribution checksums reference (default en_US)", "en_US")
+	.option("--wp-checksums-locale <locale>", "locale of the WordPress distribution checksums reference", "en_US")
 	.option("--max-advisory-age <duration>", "reject advisory snapshots older than this (e.g. 72h, 30d); the snapshot must declare its collection date")
 	.option("--no-maven", "skip the Maven codec")
 	.option("--no-gradle", "skip the Gradle codec")
@@ -641,27 +645,27 @@ program
 	.option("--no-cargo", "skip the Rust (Cargo) codec")
 	.option("--no-ruby", "skip the Ruby (Bundler) codec")
 	.option("--no-cpp", "skip Conan lockfiles and text manifests, Meson wraps and git submodules")
-	.option("--no-binaries", "skip scanning committed native binaries (.dll/.exe/.so/.dylib)")
+	.option("--no-binaries", "skip the committed native binaries (.dll/.exe/.so/.dylib)")
 	.option("--no-image-retire", "disable RetireJS inspection of image contents")
 	.option("--image-retire", "scan bundled JavaScript in image contents with RetireJS (excludes package stores)", false)
-	.option("--images", "enable image analysis in source-tree scans (off by default)", false)
+	.option("--images", "analyse the container images a source tree declares", false)
 	.option("--no-images", "skip image declaration discovery and image analysis in source-tree scans")
 	.option("--images-only", "scan only the container images the project declares (Dockerfile, Compose, Kubernetes…), into ./vigievuln-report-images: dependencies, CMS instances, binaries and certificates are left to a scan without this option")
 	.option("--image-platform <os/arch[/variant]>", "image platform when no platform is declared", "linux/amd64")
-	.option("--no-jars", "skip scanning embedded .jar/.war/.ear binaries for Maven coordinates")
-	.option("--no-certs", "skip scanning committed certificates, private/public keys (PEM/SSH/PuTTY/PGP) and keystores")
+	.option("--no-jars", "skip the Maven coordinates of embedded .jar/.war/.ear archives")
+	.option("--no-certs", "skip the committed certificates, private and public keys (PEM/SSH/PuTTY/PGP) and keystores")
 	.option("--no-hidden-text", "skip the search for runs of invisible Unicode characters in text files")
 	.option("--cert-expiry-days <n>", "warn on certificates expiring within N days", "90")
-	.option("--lang <code>", "report language: en (default) or fr. Chrome + CWE titles only, never the advisory text", "en")
-	.option("--eol-support", "also report frameworks/runtimes whose active (bug-fix) support has ended but still receive security fixes (status: unsupported)")
-	.option("--no-js", "alias: skip JS/npm/yarn manifests even if present (Maven-only)")
-	.option("--repo <eco=url...>", "extra registry as <ecosystem>=<url>, tried before the public one. Repeatable")
+	.option("--lang <code>", "report language, en or fr: the report's own texts and CWE titles, never the advisory texts", "en")
+	.option("--eol-support", "also report frameworks and runtimes whose active (bug-fix) support has ended but that still receive security fixes (status: unsupported)")
+	.option("--no-js", "skip the npm and Yarn manifests even if present (alias of -d npm,yarn)")
+	.option("--repo <eco=url...>", "extra registry as <ecosystem>=<url>, tried before the public one; repeatable")
 	.option("--add-repo <eco>", "persist a registry: --add-repo <ecosystem> <name> <url> [--auth user:pass] [--token TOK]")
 	.option("--remove-repo <eco>", "remove a persisted registry: --remove-repo <ecosystem> <name>")
 	.option("--list-repos", "list configured registries (grouped by ecosystem) and exit")
-	.option("--auth <user:pass>", "Basic auth for --add-repo")
-	.option("--token <token>", "Bearer token for --add-repo")
-	.option("--completion <shell>", "print shell completion script (bash|zsh)")
+	.option("--auth <user:pass>", "basic authentication for --add-repo")
+	.option("--token <token>", "bearer token for --add-repo")
+	.option("--completion <shell>", "print the shell completion script (bash or zsh)")
 	.option("--third-party-notices", "print the licenses and notices of the libraries VigieVuln is distributed with, and exit");
 
 // The -d / -a vocabularies, laid out once under the options instead of wrapped inside two
@@ -707,15 +711,15 @@ if (BARE_ARGV) {
 	ui.banner(pkg.version);
 	console.log(`
   Audit a source tree for ${chalk.bold("vulnerable")}, ${chalk.bold("end-of-life")}, ${chalk.bold("obsolete")} and ${chalk.bold("outdated")} dependencies.
-  Maven · Gradle · npm · Yarn · pnpm · Composer · PyPI · NuGet · Go · Ruby · Rust (Cargo) — no build tool needed.
+  Maven · Gradle · npm · Yarn · pnpm · Composer · PyPI · NuGet · Go · Ruby · Rust · C/C++ (Conan) — no build tool needed.
 
-  ${chalk.cyan("vigievuln scan <dir>")}                 full report: CVE + EOL + obsolete + outdated + licenses
-  ${chalk.cyan("vigievuln scan <input> --offline")}         air-gapped: warmed cache only, zero network
-  ${chalk.cyan("vigievuln scan <input> --fail-on high")}    CI gate: exit 1 on a high+ production CVE
-  ${chalk.cyan("vigievuln watch add <name> <dir>")}       keep a project under watch, alert when it changes
-  ${chalk.cyan("vigievuln system watch add <name> /")}    the same for this host, an inventory or an image
-  ${chalk.cyan("vigievuln login | logout | whoami")}     account session (legacy auth commands still work)
-  ${chalk.cyan("vigievuln project status")}              list your monitored projects
+  ${chalk.cyan("vigievuln scan <dir>")}                    full report: vulnerabilities, end of life, obsolete, outdated
+  ${chalk.cyan("vigievuln scan <input> --offline")}        air-gapped: the warmed cache only, no network
+  ${chalk.cyan("vigievuln scan <input> --fail-on high")}   CI gate: exit 1 on a high or critical production finding
+  ${chalk.cyan("vigievuln watch add <name> <dir>")}        keep a project under watch, alert when it changes
+  ${chalk.cyan("vigievuln system watch add <name> /")}     the same for this host, an inventory or an image
+  ${chalk.cyan("vigievuln login | logout | whoami")}       account session on the hosted service
+  ${chalk.cyan("vigievuln project status")}                list your projects on the hosted service
 
   ${chalk.dim("-h, --help")} for every option · ${chalk.dim("-v, --version")} · ${chalk.dim("docs/USAGE.md")} for the full guide
 `);
@@ -1034,7 +1038,7 @@ async function classifyMavenLibs(ids, repos) {
 	let probeRepos = repos;
 	if (!options.offline) {
 		probeRepos = await require("./lib/providers/maven/repo").reachableRepos(repos, { timeoutMs: 5000 });
-		if (!probeRepos.length) ui.warn("no Maven repository reachable — existence check skipped, cache reused; pass --offline on an air-gapped box");
+		if (!probeRepos.length) ui.warn("no Maven repository reachable: existence check skipped, cache reused; pass --offline on an air-gapped machine");
 	}
 	const noNetwork = options.offline || !probeRepos.length;
 	const fresh = cache.meta?.fetchedAt && require('./lib/cache/policy').fresh(cache.meta.fetchedAt, MAX_AGE_MS);
@@ -1051,11 +1055,11 @@ async function classifyMavenLibs(ids, repos) {
 	const absent = results.filter(r => r.found === false).map(r => r.id);
 	const unknown = results.filter(r => r.found === null).length;
 	if (absent.length) {
-		ui.warn(`${absent.length} lib(s) absent from all configured Maven repositories (possibly private):`);
+		ui.warn(`${ui.count(absent.length, "library", "libraries")} absent from every configured Maven repository (possibly private):`);
 		for (const id of absent.slice(0, 10)) ui.info(chalk.magenta(id));
 		if (absent.length > 10) ui.info(chalk.dim(`…and ${absent.length - 10} more`));
 	}
-	if (unknown) ui.info(chalk.dim(`${unknown} lib(s) with unknown registry presence — warm the presence cache online to classify them`));
+	if (unknown) ui.info(chalk.dim(`${ui.count(unknown, "library", "libraries")} with unknown registry presence: warm the presence cache online to classify them`));
 	return absent;
 }
 
@@ -1077,18 +1081,18 @@ function makeJarProgress() {
 		if (!ev) return;
 		if (ev.phase === "start") {
 			total = ev.total || 0;
-			if (total && !ui.isTTY) ui.info(chalk.dim(`scanning ${total} embedded archive(s) (.jar/.war/.ear)…`));
+			if (total && !ui.isTTY) ui.info(chalk.dim(`scanning ${ui.count(total, "embedded archive")} (.jar/.war/.ear)…`));
 		} else if (ev.phase === "scan" && total) {
 			if (ui.isTTY) {
 				const head = total ? `${ev.scanned}/${total}+` : String(ev.scanned);
 				process.stdout.write(`\r  ${chalk.dim("·")} ${chalk.dim(`reading embedded JARs (${head})`)} ${chalk.dim(ev.path)}\x1b[K`);
 			} else if (ev.scanned - lastLogged >= STEP) {
 				lastLogged = ev.scanned;
-				ui.info(chalk.dim(`… ${ev.scanned} archive(s) read (current: ${ev.path})`));
+				ui.info(chalk.dim(`… ${ui.count(ev.scanned, "archive")} read (current: ${ev.path})`));
 			}
 		} else if (ev.phase === "done") {
 			if (total && ui.isTTY) process.stdout.write("\r\x1b[K");
-			else if (total && !ui.isTTY) ui.info(chalk.dim(`scanned ${ev.scanned} archive(s) → ${ev.found} embedded coord(s)`));
+			else if (total && !ui.isTTY) ui.info(chalk.dim(`scanned ${ui.count(ev.scanned, "archive")} → ${ui.count(ev.found, "embedded coordinate")}`));
 		}
 	};
 }
@@ -1222,11 +1226,11 @@ let preparedSource;
 		// Resolve the project and query its package versions below. A global OSV
 		// seed is optional and must not be downloaded for a project archive.
 		ui.section("Anonymized descriptor");
-		ui.ok(`imported ${chalk.bold(resolved.size)} dep(s) across ${activeIds.join(", ") || "—"}`
-			+ (applications.length ? ` · ${chalk.bold(applications.length)} application(s) (${[...new Set(applications.map(a => a.type))].join(", ")})` : ""));
-		if (options.offline) ui.warn("--offline: caches won't warm; only useful to re-render from an already-warm cache");
+		ui.ok(`imported ${chalk.bold(ui.count(resolved.size, "dependency", "dependencies"))} across ${activeIds.join(", ") || "—"}`
+			+ (applications.length ? ` · ${chalk.bold(ui.count(applications.length, "application"))} (${[...new Set(applications.map(a => a.type))].join(", ")})` : ""));
+		if (options.offline) ui.warn("--offline: the caches are not warmed; this only renders again from a cache that is already warm");
 		if (runMaven && !reactor) ui.warn("This descriptor lacks Maven module resolution information; the offline cache may be incomplete. Re-export the descriptor from the extracted manifests with this version.");
-		if (!routedCommand?.descriptorScan && !resolved.size && !applications.length && !imageReferences.length) { ui.warn("descriptor has no dependencies or applications — nothing to scan"); process.exit(0); }
+		if (!routedCommand?.descriptorScan && !resolved.size && !applications.length && !imageReferences.length) { ui.warn("the descriptor has no dependency or application: nothing to scan"); process.exit(0); }
 		// Replay the external-parent / import-BOM backfill from the descriptor's carried hints.
 		// Workflow B has no source tree here, so the mainline store-based backfill can't run —
 		// without this, versionless deps (spring-boot-starter-*) stay unresolved and their CVE
@@ -1238,7 +1242,7 @@ let preparedSource;
 			const parentMgmt = await resolveBomManagedVersions(externalParents, { ...base, via: "parent", propertyOverrides });
 			for (const [k, v] of parentMgmt) if (!mgmt.has(k)) mgmt.set(k, v);
 			const filled = backfillVersions(resolved, mgmt);
-			if (filled) ui.ok(`backfilled ${chalk.bold(filled)} version(s) from ${externalParents.length} parent(s) + ${importBoms.length} BOM(s) in the descriptor`);
+			if (filled) ui.ok(`backfilled ${chalk.bold(ui.count(filled, "version"))} from ${ui.count(externalParents.length, "parent")} and ${ui.count(importBoms.length, "BOM")} in the descriptor`);
 		}
 		// Warm retire signatures (online) so the archive carries them: the offline scan looks
 		// for vendored JavaScript in any tree, with or without an npm manifest in the descriptor.
@@ -1268,7 +1272,7 @@ let preparedSource;
 					wpChecksumsLocale: options.wpChecksumsLocale || "en_US",
 					nvdApiKey: require("./lib/config").getNvdApiKey(),
 				});
-				if (warmed.drupal) ui.ok(`Drupal advisory snapshot warmed (${warmed.drupal} package(s)) → advisory-snapshots/ — carried by --export-cache, reused offline`);
+				if (warmed.drupal) ui.ok(`Drupal advisory snapshot warmed (${ui.count(warmed.drupal, "package")}) → advisory-snapshots/ — carried by --export-cache, reused offline`);
 				if (warmed.prestashop) ui.ok("PrestaShop advisory snapshot warmed → advisory-snapshots/ — carried by --export-cache, reused offline");
 				if (warmed.typo3) ui.ok("TYPO3 advisory snapshot warmed → advisory-snapshots/ — carried by --export-cache, reused offline");
 				if (warmed.spip) ui.ok("SPIP advisory snapshot warmed (NVD product CVEs) → advisory-snapshots/ — carried by --export-cache, reused offline");
@@ -1390,18 +1394,18 @@ let preparedSource;
 		const ecoKey = d.ecosystemType || d.ecosystem;
 		ecoCount[ecoKey] = (ecoCount[ecoKey] || 0) + 1;
 	}
-	if (runMaven) ui.ok(`${chalk.bold("Maven".padEnd(8))} ${mavenCtx ? mavenCtx.pomFiles.length + " module(s) · " : ""}${ecoCount.maven || 0} direct dep(s)`);
-	if (runGradle) ui.ok(`${chalk.bold("Gradle".padEnd(8))} ${ecoCount.gradle || 0} direct dep(s)`);
-	if (runNpm)   ui.ok(`${chalk.bold("npm/yarn".padEnd(8))} ${ecoCount.npm || 0} dep(s)`);
+	if (runMaven) ui.ok(`${chalk.bold("Maven".padEnd(8))} ${mavenCtx ? ui.count(mavenCtx.pomFiles.length, "module") + " · " : ""}${ui.count(ecoCount.maven || 0, "direct dependency", "direct dependencies")}`);
+	if (runGradle) ui.ok(`${chalk.bold("Gradle".padEnd(8))} ${ui.count(ecoCount.gradle || 0, "direct dependency", "direct dependencies")}`);
+	if (runNpm)   ui.ok(`${chalk.bold("npm/yarn".padEnd(8))} ${ui.count(ecoCount.npm || 0, "dependency", "dependencies")}`);
 	for (const [id, n] of Object.entries(ecoCount)) {
 		if (id === "maven" || id === "gradle" || id === "npm") continue;
-		ui.ok(`${chalk.bold(((getCodec(id)?.label) || id).padEnd(8))} ${n} dep(s)`);
+		ui.ok(`${chalk.bold(((getCodec(id)?.label) || id).padEnd(8))} ${ui.count(n, "dependency", "dependencies")}`);
 	}
-	if (embeddedCount) ui.ok(`${chalk.bold("Embedded".padEnd(8))} ${embeddedCount} coord(s) in .jar/.war/.ear`);
-	if (binaryCount) ui.ok(`${chalk.bold("Binary".padEnd(8))} ${binaryCount} native lib(s) (.dll/.exe/.so/.dylib)`);
-	if (!Object.keys(ecoCount).length && !embeddedCount && !binaryCount && !imageDiscovery.references.length) ui.warn("no dependencies found in the source tree");
+	if (embeddedCount) ui.ok(`${chalk.bold("Embedded".padEnd(8))} ${ui.count(embeddedCount, "coordinate")} in .jar/.war/.ear`);
+	if (binaryCount) ui.ok(`${chalk.bold("Binary".padEnd(8))} ${ui.count(binaryCount, "native library", "native libraries")} (.dll/.exe/.so/.dylib)`);
+	if (!Object.keys(ecoCount).length && !embeddedCount && !binaryCount && !imageDiscovery.references.length) ui.warn("no dependency found in the source tree");
 	if (collectWarnings.length) {
-		ui.warn(`${collectWarnings.length} manifest warning(s) — best-effort / no lockfile:`);
+		ui.warn(`${ui.count(collectWarnings.length, "manifest warning")} (best effort, no lockfile):`);
 		for (const w of collectWarnings.slice(0, 5)) ui.info(chalk.dim(w.message));
 		if (collectWarnings.length > 5) ui.info(chalk.dim(`…and ${collectWarnings.length - 5} more`));
 	}
@@ -1437,7 +1441,7 @@ let preparedSource;
 				const { runApplicationPlugins } = require("./lib/applications/plugins/runner");
 				const appState = await runApplicationPlugins(options.src, { plugins: allApplicationPlugins(),
 					selection: options.appPlugins, resolvedDeps: resolved, activeCodecIds: activeIds, offline: true,
-					publicComponents: options.publicComponent, privateComponentPaths: options.privateComponent });
+					publicComponents: options.publicComponent || [], privateComponentPaths: options.privateComponent || [] });
 				applications = appState.applications.map(app => {
 					const core = appState.inventory.find(c => c.applicationId === app.id && c.kind === "core");
 					// Public catalogue identities only — private/custom components never
@@ -1463,16 +1467,16 @@ let preparedSource;
 		catch (e) { console.error(chalk.red(`❌  could not write --export-anonymized file: ${e.message}`)); process.exit(1); }
 		const ecoSummary = Object.entries(descriptor.summary.byEcosystem).map(([k, v]) => `${k}:${v}`).join(", ");
 		ui.section("Anonymized export");
-		ui.ok(`${chalk.bold(descriptor.summary.total)} dep(s) (${ecoSummary || "none"}) → ${chalk.white(options.exportAnonymized)}`);
-		ui.info(chalk.dim("dependency coordinates and filtered version hints — exclude private coordinates and review before transfer."));
-		if (omittedProperties) ui.warn(`${omittedProperties} Maven property value(s) omitted for privacy. Unusual version-property overrides used only by uncached external parents may require review.`);
-		if (!descriptor.summary.total && !descriptor.imageReferences?.length) ui.warn("no dependencies collected — descriptor is empty");
+		ui.ok(`${chalk.bold(ui.count(descriptor.summary.total, "dependency", "dependencies"))} (${ecoSummary || "none"}) → ${chalk.white(options.exportAnonymized)}`);
+		ui.info(chalk.dim("dependency coordinates and filtered version hints: leave out private coordinates and review the file before transferring it."));
+		if (omittedProperties) ui.warn(`${ui.count(omittedProperties, "Maven property value")} omitted for privacy. Unusual version-property overrides used only by uncached external parents may require review.`);
+		if (!descriptor.summary.total && !descriptor.imageReferences?.length) ui.warn("no dependency collected: the descriptor is empty");
 		// Guide the operator through the remaining two phases (the descriptor file +
 		// this run's --src are filled in so the commands are copy-paste ready).
 		const descFile = options.exportAnonymized;
 		const srcShown = options.src || "./proj";
 		ui.section("Next steps");
-		ui.info(`${chalk.dim("Phase 2 —")} ${chalk.cyan("ONLINE")} ${chalk.dim("(any box, no --src): warm the caches, then bundle them")}`);
+		ui.info(`${chalk.dim("Phase 2 —")} ${chalk.cyan("ONLINE")} ${chalk.dim("(any machine, without the sources): warm the caches, then bundle them")}`);
 		ui.info("  " + chalk.white(`vigievuln cache prepare ${descFile} --output vigievuln-cache.tar.gz`));
 		ui.info(`${chalk.dim("Phase 3 —")} ${chalk.cyan("OFFLINE")} ${chalk.dim("(back here): import the cache, then run the full report")}`);
 		ui.info("  " + chalk.white("vigievuln cache import vigievuln-cache.tar.gz"));
@@ -1538,12 +1542,12 @@ let preparedSource;
 				(eff && eff.depMgmt && eff.depMgmt.length ? resolvable : unresolved).push(id);
 			}));
 			if (resolvable.length) {
-				ui.ok(`${resolvable.length} external parent POM(s) resolved from Maven Central${options.offline ? " (cache)" : ""} — managed versions backfilled`);
+				ui.ok(`${ui.count(resolvable.length, "external parent POM")} resolved from Maven Central${options.offline ? " (cache)" : ""}: managed versions backfilled`);
 				for (const id of resolvable.slice(0, 10)) ui.info(chalk.green(id));
 				if (resolvable.length > 10) ui.info(chalk.dim(`…and ${resolvable.length - 10} more`));
 			}
 			if (unresolved.length) {
-				ui.warn(`${unresolved.length} parent POM(s) not resolvable — likely private${options.offline ? " (or not in the warmed cache)" : ""}; Snyk will fail on these:`);
+				ui.warn(`${ui.count(unresolved.length, "parent POM")} not resolvable, likely private${options.offline ? " (or not in the warmed cache)" : ""}${options.target ? "; Snyk will fail on these" : ""}:`);
 				for (const id of unresolved.slice(0, 10)) ui.info(chalk.yellow(id));
 				if (unresolved.length > 10) ui.info(chalk.dim(`…and ${unresolved.length - 10} more`));
 			}
@@ -1574,20 +1578,20 @@ let preparedSource;
 					return !(allPomMetadata.byId[id] || allPomMetadata.byId[`${parts[0]}:${parts[1]}`]);
 				});
 			if (excludedLibs.length) {
-				ui.warn(`${excludedLibs.length} excluded-and-missing library(ies):`);
+				ui.warn(`${ui.count(excludedLibs.length, "excluded and missing library", "excluded and missing libraries")}:`);
 				for (const id of excludedLibs.slice(0, 10)) ui.info(chalk.magenta(id));
 				if (excludedLibs.length > 10) ui.info(chalk.dim(`…and ${excludedLibs.length - 10} more`));
 			} else {
-				ui.ok("no excluded-and-missing libraries");
+				ui.ok("no excluded and missing libraries");
 			}
 		}
 
-		if (!readOnly) ui.ok(`${chalk.bold(wrotePom)} cleaned POM(s) written → ${chalk.white(options.target)}`);
-		else ui.info(chalk.dim(`${wrotePom} POM(s) cleanable (read-only — pass -t <dir> to write them)`));
+		if (!readOnly) ui.ok(`${chalk.bold(ui.count(wrotePom, "cleaned POM"))} written → ${chalk.white(options.target)}`);
+		else ui.info(chalk.dim(`${ui.count(wrotePom, "POM")} can be cleaned (read-only: pass -t <dir> to write the cleaned files)`));
 	}
 
 	if (!readOnly && copiedManifests) {
-		ui.ok(`${chalk.bold(copiedManifests)} non-Maven lockfile/manifest(s) mirrored → ${chalk.white(options.target)} ${chalk.dim("(so snyk --all-projects scans every ecosystem)")}`);
+		ui.ok(`${chalk.bold(ui.count(copiedManifests, "non-Maven lockfile or manifest", "non-Maven lockfiles and manifests"))} copied → ${chalk.white(options.target)} ${chalk.dim("(so that snyk --all-projects scans every ecosystem)")}`);
 	}
 
 	// ---------- Extraction mode: -t without an explicit scan consumer stops here ----------
@@ -1595,8 +1599,8 @@ let preparedSource;
 	// existence check, when online) is printed. No CVE/EOL/outdated pass, no report.
 	if (extractOnly) {
 		ui.section("Extraction done");
-		ui.info(chalk.dim("-t is an extraction step: cleaned tree + POM analysis only, no vulnerability scan."));
-		ui.info(chalk.dim("for the vigievuln report: ") + chalk.white(`vigievuln scan ${options.src}`) + chalk.dim("  ·  or add --snyk / --report-<type> / --fail-on to this command"));
+		ui.info(chalk.dim("-t only extracts: the cleaned tree and the POM analysis, no vulnerability scan."));
+		ui.info(chalk.dim("for the VigieVuln report: ") + chalk.white(`vigievuln scan ${options.src}`) + chalk.dim("  ·  or add --snyk, --report-<type> or --fail-on to this command"));
 		ui.section("Next step");
 		ui.info(`run Snyk on the cleaned tree:`);
 		console.log("    " + chalk.white(`cd ${options.target} && snyk test --json --all-projects | snyk-to-html -o ../snyk-deps-check.html`));
@@ -1705,12 +1709,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 					(options.spipAdvisories || spipLiveUrl) && "spip-security-advisories",
 					(options.wpChecksums || wpChecksumsLiveUrl) && "wordpress-checksums"].filter(Boolean) });
 			applicationRelations = buildApplicationRelations(options.src, appState.applications, appState.inventory, resolved);
-			if (appState.applications.length) ui.info(chalk.dim(`${appState.applications.length} application(s), ${appState.inventory.length} component(s) inventoried`));
+			if (appState.applications.length) ui.info(chalk.dim(`${ui.count(appState.applications.length, "application")}, ${ui.count(appState.inventory.length, "component")} inventoried`));
 			// Cached advisory snapshots (drupal/prestashop/typo3 feeds, wp checksums) auto-
 			// reused under --offline carry completeness "tool-fetched" — live fetches are
 			// impossible here, so any such row is a cache reuse worth announcing.
 			if (offline && appState.coverage.some(c => c.sourceSnapshot?.completeness === "tool-fetched"))
-				ui.info(chalk.dim("--offline: advisory snapshot(s) reused from the imported cache (advisory-snapshots/)"));
+				ui.info(chalk.dim("--offline: advisory snapshots reused from the imported cache (advisory-snapshots/)"));
 			// The lanes may have run from a cached snapshot (auto-consumed) — only warn
 			// when the coverage rows say the lane genuinely did not execute.
 			const laneRan = sourceId => appState.coverage.some(c => c.sourceId === sourceId && c.execution !== "not-run");
@@ -1734,13 +1738,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// ---- Vulnerability database update (global step progress) ----
 	ui.section("Vulnerability database update");
 	if (offline) ui.info(chalk.dim("--offline: cached data only, no network"));
-	else ui.info(chalk.dim("First scans may take longer while caches fill."));
+	else ui.info(chalk.dim("The first scans take longer while the caches fill."));
 
 	const hasNvdKey = !!getNvdApiKey();
 	if (options.nvd && !offline && !hasNvdKey && !options.vigievulnProxy) {
-		ui.warn(chalk.yellow("No NVD API key — enrichment throttled to 5 req/30s (slow)."));
-		ui.info(chalk.dim("Free & instant key: https://nvd.nist.gov/developers/request-an-api-key"));
-		ui.info(chalk.dim("then: vigievuln --set-nvd-key <KEY>"));
+		ui.warn(chalk.yellow("No NVD API key: enrichment is limited to 5 requests per 30 s (slow)."));
+		ui.info(chalk.dim("A free key, issued at once: https://nvd.nist.gov/developers/request-an-api-key"));
+		ui.info(chalk.dim("then: vigievuln --set-nvd-key <key>"));
 	}
 
 	// Decide which update steps will run (from flags) so the [n/N] counter is accurate.
@@ -1876,7 +1880,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const filled = backfillVersions(resolved, mgmt);
 			gradleBomDepMgmt = await resolveBomManagedVersions(inferredGradleBoms, base);
 			const gradleFilled = backfillVersions(resolved, gradleBomDepMgmt);
-			st.done(`${filled + gradleFilled} dep version(s) from ${allBoms.length + inferredGradleBoms.length} BOM(s) + ${externalParents.length} parent(s)`);
+			st.done(`${ui.count(filled + gradleFilled, "dependency version")} from ${ui.count(allBoms.length + inferredGradleBoms.length, "BOM")} and ${ui.count(externalParents.length, "parent")}`);
 		} catch (err) { st.fail(err.message); scanWarnings.push({type:'dependency-coverage',message:'Maven BOM or parent resolution failed; dependency coverage is incomplete.'}); }
 	}
 
@@ -1894,7 +1898,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				deps2Exclude,
 				...mavenCoverage,
 			});
-			st.done(`${rr.modules} module(s), ${resolved.size} dependencies${rr.dropped.length ? `, ${rr.dropped.length} managed-only coord(s) on no classpath` : ""}`);
+			st.done(`${ui.count(rr.modules, "module")}, ${ui.count(resolved.size, "dependency", "dependencies")}${rr.dropped.length ? `, ${ui.count(rr.dropped.length, "managed-only coordinate")} on no classpath` : ""}`);
 			if (verbose && rr.dropped.length) console.log(chalk.gray(`   not on any classpath, not scanned: ${rr.dropped.slice(0, 10).join(", ")}${rr.dropped.length > 10 ? ", …" : ""}`));
 		} catch (err) { st.fail(err.message); scanWarnings.push({type:'dependency-coverage',message:'Maven reactor resolution failed; dependency coverage is incomplete.'}); }
 	}
@@ -1931,7 +1935,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const { settleManagedOnly } = require("./lib/advisories/cve-match");
 		const settled = settleManagedOnly(resolved);
 		if (verbose && settled.dropped.length) {
-			console.log(chalk.gray(`   ${settled.dropped.length} <dependencyManagement>-only pin(s) not on any classpath, not scanned: ${settled.dropped.slice(0, 10).join(", ")}${settled.dropped.length > 10 ? ", …" : ""}`));
+			console.log(chalk.gray(`   ${ui.count(settled.dropped.length, "<dependencyManagement>-only pin")} on no classpath, not scanned: ${settled.dropped.slice(0, 10).join(", ")}${settled.dropped.length > 10 ? ", …" : ""}`));
 		}
 	}
 
@@ -1971,7 +1975,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			if (r.meta?.stale || r.meta?.timestampUnknown) scanWarnings.push({type:"source-stale",message:`CVEProject: proxy response ${r.meta.timestampUnknown ? "has no trustworthy collection timestamp" : "is stale"}; advisory coverage may be outdated.`});
 			// The native revision answered: a note on the data used, not a gap.
 			if (r.meta?.conflict) scanWarnings.push({type:"source-unavailable",severity:"info",kind:"limit",message:"CVEProject: a native record conflicts with the proxy corpus; the native revision or rejection was used."});
-			st.done(`${cveMatches.length} match(es)${cveDataDate ? ` · ${String(cveDataDate).slice(0, 10)}` : ""}`);
+			st.done(`${ui.count(cveMatches.length, "match", "matches")}${cveDataDate ? ` · ${String(cveDataDate).slice(0, 10)}` : ""}`);
 		} catch (err) {
 			st.fail(err.message);
 			scanWarnings.push({type:"source-unavailable",message:`CVEProject: ${err.message}; Maven CVE coverage is incomplete.`});
@@ -1996,12 +2000,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// "active support ended, security fixes still provided" (status: unsupported).
 	const eolSummaryLabel = list => {
 		const u = list.filter(e => e.status === "unsupported").length;
-		return `${list.length - u} EOL${u ? `, ${u} out of support` : ""}`;
+		return `${list.length - u} at end of life${u ? `, ${u} out of active support` : ""}`;
 	};
 	let eolResults = [];
 	let commercialBuildNotes = [];
 	if (willEol) {
-		const st = progress.start("EOL frameworks (endoflife.date)");
+		const st = progress.start("End of life (endoflife.date)");
 		try {
 			eolResults = await outdated.checkEolDeps(resolved, { verbose, offline, eolSupport: !!options.eolSupport });
 			st.done(eolSummaryLabel(eolResults));
@@ -2156,7 +2160,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				refreshCveList, onProgress: (p, t) => st.tick(p, t), onWarning: w => scanWarnings.push(w) });
 			const before = cveMatches.length;
 			cveMatches = mergeBySource(cveMatches, products.matches);
-			st.done(`${products.matches.length} vulns · +${cveMatches.length - before} after merge`);
+			st.done(`${ui.count(products.matches.length, "vulnerability", "vulnerabilities")} · +${cveMatches.length - before} after merge`);
 		} catch (err) {
 			st.fail(err.message);
 			scanWarnings.push({type:"source-unavailable",message:`NVD products (C/C++): ${err.message}; advisory coverage is incomplete.`});
@@ -2176,7 +2180,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			reviewedMatched = true;
 			const before = cveMatches.length;
 			cveMatches = mergeBySource(cveMatches, osvMatches);
-			st.done(`${osvMatches.length} vulns · +${cveMatches.length - before} after merge`);
+			st.done(`${ui.count(osvMatches.length, "vulnerability", "vulnerabilities")} · +${cveMatches.length - before} after merge`);
 		} catch (err) {
 			st.fail(err.message);
 			scanWarnings.push({type:"source-unavailable",message:`OSV: ${err.message}; advisory coverage is incomplete. Existing advisory data was preserved.`});
@@ -2203,9 +2207,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				onWarning: warning => scanWarnings.push(warning), onUnknown: names => { unknownPackages = names; } });
 			const before = cveMatches.length;
 			cveMatches = mergeBySource(cveMatches, pkMatches);
-			st.done(`${pkMatches.length} advisories matched · +${cveMatches.length - before} after merge` +
-				(skippedOtherRegistry.length ? ` · ${skippedOtherRegistry.length} non-Packagist package(s) skipped` : "") +
-				(unknownPackages.length ? ` · ${unknownPackages.length} package(s) with unknown coverage` : ""));
+			st.done(`${ui.count(pkMatches.length, "advisory", "advisories")} matched · +${cveMatches.length - before} after merge` +
+				(skippedOtherRegistry.length ? ` · ${ui.count(skippedOtherRegistry.length, "non-Packagist package")} skipped` : "") +
+				(unknownPackages.length ? ` · ${ui.count(unknownPackages.length, "package")} with unknown coverage` : ""));
 			if (skippedOtherRegistry.length) scanWarnings.push({ type: "packagist-non-packagist-package",
 				message: `${skippedOtherRegistry.length} Composer package(s) from another registry were not queried against Packagist: ${skippedOtherRegistry.join(", ")}. Their application advisory coverage remains incomplete.` });
 			if (unknownPackages.length) scanWarnings.push({ type: "packagist-advisory-data-unknown",
@@ -2225,7 +2229,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				forceUpdate: options.forceUpdate, onConsulted: discoveryCoverage.consulted, onWarning: warning => scanWarnings.push(warning) });
 			const before = cveMatches.length;
 			cveMatches = mergeBySource(cveMatches, rubyMatches);
-			st.done(`${rubyMatches.length} advisories matched · +${cveMatches.length - before} after merge`);
+			st.done(`${ui.count(rubyMatches.length, "advisory", "advisories")} matched · +${cveMatches.length - before} after merge`);
 		} catch (err) {
 			st.fail(err.message);
 			scanWarnings.push({type:"source-unavailable",message:`Ruby advisory database: ${err.message}; advisory coverage is incomplete.`});
@@ -2299,7 +2303,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				});
 				for (const c of prepared.coverage) {
 					sourceConsultations.push({capability:'sources',collector:c.source,execution:c.execution,result:c.status,reason:c.reason,fetchedAt:c.fetchedAt});
-					if (c.issue && c.issue!=='refresh-failed') scanWarnings.push({type:'source-unavailable',source:c.source,message:`CVEProject: ${c.reason}.`});
+					if (c.issue && c.issue!=='refresh-failed') scanWarnings.push({type:'source-unavailable',source:c.source,message:`CVEProject: ${String(c.reason).replace(/\.$/, '')}.`});
 					if (c.issue) preparationIssue = c;
 				}
 				for (const warning of prepared.warnings) scanWarnings.push(typeof warning==='string'?{type:'source-unavailable',message:warning}:warning);
@@ -2313,7 +2317,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			undecidableAdvisories.push(...native.unknown);
 			if (preparationIssue?.issue === 'missing-source') st.skip(preparationIssue.reason);
 			else if (preparationIssue) st.fail(preparationIssue.reason);
-			else st?.done("Package matching complete");
+			else st?.done("package matching complete");
 		} catch (err) {
 			st?.fail(err.message);
 			scanWarnings.push({type:'source-unavailable',message:`Native advisories: ${err.message}; coverage is incomplete.`});
@@ -2392,7 +2396,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 					filtered = cveMatches.filter(m => m.cpeFiltered).length;
 				} catch (err) { ui.warn(`CPE refinement skipped: ${err.message}`); }
 				const uniqueCves = new Set(cveMatches.map(m => m.cve?.id)).size;
-				st.done(`${uniqueCves} CVE${nvdAdded ? ` · +${nvdAdded} via NVD ranges` : ""}${filtered ? ` · ${filtered} false-positive(s) filtered` : ""}${hasNvdKey || options.vigievulnProxy ? "" : " · no key (slow)"}`);
+				st.done(`${ui.count(uniqueCves, "CVE")}${nvdAdded ? ` · +${nvdAdded} via NVD ranges` : ""}${filtered ? ` · ${ui.count(filtered, "false positive")} filtered` : ""}${hasNvdKey || options.vigievulnProxy ? "" : " · no key (slow)"}`);
 			} catch (err) {
 				st.fail(err.message);
 				scanWarnings.push(nvdBindings.length
@@ -2432,7 +2436,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				const { enrichKev } = require("./lib/providers/kev/enrich");
 				await enrichKev(cveMatches, { verbose, offline, hostedProxy: !!options.vigievulnProxy });
 				const kevd = cveMatches.filter(m => m.cve?.kev).length;
-				st.done(`${kevd} known-exploited`);
+				st.done(`${kevd} known exploited`);
 			} catch (err) { st.fail(err.message); scanWarnings.push({type:"source-unavailable",message:`CISA KEV: ${err.message}; exploitation status is incomplete.`}); }
 		}
 	}
@@ -2478,9 +2482,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 						try {
 							const { enrichMatches } = require("./lib/providers/nvd/enrich");
 							await enrichMatches(retireMatches, { ...options, verbose, offline, mirror: options.nvdMirror !== false, onProgress: (p, t) => st.tick(p, t) });
-						} catch (err) { if (verbose) ui.warn(`vendored-JS NVD enrichment skipped: ${err.message}`); }
+						} catch (err) { if (verbose) ui.warn(`NVD enrichment of vendored JavaScript skipped: ${err.message}`); }
 					}
-					st.done(`${retireMatches.length} finding(s)${invN ? ` · ${invN} lib(s) inventoried` : ""}`);
+					st.done(`${ui.count(retireMatches.length, "finding")}${invN ? ` · ${ui.count(invN, "library", "libraries")} inventoried` : ""}`);
 				}
 			} catch (err) { st.fail(err.message); retireWarnings.push({ type: "retire-failed", message: `retire.js scan failed: ${err.message} — vendored-JS chapters (1D / 2) not covered.` }); }
 		}
@@ -2497,7 +2501,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			certFindings = scanCertificates(options.src, { srcRoot: options.src, excludePath, defaultExcludes, expiryDays: certExpiryDays });
 			const priv = certFindings.filter(c => c.kind === "private-key").length;
 			const expired = certFindings.filter(c => c.issues.some(i => i.type === "cert-expired")).length;
-			st.done(`${certFindings.length} item(s)${priv ? ` · ${priv} private key(s)` : ""}${expired ? ` · ${expired} expired` : ""}`);
+			st.done(`${ui.count(certFindings.length, "item")}${priv ? ` · ${ui.count(priv, "private key")}` : ""}${expired ? ` · ${expired} expired` : ""}`);
 		} catch (err) { st.fail(err.message); }
 	}
 
@@ -2508,7 +2512,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const st = progress.start("Hidden text");
 		try {
 			hiddenText = require("./lib/hidden-text/scan").scanHiddenText(options.src, { srcRoot: options.src, excludePath, defaultExcludes });
-			st.done(`${hiddenText.examined} file(s) examined · ${hiddenText.findings.length} with invisible characters${hiddenText.notExamined.length ? ` · ${hiddenText.notExamined.length} not examined` : ""}`);
+			st.done(`${ui.count(hiddenText.examined, "file")} examined · ${hiddenText.findings.length} with invisible characters${hiddenText.notExamined.length ? ` · ${hiddenText.notExamined.length} not examined` : ""}`);
 		} catch (err) { st.fail(err.message); }
 	}
 
@@ -2556,7 +2560,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const status = result.coverage[0];
 			if (status?.execution === 'not-applicable') st?.skip('no CVE');
 			else if (status?.execution === 'failed') st?.fail(status.reason);
-			else st?.done(`${status?.count || 0} CVE(s) enriched${status?.execution === 'partial' ? (recordEnrichment ? ' · some enrichment unavailable' : ' · incomplete coverage') : ''}`);
+			else st?.done(`${ui.count(status?.count || 0, 'CVE')} enriched${status?.execution === 'partial' ? (recordEnrichment ? ' · some enrichment unavailable' : ' · incomplete coverage') : ''}`);
 		}
 	}
 
@@ -2574,13 +2578,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			if(phase!==imageProgressPhase){
 				if(!imageProgressPhase)ui.section('Images');
 				const label=phase==='inventory'?'Image inventories':'Image vulnerability analysis';
-				if(!ui.isTTY)ui.info(`${label}: ${event.total} image(s)`);
+				if(!ui.isTTY)ui.info(`${label}: ${ui.count(event.total, 'image')}`);
 				imageProgressStep=imageProgress.start(label);imageProgressPhase=phase;
 			}
 			const finished=event.phase==='acquired'||event.phase==='assessed';
 			const detail=event.stage?`${event.stage}${event.items?` ${event.processed}/${event.items}`:''} · `:'';
 			imageProgressStep.tick(`${finished?event.completed:event.completed+1}/${event.total} · ${detail}${event.reference}`);
-			if(finished && event.completed===event.total)imageProgressStep.done(`${event.total} image(s) processed`);
+			if(finished && event.completed===event.total)imageProgressStep.done(`${ui.count(event.total, 'image')} processed`);
 		},
 	});
 	cveMatches = mergeBySource(cveMatches, imageState.matches);
@@ -2604,7 +2608,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	{
 		const { attributeMatchOrigins } = require("./lib/findings/attribution");
 		const reattributed = attributeMatchOrigins(cveMatches);
-		if (reattributed && verbose) console.log(`   re-attributed ${reattributed} match(es) to their resolving manifest/module`);
+		if (reattributed && verbose) console.log(`   ${ui.count(reattributed, "match", "matches")} attributed again to the manifest or module that resolves them`);
 	}
 	// 6a-ter. Paid support past the open-source end of life (endoflife.date extendedSupport):
 	// per EOL finding, the build of its own branch that fixes the CVEs found, the newest
@@ -2643,11 +2647,11 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	const typosquats = options.typosquat ? detectTyposquats(resolved) : [];
 	if (maliciousCount || typosquats.length) {
 		ui.section("Supply-chain risk");
-		if (maliciousCount) ui.warn(chalk.red.bold(`${maliciousCount} KNOWN-MALICIOUS package advisory(ies) (MAL-…) — treat the build as compromised`));
+		if (maliciousCount) ui.warn(chalk.red.bold(`${ui.count(maliciousCount, "known malicious package advisory", "known malicious package advisories")} (MAL-…): treat the build as compromised`));
 		if (typosquats.length) {
-			ui.warn(`${typosquats.length} suspected typosquat(s) — heuristic, verify each is intentional:`);
+			ui.warn(`${ui.count(typosquats.length, "suspected typosquat")} (heuristic: check that each one is intended):`);
 			for (const t of typosquats.slice(0, 15)) console.log("    " + chalk.yellow(t.name) + chalk.dim(` (${t.ecosystem}) ≈ ${t.resembles}`));
-			if (typosquats.length > 15) console.log(chalk.dim(`    …and ${typosquats.length - 15} more (see JSON export)`));
+			if (typosquats.length > 15) console.log(chalk.dim(`    …and ${typosquats.length - 15} more (see the JSON export)`));
 		}
 	}
 
@@ -2674,7 +2678,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			}
 			suppressedCount = applySuppressions(cveMatches, rules);
 			const via = [options.ignore && "--ignore", options.vex && "--vex"].filter(Boolean).join(" + ");
-			if (suppressedCount) ui.info(chalk.dim(`triage: ${suppressedCount} finding(s) suppressed by ${via}`));
+			if (suppressedCount) ui.info(chalk.dim(`triage: ${ui.count(suppressedCount, "finding")} suppressed by ${via}`));
 		} catch (err) { ui.warn(`suppression skipped: ${err.message}`); }
 	}
 
@@ -2941,7 +2945,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 
 	const wrote = [];
 	if (options.failOnNew && diff?.summary.cve.unassessedAddedProduction) {
-		console.error("Cannot determine whether all current production findings are new against this baseline.");
+		console.error("Cannot tell whether every current production finding is new: the baseline is incomplete or does not cover them all.");
 		process.exitCode = 2;
 		console.error(reliability.cancellation([],options.lang));
 		return;
@@ -2950,7 +2954,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 
 	heading("CVE · production", prodActive.length, fmtStats(stats) + (kevCount ? "  " + terminal.kevBadge(kevCount) : ""));
 	terminal.printFindings(prodActive, 12);
-	if (cpeFilteredCount) console.log(chalk.dim(`    ${cpeFilteredCount} likely false positive(s) → report appendix`));
+	if (cpeFilteredCount) console.log(chalk.dim(`    ${ui.count(cpeFilteredCount, "likely false positive")} → report appendix`));
 
 	heading("CVE · dev", devActive.length, devActive.length ? fmtStats(devStats) : "");
 
@@ -2960,7 +2964,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const top = (m.dep.manifestPaths?.[0] || "").split("!/")[0];
 			console.log(terminal.findingLine(m, { scores: false, suffix: chalk.dim(`  ⊂ ${top}`) }));
 		}
-		if (embeddedActive.length > 8) console.log(chalk.dim(`    …and ${embeddedActive.length - 8} more (see report ch.1B)`));
+		if (embeddedActive.length > 8) console.log(chalk.dim(`    …and ${embeddedActive.length - 8} more (see the report)`));
 	}
 
 	{
@@ -2974,42 +2978,42 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				const flags = [e.knownMalicious ? chalk.bgRed.white(" malicious ") : null, e.contentMismatch ? chalk.red(`extension≠content (.${e.contentMismatch.extension} → ${e.contentMismatch.actual})`) : null, e.nameMismatch ? chalk.yellow("name≠checksum") : null, e.shouldBeManaged ? chalk.cyan("should-be-managed") : null, (e.noOnlineInfo ? chalk.dim("unknown") : null)].filter(Boolean).join(" ");
 				console.log("    " + chalk.white(path.basename(String(e.path))) + "  " + chalk.dim(id) + (flags ? "  " + flags : ""));
 			}
-			if (inv.length > 10) console.log(chalk.dim(`    …and ${inv.length - 10} more (see report ch.1C)`));
+			if (inv.length > 10) console.log(chalk.dim(`    …and ${inv.length - 10} more (see the report)`));
 		}
 	}
 
 	if (certFindings.length) {
 		const privN = certFindings.filter(c => c.kind === "private-key").length;
 		const expiredN = certFindings.filter(c => c.issues.some(i => i.type === "cert-expired")).length;
-		heading("Certificates & keys", certFindings.length, [privN ? chalk.red(`${privN} private key`) : null, expiredN ? chalk.yellow(`${expiredN} expired`) : null].filter(Boolean).join("  "));
+		heading("Certificates & keys", certFindings.length, [privN ? chalk.red(ui.count(privN, "private key")) : null, expiredN ? chalk.yellow(`${expiredN} expired`) : null].filter(Boolean).join("  "));
 		for (const c of certFindings.slice(0, 10)) {
 			const vis = c.keyVisibility ? chalk.dim(`[${c.keyVisibility}]`) : "";
 			const label = c.kind === "certificate" ? `${c.subject || "?"}` : `${c.algorithm || ""} ${c.kind}`.trim();
 			console.log("    " + sev(c.severity.toUpperCase())((c.severity || "?").padEnd(8)) + " " + chalk.white(path.basename(String(c.path))) + " " + vis + " " + chalk.dim(label));
 		}
-		if (certFindings.length > 10) console.log(chalk.dim(`    …and ${certFindings.length - 10} more (see report ch.2.4)`));
+		if (certFindings.length > 10) console.log(chalk.dim(`    …and ${certFindings.length - 10} more (see the report)`));
 	}
 
 	if (hiddenText?.findings.length) {
 		heading("Hidden text", hiddenText.findings.length, chalk.red("invisible characters"));
 		for (const f of hiddenText.findings.slice(0, 10)) {
 			const run = f.longest;
-			console.log("    " + chalk.white(path.relative(options.src, String(f.path)) || path.basename(String(f.path))) + chalk.dim(`:${run.line}:${run.column}`) + "  " + chalk.red(`${run.length} ${run.kind}`) + (f.runs > 1 ? chalk.dim(`  (${f.runs} runs)`) : ""));
+			console.log("    " + chalk.white(path.relative(options.src, String(f.path)) || path.basename(String(f.path))) + chalk.dim(`:${run.line}:${run.column}`) + "  " + chalk.red(`${run.length} ${run.kind}`) + (f.runs > 1 ? chalk.dim(`  (${ui.count(f.runs, "run")})`) : ""));
 		}
 		if (hiddenText.findings.length > 10) console.log(chalk.dim(`    …and ${hiddenText.findings.length - 10} more (see the report)`));
 	}
 
 	const eolDirectN = eolResults.filter(e => e.dep?.scope !== "transitive").length;
-	heading("EOL frameworks", eolResults.length, eolResults.length ? chalk.dim(`${eolDirectN} direct, ${eolResults.length - eolDirectN} transitive`) : "");
+	heading("End of life", eolResults.length, eolResults.length ? chalk.dim(`${eolDirectN} direct, ${eolResults.length - eolDirectN} transitive`) : "");
 	const { eolWhenText } = terminal;
-	for (const e of eolResults.slice(0, 8)) console.log("    " + chalk.yellow(e.product.padEnd(18)) + " " + chalk.dim(`${coordOf(e.dep)}:${e.dep.version}`) + " " + chalk.dim(eolWhenText(e)) + (e.components?.length > 1 ? chalk.dim(` (+${e.components.length - 1} components)`) : "") + definedInOf(e.dep));
+	for (const e of eolResults.slice(0, 8)) console.log("    " + chalk.yellow(e.product.padEnd(18)) + " " + chalk.dim(`${coordOf(e.dep)}:${e.dep.version}`) + " " + chalk.dim(eolWhenText(e)) + (e.components?.length > 1 ? chalk.dim(` (+${ui.count(e.components.length - 1, "component")})`) : "") + definedInOf(e.dep));
 	if (eolResults.length > 8) console.log(chalk.dim(`    …and ${eolResults.length - 8} more`));
 
 	heading("Obsolete / deprecated", obsoleteResults.length);
 	for (const o of obsoleteResults.slice(0, 8)) console.log("    " + chalk.dim(`${coordOf(o.dep)}:${o.dep.version}`) + " → " + (o.replacement || chalk.dim("n/a")) + definedInOf(o.dep));
 	if (obsoleteResults.length > 8) console.log(chalk.dim(`    …and ${obsoleteResults.length - 8} more`));
 
-	heading("Outdated", outdatedResults.length, options.allLibs ? "" : chalk.dim("pass -a/--allLibs to query registries"));
+	heading("Outdated", outdatedResults.length, options.allLibs ? "" : chalk.dim("registries not queried (-d all-libs)"));
 
 	if (retireMatches.length) {
 		heading("Vendored JS (retire.js)", retireMatches.length);
@@ -3120,10 +3124,10 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// Differential-audit summary (vs --baseline).
 	if (diff && diff.summary) {
 		const s = diff.summary;
-		ui.section("Baseline diff");
+		ui.section("Changes since the baseline");
 		const sev = Object.entries(s.cve.addedBySeverity).filter(([, n]) => n).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ") || "none";
-		console.log(`  CVE  ${chalk.red(`+${s.cve.added} new`)}  ${chalk.green(`-${s.cve.removed} fixed`)}  ${chalk.dim(`${s.cve.unchanged} unchanged`)}${s.cve.unassessed ? `  ${s.cve.unassessed} previous unassessed` : ''}${s.cve.unassessedAdded ? `  ${s.cve.unassessedAdded} current unassessed` : ''}`);
-		console.log(`  ${chalk.bold("New production CVE:")} ${s.cve.addedProduction ? chalk.red.bold(s.cve.addedProduction) : chalk.green("0")} ${chalk.dim(`(${sev})`)}`);
+		console.log(`  CVE  ${chalk.red(`+${s.cve.added} new`)}  ${chalk.green(`-${s.cve.removed} resolved`)}  ${chalk.dim(`${s.cve.unchanged} unchanged`)}${s.cve.unassessed ? `  ${s.cve.unassessed} gone but not confirmed resolved (incomplete scan)` : ''}${s.cve.unassessedAdded ? `  ${s.cve.unassessedAdded} not confirmed new (incomplete baseline)` : ''}`);
+		console.log(`  ${chalk.bold("New production CVE findings:")} ${s.cve.addedProduction ? chalk.red.bold(s.cve.addedProduction) : chalk.green("0")} ${chalk.dim(`(${sev})`)}`);
 		console.log();
 	}
 
@@ -3144,9 +3148,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			: { failed: false, reason: "" };
 		if (gate.failed || maliciousActive.length || newProd > 0) {
 			ui.section("Gate");
-			if (maliciousActive.length) console.log(chalk.red.bold(`✗ ${maliciousActive.length} known-malicious package(s) detected — always blocks`));
+			if (maliciousActive.length) console.log(chalk.red.bold(`✗ ${ui.count(maliciousActive.length, "known malicious package")} detected: always blocks`));
 			if (gate.failed) console.log(chalk.red(`✗ --fail-on ${options.failOn}: ${gate.reason}`));
-			if (newProd > 0) console.log(chalk.red(`✗ --fail-on-new: ${newProd} new production CVE finding(s) vs baseline`));
+			if (newProd > 0) console.log(chalk.red(`✗ --fail-on-new: ${ui.count(newProd, "new production CVE finding")} since the baseline`));
 			process.exitCode = 1;
 		} else if (verbose) {
 			ui.info(chalk.dim(`gate: no blocking finding`));

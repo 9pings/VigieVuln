@@ -193,7 +193,7 @@ test("CLI: anonymized export strips unrelated Maven properties and retains a cus
 	assert.deepEqual(read(descriptor).maven.propertyOverrides, { customPin: "2.0.18" });
 	assert.equal(read(descriptor).deps[0].version, "2.0.18");
 	assert.ok(!/DO_NOT_EXPORT|\/home\/private|internal.invalid/.test(fs.readFileSync(descriptor, "utf8")));
-	assert.match(result.stdout, /3 Maven property value\(s\) omitted/);
+	assert.match(result.stdout, /3 Maven property values omitted/);
 });
 
 test("CLI: --fail-on kev still fails offline with a catalogue older than 24 hours", t => {

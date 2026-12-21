@@ -47,13 +47,13 @@ test('system watch: baseline, fix available, resolved; mail and command receive 
 	assert.equal(f.run(['system', 'watch', 'defaults', '--sendmail', sendmail, '--mail-from', 'vigie@example.org']).status, 0);
 	let r = f.run(['system', 'watch', 'add', 'db', f.inventory, '--mail', 'ops@example.org', '--command', command, '--tag', 'prod', 'db']);
 	assert.equal(r.status, 0, out(r));
-	assert.match(r.stdout, /db: baseline recorded, 1 open finding\(s\) at high or above/);
+	assert.match(r.stdout, /db: baseline recorded, 1 open finding at high or above/);
 	assert.match(r.stdout, /Inventory collected \d{4}-\d\d-\d\d \d\d:\d\d UTC, today/);
 	assert.ok(!fs.existsSync(mail), 'the baseline alerts nobody');
 	r = f.run(['system', 'watch', 'list']);
 	assert.match(r.stdout, /^NAME\s+TAGS\s+SOURCE/); assert.match(r.stdout, /db\s+db,prod\s/);
 	assert.match(f.run(['system', 'watch', 'list', '--tag', 'nope']).stdout, /No system has the tags nope/);
-	assert.match(f.run(['system', 'watch', 'show', '--tag', 'prod']).stdout, /CRITICAL CVE-2026-0001\s+specimen\s+fixed in: no fix published yet/);
+	assert.match(f.run(['system', 'watch', 'show', '--tag', 'prod']).stdout, /CRITICAL CVE-2026-0001\s+specimen\s+no published fix/);
 
 	r = f.run(['system', 'watch', 'check']);
 	assert.equal(r.status, 0, out(r)); assert.match(r.stdout, /nothing new at high or above/);
@@ -267,7 +267,7 @@ test('one damaged entry never stops the checks of the others', async t => {
 	assert.match(f.run(['system', 'watch', 'list']).stdout, /^a\s+-\s+\(settings unreadable: /m, 'listed, not fatal');
 	const shown = f.run(['system', 'watch', 'show', 'c']);
 	assert.equal(shown.status, 0, out(shown));
-	assert.match(shown.stderr, /history\.jsonl: 1 line\(s\) that could not be read were skipped/);
+	assert.match(shown.stderr, /history\.jsonl: 1 line that could not be read was skipped/);
 });
 
 test('an entry collected on request is never collected by a check; lowering the level says what became known', async t => {
@@ -283,7 +283,7 @@ test('an entry collected on request is never collected by a check; lowering the 
 	// The critical finding was under the kev level: lowering the level records it as known, and says so.
 	r = f.run(['system', 'watch', 'update', 'box', '--level', 'high']);
 	assert.equal(r.status, 0, out(r));
-	assert.match(r.stdout, /1 open finding\(s\) of the last check now at high or above were recorded as known: they do not alert as new/);
+	assert.match(r.stdout, /1 open finding of the last check now at high or above was recorded as known: it does not alert as new/);
 	r = f.run(['system', 'watch', 'check', 'box']);
 	assert.equal(r.status, 0, out(r)); assert.match(r.stdout, /nothing new at high or above/);
 	// A JSON file that is not an inventory: said from its first bytes.

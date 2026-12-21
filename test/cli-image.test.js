@@ -145,13 +145,13 @@ test('system scan shows the banner, what is scanned, the steps and a complete su
  assert.match(shown,new RegExp(`VigieVuln v${version} · Autonomous Dependency Checker`));
  assert.match(shown,new RegExp(`input\\s+root filesystem\\s+${root.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}`));
  assert.match(shown,/mode\s+offline/);
- assert.match(shown,/\[1\/3\] ✓ Inventory — 1 target\(s\) · 1 component\(s\)/);
- assert.match(shown,/\[2\/3\] ✓ Vulnerability analysis — 1 finding\(s\) · 1 advisory ID\(s\)/);
- assert.match(shown,/\[3\/3\] ✓ Reports — 3 file\(s\) written/);
+ assert.match(shown,/\[1\/3\] ✓ Inventory — 1 target · 1 component/);
+ assert.match(shown,/\[2\/3\] ✓ Vulnerability analysis — 1 finding · 1 advisory ID/);
+ assert.match(shown,/\[3\/3\] ✓ Reports — 3 files written/);
  assert.match(shown,/▸ Results\n\n  \S+  root filesystem\n/);
  assert.match(shown,/system\s+debian \(12\)|system\s+Debian/i);
  assert.match(shown,/components\s+1 — 1 OS packages \(dpkg\)/);
- assert.match(shown,/findings\s+1  1 unknown/);
+ assert.match(shown,/findings\s+1  1 unrated/);
  assert.match(shown,/assessment\s+complete/);
  assert.match(shown,/UNKNOWN\s+CVE-2024-12345\s+deb:specimen:1\.0-1/);
  assert.match(shown,new RegExp(`Findings JSON → ${path.join(out,'findings.json').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}`));
@@ -175,8 +175,8 @@ test('an incomplete system scan says so per target, lists its issues and keeps i
  const p=run(['system','scan',root,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--report-output',out],d);
  incomplete(p,path.join(out,'findings.json'));
  const shown=plain(p.stdout);
- assert.match(shown,/assessment\s+incomplete — \d+ check\(s\) failed \(scan issues below\)/);
- assert.match(shown,/⚠ \d+ scan issue\(s\):/);
+ assert.match(shown,/assessment\s+incomplete — \d+ checks? failed \(scan issues below\)/);
+ assert.match(shown,/⚠ \d+ scan issues?:/);
  assert.match(p.stderr,/Coverage incomplete/);
  assert.match(shown,/Findings JSON → /,'the report is still published');
 });
@@ -194,7 +194,7 @@ test('a multi-platform image shows one block per platform',async t=>{
  const p=run(['system','scan',dir,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--report-output',out],d);ok(p);
  const shown=plain(p.stdout);
  assert.match(shown,/input\s+OCI image layout\s+/);
- assert.match(shown,/\[1\/3\] ✓ Inventory — 2 target\(s\)/);
+ assert.match(shown,/\[1\/3\] ✓ Inventory — 2 targets/);
  assert.match(shown,/  \S+  image · linux\/amd64\n/);
  assert.match(shown,/  \S+  image · linux\/arm64\n/);
  assert.equal((shown.match(/assessment\s+complete/g)||[]).length,2);

@@ -149,10 +149,10 @@ test('the terminal shows the state, the decision counts, the gestures, the kerne
  }finally{console.log=log;}
  const out=chunks.join('\n').replace(/\x1b\[[0-9;]*m/g,'');
  assert.match(out,/to decide\s+6 vulnerability × source package pairs \(3 source packages\) · 10 × binary package · 10 occurrences/);
- assert.match(out,/closed by\s+reboot onto the installed kernel 1 · package update 2 · no fix published 2 · kernel not running 1/);
+ assert.match(out,/closed by\s+reboot onto the installed kernel 1 · package update 2 · no published fix 2 · installed kernel not running 1/);
  assert.match(out,/kernel\s+running 6\.12\.57\+deb13-amd64 · fix installed \(6\.12\.63\+deb13-amd64\): reboot required/);
- assert.match(out,/CVE-2025-1000\s+deb:linux-image-6\.12\.57\+deb13-amd64:6\.12\.57-1 .*\+2 package\(s\) of the same source.*fix installed, reboot required/);
- assert.match(out,/CVE-2025-5000 .*\+1 package\(s\) of the same source/);
+ assert.match(out,/CVE-2025-1000\s+deb:linux-image-6\.12\.57\+deb13-amd64:6\.12\.57-1 .*\+2 packages of the same source package.*fix installed, reboot required/);
+ assert.match(out,/CVE-2025-5000 .*\+1 package of the same source package/);
  assert.match(out,/CVE-2005-2541 .*\[Debian: unimportant · no-dsa \(Minor issue\)\]/);
  assert.equal((out.match(/CVE-2025-5000/g)||[]).length,1,'one line per source package');
 });

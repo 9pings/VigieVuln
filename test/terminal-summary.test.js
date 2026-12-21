@@ -31,17 +31,17 @@ test('the system summary gives each target its counts, end of life and completen
  assert.match(first,/system\s+Debian GNU\/Linux 12 \(bookworm\)\n/);
  assert.match(first,/components\s+2 — 1 OS packages \(dpkg\) · 1 npm/);
  assert.match(first,/findings\s+2 {2}1 critical {2}1 low {3}1 KEV {3}· fixed version published for 1/);
- assert.match(first,/end of life\s+debian 12 \(EOL 2026-06-10\)/);
- assert.match(first,/assessment\s+complete · 1 note\(s\) on what was assessed/);
+ assert.match(first,/end of life\s+debian 12 \(end of life since 2026-06-10\)/);
+ assert.match(first,/assessment\s+complete · 1 note on what was assessed/);
  assert.doesNotMatch(first,/CVE-A3/,'a suppressed finding is not shown');
  assert.match(second,/image · linux\/arm64/);
  assert.match(second,/system\s+Alpine Linux v3\.20 \(3\.20\.1\)/);
- assert.match(second,/assessment\s+incomplete — 1 check\(s\) failed\n\s+· redhat-oval: No data cached/);
+ assert.match(second,/assessment\s+incomplete — 1 check failed\n\s+· redhat-oval: No data cached/);
  assert.match(second,/MEDIUM\s+CVE-B1/);
 });
 
 test('scan issues name the check a folded warning comes from',()=>{
  const out=capture(()=>terminal.printScanWarnings([{type:'scan-reliability',message:'system-osv: not-run (advisories).',reliabilityFailure:true}]));
- assert.match(out,/1 scan issue\(s\)/);
+ assert.match(out,/1 scan issue\b/);
  assert.match(out,/\[scan-reliability\] system-osv: not-run/);
 });

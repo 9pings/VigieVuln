@@ -115,7 +115,7 @@ test('history: written whole and renamed; a torn line is skipped with a warning'
 	fs.appendFileSync(file, '{"id":"b","events":[{"ty');
 	store.takeWarnings();
 	assert.deepEqual(store.readHistory('system', 'db').map(a => a.id), ['a']);
-	assert.match(store.takeWarnings()[0], /1 line\(s\) that could not be read were skipped/);
+	assert.match(store.takeWarnings()[0], /1 line that could not be read was skipped/);
 	store.appendHistory('system', 'db', { id: 'c' });
 	assert.equal(fs.readFileSync(file, 'utf8'), '{"id":"a"}\n{"id":"c"}\n', 'the torn line is dropped at the next write');
 	assert.deepEqual(fs.readdirSync(store.entryDir('system', 'db')).filter(f => f.endsWith('.tmp')), []);

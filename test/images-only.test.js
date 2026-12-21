@@ -18,7 +18,7 @@ test('--images-only scans the declared images alone, apart from the dependency r
  const out=r.stdout+r.stderr;
  assert.match(out,/scope\s+container images only/);
  assert.doesNotMatch(out,/collecting npm|detecting ecosystems/,'no dependency collection');
- assert.match(out,/Image inventories: 1 image\(s\)/);
+ assert.match(out,/Image inventories: 1 image\b/);
  assert.match(out,/Required image inventory was not prepared or imported into the offline cache\.\s+alpine:3\.16\.0/);
  assert.equal(r.status,2,out);
  assert.equal(fs.existsSync(path.join(home,'vigievuln-report')),false,'the dependency report directory is left alone');
