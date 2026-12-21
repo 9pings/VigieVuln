@@ -9,7 +9,6 @@ const { routeArguments } = require('../lib/cli-command-routing');
 const { createAccountSessionStore } = require('../lib/service/account-session');
 const CLI = path.join(__dirname, '../vigievuln.js');
 const ID = '12345678-1234-1234-1234-123456789abc';
-const OTHER = 'aaaaaaaa-1234-1234-1234-123456789abc';
 const PROJECT = { id: ID, name: 'My Project', revision: 7 };
 
 test('cache prepare routes a descriptor and output into one invocation', () => {
@@ -61,7 +60,6 @@ function fixture(t, settings = {}) {
       env: { ...process.env, HOME: home, USERPROFILE: home, NODE_OPTIONS: `--require=${hook}`, VIGIEVULN_ENV: '', FAD_CHECKER_ENV: '', FORCE_COLOR: '0' } }) };
 }
 function success(run) { assert.equal(run.status, 0, `${run.error || ''}\n${run.stderr}\n${run.stdout}`); }
-const writes = f => f.calls().filter(c => ['POST','PUT'].includes(c.method) && c.url.includes('/projects'));
 
 test('pending terms block noninteractive project access and preserve the stored session', t => {
   const f=fixture(t,{terms:true}), before=fs.readFileSync(f.sessionFile,'utf8');
@@ -95,17 +93,6 @@ test('project push counts the raw UTF-8 file before any network at the 500000-by
   }
 });
 
-test('watch rejects an oversized upload before sign-in but still allows a local export', t => {
-  const f=fixture(t,{noNetwork:true});
-  const dependencies=Object.fromEntries(Array.from({length:3000},(_,i)=>[`pkg-${i}-${'a'.repeat(110)}`,'1.2.3']));
-  fs.writeFileSync(path.join(f.src,'package.json'),JSON.stringify({name:'test',dependencies}));
-  const run=f.run(['watch',f.src,'--name','large']);
-  assert.equal(run.status,2,run.stderr);assert.match(run.stderr,/500000 UTF-8 bytes/);assert.deepEqual(f.calls(),[]);
-  const file=path.join(f.home,'large.json');
-  success(f.run(['watch',f.src,'--export',file]));
-  assert.ok(fs.statSync(file).size>500000);assert.deepEqual(f.calls(),[]);
-});
-
 test('routing rejects removed source flags and maps scan/config/cache/auth without consuming option values', () => {
   for (const args of [['serve-cache','--port','0'], ['--completion','bash'], ['project','status']])
     assert.deepEqual(routeArguments(args).args, args);
@@ -118,98 +105,6 @@ test('routing rejects removed source flags and maps scan/config/cache/auth witho
   assert.deepEqual(routeArguments(['cache','import','a.tar.gz','--vigievuln-proxy','fr']).args, ['--import-cache','a.tar.gz','--vigievuln-proxy','fr']);
   for (const [cmd, alias] of [['login','login'],['logout','logout'],['whoami','status']]) assert.deepEqual(routeArguments([cmd]).args, ['auth',alias]);
   for (const args of [['scan','.','-s','other'],['scan','.','--source=other'],['cache','import'],['cache','export','out','--force'],['cache','export','out','--proxy-cache'],['cache','export','out','--source-profile='],['config','show','secret']]) assert.throws(() => routeArguments(args));
-});
-
-test('watch new project collects offline, then uploads sanitized inventory with a privacy warning', t => {
-  const f = fixture(t);
-  const run = f.run(['watch', f.src, '--name', 'My Project', '-e', '^@private']);
-  success(run);
-  assert.deepEqual(f.calls().map(c => [c.url.split('/v1/')[1],c.method]), [['accounts/me','GET'],['projects','GET'],['projects','POST']]);
-  const body = writes(f)[0].body;
-  assert.equal(body.name, 'My Project');
-  assert.deepEqual(body.descriptor.deps.map(d => [d.name,d.version,d.relation]), [['demo','1.2.3','direct']]);
-  assert.ok(!JSON.stringify(body).includes(f.src));
-  assert.ok(!JSON.stringify(body).includes('secret-root'));
-  assert.match(run.stderr, /private package names/);
-  assert.doesNotMatch(run.stderr + run.stdout, /Register:|private_password/);
-});
-
-test('watch same unique name uses list revision CAS without rename; --id explicitly selects another name', t => {
-  for (const explicit of [false,true]) {
-    const f = fixture(t, { projects: [PROJECT] });
-    success(f.run(['watch',f.src,...(explicit?['--id',ID]:['--name','My Project'])]));
-    assert.equal(writes(f).length,1);
-    assert.equal(writes(f)[0].method,'PUT');
-    assert.equal(writes(f)[0].body.revision,7);
-    assert.equal(writes(f)[0].body.name,undefined);
-  }
-});
-
-for (const [label,projects] of [['other name',[{...PROJECT,name:'Other project'}]], ['ambiguous name',[PROJECT,{...PROJECT,id:OTHER}]], ['invalid revision',[{...PROJECT,revision:0}]]])
-  test(`watch refuses ${label} before upload`, t => {
-    const f = fixture(t,{projects});
-    const run=f.run(['watch',f.src,'--name','My Project']);
-    assert.equal(run.status,2);
-    assert.equal(writes(f).length,0);
-    assert.match(run.stderr,/--id|invalid project service response/);
-  });
-
-test('watch revision conflict is visible, never retries or creates a replacement', t => {
-  const f=fixture(t,{projects:[PROJECT],conflict:true});
-  const run=f.run(['watch',f.src,'--name','My Project']);
-  assert.equal(run.status,2);assert.match(run.stderr,/revision conflict/);assert.equal(writes(f).length,1);
-});
-
-for (const mode of ['absent','expired','revoked']) test(`watch ${mode} session requires login in noninteractive mode, never uploads`, t => {
-  const f=fixture(t,{session:mode!=='absent',expired:mode==='expired',revoked:mode==='revoked'});
-  const run=f.run(['watch',f.src,'--name','My Project']);
-  assert.equal(run.status,2);assert.match(run.stderr,/vigievuln login/);
-  assert.doesNotMatch(run.stderr,/Register:/);assert.equal(writes(f).length,0);
-  assert.equal(f.calls().length,mode==='revoked'?1:0);
-});
-
-for (const mode of ['absent','expired','revoked']) test(`watch ${mode} session can login in a terminal before upload`, t => {
-  const f=fixture(t,{session:mode!=='absent',expired:mode==='expired',revoked:mode==='revoked',tty:true});
-  const run=f.run(['watch',f.src,'--name','My Project']);success(run);
-  assert.match(run.stderr,/Register:/);assert.equal(writes(f).length,1);
-  assert.equal(f.calls().filter(c=>c.url.endsWith('/login')).length,1);
-  assert.doesNotMatch(run.stdout+run.stderr,/private_password/);
-});
-
-for (const session of [false,true]) test(`watch export is local only, ignores session entirely (stored=${session})`, t => {
-  const f=fixture(t,{session,noNetwork:true,forbidSession:true});
-  const output=path.join(f.home,'review.json');
-  const run=f.run(['watch',f.src,'--export',output,'--name','optional label']);success(run);
-  assert.equal(f.calls().length,0);assert.match(run.stdout,/Nothing uploaded/);
-  assert.match(run.stderr,/private package names/);assert.doesNotMatch(run.stderr,/Register:|login required/);
-  assert.equal(JSON.parse(fs.readFileSync(output)).schema,'fad-deps/2');
-  if(process.platform!=='win32')assert.equal(fs.statSync(output).mode&0o777,0o600);
-  const original=fs.readFileSync(output,'utf8');
-  assert.notEqual(f.run(['watch',f.src,'--export',output]).status,0);
-  assert.equal(fs.readFileSync(output,'utf8'),original);
-});
-
-test('watch filters paths and keeps unknown dependencies visibly unknown without resolving them', t => {
-  const f=fixture(t,{noNetwork:true});
-  fs.mkdirSync(path.join(f.src,'private'));
-  fs.writeFileSync(path.join(f.src,'private/package.json'),JSON.stringify({dependencies:{hidden:'9.9.9'}}));
-  fs.writeFileSync(path.join(f.src,'pom.xml'),'<project><modelVersion>4.0.0</modelVersion><groupId>org.test</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>org.test</groupId><artifactId>unresolved</artifactId></dependency></dependencies></project>');
-  const output=path.join(f.home,'review.json');
-  const run=f.run(['watch',f.src,'--export',output,'--exclude-path','private']);success(run);
-  const deps=JSON.parse(fs.readFileSync(output)).deps;
-  assert.ok(!deps.some(d=>d.name==='hidden'));
-  assert.ok(deps.some(d=>d.name==='unresolved' && d.version===null && d.relation==='unknown'));
-  assert.match(run.stderr,/unknown relations.*excluded from monitoring/);assert.equal(f.calls().length,0);
-});
-
-test('watch rejects conflicting options and empty inventories without account traffic', t => {
-  const f=fixture(t,{noNetwork:true});
-  for(const options of [[],['--name','one','--id',ID],['--id','bad'],['--export','out','--id',ID],['--name','x','--bogus'],['--name','x','--ecosystem','bogus']]) {
-    assert.notEqual(f.run(['watch',f.src,...options]).status,0);
-  }
-  fs.unlinkSync(path.join(f.src,'package.json'));
-  const run=f.run(['watch',f.src,'--name','Empty']);
-  assert.equal(run.status,2);assert.match(run.stderr,/empty project inventory/);assert.equal(f.calls().length,0);
 });
 
 for(const command of ['login','whoami','auth status','auth whoami']) test(`${command} checks an existing session without prompting`, t => {
@@ -228,11 +123,14 @@ test('logout and auth logout revoke and clear locally without asking to sign in'
   }
 });
 
-test('help documents local export, privacy, CAS and 100 distinct direct coordinates; completion remains intact', t => {
+test('help of every command group prints without account traffic; completion remains intact', t => {
   const f=fixture(t,{noNetwork:true,forbidSession:true});
-  for(const args of [['--help'],['scan','--help'],['watch','--help'],['login','--help'],['project','--help'],['cache','--help'],['config','--help']]) success(f.run(args));
+  for(const args of [['--help'],['scan','--help'],['watch','--help'],['system','watch','--help'],['login','--help'],['project','--help'],['cache','--help'],['config','--help']]) success(f.run(args));
   const help=f.run(['watch','--help']).stdout;
-  for(const pattern of [/100 distinct direct coordinates/,/versions count once/,/Unknown relations/,/No vulnerability scan/,/no login, upload/,/revision/,/private package names/]) assert.match(help,pattern);
+  for(const pattern of [/add \[options\] <name> <dir>/,/schedule/,/Exit codes of check: 0 nothing new, 1 alerts, 2/]) assert.match(help,pattern);
+  assert.match(f.run(['system','watch','--help']).stdout,/hooks/);
+  // The former one-shot upload form is gone, without a compatibility layer.
+  assert.equal(f.run(['watch',f.src,'--name','x']).status,2);
   assert.match(f.run(['--help']).stdout,/config show/);
   for(const shell of ['bash','zsh']) {
     const run=f.run(['--completion',shell]);success(run);

@@ -29,6 +29,15 @@ if (process.argv[2] === "system" && process.argv[3] === "collect" && !process.en
 	});
 	return;
 }
+// The watch manages entries and runs each check as a child scan: no cache or configuration here.
+if ((process.argv[2] === "watch" || (process.argv[2] === "system" && process.argv[3] === "watch")) && !process.env.__FAD_RETIRE__) {
+	const kind = process.argv[2] === "watch" ? "project" : "system";
+	process.stdout.on("error", error => { if (error.code !== "EPIPE") throw error; });
+	require("./lib/cli-watch").run(kind, process.argv.slice(kind === "project" ? 3 : 4)).then(code => { process.exitCode = code; }, error => {
+		console.error(`❌  ${error.message}`); process.exitCode = 2;
+	});
+	return;
+}
 // Third-party notices: nothing is scanned, no cache or configuration is read or created.
 if (process.argv.includes("--third-party-notices") && !process.env.__FAD_RETIRE__) {
 	// No process.exit(): a text of this size must drain when the output is a pipe.
@@ -95,7 +104,7 @@ if (process.argv[2] === "system" && process.argv[3] === "scan") {
 	require("./lib/cli-setup").run(process.argv.slice(3)).catch(err => {
 		console.error(`❌  ${err.message}`); process.exitCode = 2;
 	}).finally(() => process.exit(process.exitCode || 0));
-} else if (["auth", "project", "watch"].includes(process.argv[2])) {
+} else if (["auth", "project"].includes(process.argv[2])) {
 	require("./lib/cli-project-commands").run(process.argv.slice(2)).catch(err=>{
 		console.error(`❌  ${err.message}`); process.exitCode=2;
 	}).finally(()=>process.exit(process.exitCode || 0));
@@ -482,7 +491,7 @@ if (process.argv[2] === "serve-cache") {
 }
 
 const USAGE = `scan <path|zip|descriptor.json> [options]
-       vigievuln watch <dir> (--name <name> | --id <id> | --export <file>) [options]
+       vigievuln watch <command> [options]
        vigievuln login | logout | whoami`;
 
 // Every help surface names the running build: a user reading `--help` (or a bare
@@ -690,8 +699,8 @@ if (BARE_ARGV) {
   ${chalk.cyan("vigievuln scan <dir>")}                 full report: CVE + EOL + obsolete + outdated + licenses
   ${chalk.cyan("vigievuln scan <input> --offline")}         air-gapped: warmed cache only, zero network
   ${chalk.cyan("vigievuln scan <input> --fail-on high")}    CI gate: exit 1 on a high+ production CVE
-  ${chalk.cyan("vigievuln watch <dir> --name <name>")}    upload local dependencies for project monitoring
-  ${chalk.cyan("vigievuln watch <dir> --export <file>")}  local descriptor only, no login or upload
+  ${chalk.cyan("vigievuln watch add <name> <dir>")}       keep a project under watch, alert when it changes
+  ${chalk.cyan("vigievuln system watch add <name> /")}    the same for this host, an inventory or an image
   ${chalk.cyan("vigievuln login | logout | whoami")}     account session (legacy auth commands still work)
   ${chalk.cyan("vigievuln project status")}              list your monitored projects
 

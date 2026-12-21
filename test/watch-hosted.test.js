@@ -1,0 +1,73 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pushHosted, deleteHosted } = require('../lib/watch/hosted');
+const { createSnapshot } = require('../lib/artifacts/scan');
+
+const ID = '12345678-1234-1234-1234-123456789abc';
+function service({ projects = [], conflict = false } = {}) {
+	const calls = [];
+	const fetcher = async (url, init) => {
+		const call = { path: url.replace('https://www.vigievuln.fr', ''), method: init.method, body: init.body ? JSON.parse(init.body) : null };
+		calls.push(call);
+		if (call.path === '/v1/projects' && call.method === 'GET') return Response.json({ projects });
+		if (call.path === `/v1/projects/${ID}` && call.method === 'GET') return projects.length ? Response.json({ project: projects[0] }) : new Response('', { status: 404 });
+		if (call.path === '/v1/projects' && call.method === 'POST') return Response.json({ project: { id: ID, name: call.body.name, revision: 1 } });
+		if (call.path === `/v1/projects/${ID}` && call.method === 'PUT') return conflict ? new Response('', { status: 409 }) : Response.json({ project: { ...projects[0], revision: projects[0].revision + 1 } });
+		if (call.path === `/v1/projects/${ID}` && call.method === 'DELETE') return Response.json({ deleted: true });
+		throw new Error('unexpected ' + call.method + ' ' + call.path);
+	};
+	return { calls, fetcher, session: async () => ({ token: 'account_session' }) };
+}
+function project(t) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-hosted-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'shop', dependencies: { demo: '1.2.3' } }));
+	return dir;
+}
+
+test('a project is created under its entry name, then updated with its revision only when its content changed', async t => {
+	const dir = project(t), s = service();
+	const settings = { kind: 'project', name: 'shop', source: dir, watch: { excludePath: [] } };
+	const first = await pushHosted(settings, { session: s.session, fetcher: s.fetcher });
+	assert.equal(first.pushed, true); assert.equal(first.projectId, ID);
+	assert.deepEqual(s.calls.map(c => `${c.method} ${c.path}`), ['GET /v1/projects', 'POST /v1/projects']);
+	assert.equal(s.calls[1].body.name, 'project shop');
+	assert.deepEqual(s.calls[1].body.descriptor.deps.map(d => [d.name, d.version]), [['demo', '1.2.3']]);
+	assert.ok(!JSON.stringify(s.calls[1].body).includes(dir), 'no path leaves the machine');
+	const same = await pushHosted(settings, { hosted: { projectId: ID, digest: first.digest }, session: async () => { throw new Error('no session needed'); }, fetcher: s.fetcher });
+	assert.equal(same.pushed, false);
+	fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'shop', dependencies: { demo: '1.2.4' } }));
+	const s2 = service({ projects: [{ id: ID, name: 'project shop', revision: 3 }] });
+	const updated = await pushHosted(settings, { hosted: { projectId: ID, digest: first.digest }, session: s2.session, fetcher: s2.fetcher });
+	assert.equal(updated.revision, 4);
+	assert.deepEqual(s2.calls.map(c => `${c.method} ${c.path}`), [`GET /v1/projects/${ID}`, `PUT /v1/projects/${ID}`]);
+	assert.equal(s2.calls[1].body.revision, 3);
+	const s3 = service({ projects: [{ id: ID, name: 'project shop', revision: 3 }], conflict: true });
+	await assert.rejects(pushHosted(settings, { hosted: { projectId: ID }, session: s3.session, fetcher: s3.fetcher }), /revision conflict/);
+	const s4 = service({ projects: [{ id: ID, name: 'project shop', revision: 1 }, { id: 'aaaaaaaa-1234-1234-1234-123456789abc', name: 'project shop', revision: 1 }] });
+	await assert.rejects(pushHosted(settings, { session: s4.session, fetcher: s4.fetcher }), /several hosted projects/);
+	const s5 = service(); await deleteHosted(ID, { session: s5.session, fetcher: s5.fetcher });
+	assert.deepEqual(s5.calls.map(c => `${c.method} ${c.path}`), [`DELETE /v1/projects/${ID}`]);
+});
+
+test('a system sends fad-system/1 built from its inventory', async t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-hosted-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const inventory = path.join(dir, 'inventory.json');
+	fs.writeFileSync(inventory, JSON.stringify(createSnapshot([{ id: 'rootfs-inventory:sha256:x', kind: 'rootfs', metadata: { acquisition: { kind: 'rootfs-directory', source: '/' }, hostname: 'db-01' },
+		distribution: { id: 'debian', versionId: '12', codename: 'bookworm', name: 'Debian GNU/Linux 12 (bookworm)' },
+		packages: [{ name: 'openssl', version: '3.0.15-1~deb12u1', architecture: 'amd64', manager: 'dpkg', sourceName: 'openssl', sourceVersion: '3.0.15-1~deb12u1', ownedPaths: ['/usr/bin/openssl'] }],
+		deps: [], coverage: [], warnings: [] }])));
+	const s = service();
+	const pushed = await pushHosted({ kind: 'system', name: 'db', source: '/' }, { inventory, session: s.session, fetcher: s.fetcher });
+	assert.equal(pushed.pushed, true);
+	const body = s.calls[1].body;
+	assert.equal(body.name, 'system db');
+	assert.deepEqual(body.descriptor.targets, [{ kind: 'host', label: null, distribution: { id: 'debian', versionId: '12', codename: 'bookworm', name: 'Debian GNU/Linux 12 (bookworm)' },
+		manager: 'dpkg', packages: [['openssl', '3.0.15-1~deb12u1', 'amd64', null, null, null]] }]);
+	assert.ok(!JSON.stringify(body).includes('db-01') && !JSON.stringify(body).includes('/usr/bin'));
+});

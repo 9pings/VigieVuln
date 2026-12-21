@@ -12,7 +12,7 @@ the entry points below, and runs the project scan (`scan <path>`) itself.
 | `cli-collect.js` | `system collect`: inventory of a live system or a root filesystem |
 | `cli-project-commands.js` | account and hosted-project commands |
 | `cli-setup.js` | `setup`: interactive configuration |
-| `cli-watch.js` | `watch`: rescan on change |
+| `cli-watch.js` | `watch` and `system watch`: named projects and systems under watch, with alerts |
 | `cli-groups.js` | option groups and report formats (`-r html,json…`) |
 | `options-env.js` | how an option is resolved: command line, environment, configuration file |
 | `config.js` | the user configuration file (`~/.vigie-vuln/config.json`) |
@@ -27,7 +27,7 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 |---|---|
 | `providers/` | One folder per data source. `providers/index.js` is the single entry point for every network lookup (cache, proxy or direct request). One exception, which is not a lookup of a data source: `system-inventory/android/adb.js` talks to the ADB server of the machine over a loopback socket. `providers/<name>/index.js` describes the source's requests; the other files of the folder are everything specific to that source: parsing, enrichment, matching rules. |
 | `codecs/` | One codec per ecosystem (Maven, Gradle, npm, Yarn, PyPI, Composer, Go, NuGet, Ruby, Cargo, binaries): manifests, lockfiles, registry metadata, version ordering. `codecs/maven/` holds the POM model, reactor, BOMs and transitive resolution. |
-| `inventory/` | The dependency model shared by every codec (`dep-record.js`), descriptors, package URLs, private and unmanaged components, directory walking. |
+| `inventory/` | The dependency model shared by every codec (`dep-record.js`), descriptors (`project-descriptor.js` fad-deps/2, `system-descriptor.js` fad-system/1), package URLs, private and unmanaged components, directory walking. |
 | `advisories/` | The advisory store and the matching of native CVE records against packages. |
 | `findings/` | What happens to a match once found: merging sources, severity, priority, enrichment, evidence, attribution, suppression, CI gate, differential audit. |
 | `scan/` | Facts about a run: coverage, reliability and the publication policy, diagnostics, source health, provenance. |
@@ -41,6 +41,7 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 | `certs/` | Certificates and keys found in a tree. |
 | `hidden-text/` | Runs of invisible Unicode characters in the text files of a tree: the detection (`detect.js`) and the walk (`scan.js`). |
 | `service/` | Client of the hosted account and project service. |
+| `watch/` | The watch engine, usable without the command line: entries and their state (`store.js`, state root settable), one check (`check.js`) running the ordinary scans in child processes (`runner.js`), the comparison with the last check (`compare.js`, on `findings/diff.js`), the alert (`alert.js`, schema `vigievuln-watch-alert/1`) and its delivery queue (`notify.js`), the hosted copy (`hosted.js`), the package-database refresh of a host (`packages.js`), systemd units and hooks (`schedule.js`), the aggregated `status.json` (`status.js`). |
 
 ## Rules
 
