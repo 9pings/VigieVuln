@@ -228,6 +228,34 @@ the CLI waits at most 45 s per request; press S or Esc to go on with the data av
 When a source does not answer through the proxy, see [When a source does not
 answer](#when-a-source-does-not-answer).
 
+NVD records are often answered by the service from its own copy of the fkie-cad mirror, without a
+request to NVD, when the copy is recent enough for the record. Such a record is dated by the mirror
+release it comes from, not by the time of the scan: the report's data-source table says "N from the
+NVD mirror release of <date>", and `nvdRecordEvidence` in `findings.json` carries `via`
+(`fkie-cad/nvd-json-data-feeds@<release>`) and `fetchedAt` (the release time).
+
+#### What the proxy's answers mean
+
+The service names each refusal with a code (the CLI also recognises the texts of older servers).
+What the scan prints, and what it does:
+
+| Code | Printed cause (abridged) | What the scan does |
+| --- | --- | --- |
+| `unauthorized`, `session_required` | the proxy key is missing, invalid, expired or revoked / an account session is required | stops every lookup through the proxy; remedy: a new key (`--set-proxy-cache-token`) or `vigievuln login` |
+| `terms_required` | the account has not accepted the current terms | same; remedy: `vigievuln login` |
+| `key_scope`, `session_scope`, `verified_key_required`, `account_required` | the key was used outside the proxy API / a session token instead of a proxy key / the proxy accepts only keys of a verified account / the key is tied to no account | same, with the matching remedy |
+| `CLI_UPGRADE_REQUIRED` (426) | this VigieVuln version is older than the proxy accepts | same; remedy: `npm install -g vigievuln@latest` |
+| `rate_limited` (429) | the request quota of this proxy key was reached | every request waits for `Retry-After` (within 45 s per request) |
+| `upstream_quota` | this proxy key's hourly allowance of requests to the sources is spent; answers the proxy already holds still come | printed once; only the request that got it waits, when `Retry-After` fits its budget; the source is not counted as failing (no "not asked again"); a lookup left without data keeps the report incomplete |
+| `budget_exhausted` | the proxy's request budget towards the source is exhausted (a server-side limit, not your key) | that source waits (two retries at most); three failed lookups stop it |
+| `source_rate_limited` | the source rate-limited the proxy moments ago | that source waits for `Retry-After`, or its next lookups are not sent before it ends; never stops the source |
+| `capacity_reached`, `overloaded` | the proxy is at its capacity of concurrent requests / overloaded | waited for (`Retry-After`), counted as a failure only when the lookup ends refused |
+| `mirror_not_ready` | the proxy's own copy of the source is not ready yet | retried after `Retry-After`; the next lookups of the source wait for it |
+| `source_unavailable` | the source gave the proxy no usable answer; the proxy asks it again in N s | that source only waits for `Retry-After` (other sources go on), also for its next lookups |
+| `bulk_unavailable` (410) | the proxy no longer relays this bulk download | remedy: update VigieVuln, current versions use targeted lookups |
+| `source_not_found` (404/410), `not_in_mirror` | the source has no such entry | an answer, not a failure |
+| `internal_error` | the proxy failed (HTTP 500, reference …) | an outage of the proxy; report the reference if it persists |
+
 ### When a source does not answer
 
 - **A source that keeps failing is not asked again.** After three lookups of one source have
@@ -241,7 +269,9 @@ answer](#when-a-source-does-not-answer).
   revoked key, current terms not accepted (`vigievuln login`), a session token instead of a proxy
   key, an outdated CLI. The line names the cause from the proxy's answer.
 - **Rate limits.** A `Retry-After` is honoured for that source only: its next requests wait for
-  it (within the 45 s budget of each request) or are not sent; the other sources go on.
+  it (within the 45 s budget of each request) or are not sent; the other sources go on. Through the
+  hosted proxy the same holds for a source the proxy reports unavailable or rate-limited; the
+  key's hourly allowance holds back no other lookup ([codes](#what-the-proxys-answers-mean)).
 - **Saved data at once.** When the cache holds an older answer, the source is asked once; if that
   fails, the saved answer is used at once, with its date in the report. A proxy answer that holds
   saved data because its own refresh failed is used as it is, never waited for.
@@ -551,6 +581,7 @@ the check says so. To send an entry to an existing hosted project, attach it by 
 a project deleted since) is refused, never replaced by a new project; the entry stays attached until
 another id is given. A project the entry created and that was deleted on the service is created again. `scan <dir> --prepare-project <file>` and `project push`
 remain for a reviewed one-off upload.
+
 
 ### Exit codes of `check` and `collect`
 
