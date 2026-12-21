@@ -91,7 +91,9 @@ coordinate".
   direct). The only exception is the ADB loopback socket
   (`lib/system-inventory/android/adb.js`); the account and project client (`lib/service/`) and the
   watch's alert webhooks (`lib/watch/notify.js`) are not lookups of a data source. `--offline`
-  makes no request; `test/offline-guarantee.test.js` checks it.
+  makes no request; `test/offline-guarantee.test.js` checks it. That door also keeps the run's
+  circuit per source (a source that keeps failing is not asked again), its time budgets and the
+  cause of each unusable answer (`lib/providers/source-circuit.js`, `failure-cause.js`).
 - **Nothing inspected is executed.** Parsers read bounded prefixes and sizes and refuse path
   traversal and links. Live Windows collection runs only the system's `reg.exe` and Windows
   PowerShell.

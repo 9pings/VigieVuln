@@ -21,7 +21,7 @@ test('only entry points and configuration live at the root of lib/', () => {
 test('a data source keeps its request descriptor and its own code in one folder', () => {
 	const providers = path.join(lib, 'providers');
 	const shared = fs.readdirSync(providers, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name).sort();
-	assert.deepEqual(shared, ['common.js', 'index.js', 'proxy-throttle.js', 'registries.js', 'request-failure.js'], 'files at the root of providers/ serve every source');
+	assert.deepEqual(shared, ['common.js', 'failure-cause.js', 'index.js', 'proxy-throttle.js', 'registries.js', 'request-failure.js', 'source-circuit.js'], 'files at the root of providers/ serve every source');
 });
 
 test('every path the package exports resolves to a file', () => {

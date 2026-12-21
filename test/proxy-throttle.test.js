@@ -109,20 +109,24 @@ test('budget-exhausted admission denial still permits a different NVD cache hit'
  finally{configureResourceRoute({proxyUrl:null,hosted:false,resetRateLimit:true,proxyRateLimitMaxWaitMs:null,token:null,fetcher:null});}
 });
 
-test('successive stale quota responses retain a readable cached body after budget exhaustion',async()=>{
+test('a stale answer whose refresh was rate-limited is used at once, readable, without retry',async()=>{
  let now=0,calls=0;const limiter=createProxyThrottle({maxWaitMs:5000,now:()=>now,sleep:async ms=>{now+=ms},warn:()=>{}});
  const res=await limiter.request(async()=>{calls++;return Response.json({saved:calls},{headers:{'x-fad-proxy':'stale','x-fad-proxy-reason':'refresh-failed','x-fad-proxy-refresh-status':'429','x-fad-proxy-refresh-cause':'rate-limit','retry-after':'2'}})});
- assert.equal(calls,2);assert.deepEqual(await res.json(),{saved:2});assert.equal(res.headers.get('x-fad-proxy-refresh-cause'),'rate-limit');
+ assert.equal(calls,1);assert.equal(now,0);assert.deepEqual(await res.json(),{saved:1});assert.equal(res.headers.get('x-fad-proxy-refresh-cause'),'rate-limit');
 });
 
 test('stale responses with 403 or unknown refresh causes are not retried',async()=>{
  for(const [status,cause] of [['403','upstream-http'],['503','upstream-http'],['429','unknown']]){let calls=0;const limiter=createProxyThrottle({warn:()=>{}});const res=await limiter.request(async()=>{calls++;return Response.json({saved:true},{headers:{'x-fad-proxy':'stale','x-fad-proxy-reason':'refresh-failed','x-fad-proxy-refresh-status':status,'x-fad-proxy-refresh-cause':cause,'retry-after':'1'}})});assert.equal(calls,1);assert.deepEqual(await res.json(),{saved:true});}
 });
 
-test('default permits 15 retries with at least three seconds of cooldown',async()=>{
+test('default permits 15 rate-limit retries with at least three seconds of cooldown, an admission denial two',async()=>{
  let time=0,calls=0;const limiter=createProxyThrottle({now:()=>time,sleep:async ms=>{time+=ms},warn:()=>{}});
- const response=await limiter.request(async()=>++calls<=15?new Response('',{status:503,headers:{'x-fad-proxy':'denied','retry-after':'1'}}):new Response('recovered'));
+ const response=await limiter.request(async()=>++calls<=15?new Response('',{status:429,headers:{'retry-after':'1'}}):new Response('recovered'));
  assert.equal(response.status,200);assert.equal(calls,16);assert.equal(time,45000);
+ // The proxy's budget towards the source is spent: retrying fifteen times only delays the scan.
+ time=0;calls=0;const fresh=createProxyThrottle({now:()=>time,sleep:async ms=>{time+=ms},warn:()=>{}});
+ const denied=await fresh.request(async()=>{calls++;return new Response('',{status:503,headers:{'x-fad-proxy':'denied','retry-after':'1'}});});
+ assert.equal(denied.status,503);assert.equal(calls,3);assert.equal(time,6000);
 });
 
 test('successive lookups each retain their retry budget despite earlier waits and scan work',async()=>{
@@ -138,22 +142,19 @@ test('successive lookups each retain their retry budget despite earlier waits an
  assert.doesNotMatch(messages.join('\n'),/budget exhausted/);
 });
 
-test('concurrent cooldowns are coordinated and cached 200 explains the upstream failure',async()=>{
+test('a stale answer delays nobody, while a 429 of the proxy itself holds every request',async()=>{
  let time=0;const releases=[],messages=[];
  const limiter=createProxyThrottle({intervalMs:0,maxWaitMs:6000,now:()=>time,sleep:()=>new Promise(resolve=>releases.push(resolve)),warn:m=>messages.push(m)});
  let calls=0;
- const first=limiter.request(async()=>++calls===1?Response.json({cached:true},{headers:{'x-fad-proxy':'stale','x-fad-proxy-reason':'refresh-failed','x-fad-proxy-refresh-status':'429','x-fad-proxy-refresh-cause':'rate-limit'}}):new Response('ok'));
- await new Promise(setImmediate);
- const second=limiter.request(async()=>new Response('other'));
- await new Promise(setImmediate);
- time=3000;releases.splice(0).forEach(resolve=>resolve());
- await Promise.all([first,second]);
- assert.match(messages.join('\n'),/refresh HTTP 429; cached response available/);
- assert.doesNotMatch(messages.join('\n'),/HTTP 200/);
+ const first=await limiter.request(async()=>{calls++;return Response.json({cached:true},{headers:{'x-fad-proxy':'stale','x-fad-proxy-reason':'refresh-failed','x-fad-proxy-refresh-status':'429','x-fad-proxy-refresh-cause':'rate-limit'}})});
+ assert.deepEqual(await first.json(),{cached:true});assert.equal(calls,1);
+ assert.equal(await (await limiter.request(async()=>new Response('other'))).text(),'other');
+ assert.equal(releases.length,0);assert.doesNotMatch(messages.join('\n'),/retry/);
  calls=0;const third=limiter.request(async()=>++calls===1?new Response('',{status:429}):new Response('ok'));
  await new Promise(setImmediate);assert.equal(calls,1);assert.equal(releases.length,1);
- time=6000;releases.splice(0).forEach(resolve=>resolve());
- assert.equal((await third).status,200);
+ const queued=limiter.request(async()=>new Response('queued'),null,{scope:'osv'});await new Promise(setImmediate);assert.equal(releases.length,2,'the key quota holds every source');
+ time=3000;releases.splice(0).forEach(resolve=>resolve());
+ assert.equal((await third).status,200);assert.equal((await queued).status,200);
 });
 
 test('one skip releases all waiting retries and preserves stale responses',async()=>{
@@ -192,12 +193,12 @@ test('skipping an uncached limited request reports a structured skipped error',a
  const pending=limiter.request(async()=>new Response('',{status:503,headers:{'x-fad-proxy':'denied','retry-after':'3'}}));await new Promise(setImmediate);skip();await assert.rejects(pending,e=>e.code==='PROXY_RETRY_SKIPPED'&&e.status===503);
 });
 
-test('network failure after a stale quota response retains readable cached data but abort remains explicit',async()=>{
- for(const abort of [false,true]){
-  let time=0,calls=0;const signal=new AbortController();const limiter=createProxyThrottle({now:()=>time,sleep:async ms=>{time+=ms},warn:()=>{}});
-  const pending=limiter.request(async()=>{if(++calls===1)return Response.json({cached:true},{headers:{'x-fad-proxy':'stale','x-fad-proxy-reason':'refresh-failed','x-fad-proxy-refresh-status':'429','x-fad-proxy-refresh-cause':'rate-limit','retry-after':'1'}});if(abort){signal.abort();throw Error('transport interrupted');}throw Error('connection lost');},signal.signal);
-  if(abort)await assert.rejects(pending,e=>e.name==='AbortError');else{const response=await pending;assert.equal(response.headers.get('x-fad-proxy'),'stale');assert.deepEqual(await response.json(),{cached:true});}assert.equal(calls,2);
- }
+test('a stale answer is returned before a transport failure can replace it, and an abort stays explicit',async()=>{
+ let calls=0;const limiter=createProxyThrottle({now:()=>0,sleep:async()=>{},warn:()=>{}});
+ const response=await limiter.request(async()=>{if(++calls===1)return Response.json({cached:true},{headers:{'x-fad-proxy':'stale','x-fad-proxy-reason':'refresh-failed','x-fad-proxy-refresh-status':'429','x-fad-proxy-refresh-cause':'rate-limit','retry-after':'1'}});throw Error('connection lost');});
+ assert.equal(response.headers.get('x-fad-proxy'),'stale');assert.deepEqual(await response.json(),{cached:true});assert.equal(calls,1);
+ const signal=new AbortController();signal.abort();
+ await assert.rejects(limiter.request(async()=>assert.fail('not sent'),signal.signal),e=>e.name==='AbortError');
 });
 
 test('skip stops transient retries while permitting initial lookups of other resources',async()=>{
@@ -207,24 +208,20 @@ test('skip stops transient retries while permitting initial lookups of other res
 });
 
 
-test('each resource receives all 15 retries even after a previous resource exhausted its allowance',async()=>{
+test('stale answers of a source whose refresh is denied are each used at once',async()=>{
  let time=0;const messages=[];
  const limiter=createProxyThrottle({intervalMs:0,now:()=>time,sleep:async ms=>{time+=ms},warn:m=>messages.push(m)});
  for(let resource=0;resource<3;resource++){
   let calls=0;
   const result=await limiter.request(async()=>{
    calls++;
-   if(resource===2 && calls===16)return new Response('recovered');
    return Response.json({cached:resource},{headers:{'x-fad-proxy':'stale','x-fad-proxy-reason':'refresh-failed','x-fad-proxy-refresh-status':'503','x-fad-proxy-refresh-cause':'admission','retry-after':'3'}});
-  },null,{label:'npm.package'});
-  assert.equal(calls,16);
-  if(resource===2)assert.equal(await result.text(),'recovered');
-  else assert.deepEqual(await result.json(),{cached:resource});
+  },null,{label:'npm.package',scope:'npm'});
+  assert.equal(calls,1);
+  assert.deepEqual(await result.json(),{cached:resource});
  }
- assert.equal(time,135000);
- assert.doesNotMatch(messages.join('\n'),/budget exhausted|rate limit.*503|No further retries/);
- assert.equal(messages.filter(m=>/retry 15\/15 for this request/.test(m)).length,3);
- assert.match(messages[0],/Proxy upstream request temporarily deferred \[npm.package\].*refresh HTTP 503; cached response available/);
+ assert.equal(time,0);
+ assert.doesNotMatch(messages.join('\n'),/retry|deferred/);
 });
 
 test('an exhausted request budget does not cancel or disable a concurrent retry',async()=>{

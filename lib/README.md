@@ -25,12 +25,12 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 
 | Folder | Content |
 |---|---|
-| `providers/` | One folder per data source. `providers/index.js` is the single entry point for every network lookup (cache, proxy or direct request). One exception, which is not a lookup of a data source: `system-inventory/android/adb.js` talks to the ADB server of the machine over a loopback socket. `providers/<name>/index.js` describes the source's requests; the other files of the folder are everything specific to that source: parsing, enrichment, matching rules. |
+| `providers/` | One folder per data source. `providers/index.js` is the single entry point for every network lookup (cache, proxy or direct request). One exception, which is not a lookup of a data source: `system-inventory/android/adb.js` talks to the ADB server of the machine over a loopback socket. `providers/<name>/index.js` describes the source's requests; the other files of the folder are everything specific to that source: parsing, enrichment, matching rules. The other files at the root serve every source: the proxy throttle, the circuits and time budgets of a run (`source-circuit.js`), the probable cause and remedy of an unusable answer (`failure-cause.js`). |
 | `codecs/` | One codec per ecosystem (Maven, Gradle, npm, Yarn, PyPI, Composer, Go, NuGet, Ruby, Cargo, binaries): manifests, lockfiles, registry metadata, version ordering. `codecs/maven/` holds the POM model, reactor, BOMs and transitive resolution. |
 | `inventory/` | The dependency model shared by every codec (`dep-record.js`), descriptors (`project-descriptor.js` fad-deps/2, `system-descriptor.js` fad-system/1), package URLs, private and unmanaged components, directory walking. |
 | `advisories/` | The advisory store and the matching of native CVE records against packages. |
 | `findings/` | What happens to a match once found: merging sources, severity, priority, enrichment, evidence, attribution, suppression, CI gate, differential audit. |
-| `scan/` | Facts about a run: coverage, reliability and the publication policy, diagnostics, source health, provenance. |
+| `scan/` | Facts about a run: coverage, reliability and the publication policy, diagnostics, source health, provenance, the network options and budgets of a run (`network-run.js`). |
 | `reports/` | HTML and Word report, JSON, CycloneDX, SARIF, CSAF and Excel exports, charts, localisation, the end-of-scan terminal summary shared by the project and system scans (`terminal.js`), the tool's own third-party notices (`--third-party-notices`). |
 | `cache/` | SQLite cache, cache archives for air-gapped use, the proxy cache, the pull-through resource cache (`cache/resource/`). |
 | `images/` | Image references in source trees, registry client, local Docker engine, extraction roots. |
