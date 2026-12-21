@@ -68,7 +68,7 @@ test('the side panel of a finding carries every fact of the previous panel', () 
 	const at = result.core.F.a.indexOf(i);
 	const panel = textOf(String(R.drawer(c, at)));
 	for (const fact of ['cpe:2.3:a:apache:log4j:2.14.1', '2021-12-10', 'used by ransomware', 'CVSS 3.1', 'GHSA-jfh8-c2jp-5v3q', 'EUVD-2021-34768', 'GCVE-0-2021-44228',
-		'CERTFR-2021-ALE-022', 'EVIDENCE_certfr_title', 'https://github.com/x/y/commit/abc', 'Patch / Commit', 'Mailing list', 'Deserialization of Untrusted Data', '100th percentile'])
+		'CERTFR-2021-ALE-022', 'EVIDENCE_certfr_title', 'https://github.com/x/y/commit/abc', 'Patch / commit', 'Mailing list', 'Deserialization of Untrusted Data', 'percentile 100'])
 		assert.ok(panel.includes(fact), fact);
 });
 
@@ -118,7 +118,7 @@ test('the minified script renders exactly what the modules render', () => {
 	const { minifyJs, minifyCss } = require('../lib/reports/html/minify');
 	const dir = path.join(__dirname, '../lib/reports/html/app');
 	const sandbox = { URL, Intl }; sandbox.self = sandbox; vm.createContext(sandbox);
-	for (const file of ['i18n.js', 'severity.js', 'render.js', 'evidence.js', 'annex.js', 'dispatch.js', 'charts.js']) {
+	for (const file of ['i18n.js', 'typography.js', 'severity.js', 'render.js', 'evidence.js', 'annex.js', 'dispatch.js', 'charts.js']) {
 		const source = fs.readFileSync(path.join(dir, file), 'utf8'), min = minifyJs(source);
 		assert.ok(min.length < source.length, file);
 		vm.runInContext(min, sandbox, { filename: file + ' (minified)' });
@@ -140,7 +140,7 @@ test('several documents without a title: the names of the scans, else their numb
 	assert.equal(two.context.reportTitle, 'alpha, beta');
 	assert.equal(crumbsOf(two.html).trim(), 'alpha, beta / Synthèse');
 	const many = renderHtml(['a', 'b', 'c', 'd'].map(n => named(n)), { lang: 'fr' });
-	assert.equal(many.context.reportTitle, '4 analyses');
+	assert.equal(many.context.reportTitle, '4 scans');
 	assert.equal(renderHtml(['a', 'b', 'c', 'd'].map(n => named(n)), { lang: 'en' }).context.reportTitle, '4 scans');
 	assert.doesNotMatch(many.html, /<b>Synthèse<\/b><span>/, 'the menu card names the report, not the page');
 	// Whatever the title, the breadcrumb of the home page does not say the same word twice.
@@ -158,10 +158,10 @@ test('copied texts: an exploitation is named with its sources, KEV only when CIS
 		const acts = c.m.actions.filter(a => a.n);
 		const texts = [D.render(c, acts, 'prompt'), D.render(c, acts, 'ticket'), D.summary(c), ...acts.map(a => D.render(c, [a], 'ticket')), ...acts.map(a => D.render(c, [a], 'prompt'))].join('\n');
 		for (const line of texts.split('\n').filter(l => /KEV/.test(l))) {
-			const family = lang === 'fr' ? /exploitées? \(KEV, EUVD\)/ : /exploited \(KEV, EUVD\)/;
+			const family = lang === 'fr' ? /exploitées? \(KEV\/EUVD\)/ : /exploited \(KEV\/EUVD\)/;
 			assert.ok(/CVE-2021-44228/.test(line) || family.test(line) || /^\| ID \|/.test(line), `KEV next to an EUVD-only exploitation: ${line}`);
 		}
-		assert.match(texts, lang === 'fr' ? /☢︎ exploitée \(EUVD\) : CVE-2020-36518/ : /☢︎ exploited \(EUVD\) : CVE-2020-36518/);
+		assert.match(texts, lang === 'fr' ? /☢︎ exploitée \(EUVD\)\u00a0: CVE-2020-36518/ : /☢︎ exploited \(EUVD\): CVE-2020-36518/);
 		assert.match(texts, /\| CVE-2020-36518 \|[^\n]*\| ☢︎ EUVD \|/);
 		const json = JSON.parse(D.render(c, acts, 'json'));
 		const v = json.items.flatMap(x => x.vulnerabilities.list);

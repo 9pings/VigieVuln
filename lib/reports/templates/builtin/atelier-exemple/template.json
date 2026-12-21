@@ -1,7 +1,7 @@
 {
   "schema": "vigievuln-report-template/1",
   "name": "atelier-exemple",
-  "description": "Gabarit d'exemple d'un cabinet d'audit fictif. Habillage, page de garde et textes de marque uniquement.",
+  "description": "Gabarit d’exemple d’un cabinet d’audit fictif. Habillage, page de garde et textes de marque uniquement.",
   "brand": { "name": "Atelier Exemple", "logo": "logo.svg" },
   "tokens": {
     "accent": { "light": "#0d6b5c", "dark": "#58c9b1" },
