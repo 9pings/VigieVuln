@@ -27,7 +27,7 @@ test('offline rootfs and archive create JSON and HTML, export and rescan invento
  const {d,root,cache}=fixture(t),out=path.join(d,'out'),snap=path.join(d,'inventory.json');
  await seedSystem(cache);
  ok(run(['system','scan',root,'--offline','--no-distro-advisories','--no-gcve','--cache-dir',cache,'--report-output',out,'--export-inventory',snap],d));
- const report=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.equal(report.artifacts.length,1);assert.equal(report.artifacts[0].componentCount,1);const html=fs.readFileSync(path.join(out,'cve-report.html'),'utf8');assert.match(html,/id="chhost"/);assert.equal(report.summary.scanReliable,true);assert.equal(report.artifacts[0].components.length,0);
+ const report=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.equal(report.artifacts.length,1);assert.equal(report.artifacts[0].componentCount,1);const html=fs.readFileSync(path.join(out,'cve-report.html'),'utf8');assert.match(html,/"lane":"system"/);assert.equal(report.summary.scanReliable,true);assert.equal(report.artifacts[0].components.length,0);
  const snapshot=JSON.parse(fs.readFileSync(snap));assert.equal(snapshot.targets[0].deps[0].name,'specimen');assert.ok(!JSON.stringify(snapshot).includes('/vigievuln-artifact-'));
  const again=path.join(d,'again');ok(run(['system','scan',snap,'--inventory','--offline','--no-distro-advisories','--no-gcve','--cache-dir',cache,'--report-output',again],d));assert.equal(JSON.parse(fs.readFileSync(path.join(again,'findings.json'))).artifacts[0].evidence,'cached-inventory');
  const file=path.join(d,'root.tar'),archiveOut=path.join(d,'archive');await archive(file);ok(run(['system','scan',file,'--offline','--no-distro-advisories','--no-gcve','--cache-dir',cache,'--report-output',archiveOut],d));assert.equal(JSON.parse(fs.readFileSync(path.join(archiveOut,'findings.json'))).artifacts[0].componentCount,1);
@@ -52,7 +52,7 @@ test('SBOM import is inventoried with explicit unverified evidence',t=>{
  assert.equal(doc.artifacts.length,1);assert.equal(doc.artifacts[0].componentCount,1);
  assert.ok(doc.warnings.some(w=>w.type==='dependency-coverage'&&w.capability==='inventory'&&/SBOM has no artifact subject digest.*unverified/.test(w.message)),JSON.stringify(doc.warnings));
  assert.ok(doc.warnings.some(w=>w.type==='dependency-coverage'&&/SBOM publisher identity and signatures were not verified/.test(w.message)),JSON.stringify(doc.warnings));
- assert.doesNotMatch(fs.readFileSync(path.join(out,'cve-report.html'),'utf8'),/class="fp-intro incomplete-banner"/);
+ assert.doesNotMatch(fs.readFileSync(path.join(out,'cve-report.html'),'utf8').replace(/<script[\s\S]*?<\/script>/g,''),/class="banner fail" role="alert"/);
 });
 test('source image references appear in reports and fail incomplete sources gate',t=>{
  const {d}=fixture(t),src=path.join(d,'src'),out=path.join(d,'source');fs.mkdirSync(src);fs.writeFileSync(path.join(src,'Dockerfile'),'FROM alpine:3.20\n');

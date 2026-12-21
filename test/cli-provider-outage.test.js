@@ -52,7 +52,7 @@ for (const hosted of [true, false]) {
         const { doc } = require('./helpers/incomplete-scan')(run, path.join(out, 'findings.json'));
         assert.deepEqual(fs.readdirSync(out).sort(),['SHA256SUMS','cve-report.html','findings.json']);
         assert.ok(doc.warnings.some(w => w.type === 'scan-reliability' && /Incomplete advisories check for wordpress:.*\(wordfence-v3\).*HTTP 503/.test(w.message)), JSON.stringify(doc.warnings));
-        assert.match(fs.readFileSync(path.join(out, 'cve-report.html'), 'utf8'), /incomplete-banner/);
+        assert.match(fs.readFileSync(path.join(out, 'cve-report.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g,''), /class="banner fail" role="alert"/);
       }
     });
   }

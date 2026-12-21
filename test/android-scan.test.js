@@ -238,7 +238,7 @@ test('Android cached inventory publishes findings and the CLI fail-on gate uses 
  const file=path.join(f.dir,'inventory.json'),out=path.join(f.dir,'out'),hook=path.join(f.dir,'no-network.cjs');
  await writeSnapshot(file,[target],{validate:true});
  fs.writeFileSync(hook,"globalThis.fetch=()=>{throw Error('unexpected network')};require('node:net').Socket.prototype.connect=()=>{throw Error('unexpected socket')};");
- const run=require('node:child_process').spawnSync(process.execPath,['--require',hook,path.resolve(__dirname,'../vigievuln.js'),'system','scan',file,'--inventory','--offline','--cache-dir',f.cacheDir,'-o',out,'-r','json,html','--enrich','none','--no-eol','--no-gcve','--lang','en','--fail-on','high'],
+ const run=require('node:child_process').spawnSync(process.execPath,['--require',hook,path.resolve(__dirname,'../vigievuln.js'),'system','scan',file,'--inventory','--offline','--cache-dir',f.cacheDir,'-o',out,'-r','json,html','--report-html-legacy','--enrich','none','--no-eol','--no-gcve','--lang','en','--fail-on','high'],
   {encoding:'utf8',timeout:30000,env:{...process.env,HOME:f.dir,USERPROFILE:f.dir,TMPDIR:os.tmpdir()}});
  assert.equal(run.status,1,run.stderr+run.stdout);
  const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.equal(doc.summary.cve.total,14);assert.equal(doc.remediation.summary.directChanges,1);

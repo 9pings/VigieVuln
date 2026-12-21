@@ -43,7 +43,7 @@ globalThis.fetch = async (url, init) => {
 		const proc = spawnSync(process.execPath, ['--require', hook, path.resolve(__dirname, '../vigievuln.js'),
 			'scan', src, ...(!online && explicitOffline ? ['--offline'] : []), '--cve-offline', '--no-osv-db', '--retries', '0',
 			'-d', 'nvd,euvd,eol,epss,kev,certfr,retire,gcve,nvd-mirror,binaries,certs,hidden-text' + (online ? '' : ',all-libs'),
-			'--report-json', '--report-html', '-o', out, ...extra], {
+			'--report-json', '--report-html', '--report-html-legacy', '-o', out, ...extra], {
 			cwd: root, env: { ...process.env, JAR_TEST_HOME: home, JAR_TEST_CALLS: calls,
 				JAR_TEST_ONLINE: online ? '1' : '0' }, encoding: 'utf8', timeout: 20000,
 		});

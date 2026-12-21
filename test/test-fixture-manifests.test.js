@@ -220,7 +220,7 @@ globalThis.fetch = async () => { throw Error('Unexpected network request'); };
 		const proc = spawnSync(process.execPath, ["--require", hook, path.resolve(__dirname, "../vigievuln.js"),
 			"scan", src, "--offline", "--cve-offline", "--no-osv-db", "--retries", "0",
 			"-d", "nvd,euvd,eol,epss,kev,certfr,retire,gcve,nvd-mirror,binaries,certs,hidden-text,all-libs,packagist-audit",
-			"--report-json", "--report-html", "-o", out, ...extra],
+			"--report-json", "--report-html", "--report-html-legacy", "-o", out, ...extra],
 			{ cwd: root, env: { ...process.env, FIXTURES_TEST_HOME: home }, encoding: "utf8", timeout: 60000 });
 		assert.ifError(proc.error);
 		const json = path.join(out, "findings.json"), html = path.join(out, "cve-report.html");

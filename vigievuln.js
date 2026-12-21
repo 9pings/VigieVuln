@@ -545,6 +545,10 @@ program
 	// under --report-output). With NO --report-* flag at all, HTML + findings JSON are written
 	// by default. --no-report writes nothing (scan + gate only).
 	.option("--report-html [file]", "write the self-contained HTML report (default: <report-output>/cve-report.html)")
+	.option("--report-template <dir|name>", "brand template of the HTML report: a directory with template.json, or a name (~/.vigie-vuln/templates/<name>, or bundled: default, atelier-exemple)")
+	.option("--report-var <key=value>", "value of a variable the report template declares (repeatable)", (v, p) => [...(p || []), v], [])
+	.option("--report-url <url>", "where the HTML report will be published (http/https): copied tickets, prompts and JSON then carry links to it")
+	.option("--report-html-legacy", "write the HTML report with the previous renderer (kept for one minor version)")
 	.option("--report-doc [file]", "write the Word-compatible .doc report (default: <report-output>/cve-report.doc)")
 	.option("--report-xlsx [file]", "write an Excel workbook (default: <report-output>/findings.xlsx)")
 	.option("--report-sbom [file]", "write a CycloneDX 1.6 SBOM, vulnerabilities inline (default: <report-output>/sbom.cdx.json)")
@@ -673,7 +677,7 @@ if (!process.argv.includes("--help-all")) {
 	const { foldedFlags } = require("./lib/cli-groups");
 	const { ADMIN_FLAGS, REPORTS } = require("./lib/cli-groups");
 	const folded = new Set([...foldedFlags(), ...ADMIN_FLAGS, ...REPORTS.map(r => `--report-${r}`),
-		"--images", "--image-retire", "--no-image-retire", "--image-platform", "--reuse-stable-advisories", "--no-reuse-stable-advisories", "--stable-advisory-age-days", "--proxy-rate-limit-wait-ms",
+		"--images", "--report-template", "--report-var", "--report-url", "--report-html-legacy", "--image-retire", "--no-image-retire", "--image-platform", "--reuse-stable-advisories", "--no-reuse-stable-advisories", "--stable-advisory-age-days", "--proxy-rate-limit-wait-ms",
 		"--source", "--list-app-plugins", "--scan-context", "--private-component", "--public-component", "--wordfence-live", "--wordfence-feed", "--drupal-advisories", "--wordfence-feed-url", "--drupal-advisories-live", "--prestashop-advisories", "--prestashop-advisories-live", "--typo3-advisories", "--typo3-advisories-live", "--spip-advisories", "--spip-advisories-live", "--wp-checksums", "--wp-checksums-live", "--wp-checksums-locale", "--max-advisory-age", "--source-timeout", "--reuse-cache", "--vigievuln-proxy", "--fail-on-incomplete", "--proxy-cache-token", "--advisory-query-ttl", "--prepare-offline", "--output"]);
 	for (const opt of program.options) if (folded.has(opt.long)) opt.hidden = true;
 } else {
@@ -948,6 +952,12 @@ if (options.baseline) {
 		console.error(chalk.red(`❌  cannot read baseline ${options.baseline}: ${err.message}`));
 		process.exit(2);
 	}
+}
+// A report template that does not validate stops the run before the scan: a branded report never
+// goes out with half of its brand (exit 2).
+if (options.report !== false) {
+	try { require("./lib/reports/html/options").checkReportOptions(options); }
+	catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exit(2); }
 }
 // Read-only when no target is given. No need for an explicit --test flag.
 const readOnly = !options.target;
@@ -3011,13 +3021,17 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		try {
 			// Write formats independently: a failed destination must not prevent
 			// the remaining requested artifacts or the gate summary from running.
-			await writeReports({
+			const reportPayload = {
 				cveMatches: prodMatches, devCveMatches: devMatches, embeddedMatches, retireMatches, vendoredJsInventory, certFindings, hiddenText,
 				eolResults, obsoleteResults, outdatedResults, licenseResults, excludedDirs,
 				resolvedDeps: resolved, projectInfo, warnings: reportWarnings, parsedManifests, diff, locale: options.lang,
 				applications: appState.applications, applicationInventory: appState.inventory, applicationRelations, coverage: appState.coverage,
-				htmlPath: format === "html" ? out.html : null, docPath: format === "doc" ? out.doc : null,
-			});
+			};
+			// The HTML report (lib/reports/html); the previous renderer under --report-html-legacy, and for Word.
+			if (format === "html" && !options.reportHtmlLegacy) {
+				await ensureDir(out.html);
+				require("./lib/reports/html/options").writeHtml({ ...reportPayload, toolVersion: pkg.version, typosquats, baselineDoc }, out.html, options);
+			} else await writeReports({ ...reportPayload, htmlPath: format === "html" ? out.html : null, docPath: format === "doc" ? out.doc : null });
 			wrote.push([label, out[format]]);
 		} catch (err) {
 			exportFailed = true;

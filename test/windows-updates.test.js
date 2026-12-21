@@ -155,7 +155,7 @@ test('system scan replays the selected SQLite MSRC cache into reliable reports a
  const file=path.join(f.dir,'inventory.json'),out=path.join(f.dir,'out'),hook=path.join(f.dir,'no-network.cjs');
  await writeSnapshot(file,[f.target],{validate:true});
  fs.writeFileSync(hook,"globalThis.fetch=()=>{throw Error('unexpected network')};require('node:net').Socket.prototype.connect=()=>{throw Error('unexpected socket')};");
- const run=require('node:child_process').spawnSync(process.execPath,['--require',hook,path.resolve(__dirname,'../vigievuln.js'),'system','scan',file,'--inventory','--offline','--cache-dir',f.dir,'--report-output',out,'--enrich','none','--no-eol','--no-gcve','--lang','en','--fail-on-incomplete'],{encoding:'utf8',timeout:30000,env:{...process.env,HOME:f.dir,USERPROFILE:f.dir,TMPDIR:os.tmpdir()}});
+ const run=require('node:child_process').spawnSync(process.execPath,['--require',hook,path.resolve(__dirname,'../vigievuln.js'),'system','scan',file,'--inventory','--offline','--cache-dir',f.dir,'--report-output',out,'--report-html-legacy','--enrich','none','--no-eol','--no-gcve','--lang','en','--fail-on-incomplete'],{encoding:'utf8',timeout:30000,env:{...process.env,HOME:f.dir,USERPROFILE:f.dir,TMPDIR:os.tmpdir()}});
  assert.equal(run.status,0,run.stderr+run.stdout);
  const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.equal(doc.summary.scanReliable,true);assert.equal(doc.cve.length,7);assert.equal(doc.artifacts[0].windowsUpdates.status,'missing-updates');
  const html=fs.readFileSync(path.join(out,'cve-report.html'),'utf8');assert.equal(tableRows(html,'windows-update-actions').length,1);

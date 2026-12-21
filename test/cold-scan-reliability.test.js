@@ -85,7 +85,7 @@ test('cold npm scans retain confirmed findings across a partial OSV outage and r
   assert.deepEqual(partial.report.cve,first.report.cve.filter(c=>c.id==='CVE-2024-12345'));
   assert.ok(partial.report.warnings.some(w=>w.type==='source-unavailable'&&/CVE-2024-23456: HTTP 503/.test(w.message)),JSON.stringify(partial.report.warnings));
   assert.ok(partial.report.warnings.some(w=>w.code==='package-advisory-coverage'&&w.fatal===false&&w.items.some(i=>i.id==='widget@1.0.0'&&i.detail==='OSV')),JSON.stringify(partial.report.warnings));
-  assert.match(fs.readFileSync(path.join(published,'cve-report.html'),'utf8'),/incomplete-banner/);
+  assert.match(fs.readFileSync(path.join(published,'cve-report.html'),'utf8').replace(/<script[\s\S]*?<\/script>/g,''),/class="banner fail" role="alert"/);
   // --fail-on-incomplete sources still cancels the same scenario without publishing.
   const partialStrict=run('partial','partial-strict',strict);
   assert.equal(partialStrict.code,2,partialStrict.log);

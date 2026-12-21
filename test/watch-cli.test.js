@@ -78,7 +78,7 @@ test('system watch: baseline, fix available, resolved; mail and command receive 
 	assert.match(r.stdout, /^db: 1 resolved\n  Inventory collected .*, today\.\n\s+- Resolved: CVE-2026-0001/);
 	assert.doesNotMatch(r.stdout, /Report:/, '--quiet prints alerts only');
 	const report = fs.readFileSync(path.join(f.entry('systems', 'db'), 'report/cve-report.html'), 'utf8');
-	assert.match(report, /Changes since baseline/);
+	assert.match(report, /href="#\/changes"/);
 	assert.equal(JSON.parse(fs.readFileSync(path.join(f.entry('systems', 'db'), 'report/findings.json'), 'utf8')).diff.summary.cve.removed, 1);
 
 	r = f.run(['system', 'watch', 'update', 'db', '--level', 'critical', '--remove-tag', 'db', '--no-mail']);

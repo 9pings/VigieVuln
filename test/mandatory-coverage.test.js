@@ -70,7 +70,7 @@ test('analyse publishes a host summary with one CVE record; OSV excluded by opti
  const files=fs.readdirSync(out);assert.deepEqual(files.sort(),['SHA256SUMS','cve-report.html','findings.json']);
  const before=new Map(files.map(file=>[file,fs.readFileSync(path.join(out,file))]));
  const doc=JSON.parse(before.get('findings.json'));assert.equal(doc.summary.scanReliable,true);assert.equal(doc.cve.length,1);
- const html=before.get('cve-report.html').toString();assert.match(html,/href="#chhost">CVE-2024-12345/);assert.match(html,/host-chart-priority/);
+ const html=before.get('cve-report.html').toString();assert.match(html,/CVE-2024-12345/);assert.match(html,/"prefix":"host-".*?"id":"priority"/s);
  // OSV excluded by the user's option leaves the package one source: a limit, stated with what
  // was assessed, that neither marks the report incomplete nor cancels a strict run.
  const excluded=run(['--no-osv','--fail-on-incomplete','advisories']);
@@ -79,7 +79,7 @@ test('analyse publishes a host summary with one CVE record; OSV excluded by opti
  assert.equal(limited.summary.scanReliable,true);assert.ok(limited.summary.assessmentLimits>=1);
  assert.ok(limited.warnings.some(w=>w.code==='package-advisory-sources'&&w.kind==='limit'&&w.items.some(i=>i.id==='fixture@1.0-1'&&i.reason==='source-excluded')),JSON.stringify(limited.warnings));
  const limitedHtml=fs.readFileSync(path.join(out,'cve-report.html'),'utf8');
- assert.doesNotMatch(limitedHtml,/class="fp-intro incomplete-banner"/);assert.match(limitedHtml,/Ce qui a été évalué/);
+ assert.doesNotMatch(limitedHtml.replace(/<script[\s\S]*?<\/script>/g,''),/class="banner fail" role="alert"/);assert.match(limitedHtml,/Ce qui a été évalué/);
  // Offline data without the OSV answer the package needs is a failure. Under --fail-on-incomplete
  // the scan is cancelled and the previous reports are left untouched.
  const missingOsv=path.join(dir,'cache-without-osv');
@@ -95,7 +95,7 @@ test('analyse publishes a host summary with one CVE record; OSV excluded by opti
  const {doc:partial}=require('./helpers/incomplete-scan')(incomplete,path.join(out,'findings.json'));
  assert.match(incomplete.stderr,/Couverture incomplète/);
  assert.ok(partial.warnings.some(w=>w.code==='package-advisory-coverage'&&w.kind==='failure'&&w.fatal===false&&w.items.some(i=>i.id==='fixture@1.0-1'&&i.detail==='OSV')),JSON.stringify(partial.warnings));
- assert.match(fs.readFileSync(path.join(out,'cve-report.html'),'utf8'),/class="fp-intro incomplete-banner"/);
+ assert.match(fs.readFileSync(path.join(out,'cve-report.html'),'utf8').replace(/<script[\s\S]*?<\/script>/g,''),/class="banner fail" role="alert"/);
 });
 
 test('unsupported package managers still block while raw binary identities do not require package advisory coverage',()=>{
