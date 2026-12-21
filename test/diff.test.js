@@ -24,7 +24,7 @@ test('diff CLI exposes previous and current unassessed findings', t => {
  const before={...doc([cve('CVE-2024-11111','g:a','1')]),...gap},after={...doc([cve('CVE-2024-22222','g:b','1')]),...gap};
  const base=path.join(dir,'base.json'),current=path.join(dir,'current.json');fs.writeFileSync(base,JSON.stringify(before));fs.writeFileSync(current,JSON.stringify(after));
  const result=spawnSync(process.execPath,[path.resolve(__dirname,'../vigievuln.js'),'diff',base,current],{encoding:'utf8',env:{...process.env,NO_COLOR:'1'}});
- assert.strictEqual(result.status,0,result.stderr);assert.match(result.stdout,/1 previous unassessed/);assert.match(result.stdout,/1 current unassessed/);
+ assert.strictEqual(result.status,0,result.stderr);assert.match(result.stdout,/\(baseline: 1, current audit: 1\)/);
 });
 
 test("diffFindings classifies added / removed / unchanged CVEs", () => {

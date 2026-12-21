@@ -278,7 +278,7 @@ test('end of life: once when a component reaches it, once per date when it is wi
 		message: 'nodejs 18 reached its end of life on 2026-05-15; move to 22' });
 	const A = require('../lib/watch/alert');
 	assert.match(A.subject(alert), /db: ⌛︎? ?nodejs 18: end of life/);
-	assert.match(A.subject(alert, { lang: 'fr' }), /nodejs 18 : fin de vie/);
+	assert.match(A.subject(alert, { lang: 'fr' }), /nodejs 18\u00a0: fin de vie/);
 	assert.match(A.text(alert), /nodejs 18: end of life since 2026-05-15 — move to 22/);
 	assert.match(A.text(alert, { lang: 'fr' }), /nodejs 18/);
 	assert.match(A.slack(alert).text, /\*nodejs 18\*: end of life since 2026-05-15/);
