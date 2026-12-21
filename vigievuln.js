@@ -100,6 +100,10 @@ if (process.argv[2] === "system" && process.argv[3] === "scan") {
 	require("./lib/cli-image").run(process.argv.slice(4), {}, artifactCommand).catch(err => {
 		console.error(`❌  ${err.message}`); process.exitCode = 2;
 	}).finally(() => { require('./lib/cache/db').closeCacheDbs(); });
+} else if (process.argv[2] === "report") {
+	require("./lib/cli-report").run(process.argv.slice(3)).then(code => { process.exitCode = code; }).catch(err => {
+		console.error(`❌  ${err.message}`); process.exitCode = 2;
+	});
 } else if (process.argv[2] === "setup") {
 	require("./lib/cli-setup").run(process.argv.slice(3)).catch(err => {
 		console.error(`❌  ${err.message}`); process.exitCode = 2;

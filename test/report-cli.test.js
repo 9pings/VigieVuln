@@ -1,0 +1,78 @@
+'use strict';
+// The report on the command line: the new renderer by default, the previous one under --report-html-legacy,
+// templates (list, validate, init), a refused template stopping the run before the scan, and `report render`.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const CLI = path.join(__dirname, '..', 'vigievuln.js');
+const REJECTED = path.join(__dirname, 'fixtures/report-templates/rejected-example');
+
+function setup(t) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-report-cli-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const run = args => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', timeout: 60000, env: { PATH: process.env.PATH, HOME: dir, USERPROFILE: dir, FORCE_COLOR: '0' } });
+	const payload = require('./fixtures/report-payload/full')('en');
+	payload.licenseResults = null;
+	const { buildFindings } = require('../lib/reports/json-export');
+	const { allMatches } = require('../lib/reports/model/extras');
+	const file = path.join(dir, 'findings.json');
+	fs.writeFileSync(file, JSON.stringify(buildFindings({ ...payload, cveMatches: allMatches(payload) })));
+	return { dir, run, file, payload };
+}
+const markup = html => html.replace(/<script[\s\S]*?<\/script>/g, '');
+
+test('the HTML report is the new one by default; --report-html-legacy writes the previous one', t => {
+	const { dir, payload } = setup(t);
+	const { writeHtml } = require('../lib/reports/html/options');
+	const now = path.join(dir, 'new.html'), old = path.join(dir, 'old.html');
+	writeHtml(payload, now, {});
+	writeHtml(payload, old, { reportHtmlLegacy: true });
+	assert.match(fs.readFileSync(now, 'utf8'), /<script type="application\/json" id="vv-model">/);
+	assert.match(fs.readFileSync(old, 'utf8'), /class="report-header"/);
+});
+
+test('a refused template stops scan and system scan before anything runs, exit 2', t => {
+	const { dir, run } = setup(t);
+	for (const args of [['scan', dir, '--offline', '--report-template', REJECTED], ['system', 'scan', dir, '--offline', '--report-template', REJECTED],
+		['scan', dir, '--offline', '--report-url', 'file:///tmp/x.html'], ['scan', dir, '--offline', '--report-template', 'no-such-template']]) {
+		const p = run(args);
+		assert.equal(p.status, 2, args.join(' ') + '\n' + p.stdout + p.stderr);
+		assert.match(p.stderr, /template|report-url/);
+	}
+	assert.ok(!fs.existsSync(path.join(dir, 'vigievuln-report')), 'no report directory');
+});
+
+test('report templates: list, validate (exit 0 or 1, the rejected example gives its 11 errors), init', t => {
+	const { dir, run } = setup(t);
+	const list = run(['report', 'templates', 'list']);
+	assert.equal(list.status, 0, list.stderr);
+	assert.match(list.stdout, /valid\s+default\s+bundled\s+[0-9a-f]{12}/);
+	assert.match(list.stdout, /valid\s+atelier-exemple\s+bundled/);
+	const bad = run(['report', 'templates', 'validate', REJECTED]);
+	assert.equal(bad.status, 1);
+	assert.equal((bad.stdout.match(/^error /gm) || []).length, 11);
+	assert.match(bad.stdout, /invalid: 11 error\(s\), the template is not applied/);
+	const init = run(['report', 'templates', 'init', 'brand']);
+	assert.equal(init.status, 0, init.stderr);
+	const good = run(['report', 'templates', 'validate', path.join(dir, 'brand')]);
+	assert.equal(good.status, 0, good.stdout);
+	// A user template is found by name under ~/.vigie-vuln/templates/.
+	fs.mkdirSync(path.join(dir, '.vigie-vuln', 'templates'), { recursive: true });
+	fs.cpSync(path.join(dir, 'brand'), path.join(dir, '.vigie-vuln', 'templates', 'brand'), { recursive: true });
+	assert.match(run(['report', 'templates', 'list']).stdout, /valid\s+brand\s+user/);
+});
+
+test('report render: one or several findings documents, another language and brand, the changes since a baseline', t => {
+	const { dir, run, file } = setup(t);
+	const one = run(['report', 'render', file, '-o', 'one.html', '--lang', 'fr', '--report-template', 'atelier-exemple', '--report-var', 'client=ACME', '--baseline', file]);
+	assert.equal(one.status, 0, one.stderr);
+	const html = fs.readFileSync(path.join(dir, 'one.html'), 'utf8');
+	assert.match(html, /<html lang="fr">/); assert.match(markup(html), /Atelier Exemple/); assert.match(markup(html), /href="#\/changes"/);
+	const two = run(['report', 'render', file, file, '-o', 'portfolio.html', '--title', 'Portefeuille']);
+	assert.equal(two.status, 0, two.stderr);
+	assert.match(two.stdout, /2 document\(s\)/);
+	assert.match(markup(fs.readFileSync(path.join(dir, 'portfolio.html'), 'utf8')), /Portefeuille/);
+	assert.equal(run(['report', 'render', file, file, '--baseline', file]).status, 2);
+	assert.equal(run(['report', 'render', path.join(dir, 'missing.json')]).status, 2);
+});

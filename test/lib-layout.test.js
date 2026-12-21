@@ -6,7 +6,7 @@ const lib = path.join(__dirname, '..', 'lib');
 
 // lib/README.md is the guide to the layout. Only what a reader needs to find first lives
 // at the root of lib/: command entry points, option resolution, configuration.
-const ROOT = ['cli-collect.js', 'cli-command-routing.js', 'cli-groups.js', 'cli-image.js', 'cli-project-commands.js',
+const ROOT = ['cli-collect.js', 'cli-command-routing.js', 'cli-groups.js', 'cli-image.js', 'cli-project-commands.js', 'cli-report.js',
 	'cli-setup.js', 'cli-watch.js', 'config.js', 'options-env.js', 'source-input.js', 'ui.js'];
 
 test('only entry points and configuration live at the root of lib/', () => {

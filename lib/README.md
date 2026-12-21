@@ -12,6 +12,7 @@ the entry points below, and runs the project scan (`scan <path>`) itself.
 | `cli-collect.js` | `system collect`: inventory of a live system or a root filesystem |
 | `cli-project-commands.js` | account and hosted-project commands |
 | `cli-setup.js` | `setup`: interactive configuration |
+| `cli-report.js` | `report`: report templates (list, validate, init) and `report render`, the HTML report of findings documents without scanning again |
 | `cli-watch.js` | `watch` and `system watch`: named projects and systems under watch, with alerts |
 | `cli-groups.js` | option groups and report formats (`-r html,json…`) |
 | `options-env.js` | how an option is resolved: command line, environment, configuration file |
@@ -31,7 +32,7 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 | `advisories/` | The advisory store and the matching of native CVE records against packages. |
 | `findings/` | What happens to a match once found: merging sources, severity, priority, enrichment, evidence, attribution, suppression, CI gate, differential audit. |
 | `scan/` | Facts about a run: coverage, reliability and the publication policy, diagnostics, source health, provenance, the network options and budgets of a run (`network-run.js`). |
-| `reports/` | HTML and Word report, JSON, CycloneDX, SARIF, CSAF and Excel exports, charts, localisation, the end-of-scan terminal summary shared by the project and system scans (`terminal.js`), the tool's own third-party notices (`--third-party-notices`). |
+| `reports/` | HTML report (`html/`: page, views, browser runtime; `model/`: the report model; `templates/`: brand templates), delta model (`delta/`) and alert texts (`text/`), watch status page (`status/`) and fleet view (`fleet/`); the previous HTML and Word report, JSON, CycloneDX, SARIF, CSAF and Excel exports, charts, localisation, the end-of-scan terminal summary shared by the project and system scans (`terminal.js`), the tool's own third-party notices (`--third-party-notices`). |
 | `cache/` | SQLite cache, cache archives for air-gapped use, the proxy cache, the pull-through resource cache (`cache/resource/`). |
 | `images/` | Image references in source trees, registry client, local Docker engine, extraction roots. |
 | `artifacts/` | Acquisition and assessment of system targets: layers, disks, installed applications, binaries, SBOM input. |
