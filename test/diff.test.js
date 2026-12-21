@@ -317,3 +317,9 @@ test("images of the same repository and tag in two registries pair by registry, 
 	const d = diffFindings(before, after);
 	assert.deepStrictEqual([d.cve.unchanged.map(f => f.id), d.cve.removed.map(f => f.id), d.cve.unassessed.length, d.cve.added.length], [["CVE-2026-2"], ["CVE-2026-1"], 0, 0]);
 });
+
+test('diff.js is text: its key separator is written as an escape, not a raw NUL byte', () => {
+	const source = require('node:fs').readFileSync(require.resolve('../lib/findings/diff.js'));
+	assert.equal(source.includes(0), false, 'git treats a file with a NUL byte as binary');
+	assert.equal(require('../lib/findings/diff').findingKey({ id: 'CVE-1', dep: { ecosystem: 'npm', coord: 'a', version: '1' } }), 'CVE-1\u0000npm\u0000a\u00001');
+});
