@@ -244,9 +244,9 @@ test('the image report says, per product, that the CVE records were read and wha
   assert.deepEqual(assessed.cveMatches.map(m => m.cve.id).sort(), ['CVE-2024-11233', 'CVE-2026-115560', 'CVE-2026-14355']);
   assert.equal(artifact.productInventory.entries.find(e => e.id === 'php').advisoryCheck, 'affected');
   const html = require('../lib/artifacts/report').renderArtifactEvidence({ artifacts: [artifact] }, 'en', []);
-  assert.match(html, /CVE records read: 4 concern this product, 3 affected, 1 undetermined/);
+  assert.match(html, /CVE records read: 4 concerning this product, 3 affected, 1 undetermined/);
   const fr = require('../lib/artifacts/report').renderArtifactEvidence({ artifacts: [artifact] }, 'fr', []);
-  assert.match(fr, /Enregistrements CVE lus : 4 concernent ce produit, 3 affecté\(s\), 1 indéterminé\(s\)/);
+  assert.match(fr, /Enregistrements CVE lus\u00a0: 4 concernant ce produit, dont affectés\u00a0: 3, indéterminés\u00a0: 1/);
 });
 
 // HackerOne's Node.js records name, per release line, the latest release when the flaw was reported

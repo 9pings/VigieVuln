@@ -158,8 +158,8 @@ test('HTML and Word show Windows identity, ownership and unavailable assessment 
   const a=structuredClone(artifact);if(!host)delete a.metadata.systemApplications;
   const text=DomUtils.textContent(parseDocument(render({...result,locale,projectInfo:{name:'Windows fixture',artifacts:[a]}})));
   assert.match(text,/Windows Server 2019 \(Server Core\) 10\.0\.17763\.100/);
-  assert.ok(text.includes(locale==='fr'?'configuration de l’image : 10.0.17763.50':'image configuration: 10.0.17763.50'));
-  assert.ok(text.includes(locale==='fr'?'Les mises à jour de sécurité Windows n’ont pas pu être évaluées :':'Windows security updates could not be assessed:'));
+  assert.ok(text.includes(locale==='fr'?'configuration de l’image\u00a0: 10.0.17763.50':'image configuration: 10.0.17763.50'));
+  assert.ok(text.includes(locale==='fr'?'Les mises à jour de sécurité Windows n’ont pas pu être évaluées\u00a0:':'Windows security updates could not be assessed:'));
   assert.ok(text.includes(locale==='fr'?'Répertoires attribués au système':'Directories attributed to the operating system'));
   assert.doesNotMatch(text,/No CVEs detected|No vulnerability identified in host dependencies|Aucune vulnérabilité identifiée dans les dépendances du système/);
  }

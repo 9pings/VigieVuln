@@ -22,21 +22,21 @@ test('recorded sentences, alone or combined, are translated; anything else is le
 	const fr = text => localizeMessage(text, 'fr');
 	assert.equal(fr('Feed freshness is not established'), 'La fraîcheur du flux n’est pas établie');
 	assert.equal(fr('Observed feed interval 2020-07-01 through 2026-11-05; bulletin reconciliation and current completeness are not established.'),
-		'Intervalle du flux observé du 2020-07-01 au 2026-11-05 ; le rapprochement avec les bulletins et l’exhaustivité actuelle du flux ne sont pas établis.');
+		'Intervalle du flux observé du 2020-07-01 au 2026-11-05\u202f; le rapprochement avec les bulletins et l’exhaustivité actuelle du flux ne sont pas établis.');
 	// A head the producer already localised stays; the clause after the colon reads as one.
 	assert.equal(fr('Les mises à jour de sécurité Windows sont évaluées incomplètement : MSRC assessment reached the requested maximum of 36 documents while still finding missing fixes; the missing-update list is a lower bound.'),
-		'Les mises à jour de sécurité Windows sont évaluées incomplètement : l’évaluation MSRC a atteint la limite demandée de 36 documents alors qu’elle trouvait encore des correctifs manquants ; la liste des mises à jour manquantes est un minimum.');
+		'Les mises à jour de sécurité Windows sont évaluées incomplètement\u00a0: l’évaluation MSRC a atteint la limite demandée de 36 documents alors qu’elle trouvait encore des correctifs manquants\u202f; la liste des mises à jour manquantes est un minimum.');
 	// Counts pick the French number, and a loose placeholder never swallows a neighbour.
-	assert.equal(fr('468 of 468 CVEs consulted; 449 enriched; 38 stale'), '468 CVE consultées sur 468 ; 449 enrichies ; 38 périmées');
-	assert.equal(fr('1 of 1 CVEs consulted; 1 enriched'), '1 CVE consultée sur 1 ; 1 enrichie');
+	assert.equal(fr('468 of 468 CVEs consulted; 449 enriched; 38 stale'), '468 CVE consultées sur 468\u202f; 449 enrichies\u202f; 38 périmées');
+	assert.equal(fr('1 of 1 CVEs consulted; 1 enriched'), '1 CVE consultée sur 1\u202f; 1 enrichie');
 	assert.equal(fr('26 EUVD detail request(s) failed: EUVD detail: source request failed (HTTP 403); ENISA EUVD already unreachable this run (HTTP 403) (--no-euvd to scan without it)'),
-		'26 requêtes de détail EUVD ont échoué : EUVD detail : échec de la requête à la source (HTTP 403) ; ENISA EUVD déjà injoignable pendant cette exécution (HTTP 403) (--no-euvd pour analyser sans cette source)');
+		'26 requêtes de détail EUVD ont échoué\u00a0: EUVD detail\u00a0: échec de la requête à la source (HTTP 403)\u202f; ENISA EUVD déjà injoignable pendant cette exécution (HTTP 403) (--no-euvd pour analyser sans cette source)');
 	// Two reasons recorded as sentences joined by "; " read as two sentences in both languages.
 	const joined = 'MSRC assessment reached the requested maximum of 2 documents; the missing-update list is a lower bound.; Some guides or servicing branches could not be assessed completely.';
 	assert.equal(localizeMessage(joined, 'en'), 'MSRC assessment reached the requested maximum of 2 documents; the missing-update list is a lower bound. Some guides or servicing branches could not be assessed completely.');
-	assert.equal(fr(joined), 'L’évaluation MSRC a atteint la limite demandée de 2 documents ; la liste des mises à jour manquantes est un minimum. Certains guides ou branches de maintenance n’ont pas pu être évalués entièrement.');
+	assert.equal(fr(joined), 'L’évaluation MSRC a atteint la limite demandée de 2 documents\u202f; la liste des mises à jour manquantes est un minimum. Certains guides ou branches de maintenance n’ont pas pu être évalués entièrement.');
 	// A part nobody wrote here stays as written; the rest is still translated.
-	assert.equal(fr('proxy said no; Feed freshness is not established'), 'proxy said no ; La fraîcheur du flux n’est pas établie');
+	assert.equal(fr('proxy said no; Feed freshness is not established'), 'proxy said no\u202f; La fraîcheur du flux n’est pas établie');
 	// Advisory text and English reports are untouched.
 	const advisory = 'In Foo, there is a possible out of bounds write. Feed freshness is not established';
 	assert.equal(fr(advisory), advisory);
@@ -97,7 +97,7 @@ test('chapter 0 counts folded failures only; the limits an older scan recorded r
 		// The feed whose freshness is not established is the one failure; the partitions, the
 		// applications, the vendor scope and the Go graph are limits (lib/scan/reliability.js).
 		assert.match(chapter, locale === "en" ? /Warnings & scan-completeness \(1\)/ : /Avertissements et complétude du scan \(1\)/);
-		assert.match(html, locale === 'en' ? /<strong>1<\/strong> scan alert\b/ : /<strong>1<\/strong> alerte de scan\b/);
+		assert.match(html, locale === 'en' ? /<strong>1<\/strong> scan alert\b/ : /<strong>1<\/strong> alerte du scan\b/);
 		const heads = [...html.matchAll(/<div class="warn-head">([\s\S]*?)<\/div>/g)].map(m => m[1].replace(/<[^>]+>/g, '').trim());
 		assert.equal(heads.length, 6);
 		assert.ok(heads.every(h => !/dependency-coverage|scan-reliability|go-coverage/.test(h)), heads.join(' | '));
@@ -124,7 +124,7 @@ test('the summary says one component, one finding, without "1 … plural"', () =
 	assert.match(two.fr, /2 dépendances analysées/); assert.match(two.fr, /Les 2 plus critiques · dépendances de production directes/);
 	// The copied sentence: no padded parentheses, and French spacing only in French.
 	assert.match(one.en, /is vulnerable to &quot;CWE-502: Deserialization of Untrusted Data&quot; \(CRITICAL\)/);
-	assert.match(one.fr, /est vulnérable à « CWE-502 : Désérialisation de données non fiables » \(CRITICAL\)/);
+	assert.match(one.fr, /est vulnérable à «\u00a0CWE-502\u00a0: Désérialisation de données non fiables\u00a0» \(CRITICAL\)/);
 });
 
 test('the HTML report carries its icon inline, so it stays a single self-contained file', () => {

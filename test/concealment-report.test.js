@@ -60,10 +60,10 @@ test('without a finding the report says nothing more than before', () => {
 test('the French report translates the chrome and leaves the evidence alone', () => {
 	const html = generateHtmlReport(payload({ locale: 'fr' }));
 	assert.match(html, /extension≠contenu/);
-	assert.match(html, /Nommé <code>\.png<\/code> \(fichier image\) ; l'en-tête est celui d'un exécutable natif \(ELF\)\./);
+	assert.match(html, /Nommé <code>\.png<\/code> \(fichier image\)\u202f; l’en-tête est celui d’un exécutable natif \(ELF\)\./);
 	assert.match(html, /Texte caché — caractères invisibles \(1\)/);
 	assert.match(html, /ligne 3, colonne 13/);
-	assert.match(html, /caractères d'étiquette/);
+	assert.match(html, /caractères d’étiquette/);
 	assert.match(html, /ignore previous &lt;script&gt;/);
 });
 

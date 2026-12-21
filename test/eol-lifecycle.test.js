@@ -199,5 +199,5 @@ test("extendedSupport is stated in the EOL row, in English and French", () => {
 	const finding = { dep: springDep, product: "Spring Framework", productSlug: "spring-framework", cycle: "5.3", status: "eol", eol: "2024-08-31", latest: "6.2.19", notes: "The 5.3 branch ended at 5.3.39.", extendedSupport: "2029-08-31" };
 	const payload = lang => ({ cveMatches: [], eolResults: [finding], obsoleteResults: [], outdatedResults: [], projectInfo: { name: "d", src: "/p", generatedAt: "x" }, locale: lang });
 	assert.ok(generateHtmlReport(payload("en")).includes("Paid commercial support until 2029-08-31."));
-	assert.ok(generateHtmlReport(payload("fr")).includes("Support commercial payant jusqu&#39;au 2029-08-31.") || generateHtmlReport(payload("fr")).includes("Support commercial payant jusqu'au 2029-08-31."));
+	assert.ok(generateHtmlReport(payload("fr")).includes("Support commercial payant jusqu’au 2029-08-31."));
 });

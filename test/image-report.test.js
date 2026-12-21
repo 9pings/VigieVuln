@@ -144,8 +144,8 @@ test('baseline report distinguishes findings unassessed in the current and basel
  const {payload}=fixture(),empty={added:0,removed:0,unchanged:0,unassessed:0};
  payload.diff={summary:{cve:{...empty,unassessed:2,unassessedAdded:3,addedProduction:0,addedBySeverity:{}},eol:empty,obsolete:empty,outdated:empty,licenses:empty},cve:{added:[]}};
  for(const render of [generateHtmlReport,generateWordReport]){
-  const en=detailsById(render(payload),'chdiff');assert.match(en,/2 unassessed because advisory coverage is incomplete/);assert.match(en,/3 currently observed finding\(s\) cannot be classified as new because baseline advisory coverage was incomplete/);
-  const fr=detailsById(render({...payload,locale:'fr'}),'chdiff');assert.match(fr,/3 résultat\(s\) observé\(s\) actuellement/);assert.match(fr,/couverture des avis de référence était incomplète/);
+  const en=detailsById(render(payload),'chdiff');assert.match(en,/2 unassessed because advisory coverage is incomplete/);assert.match(en,/3 currently observed findings cannot be classified as new because baseline advisory coverage was incomplete/);
+  const fr=detailsById(render({...payload,locale:'fr'}),'chdiff');assert.match(fr,/3 résultats observés actuellement/);assert.match(fr,/couverture des avis de la référence était incomplète/);
  }
 });
 test('image inventory omits system components without advisories and identifies saved evidence accurately',()=>{
@@ -239,7 +239,7 @@ test('image declarations group all locations and show actual acquisition statuse
   assert.match(html,/compose\.yml:2/);assert.match(html,/ci\.yml:7/);assert.equal((html.match(/registry\.example\/demo:1/g)||[]).length,1);
   assert.match(html,/#image-[a-f0-9]{12}/);assert.match(html,/HTTP 404/);assert.match(html,/IMAGE/);assert.match(html,/Dockerfiles/);
   assert.doesNotMatch(html,/Reference only; image content not verified|Référence seule ; contenu de l.image non vérifié/);
-  assert.match(html,locale==='fr'?/Récupération de l’image échouée/:/Image acquisition failed/);
+  assert.match(html,locale==='fr'?/Échec de la récupération de l’image/:/Image acquisition failed/);
   assert.match(html,locale==='fr'?/Variable non résolue/:/Unresolved variable/);
   assert.match(html,locale==='fr'?/Construction locale/:/Local build/);
  }

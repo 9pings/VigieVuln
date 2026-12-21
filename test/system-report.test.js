@@ -95,7 +95,7 @@ test('system and source reports use the same CMS owner groups, synthesis, contro
     cveMatches:[{...finding,dep:{...finding.dep,artifactTargetId:undefined}}]}));
   const system=parseDocument(generateHtmlReport(payload));
   const outline=n=>DomUtils.findAll(e=>e.name==='h3'||e.name==='h4',n.children).map(contents);
-  const expected=outline(byId(normal,'chapps')).filter(t=>!t.includes('CMS & frameworks') && !t.startsWith('wordpress ·'));
+  const expected=outline(byId(normal,'chapps')).filter(t=>!t.includes('CMS et frameworks') && !t.startsWith('wordpress ·'));
   const actual=outline(byId(system,'system-app-0'));
   for(const title of expected) assert.ok(actual.includes(title),title);
   assert.match(actual.join(' '),/plugin Example 1.1/);
@@ -401,7 +401,7 @@ test('project charts leave CMS development dependencies out and stay separate fr
  assert.equal(contents(row(doc,'Graphiques de synthèse')),'Aucun résultat de production pour le projet.');
  assert.equal(contents(row(doc,'Graphiques de synthèse des sites')),'Aucun résultat de production pour les sites.');
  assert.equal(contents(row(doc,'Graphiques de synthèse des images')),'Aucun résultat pour les images.');
- assert.match(contents(byId(doc,'host-chart-severity')),/Élevées · 1/);
+ assert.match(contents(byId(doc,'host-chart-severity')),/Majeures · 1/);
  assert.doesNotMatch(contents(row(doc,'Vue d’ensemble de l’hôte')),/CWE-/);
  assert.equal(JSON.stringify(payload),before,'chart attribution must not change the inventory or findings');
  const image={id:'container',kind:'docker',metadata:{source:'container.tar'},components:[],coverage:[]};
@@ -410,7 +410,7 @@ test('project charts leave CMS development dependencies out and stay separate fr
    cve:{id:'CVE-2026-9999',severity:'CRITICAL',cwes:['CWE-22']}});
  doc=render();
  assert.match(contents(byId(doc,'image-chart-severity')),/Critiques · 1/);
- assert.doesNotMatch(contents(byId(doc,'image-chart-severity')),/Élevées/);
+ assert.doesNotMatch(contents(byId(doc,'image-chart-severity')),/Majeures/);
  assert.doesNotMatch(contents(row(doc,'Vue d’ensemble de l’hôte')),/Critiques/);
  payload.projectInfo.artifacts.pop();target.metadata.inspectLocalImages=false;payload.cveMatches.pop();
  doc=render();assert.equal(row(doc,'Graphiques de synthèse des images'),null);
@@ -421,8 +421,8 @@ test('a system scan puts a CMS in the sites row and a plain project in the proje
  const doc=parseDocument(generateHtmlReport(payload));
  const row=label=>contents(DomUtils.findOne(n=>n.name==='section' && n.attribs['aria-label']===label,doc.children));
  // web-direct and web-indirect belong to the plain project srv/web; the WordPress core to the site srv/news.
- assert.match(row('Graphiques de synthèse'),/Directes · 1É · 1/);
- assert.match(row('Graphiques de synthèse'),/Transitives · 1É · 1/);
+ assert.match(row('Graphiques de synthèse'),/Directes · 1 maj\. · 1/);
+ assert.match(row('Graphiques de synthèse'),/Transitives · 1 maj\. · 1/);
  assert.match(contents(byId(doc,'site-chart-direct')),/wordpress · \/srv\/news · 1/);
  assert.doesNotMatch(row('Graphiques de synthèse des sites'),/Transitives/);
 });

@@ -34,7 +34,7 @@ test('current Windows consults guides, records the observed build and reports a 
  for(const host of [true,false])for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
   const p=payload(r);if(!host)p.projectInfo.artifacts=structuredClone(r.artifacts).map(a=>{delete a.metadata.systemApplications;return a;});
   const html=render({...p,locale}),body=text(html);
-  assert.ok(body.includes(locale==='en'?"No missing security update in Microsoft's guides from October 2026 to December 2026 (3 guides read)":'Aucune mise à jour de sécurité manquante dans les guides Microsoft de octobre 2026 à décembre 2026 (3 guides lus)'),body.slice(0,1000));
+  assert.ok(body.includes(locale==='en'?"No missing security update in Microsoft's guides from October 2026 to December 2026 (3 guides read)":'Aucune mise à jour de sécurité manquante dans les guides Microsoft publiés entre octobre 2026 et décembre 2026 (3 guides lus)'),body.slice(0,1000));
   assert.doesNotMatch(body,/Windows security updates (?:are not assessed|could not be assessed)|n’ont pas été évaluées/);
   assert.equal(tableRows(html,'windows-update-actions').length,0);
  }
@@ -142,7 +142,7 @@ test('a capped MSRC assessment reads as one translated sentence in each language
   assert.doesNotMatch(body,/\.\.\s|\.\. /,'no doubled period after the recorded reason');
   // The provider records two reasons as two sentences joined by "; ": they read as two sentences.
   if(locale==='en'){assert.match(body,/assessed incompletely: MSRC assessment reached the requested maximum of 2 documents while still finding missing fixes; the missing-update list is a lower bound\. Microsoft publishes no updates for Windows Server 2019 in the newest guides read; the last observed update is 10\.0\.17763\.9487 \([^)]+\)\. Assessment covers/);continue;}
-  assert.match(body,/évaluées incomplètement : l’évaluation MSRC a atteint la limite demandée de 2 documents alors qu’elle trouvait encore des correctifs manquants ; la liste des mises à jour manquantes est un minimum\. Microsoft ne publie aucune mise à jour pour Windows Server 2019 dans les guides lus les plus récents ; la dernière mise à jour observée est 10\.0\.17763\.9487 \([^)]+\)\. L’évaluation porte sur/);
+  assert.match(body,/évaluées incomplètement\u00a0: l’évaluation MSRC a atteint la limite demandée de 2 documents alors qu’elle trouvait encore des correctifs manquants\u202f; la liste des mises à jour manquantes est un minimum\. Microsoft ne publie aucune mise à jour pour Windows Server 2019 dans les guides lus les plus récents\u202f; la dernière mise à jour observée est 10\.0\.17763\.9487 \([^)]+\)\. L’évaluation porte sur/);
   assert.doesNotMatch(body,/MSRC assessment|lower bound/,'the tool’s own sentence is translated');
   assert.match(body,/Couverture des avis incomplète|Données de source indisponibles ou incomplètes/);
  }

@@ -126,16 +126,16 @@ test('chapter 0 states each Android limit once, as information, in the report la
    assert.match(body,/Not covered by the Android security bulletins: vendor and SoC fixes;.+the application \(APK\) inventoried/);
    continue;
   }
-  assert.match(body,/Inventaire lu depuis les partitions fournies \(system\) ; les partitions non fournies/);
+  assert.match(body,/Inventaire lu depuis les partitions fournies \(system\)\u202f; les partitions non fournies/);
   assert.match(body,/Bulletins de sécurité Android lus jusqu’au 2025-06-05 \(flux du SDK 34 du .+, lu depuis les données enregistrées\)\./);
-  assert.match(body,/Hors du champ des bulletins de sécurité Android : les correctifs du constructeur et du SoC ;.+l’application \(APK\) inventoriée/);
+  assert.match(body,/Hors du champ des bulletins de sécurité Android\u00a0: les correctifs du constructeur et du SoC\u202f;.+l’application \(APK\) inventoriée/);
   const english=require('../lib/reports/tool-messages').MESSAGES.filter(m=>!m.includes('{')).filter(m=>body.includes(m));
   assert.deepEqual(english,[],'no English tool sentence in the French chapter');
   // The rest of the report: coverage tables and the CVE descriptions VigieVuln wrote.
   const all=text(html);
   assert.doesNotMatch(all,/Declared system patch level|Only supplied files are observed|APK files are observed software|Original severity|\(Drupal\)/);
   assert.match(all,/Le niveau de correctif système déclaré, 2025-05-05, est antérieur au niveau de correction 2025-06-01\./);
-  assert.match(all,/Gravité d’origine\s*high \(bulletin de sécurité Android\)/);
+  assert.match(all,/Sévérité d’origine\s*high \(bulletin de sécurité Android\)/);
  }
  // The JSON keeps the scan's own records, in English, one per raw warning.
  assert.equal(buildFindings(p).warnings.filter(w=>w.artifactTargetId===system).length,r.warnings.filter(w=>w.artifactTargetId===system).length);

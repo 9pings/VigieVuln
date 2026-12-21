@@ -24,7 +24,7 @@ test('CVE heading distinguishes direct test dependencies from production finding
     assert.match(report,/1 direct dev\/test, 1 indirect dev\/test/);
   }
   const fr=generateHtmlReport({cveMatches:[],devCveMatches:[direct,indirect],projectInfo,locale:'fr'});
-  assert.match(fr,/1 en direct dev\/test, 1 en indirect dev\/test/);
+  assert.match(fr,/1 directe en dev\/test, 1 indirecte en dev\/test/);
 });
 
 test("HTML and Word group private plugin dependency CVEs without losing physical copies", () => {
@@ -257,7 +257,7 @@ test("application subsections group coverage diagnostics by cause", () => {
 		// one block per cause — not one identical message per unassessed component
 		assert.equal((report.match(/warn-block warn-cms-coverage/g) || []).length, 2);
 		assert.doesNotMatch(report, /id="ch0"/, "application diagnostics are not global alerts");
-		assert.match(report, /2 component\(s\) not evaluated/);
+		assert.match(report, /2 components not evaluated/);
 		assert.match(report, /warn-items[\s\S]*?Theme A[\s\S]*?Theme B/, "both themes are listed inside the group");
 		assert.match(report, /Declare a verified catalogue identity/, "the group states the expected action");
 		assert.match(report, /CMS_IDENTITY_UNVERIFIED/);
@@ -332,9 +332,9 @@ test("coverage chrome translates in both directions (synthesis, inventory and ap
 	// FR chrome is French in the synthesis, the 6.4 table and chapter 0
 	assert.match(fr, /Inventaire applicatif et couverture/);
 	assert.match(fr, /wordfence-v3/);
-	assert.match(fr, /non évalué\(s\)/);
+	assert.match(fr, /non évalués?/);
 	assert.match(fr, /Avertissements/);
-	assert.match(fr, /1 composant\(s\) non évalué\(s\)/);
+	assert.match(fr, /1 composant non évalué/);
 	assert.doesNotMatch(fr, /id="ch0"/, "application diagnostics stay in the application subsection");
 	assert.doesNotMatch(fr, /inventory: completed/);
 	assert.doesNotMatch(fr, /: partial/);

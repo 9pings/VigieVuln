@@ -82,6 +82,6 @@ test('a Debian kernel finding the kernel CNA places outside the installed releas
  const headers=reconcileSystemFindings([finding(kernel('6.1.153-1',{name:'linux-libc-dev'}),'CVE-2026-139072')],store).observations[0];
  assert.equal(headers.evidence.code,'kernel-headers-source-association');
  const html=renderAdvisoryObservations({advisoryObservations:result.observations},'fr');
- assert.match(html,/La fiche CVE de la CNA du noyau Linux indique la version amont 6\.1\.153 non affectée \(non affectées : avant 6\.2 ; affectées dans la branche 6\.1 seulement : de 6\.1\.160 à 6\.1\.193 exclue\)\. Fiche mise à jour le 2026-12-02\./);
+ assert.match(html,/La fiche CVE de la CNA du noyau Linux indique la version amont 6\.1\.153 non affectée \(non affectées\u00a0: avant 6\.2\u202f; affectées dans la branche 6\.1 seulement\u00a0: de 6\.1\.160 à 6\.1\.193 exclue\)\. Fiche mise à jour le 2026-12-02\./);
  assert.match(html,/Non affecté selon la source/);
 });

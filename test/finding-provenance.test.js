@@ -132,7 +132,7 @@ const report = (cve, locale = 'en') => generateHtmlReport({
 test('the report shows the KEV product, who rated the finding and the advisory in its own words', () => {
 	const html = report(brotli());
 	assert.match(html, /<span class="prio-k">KEV:<\/span> Google Brotli/);
-	assert.match(html, /CISA Known Exploited Vulnerability — product named by CISA: Google Brotli — remediate by 2099-11-10/);
+	assert.match(html, /Known exploited \(CISA KEV\) — product named by CISA: Google Brotli — remediate by 2099-11-10/);
 	assert.match(html, /Known exploited · product named by CISA: Google Brotli \(Google Brotli Unchecked Return Value Vulnerability\)/);
 	assert.match(html, /<label>Severity source<\/label><span>NVD record · CVE-2099-111497 — the advisory GO-2099-6888 gives no severity of its own<\/span>/);
 	assert.match(html, /Summary of the advisory GO-2099-6888/);
@@ -180,9 +180,9 @@ test('a rating from the CVE itself names no advisory; the French report translat
 	const cveOnly = report(brotli({ sourceAdvisoryId: 'CVE-2099-111497', summary: undefined, summarySource: undefined, aliases: [] }));
 	assert.match(cveOnly, /<label>Severity source<\/label><span>NVD record · CVE-2099-111497<\/span>/);
 	const fr = report(brotli(), 'fr');
-	assert.match(fr, /Origine de la sévérité<\/label><span>Fiche NVD · CVE-2099-111497 — l'avis GO-2099-6888 ne donne pas de sévérité propre/);
-	assert.match(fr, /Résumé de l'avis GO-2099-6888/);
-	assert.match(fr, /produit nommé par la CISA : Google Brotli/);
+	assert.match(fr, /Origine de la sévérité<\/label><span>Fiche NVD · CVE-2099-111497 — l’avis GO-2099-6888 ne donne pas de sévérité propre/);
+	assert.match(fr, /Résumé de l’avis GO-2099-6888/);
+	assert.match(fr, /produit nommé par la CISA\u00a0: Google Brotli/);
 	assert.match(fr, /Excessive memory allocation when decompressing/, 'the advisory text is evidence and stays as published');
 });
 

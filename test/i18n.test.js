@@ -52,7 +52,7 @@ test("a French CWE title carries MITRE's English original with it", () => {
 	// original would leave a reader unable to find the weakness on cwe.mitre.org.
 	const fr = generateHtmlReport(payload("fr"));
 	assert.match(fr, /Désérialisation de données non fiables/);
-	assert.match(fr, /MITRE: Deserialization of Untrusted Data/);
+	assert.match(fr, /MITRE\u00a0: Deserialization of Untrusted Data/);
 	const en = generateHtmlReport(payload("en"));
 	assert.match(en, /Deserialization of Untrusted Data/);
 	assert.doesNotMatch(en, /MITRE:/, "no redundant original when the title already is the original");
@@ -142,7 +142,7 @@ test("the clipboard affordances are translated too — buttons AND the strings b
 	assert.match(fr, /Copier seulement une partie/);
 	assert.match(fr, /window\.__FAD_T=\{/, "the page carries the browser-side strings");
 	assert.match(fr, /"First 5 rows":"Les 5 premières lignes"/);
-	assert.match(fr, /"Copied!":"Copié !"/);
+	assert.match(fr, /"Copied!":"Copié\u202f!"/);
 
 	const en = generateHtmlReport(payload("en"));
 	// The helper in the script always names __FAD_T; what English must not carry is the
@@ -167,7 +167,7 @@ test("the COPIED executive summary is translated, not just the one on screen", (
 	assert.match(fr, /SYNTHÈSE/);
 	// French puts zero and one in the singular, and one finding is "la plus critique", not "les 1".
 	assert.match(fr, /\n0 dépendance analysée\n/);
-	assert.match(fr, /La plus critique \(dépendance de production directe\) :/);
+	assert.match(fr, /La plus critique \(dépendance de production directe\)\u00a0:/);
 	assert.doesNotMatch(fr, /Les 1 |1 dépendances/);
 	assert.match(fr, /La bibliothèque .* est vulnérable à/);
 	assert.match(fr, /est en fin de vie depuis le 2020-12-31/);
@@ -230,7 +230,7 @@ const ENGLISH_CHROME = [
 	"Strong copyleft (GPL)", "Dispatch updates by owner",
 	"Target unknown", "Latest known; fix unverified", "Components and evidence", "Exceptions to resolve",
 	"Possibly private / internal packages", "Manifests without a lockfile", "ranges / no lockfile",
-	"Overview charts", "CWE — direct vulns", "Most vulnerable components", "Fix priority", "Production CVEs, direct and indirect",
+	"Overview charts", "CWE — direct vulnerabilities", "Most vulnerable components", "Fix priority", "Production CVEs, direct and indirect",
 	"not warmed", "ecosystems", "Vulns",
 ];
 

@@ -263,7 +263,7 @@ test("unattributed critical transitive findings do not imply production is clean
 	const html = renderCharts(payload, { interactive: false });
 	assert.match(html, /Transitive · 1C · 1/);
 	const french = renderCharts(payload, { interactive: false, t: require("../lib/reports/i18n").makeT("fr") });
-	assert.match(french, /Transitives · 1C · 1/);
+	assert.match(french, /Transitives · 1 crit\. · 1/);
 });
 
 test("application scans rank exposed instances, counting shared occurrences in each", () => {
@@ -306,7 +306,7 @@ test("sites rank their instances only when there is more than one, never with th
 	assert.match(html, /wordpress · site-a/);
 	// The donut legend shows per-instance exposure counts; the note explains overlap.
 	assert.match(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /a shared occurrence counts in each/);
-	assert.match(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /1 advisory check\(s\) incomplete/);
+	assert.match(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), /1 advisory check incomplete/);
 	assert.doesNotMatch(html, /chart-components|chart-scope|chart-cwe/);
 	// One instance: nothing to rank it against.
 	const one = renderCharts({ prodMatches: [{ ...shared, applicationIds: ["wordpress:site-a"] }], applications: apps.slice(0, 1), coverage });
@@ -364,7 +364,7 @@ test("sites show their vulnerable core, plugins and themes, then indirect CVEs p
 		applications: apps, applicationInventory: inventory, coverage: [] });
 	assert.match(html, /Vulnerable core, plugins and themes/);
 	assert.match(html, /Indirect CVEs per component/);
-	assert.match(html, /\+1 indirect CVE\(s\) with no proven origin/);
+	assert.match(html, /\+1 indirect CVE with no proven origin/);
 	assert.doesNotMatch(html, /Indirect CVEs per direct dependency/);
 	for (const [locale, words] of [["en", "Direct production CVEs, per component"], ["fr", "CVE de production directes, par composant"]]) {
 		const localized = renderCharts({ prodMatches: [plugin], applications: apps, applicationInventory: inventory }, { t: require("../lib/reports/i18n").makeT(locale) });
@@ -395,7 +395,7 @@ test('mixed image and source charts never count image findings in source scope',
  const matches=[{dep:{artifactTargetId:'a',scope:'transitive'},cve:{id:'CVE-2024-10000',severity:'HIGH'}},{dep:{scope:'direct'},cve:{id:'CVE-2024-10001',severity:'LOW'}}];
  const html=renderCharts({prodMatches:matches,artifacts:[{id:'a',metadata:{source:'my-image'}}]});
  const [source,image]=html.split('<h2 class="charts-heading">Image overview</h2>');
- assert.match(source,/Direct vs transitive/);assert.doesNotMatch(source,/transitive CVE\(s\) with no resolved root/);assert.match(source,/Direct · 1L · 1/);assert.doesNotMatch(source,/Transitive · 1H/);
+ assert.match(source,/Direct vs transitive/);assert.doesNotMatch(source,/transitive CVEs? with no resolved root/);assert.match(source,/Direct · 1L · 1/);assert.doesNotMatch(source,/Transitive · 1H/);
  assert.match(image,/Fix availability/);assert.match(image,/High · 1/);assert.doesNotMatch(image,/Low · 1/);
 });
 
@@ -513,7 +513,7 @@ test("each project chart says under its title which CVEs it counts, in the repor
 		assert.equal((html.match(new RegExp(`font-size="8\\.5" fill="#6b7280">${words}<`, "g")) || []).length, 3, locale);
 	}
 	const direct = renderCharts({ prodMatches }, {});
-	assert.match(direct, /CWE — direct vulns \(by criticality\)<\/text><text[^>]*>Direct production CVEs</);
+	assert.match(direct, /CWE — direct vulnerabilities \(by severity\)<\/text><text[^>]*>Direct production CVEs</);
 	assert.equal((direct.match(/>Production CVEs, direct and indirect</g) || []).length, 1, "fix priority");
 	assert.match(direct, /Indirect CVEs per direct dependency/);
 });
