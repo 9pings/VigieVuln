@@ -1,5 +1,7 @@
 {{entry.kindLabel}} {{entry.name}} ({{entry.source}}), checked {{checkedAt}}.
+{{#findingAlerts}}
 {{alertsLine}} at level {{levelLabel}} or above{{#kev}}, {{kevTag}}: {{kev}} known exploited{{/kev}}.
+{{/findingAlerts}}
 {{#collection}}
 Inventory {{text}}.
 {{/collection}}

@@ -585,6 +585,8 @@ yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects
 | resolved | an alerted finding is gone from a complete check |
 | check failing | the third failed check in a row (once, until a check succeeds) |
 | old inventory | the inventory assessed is older than `--max-age` (once per collection) |
+| end of life | a component or target of the entry reached its end of life (once) |
+| end of life soon | its end-of-life date is within the next 90 days (once per date: a date moved later warns again) |
 
 `--level kev|critical|high|medium|low` (default `high`) is the minimum severity; a known exploited
 vulnerability (CISA KEV) and a known malicious package alert at every level. A finding is followed
@@ -593,7 +595,8 @@ is not a new alert. The first check records the baseline and alerts nobody. An i
 (a source that failed, see [exit codes](#exit-codes-and-incomplete-reports)) says what was
 incomplete and resolves nothing; the findings it did not show stay followed, as last observed, until
 a complete check establishes that they are gone. Development dependencies and suppressed findings
-do not alert. Lowering the level with `update --level` records the open findings of the last check
+do not alert. End of life alerts at every level; an entry checked before these alerts existed records
+the end of life it already has at its next check, without alerting. Lowering the level with `update --level` records the open findings of the last check
 that it brings in as known: they do not alert as new, and `update` says how many ("2 open finding(s)
 of the last check now at medium or above were recorded as known"); `show` lists them.
 
@@ -775,8 +778,11 @@ What `--command` reads on standard input and `--webhook-format json` posts:
 }
 ```
 
-`type` is `new`, `worse`, `fix-available`, `resolved`, `check-failing` or `stale-inventory` (the
-last two carry a `message` instead of a finding). `fixedIn` is null when no fix is published yet;
+`type` is `new`, `worse`, `fix-available`, `resolved`, `check-failing`, `stale-inventory`, `eol`
+or `eol-soon`. `check-failing` and `stale-inventory` carry a `message` instead of a finding; `eol`
+and `eol-soon` carry `product`, `cycle`, `since` (the end-of-life date, or null when only declared),
+`moveTo`, `package`, `version`, `target` and a `message`, and count in `summary.alerts` only (a
+consumer that does not know these types can skip them: every other key is unchanged). `fixedIn` is null when no fix is published yet;
 `previous` is the state last alerted, for `worse`, `fix-available` and `resolved`. `id` stays the
 same when a failed delivery is retried.
 

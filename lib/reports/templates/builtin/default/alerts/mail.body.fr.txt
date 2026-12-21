@@ -1,5 +1,7 @@
 {{entry.kindLabel}} {{entry.name}} ({{entry.source}}), vérifié le {{checkedAt}}.
+{{#findingAlerts}}
 {{alertsLine}} au niveau {{levelLabel}} ou au-dessus{{#kev}}, {{kevTag}} : {{kev}} exploitée(s) connue(s){{/kev}}.
+{{/findingAlerts}}
 {{#collection}}
 Inventaire {{text}}.
 {{/collection}}

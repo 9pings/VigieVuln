@@ -239,3 +239,65 @@ test('a hosted copy refused for the service cap of system inventories: the local
 	assert.equal(state.hosted.retryAt, undefined);
 	assert.equal(state.hosted.error, undefined);
 });
+
+test('end of life: once when a component reaches it, once per date when it is within 90 days; the alert keeps its keys', async t => {
+	const { settings } = entry(t);
+	const eol = (product, cycle, date, extra = {}) => ({ product, cycle, eol: date, latest: '22', supportedCycle: '22', status: 'eol', ...extra,
+		dep: { ecosystem: 'npm', coord: 'node', version: cycle, manifestPaths: ['web/package.json'] } });
+	let eolList = [];
+	const runScan = async (s, { out }) => {
+		const d = doc([], { eol: eolList });
+		fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'findings.json'), JSON.stringify(d));
+		return { doc: d, inventory: null, collectedAt: new Date().toISOString(), incomplete: [], failure: null };
+	};
+	const at = day => () => new Date(day + 'T08:00:00Z');
+	const check = day => checkEntry(settings, { notify: false, now: at(day), injected: { runScan } });
+	// The first check records what is already at its end of life, without alerting.
+	eolList = [eol('nodejs', '16', '2023-09-11')];
+	assert.deepEqual((await check('2026-01-10')).events, []);
+	// Near: one alert per date, then nothing while the date holds.
+	eolList = [eol('nodejs', '16', '2023-09-11'), eol('nodejs', '18', '2026-04-30')];
+	let r = await check('2026-02-01');
+	assert.deepEqual(r.events.map(e => [e.type, e.product, e.cycle, e.since, e.moveTo, e.target]), [['eol-soon', 'nodejs', '18', '2026-04-30', '22', 'web/package.json']]);
+	assert.deepEqual((await check('2026-02-02')).events, []);
+	// Outside the 90 days: nothing; the date moved later, within 90 days again: once more.
+	eolList = [eol('nodejs', '16', '2023-09-11'), eol('nodejs', '18', '2026-09-30')];
+	assert.deepEqual((await check('2026-02-03')).events, []);
+	eolList = [eol('nodejs', '16', '2023-09-11'), eol('nodejs', '18', '2026-05-15')];
+	assert.deepEqual((await check('2026-03-01')).events.map(e => [e.type, e.since]), [['eol-soon', '2026-05-15']]);
+	// Reached: one alert.
+	r = await check('2026-05-16');
+	assert.deepEqual(r.events.map(e => [e.type, e.since]), [['eol', '2026-05-15']]);
+	assert.deepEqual((await check('2026-05-17')).events, []);
+	// The alert: new event types only, the keys of vigievuln-watch-alert/1 unchanged.
+	const alert = r.alert;
+	assert.deepEqual(Object.keys(alert), ['schema', 'id', 'generator', 'entry', 'checkedAt', 'level', 'check', 'collection', 'summary', 'events', 'report']);
+	assert.deepEqual(Object.keys(alert.summary), ['alerts', 'maxSeverity', 'critical', 'high', 'medium', 'low', 'kev', 'resolved']);
+	assert.equal(alert.summary.alerts, 1); assert.equal(alert.summary.maxSeverity, null);
+	assert.deepEqual(alert.events[0], { entry: 'db', type: 'eol', product: 'nodejs', cycle: '18', since: '2026-05-15', moveTo: '22', package: 'node', version: '18', target: 'web/package.json',
+		message: 'nodejs 18 reached its end of life on 2026-05-15; move to 22' });
+	const A = require('../lib/watch/alert');
+	assert.match(A.subject(alert), /db: ⌛︎? ?nodejs 18: end of life/);
+	assert.match(A.subject(alert, { lang: 'fr' }), /nodejs 18 : fin de vie/);
+	assert.match(A.text(alert), /nodejs 18: end of life since 2026-05-15 — move to 22/);
+	assert.match(A.text(alert, { lang: 'fr' }), /nodejs 18/);
+	assert.match(A.slack(alert).text, /\*nodejs 18\*: end of life since 2026-05-15/);
+	assert.match(A.ntfy(alert).body, /nodejs 18/);
+	assert.match(A.eventLine(alert.events[0]), /End of life: nodejs 18 reached its end of life on 2026-05-15/);
+	// The delta of the check carries it as a delta of two audits does.
+	const delta = require('../lib/reports/delta').deltaFromWatch({ settings, checkedAt: alert.checkedAt, level: 'high', complete: true, events: r.events });
+	assert.deepEqual(delta.endOfLife.map(e => [e.type, e.product, e.cycle]), [['eol', 'nodejs', '18']]);
+	assert.equal(delta.summary.new, 0);
+});
+
+test('end of life: an incomplete check forgets nothing, an entry from before these alerts starts silently', async t => {
+	const { compareChecks: _unused, eolEvents } = require('../lib/watch/compare');
+	const current = { eol: [{ product: 'debian', cycle: '11', eol: '2026-08-31', status: 'eol', dep: { coord: 'debian', manifestPaths: [] } }] };
+	const first = eolEvents({ current, eolAlerted: {}, today: '2026-07-01' });
+	assert.equal(first.events.length, 1);
+	assert.deepEqual(eolEvents({ current: { eol: [] }, eolAlerted: first.eolAlerted, today: '2026-07-02', complete: false }).eolAlerted, first.eolAlerted);
+	assert.deepEqual(eolEvents({ current: { eol: [] }, eolAlerted: first.eolAlerted, today: '2026-07-02', complete: true }).eolAlerted, {});
+	assert.deepEqual(eolEvents({ current, eolAlerted: {}, today: '2026-07-01', baseline: true }).events, []);
+	// Unsupported (security fixes still given) is not an end of life; without a date, a declared end of life is.
+	assert.deepEqual(eolEvents({ current: { eol: [{ product: 'x', eol: '2020-01-01', status: 'unsupported', dep: {} }, { product: 'y', eol: true, dep: {} }] }, today: '2026-07-01' }).events.map(e => [e.type, e.product, e.since]), [['eol', 'y', null]]);
+});
