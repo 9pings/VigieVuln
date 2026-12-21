@@ -211,3 +211,31 @@ test('alerts are delivered outside the check\'s lock', async t => {
 	assert.equal(r.deliveries.delivered.length, 1);
 	assert.equal(free, true, 'another check could take the entry while the webhook answered');
 });
+
+test('a hosted copy refused for the service cap of system inventories: the local check is done, the push waits for Retry-After', async t => {
+	const { settings } = entry(t, { hosted: true });
+	let clock = Date.parse('2026-12-21T10:00:00Z'), pushes = 0;
+	const now = () => new Date(clock);
+	const capacity = () => Object.assign(new Error('the service is not accepting new system inventories for now; the local watch continues; the hosted copy is not sent again for 60 min'),
+		{ code: 'SYSTEM_INVENTORY_CAPACITY', retryAfterSeconds: 3600 });
+	const pushHosted = async () => { pushes++; if (pushes === 1) throw capacity(); return { pushed: true, projectId: '12345678-1234-1234-1234-123456789abc', revision: 1, digest: 'd' }; };
+	let r = await checkEntry(settings, { notify: false, now, injected: { runScan: scan([finding('CVE-1', 'a')]), pushHosted } });
+	assert.equal(r.status, 'baseline', 'the local check is not a failed check');
+	assert.match(r.hosted.error, /not accepting new system inventories for now; the local watch continues/);
+	assert.equal(r.hosted.code, 'SYSTEM_INVENTORY_CAPACITY');
+	let state = store.readState('system', 'db');
+	assert.equal(state.failures, 0);
+	assert.equal(state.hosted.retryAt, '2026-12-21T11:00:00.000Z');
+	clock += 30 * 60000;
+	r = await checkEntry(settings, { notify: false, now, injected: { runScan: scan([finding('CVE-1', 'a')]), pushHosted } });
+	assert.equal(pushes, 1, 'not tried again before its Retry-After');
+	assert.equal(r.status, 'checked');
+	assert.match(r.hosted.error, /local watch continues.*not tried again before 2026-12-21T11:00:00.000Z/);
+	clock += 31 * 60000;
+	r = await checkEntry(settings, { notify: false, now, injected: { runScan: scan([finding('CVE-1', 'a')]), pushHosted } });
+	assert.equal(pushes, 2);
+	assert.equal(r.hosted.pushed, true);
+	state = store.readState('system', 'db');
+	assert.equal(state.hosted.retryAt, undefined);
+	assert.equal(state.hosted.error, undefined);
+});

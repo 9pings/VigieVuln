@@ -149,3 +149,20 @@ test('a check keeps the attachment of its hosted project after the first push', 
 	await checkEntry(settings, { notify: false, injected: { runScan: scan, pushHosted } });
 	assert.equal(seen[1].attached, true, 'the second push still knows it is attached');
 });
+
+test('the service cap of system inventories is said plainly, with its Retry-After, never as a project failure', async t => {
+	const dir = project(t);
+	const settings = { kind: 'project', name: 'shop', source: dir, watch: { excludePath: [] } };
+	const capped = headers => async (url, init) => init.method === 'GET'
+		? Response.json({ projects: [] })
+		: Response.json({ error: 'the service is not accepting new system inventories right now; retry later', code: 'system_inventory_capacity' }, { status: 503, headers });
+	const session = async () => ({ token: 'account_session' });
+	await assert.rejects(pushHosted(settings, { session, fetcher: capped({ 'retry-after': '3600' }) }), error =>
+		error.code === 'SYSTEM_INVENTORY_CAPACITY' && error.retryAfterSeconds === 3600 &&
+		/^the service is not accepting new system inventories for now; the local watch continues; the hosted copy is not sent again for 60 min$/.test(error.message));
+	await assert.rejects(pushHosted(settings, { session, fetcher: capped({}) }), /not accepting new system inventories for now; the local watch continues; the next check sends it again$/);
+	// project push gets the same cause, with when to retry.
+	const { createProject } = require('../lib/service/project-client');
+	await assert.rejects(createProject({ session: 's', name: 'system db', descriptor: { schema: 'fad-deps/2', deps: [] }, fetcher: capped({ 'retry-after': '90' }) }),
+		error => error.code === 'SYSTEM_INVENTORY_CAPACITY' && /not accepting new system inventories for now; retry after 90s$/.test(error.message));
+});

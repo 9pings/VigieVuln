@@ -582,6 +582,13 @@ a project deleted since) is refused, never replaced by a new project; the entry 
 another id is given. A project the entry created and that was deleted on the service is created again. `scan <dir> --prepare-project <file>` and `project push`
 remain for a reviewed one-off upload.
 
+The service caps the number of system inventories it monitors. At the cap, creating a hosted system
+(or replacing a dependency project by one) is refused: the check prints `hosted copy not updated:
+the service is not accepting new system inventories for now; the local watch continues` and exits 2
+as for any hosted copy not sent, but the local check, its report and its alerts are complete and it
+is not a failed check. When the service gives a `Retry-After`, no push is tried before it (`retryAt`
+in `status.json`); otherwise the next check tries again. `project push` prints the same cause, with
+when to retry. An inventory already hosted is always updated.
 
 ### Exit codes of `check` and `collect`
 
@@ -599,7 +606,8 @@ systems together: name, kind, tags, source (a URL without its password), level, 
 (`each-check`, `on-request`, `re-read`), the last check (time, mode, `ok`, `alerts`, `incomplete`
 or `failed` with the reason, report path), for systems the date and age of the inventory assessed
 against `--max-age`, the open findings at or above the level by severity with the KEV and
-fix-available counts, the channels (webhook URLs shortened to their host), the hosted project,
+fix-available counts, the channels (webhook URLs shortened to their host), the hosted project
+(its last error, and `retryAt` when the service asked to wait),
 failed checks in a row, alerts waiting for delivery, the last 5 alerts, and what `schedule` and
 `hooks` installed. It is a view for a status screen; the entries' own files remain the state.
 
