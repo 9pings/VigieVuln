@@ -91,13 +91,15 @@ test("EOL: every product slug in eol-mapping.json is a known-valid endoflife.dat
 		"hibernate-orm", "tomcat", "eclipse-jetty", "apache-maven", "log4j",
 		"angular", "angularjs", "react", "vue", "jquery", "bootstrap",
 		"django", "numpy", "symfony", "laravel", "drupal", "php", "dotnet",
+		// Checked against endoflife.date/api/<slug>.json on 2026-12-21.
+		"rails", "nextjs", "nuxt", "express", "electron",
 	]);
 	const collect = obj => Object.values(obj || {}).map(v => v.product);
 	const products = [
 		...collect(EOL_MAPPING.by_group_artifact), ...collect(EOL_MAPPING.by_group_prefix),
 		...collect(EOL_MAPPING.by_npm_name), ...collect(EOL_MAPPING.by_npm_scope),
 		...collect(EOL_MAPPING.by_composer_name), ...collect(EOL_MAPPING.by_pypi_name),
-		...collect(EOL_MAPPING.by_nuget_name),
+		...collect(EOL_MAPPING.by_nuget_name), ...collect(EOL_MAPPING.by_rubygems_name),
 	];
 	const bad = [...new Set(products)].filter(p => !VALID.has(p));
 	assert.deepStrictEqual(bad, [], `eol-mapping references unknown endoflife.date slugs: ${bad.join(", ")}`);

@@ -1806,7 +1806,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	const willBinaryId = !options.disableBinaryId && [...resolved.values()].some(d => !d.artifactTargetId && d.provenance === "binary");
 	// License detection piggybacks on the registry passes (same fetched metadata),
 	// so it adds no progress step of its own.
-	const totalSteps = [willBom, willReactor, willTransitive, willCve, willEol, willEol && composerPlatforms.length > 0,
+	// Ruby, Node.js and Python versions declared next to the manifests the codecs read (and in
+	// their parents up to the scanned root): version files, Gemfile.lock, Pipfile.lock, engines.
+	const declaredRuntimes = willEol && options.src && !options.imagesOnly
+		? require("./lib/maintenance/runtime-versions").readDeclaredRuntimes(
+			parsedManifests.map(m => path.dirname(path.resolve(options.src, m.path))), { root: options.src })
+		: [];
+	const totalSteps = [willBom, willReactor, willTransitive, willCve, willEol, willEol && composerPlatforms.length > 0, declaredRuntimes.length > 0,
 		willOutdated, /*npm reg*/ true, ...otherRegistryIds.map(() => true), willConanProducts, willOsv, willPackagistAudit,
 		willPrepareNativeCve, willNvd, willEpss, willKev, willGcvePackages, willEuvd, willCertFr, willRetire, willCerts, willHiddenText, willBinaryId].filter(Boolean).length;
 	const progress = new ui.Progress(totalSteps);
@@ -1998,6 +2004,20 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const r = evaluatePhpRuntime(composerPlatforms, phpCycles, { eolSupport: !!options.eolSupport });
 			eolResults.push(...r.findings);
 			st.done(r.findings.length ? eolSummaryLabel(r.findings) : "supported");
+		} catch (err) { st.fail(err.message); }
+	}
+
+	// 2c. Declared runtimes (endoflife.date ruby / nodejs / python). Findings, never dependencies.
+	if (declaredRuntimes.length) {
+		const { evaluateRuntimeEol } = require("./lib/maintenance/runtime-versions");
+		const st = progress.start("Declared runtimes (endoflife.date)");
+		try {
+			const cycles = {};
+			for (const runtime of new Set(declaredRuntimes.map(d => d.runtime))) cycles[runtime] = await outdated.getEolCycles(runtime, { offline });
+			const found = evaluateRuntimeEol(declaredRuntimes, cycles, { eolSupport: !!options.eolSupport });
+			eolResults.push(...found);
+			const missing = Object.keys(cycles).filter(r => !cycles[r]);
+			st.done([found.length ? eolSummaryLabel(found) : "supported or undetermined", missing.length ? `no lifecycle data for ${missing.join(", ")}` : null].filter(Boolean).join(", "));
 		} catch (err) { st.fail(err.message); }
 	}
 

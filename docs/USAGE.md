@@ -88,6 +88,18 @@ resolution. The walk skips package stores, build output, VCS metadata and test f
 (`node_modules`, `target`, `.git`…), and the report lists them. Limits per ecosystem:
 [COVERAGE.md](COVERAGE.md).
 
+End of life comes from endoflife.date: frameworks found in the lock files (Spring, Angular,
+React, Vue, Next.js, Nuxt, Express, Electron, Symfony, Laravel, Django, Rails…; the Rails gems
+make one row), the PHP version a Composer project declares, and the Ruby, Node.js and Python
+versions declared next to the manifests or in their parent directories up to the scanned root:
+`.ruby-version`, `.node-version`, `.nvmrc`, `.python-version`, `.tool-versions`, `runtime.txt`
+(`python-…`), `RUBY VERSION` in `Gemfile.lock`, `Pipfile.lock`, and `volta.node` and
+`engines.node` in `package.json`. An alias (`lts/*`, `node`, `system`) or another interpreter
+(JRuby, PyPy) gives no verdict. A range such as `engines.node` gives one only when even the newest
+version it allows is end of life (`^16`, `16.x`, `<19`); an open range (`>=18`) gives none. In one
+directory the version files decide over `Gemfile.lock`, `Pipfile.lock` and `engines`, and when they
+disagree the newest version is assessed.
+
 ### Gate a CI pipeline
 
 Use it in a pipeline to fail the job on findings.

@@ -111,6 +111,22 @@
     "bootstrap": {
       "product": "bootstrap",
       "label": "Bootstrap"
+    },
+    "next": {
+      "product": "nextjs",
+      "label": "Next.js"
+    },
+    "nuxt": {
+      "product": "nuxt",
+      "label": "Nuxt"
+    },
+    "express": {
+      "product": "express",
+      "label": "Express"
+    },
+    "electron": {
+      "product": "electron",
+      "label": "Electron"
     }
   },
   "by_npm_scope": {
@@ -167,6 +183,60 @@
     "microsoft.entityframeworkcore": {
       "product": "dotnet",
       "label": "EF Core (.NET)"
+    }
+  },
+  "by_rubygems_name": {
+    "rails": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "railties": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "actioncable": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "actionmailbox": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "actionmailer": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "actionpack": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "actiontext": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "actionview": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "activejob": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "activemodel": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "activerecord": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "activestorage": {
+      "product": "rails",
+      "label": "Ruby on Rails"
+    },
+    "activesupport": {
+      "product": "rails",
+      "label": "Ruby on Rails"
     }
   },
   "by_group_exact": {

@@ -1,0 +1,7 @@
+{
+  "name": "runtime-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=16" },
+  "dependencies": { "left-pad": "1.3.0" }
+}
