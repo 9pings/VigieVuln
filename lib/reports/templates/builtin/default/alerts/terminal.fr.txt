@@ -34,5 +34,5 @@ Non comparables ({{unassessed}}) : l’un des deux audits ne permet pas de tranc
 {{/unassessed}}
 {{#production}}
 
-  Nouvelles vulnérabilités CVE en production : {{added}}  ({{bySeverity}})
+  Nouvelles CVE en production : {{added}}  ({{bySeverity}})
 {{/production}}

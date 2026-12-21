@@ -19,7 +19,7 @@ This check is incomplete: {{reasons}}. Nothing is reported resolved from it.
 
 {{label}} ({{count}})
 {{#events}}
-- {{id}}{{#kev}} {{kevTag}} (known exploited){{/kev}}{{#malicious}} {{malTag}} (malicious package){{/malicious}} — {{severityText}}{{#score}} {{score}}{{/score}}
+- {{id}}{{#kev}} {{kevTag}} (known exploited){{/kev}}{{#malicious}} {{malTag}} package{{/malicious}} — {{severityText}}{{#score}} {{score}}{{/score}}
   {{package}} {{version}}{{#where}} ({{where}}){{/where}}{{#target}} in {{target}}{{/target}}
 {{#fixedIn}}
   Fixed in: {{fixedIn}}

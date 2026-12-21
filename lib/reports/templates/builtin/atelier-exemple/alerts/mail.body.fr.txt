@@ -1,19 +1,19 @@
 Bonjour,
 
-Voici ce qui a changé pour {{entry.name}} depuis notre vérification du {{baselineAt}} : {{summaryLine}}.
+Voici ce qui a changé pour {{entry.name}}{{#baselineAt}} depuis notre vérification du {{baselineAt}}{{/baselineAt}} : {{summaryLine}}.
 {{#incomplete}}
 
 Attention, cette vérification est incomplète ({{reasons}}) : rien n’est donc annoncé comme résolu.
 {{/incomplete}}
 {{#eol}}
 
-{{eolTag}} {{product}} est en fin de vie depuis le {{since}}{{#moveTo}} : nous recommandons de passer à {{moveTo}}{{/moveTo}}.
+{{eolTag}} {{product}} {{#soon}}arrive en fin de vie le {{since}}{{/soon}}{{^soon}}est en fin de vie depuis le {{since}}{{/soon}}{{#moveTo}} : nous recommandons de passer à {{moveTo}}{{/moveTo}}.
 {{/eol}}
 {{#groups}}
 
 {{label}} ({{count}})
 {{#events}}
-- {{mark}} {{severity}}{{#kev}}  {{kevTag}} (exploitation connue){{/kev}}  {{id}} — {{package}} {{version}}{{#target}}, dans {{target}}{{/target}}{{#fixedIn}} — corrigé dans {{fixedIn}}{{/fixedIn}}{{#noFix}} — pas de correctif publié{{/noFix}}
+- {{mark}} {{severity}}{{#kev}}  {{kevTag}} (exploitation connue){{/kev}}  {{id}} — {{package}} {{version}}{{#target}}, dans {{target}}{{/target}}{{#fixedIn}} — corrigé dans {{fixedIn}}{{/fixedIn}}{{#noFix}} — sans correctif publié{{/noFix}}
 {{/events}}
 {{#more}}
   … et {{more}} de plus dans le rapport joint.
