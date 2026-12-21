@@ -71,3 +71,24 @@ test('a system sends fad-system/1 built from its inventory', async t => {
 		manager: 'dpkg', packages: [['openssl', '3.0.15-1~deb12u1', 'amd64', null, null, null]] }]);
 	assert.ok(!JSON.stringify(body).includes('db-01') && !JSON.stringify(body).includes('/usr/bin'));
 });
+
+test('--exclude keeps internal packages off the hosted service, for a project and for a system', async t => {
+	const dir = project(t);
+	fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'shop', dependencies: { demo: '1.2.3', '@acme/billing': '2.0.0' } }));
+	const s = service();
+	const pushed = await pushHosted({ kind: 'project', name: 'shop', source: dir, watch: { excludePath: [] }, hostedExclude: '^@acme' }, { session: s.session, fetcher: s.fetcher });
+	assert.equal(pushed.pushed, true);
+	const sent = JSON.stringify(s.calls[1].body);
+	assert.ok(sent.includes('"demo"') && !sent.includes('acme') && !sent.includes('billing'), 'the internal package is not sent');
+
+	const inventory = path.join(dir, 'inventory.json');
+	fs.writeFileSync(inventory, JSON.stringify(createSnapshot([{ id: 'rootfs-inventory:sha256:x', kind: 'rootfs', metadata: { acquisition: { kind: 'rootfs-directory', source: '/' } },
+		distribution: { id: 'debian', versionId: '12', codename: 'bookworm', name: 'Debian GNU/Linux 12 (bookworm)' },
+		packages: [{ name: 'openssl', version: '3.0.15-1~deb12u1', architecture: 'amd64', manager: 'dpkg', sourceName: 'openssl', sourceVersion: '3.0.15-1~deb12u1' },
+			{ name: 'acme-agent-common', version: '4.1', architecture: 'all', manager: 'dpkg', sourceName: 'acme-agent', sourceVersion: '4.1' }],
+		deps: [], coverage: [], warnings: [] }])));
+	const s2 = service();
+	const system = await pushHosted({ kind: 'system', name: 'db', source: '/', hostedExclude: '^acme-agent$' }, { inventory, session: s2.session, fetcher: s2.fetcher });
+	assert.deepEqual(s2.calls[1].body.descriptor.targets[0].packages.map(p => p[0]), ['openssl'], 'matched through its source package');
+	assert.deepEqual(system.leftOut, [{ target: 'host', reason: 'excluded by --exclude', count: 1 }]);
+});

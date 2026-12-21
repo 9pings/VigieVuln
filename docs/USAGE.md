@@ -420,8 +420,9 @@ Where alerts go (`add`, `update`, and `defaults` for new entries):
 | `--command <program>` | Runs the program, without a shell, with the alert JSON on standard input and `VIGIEVULN_WATCH_NAME`, `VIGIEVULN_WATCH_KIND`, `VIGIEVULN_WATCH_ALERTS`, `VIGIEVULN_WATCH_MAX_SEVERITY` set; 60 s at most. |
 | `--webhook <url>`, `--webhook-format json\|slack\|ntfy` | POSTs the alert JSON, a Slack message (`{"text": …}`) or an ntfy notification (text with `Title`, `Priority` high for KEV or critical, `Tags`). HTTPS only (plain HTTP to this machine only), 15 s, never redirected to another host. |
 | `--hosted` | Also monitored by the hosted service, which e-mails you itself (see below). |
+| `--exclude <regex>` | With `--hosted`: packages whose name matches are not sent (internal packages). A project matches `namespace:name` (or the name alone), a system the package or its source package. |
 
-`update` takes `--no-mail`, `--no-command`, `--no-webhook`, `--no-hosted`. Without any channel,
+`update` takes `--no-mail`, `--no-command`, `--no-webhook`, `--no-hosted`, `--no-exclude`. Without any channel,
 alerts are printed. A channel that fails keeps its alert pending; the next check sends it again
 (at least once: the alert id is stable), for 30 days at most.
 
@@ -456,7 +457,8 @@ systemd, `hooks on --print` gives the apt (`DPkg::Post-Invoke`), apk (commit hoo
 
 `--hosted` also sends the entry to the hosted service (sign-in required), when its content
 changed since the last check, with the project's revision. A project sends its fad-deps/2
-descriptor: coordinates, versions and scopes, which can reveal private package names. A system
+descriptor: coordinates, versions and scopes, which can reveal private package names; keep them
+off with `--exclude '^(@acme/|com\.acme:)'`, also settable in `watch defaults`. A system
 sends `fad-system/1`: per target its kind (host or image), an image label (`nginx:1.27`, no
 registry), the distribution, the package manager and the packages (name, version, architecture,
 source package and version). No source code, path, hostname, file list, maintainer or credential
