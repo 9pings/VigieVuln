@@ -130,3 +130,42 @@ test('the minified script renders exactly what the modules render', () => {
 	assert.equal(both(sandbox.VVRender), both(R));
 	assert.equal(minifyCss('a { color: red; } /* x */ b > c { x: 1 }'), 'a{color: red}b>c{x: 1}');
 });
+
+test('several documents without a title: the names of the scans, else their number; the breadcrumb never repeats the page name', () => {
+	const payload = fullPayload('fr');
+	const doc = buildFindings({ ...payload, cveMatches: allMatches(payload) });
+	const crumbsOf = html => /<div class="crumbs" id="vv-crumbs">([\s\S]*?)<\/div>/.exec(html)[1].replace(/<[^>]+>/g, '');
+	const named = (name, d = doc) => ({ ...d, project: { ...(d.project || {}), name } });
+	const two = renderHtml([named('alpha'), named('beta')], { lang: 'fr' });
+	assert.equal(two.context.reportTitle, 'alpha, beta');
+	assert.equal(crumbsOf(two.html).trim(), 'alpha, beta / Synthèse');
+	const many = renderHtml(['a', 'b', 'c', 'd'].map(n => named(n)), { lang: 'fr' });
+	assert.equal(many.context.reportTitle, '4 analyses');
+	assert.equal(renderHtml(['a', 'b', 'c', 'd'].map(n => named(n)), { lang: 'en' }).context.reportTitle, '4 scans');
+	assert.doesNotMatch(many.html, /<b>Synthèse<\/b><span>/, 'the menu card names the report, not the page');
+	// Whatever the title, the breadcrumb of the home page does not say the same word twice.
+	for (const title of ['Synthèse', 'Overview']) {
+		const r = renderHtml([doc], { lang: title === 'Synthèse' ? 'fr' : 'en', title });
+		assert.equal(crumbsOf(r.html).trim(), title);
+	}
+});
+
+test('copied texts: an exploitation is named with its sources, KEV only when CISA KEV lists the vulnerability', () => {
+	const D = require('../lib/reports/html/app/dispatch.js');
+	for (const lang of ['fr', 'en']) {
+		// CVE-2021-44228 is in KEV and in EUVD; the other vulnerabilities of the fixture are exploited according to EUVD only.
+		const { context: c } = render(fullPayload(lang));
+		const acts = c.m.actions.filter(a => a.n);
+		const texts = [D.render(c, acts, 'prompt'), D.render(c, acts, 'ticket'), D.summary(c), ...acts.map(a => D.render(c, [a], 'ticket')), ...acts.map(a => D.render(c, [a], 'prompt'))].join('\n');
+		for (const line of texts.split('\n').filter(l => /KEV/.test(l))) {
+			const family = lang === 'fr' ? /exploitées? \(KEV, EUVD\)/ : /exploited \(KEV, EUVD\)/;
+			assert.ok(/CVE-2021-44228/.test(line) || family.test(line) || /^\| ID \|/.test(line), `KEV next to an EUVD-only exploitation: ${line}`);
+		}
+		assert.match(texts, lang === 'fr' ? /☢︎ exploitée \(EUVD\) : CVE-2020-36518/ : /☢︎ exploited \(EUVD\) : CVE-2020-36518/);
+		assert.match(texts, /\| CVE-2020-36518 \|[^\n]*\| ☢︎ EUVD \|/);
+		const json = JSON.parse(D.render(c, acts, 'json'));
+		const v = json.items.flatMap(x => x.vulnerabilities.list);
+		assert.deepEqual(v.find(x => x.id === 'CVE-2021-44228').exploitedBy, ['KEV', 'EUVD']);
+		assert.deepEqual(v.find(x => x.id === 'CVE-2020-36518').exploitedBy, ['EUVD']);
+	}
+});

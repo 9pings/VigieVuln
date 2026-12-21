@@ -429,7 +429,14 @@ vigievuln report render findings.json --baseline last.json -o changes.html
 ```
 
 `report render` reads `findings.json` documents (several make a portfolio, each scan its own
-targets); `--fleet <file>` also writes the fleet view of the systems among them. The configuration
+targets, named after its document unless the target is the document itself, as an image scanned
+alone); without `--title` a portfolio is titled with the names of its scans, or "N scans" when they
+are more than three or too long. `--fleet <file>` also writes the fleet view of the systems among
+them. `vigievuln report <command> --help` describes each command (exit 0).
+
+Copied tickets, prompts and summaries name a known exploitation with its sources: "☢︎ exploited
+(KEV, EUVD)", "☢︎ exploited (EUVD)"; KEV is written only for a vulnerability CISA KEV lists. The
+work items (JSON) carry `exploitedBy` per vulnerability. The configuration
 file can hold `reportTemplate`, `reportVars` (an object) and `reportUrl`.
 
 #### Large reports

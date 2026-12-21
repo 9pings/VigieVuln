@@ -76,3 +76,28 @@ test('report render: one or several findings documents, another language and bra
 	assert.equal(run(['report', 'render', file, file, '--baseline', file]).status, 2);
 	assert.equal(run(['report', 'render', path.join(dir, 'missing.json')]).status, 2);
 });
+
+test('report help: every level prints the full command name and exits 0, without a failure mark', t => {
+	const { dir, run } = setup(t);
+	const cases = [
+		[['report', '--help'], /vigievuln report/],
+		[['report', 'help'], /vigievuln report/],
+		[['report', 'render', '--help'], /Usage: vigievuln report render \[options\] <findings\.\.\.>/],
+		[['report', 'render', '-h'], /Usage: vigievuln report render/],
+		[['report', 'templates', '--help'], /Usage: vigievuln report templates/],
+		[['report', 'templates', 'validate', '--help'], /Usage: vigievuln report templates validate \[options\] <template>/],
+		[['report', 'templates', 'init', '--help'], /Usage: vigievuln report templates init/],
+		[['report', 'templates', 'list', '--help'], /Usage: vigievuln report templates list/],
+	];
+	for (const [args, usage] of cases) {
+		const p = run(args);
+		assert.equal(p.status, 0, args.join(' ') + '\n' + p.stdout + p.stderr);
+		assert.match(p.stdout, usage, args.join(' '));
+		assert.doesNotMatch(p.stdout + p.stderr, /outputHelp|❌|^Usage: (render|validate|init|list) /m, args.join(' '));
+	}
+	assert.ok(!fs.existsSync(path.join(dir, '--help')), 'init --help creates nothing');
+	// A wrong use still fails, with exit 2.
+	assert.equal(run(['report', 'render']).status, 2);
+	assert.equal(run(['report', 'templates', 'nope']).status, 2);
+	assert.equal(run(['report', 'nope']).status, 2);
+});

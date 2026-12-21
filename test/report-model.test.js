@@ -57,3 +57,12 @@ test('templates: the default and the example load; the rejected example gives ex
 	// A refused template brings nothing: no brand, default tokens.
 	assert.deepEqual(rejected.brand, {});
 });
+
+test('several documents: a target named like its document is not prefixed with the same name twice', () => {
+	const doc = (name, owner = name) => ({ schema: 'fad-findings/1', generatedAt: '2026-12-01T00:00:00Z', project: { name }, artifacts: [{ id: 'a1', kind: 'image', metadata: { reference: owner } }],
+		remediation: { owners: [{ id: 'o1', kind: 'image', name: owner, artifactTargetId: 'a1' }, { id: 'o2', kind: 'project', name: 'web', location: 'web' }] }, dependencies: [], summary: {} });
+	const labels = ['nginx:1.24.0', 'host-a'];
+	const { core } = buildReportModel([doc('nginx:1.24.0'), doc('host-a', 'debian:12')], { labels, prefixes: labels.map(l => l + ' · ') });
+	assert.deepEqual(core.targets.map(t => t.name), ['nginx:1.24.0', 'nginx:1.24.0 · web', 'host-a · debian:12', 'host-a · web']);
+	assert.equal(core.title, 'nginx:1.24.0, host-a');
+});
