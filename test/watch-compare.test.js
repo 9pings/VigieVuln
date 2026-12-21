@@ -83,3 +83,20 @@ test('a host whose id changed with its packages is the same target', () => {
 	assert.deepEqual(run(after, unanswered, r.alerted).events, []);
 	assert.equal(openFindings(after).open.size, 1);
 });
+
+test('images are told apart by registry, repository, tag and platform, never by their order', () => {
+	const coverage = [{ capability: 'inventory', collector: 'dpkg', execution: 'completed' }, { capability: 'advisories', collector: 'system-osv', execution: 'completed' }];
+	const image = (id, reference) => ({ id, kind: 'image', coverage, metadata: { tags: [reference], platform: { os: 'linux', architecture: 'amd64' }, acquisition: { kind: 'registry', reference } } });
+	const hit = (id, target) => finding(id, 'openssl', '3.0.1', 'HIGH', { dep: { ecosystem: 'system', artifactTargetId: target, packageType: 'deb', manager: 'dpkg' } });
+	const one = 'one.example/team/app:1', two = 'two.example/team/app:1';
+	const before = doc([hit('CVE-1', 'image:a'), hit('CVE-2', 'image:b')], { artifacts: [image('image:a', one), image('image:b', two)] });
+	// Collected again in the other order, with new content-derived ids.
+	const after = doc([hit('CVE-2', 'image:c'), hit('CVE-1', 'image:d')], { artifacts: [image('image:c', two), image('image:d', one)] });
+	const base = compareChecks({ current: before, baseline: true, level: 'high' }).alerted;
+	assert.deepEqual(run(before, after, base).events, []);
+	// The label shown keeps no registry.
+	assert.deepEqual([...openFindings(after).open.values()].map(f => f.target).sort(), ['team/app:1', 'team/app:1']);
+	// Gone from one registry's image only: that one is resolved.
+	const fixed = doc([hit('CVE-2', 'image:e')], { artifacts: [image('image:e', two), image('image:f', one)] });
+	assert.deepEqual(types(run(before, fixed, base)), ['resolved:CVE-1']);
+});

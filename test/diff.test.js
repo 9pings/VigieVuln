@@ -306,3 +306,14 @@ test("a host collected again pairs with itself although its content-derived id c
 	const ambiguous = diffFindings({ ...before, artifacts: [host("rootfs-inventory:sha256:a"), host("rootfs-inventory:sha256:d")] }, two);
 	assert.strictEqual(ambiguous.cve.removed.length, 0);
 });
+
+test("images of the same repository and tag in two registries pair by registry, whatever their order", () => {
+	const coverage = [{ capability: "inventory", collector: "dpkg", execution: "completed" }, { capability: "advisories", collector: "system-osv", execution: "completed" }];
+	const image = (id, reference) => ({ id, kind: "image", coverage, metadata: { tags: [reference], platform: { os: "linux", architecture: "amd64" }, acquisition: { kind: "registry", reference } } });
+	const hit = (id, target) => ({ ...cve(id, "openssl", "1", { ecosystem: "system" }), source: "osv", dep: { ecosystem: "system", coord: "openssl", version: "1", manager: "dpkg", artifactTargetId: target } });
+	const one = "one.example/team/app:1", two = "two.example/team/app:1";
+	const before = { ...doc([hit("CVE-2026-1", "image:a"), hit("CVE-2026-2", "image:b")]), artifacts: [image("image:a", one), image("image:b", two)] };
+	const after = { ...doc([hit("CVE-2026-2", "image:c")]), artifacts: [image("image:c", two), image("image:d", one)] };
+	const d = diffFindings(before, after);
+	assert.deepStrictEqual([d.cve.unchanged.map(f => f.id), d.cve.removed.map(f => f.id), d.cve.unassessed.length, d.cve.added.length], [["CVE-2026-2"], ["CVE-2026-1"], 0, 0]);
+});

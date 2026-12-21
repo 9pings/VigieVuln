@@ -11,7 +11,7 @@
 - `--hosted` also sends the entry to the hosted service when its content changed: a project's fad-deps/2 descriptor, a system's new `fad-system/1` descriptor (per target: kind, image label, distribution, package manager, packages with architecture and source package; no path, hostname, file list or maintainer). Only a complete check sends it: an incomplete one leaves the last complete copy in place and says so.
 - The former `vigievuln watch <dir> --name|--id|--export` one-shot upload is removed. `scan <dir> --prepare-project <file>` and `project push` remain.
 - `system scan --baseline <findings.json>` adds the changes chapter to a system report, as `scan --baseline` does.
-- `vigievuln diff` and baselines pair a host collected again with itself although its content-derived id changed (same collected root and hostname), and an image with the same repository, tag and platform, when the pairing is unique on both sides. A host's findings were all "unassessed" between two collections.
+- `vigievuln diff` and baselines pair a host collected again with itself although its content-derived id changed (same collected root and hostname), and an image with the same registry, repository, tag and platform (the image label shown, without registry, is not used to pair), when the pairing is unique on both sides. A host's findings were all "unassessed" between two collections.
 
 ## [1.5.1] — 2026-12-15
 
