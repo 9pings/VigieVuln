@@ -101,8 +101,7 @@ test('local collection surfaces every Conan coverage gap without a registry pass
 		'pending evidence notices must not override a subsequent successful assessment');
 	assert.ok(warnings.filter(w => w.reason === 'conancenter-user-channel-provenance-unverified').every(w => !/Retry online/.test(w.message)));
 	const messages = [];
-	await require('../lib/cli-watch').runWatch([path.join(fixtures, 'text'), '--ecosystem', 'cpp', '--export', path.join(root, 'descriptor.json')],
-		{ warn: message => messages.push(message), log() {} });
+	await require('../lib/inventory/project-descriptor').collectDescriptor(path.join(fixtures, 'text'), { ecosystem: 'cpp' }, message => messages.push(message));
 	assert.equal(messages.filter(message => /inventoried but not matchable/.test(message)).length, 8);
 });
 
