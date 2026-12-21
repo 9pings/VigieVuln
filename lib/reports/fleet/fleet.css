@@ -1,0 +1,27 @@
+/* lib/reports/fleet/fleet.css — the fleet view: header, tabs, tiles, ratios, host chips. */
+.fleet-top { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+.fleet-top img { width: 34px; height: 34px; object-fit: contain; }
+.fleet-top .eyebrow .brand-name { letter-spacing: -0.01em; text-transform: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; color: var(--ink-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { color: var(--ink); }
+.tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 650; }
+.tabs .n { font-size: 0.8rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 10px; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: 99px; background: var(--surface); font-size: 0.86rem; white-space: nowrap; color: var(--ink); text-decoration: none; }
+.toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); font-weight: 600; }
+.toggle .n { color: var(--ink-2); font-weight: 400; }
+.hostchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.hostchips .tag { font-family: var(--font-mono); text-decoration: none; }
+.hostchips .tag b { font-weight: 500; color: var(--ink); }
+.ratio { display: grid; grid-template-columns: 74px minmax(60px, 1fr); gap: 8px; align-items: center; min-width: 170px; }
+.ratio .num { white-space: nowrap; }
+.state-dot { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--ok); }
+.pkg { margin-bottom: 14px; }
+.pkg-head { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.pkg-head .ttl { min-width: 0; flex: 1 1 260px; }
+.pkg-head .where { font-size: 0.84rem; color: var(--ink-2); }
+.assign { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--ink-2); }
+.assign input { width: 150px; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 3px 8px; background: var(--surface); }
+table.t td > a > b { white-space: nowrap; }

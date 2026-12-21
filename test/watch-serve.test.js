@@ -1,6 +1,6 @@
 'use strict';
 // `vigievuln watch serve` (lib/watch/serve.js): a read-only server on the loopback interface by default,
-// three addresses and nothing else, GET and HEAD only; and the same pages written as files.
+// four addresses and nothing else, GET and HEAD only; and the same pages written as files.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -45,7 +45,7 @@ function request(url, { method = 'GET', host, path: p = '/' } = {}) {
 	});
 }
 
-test('loopback by default, read-only, three addresses, nothing else', async t => {
+test('loopback by default, read-only, four addresses, nothing else', async t => {
 	setup(t);
 	const running = await serve({ port: 0, lang: 'en', title: 'veille-01' });
 	t.after(() => running.close());
@@ -79,10 +79,25 @@ test('loopback by default, read-only, three addresses, nothing else', async t =>
 	assert.equal((await request(running.url, { path: '/', host: 'localhost' })).status, 200);
 });
 
+test('fleet pages for the systems that share tags; an unknown group is not found', async t => {
+	setup(t);
+	const running = await serve({ port: 0, lang: 'fr' });
+	t.after(() => running.close());
+	const index = await request(running.url, { path: '/fleet.html' });
+	assert.equal(index.status, 200); assert.match(index.body, /fleet\.html\?group=prod%2Fweb/);
+	const fleet = await request(running.url, { path: '/fleet.html?group=prod%2Fweb' });
+	assert.equal(fleet.status, 200);
+	assert.match(fleet.body, /Parc incomplet : 1 hôte n’a pas pu être vérifié complètement/);
+	assert.match(fleet.body, /ssh: connection refused/);
+	const model = JSON.parse(fleet.body.match(/<script type="application\/json" id="vv-fleet">([\s\S]*?)<\/script>/)[1]);
+	assert.deepEqual(model.packages[0].rung, [1, 0], 'one rung per host of the distribution');
+	assert.equal((await request(running.url, { path: '/fleet.html?group=nope' })).status, 404);
+});
+
 test('written pages, the command, and the loopback names', async t => {
 	const dir = setup(t), out = path.join(dir, 'site');
 	const files = writePages(out, { lang: 'en', title: 'x' }).map(f => path.basename(f)).sort();
-	assert.deepEqual(files, ['status.html', 'status.json']);
+	assert.deepEqual(files, ['fleet-prod__web.html', 'status.html', 'status.json']);
 	assert.match(fs.readFileSync(path.join(out, 'status.html'), 'utf8'), /"static":true/);
 	const logs = [];
 	const code = await require('../lib/cli-watch').run('system', ['serve', '--write', path.join(dir, 'cli'), '--lang', 'fr'], { log: s => logs.push(s), warn: s => logs.push(s) });
