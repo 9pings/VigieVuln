@@ -36,7 +36,8 @@ Options are resolved from the command line, the environment and configuration fi
 5. **Record what ran.** `lib/scan/` keeps coverage, source health, provenance and the
    reliability policy that decides whether a report is complete.
 6. **Render and gate.** `lib/reports/` renders every format from one finding model;
-   suppression, baselines and `--fail-on` run on the same model.
+   suppression, baselines and `--fail-on` run on the same model. The HTML report follows the
+   pipeline below.
 
 ## System scan
 
@@ -52,6 +53,46 @@ Options are resolved from the command line, the environment and configuration fi
    `distribution-sources.js` runs the independent trackers; MSRC, Android bulletins, product
    records (`lib/advisories/product-records.js`) and publisher feeds follow. Findings then take
    the source-scan path from step 4, kept apart from project findings.
+
+## Report pipeline
+
+```
+scan payload ──► buildFindings()            fad-findings/1        lib/reports/json-export.js
+             └─► payloadExtras()            what the payload adds lib/reports/model/extras.js
+                 buildReportModel(docs[])   vigievuln-report-model/1  lib/reports/model/
+                      │
+   ┌──────────────────┼────────────────────────┬──────────────────────────┐
+   ▼                  ▼                        ▼                          ▼
+ HTML views       first screen, print,     text templates             exports
+ (browser)        tests (Node)             (alerts, diff)             (JSON, XLSX…)
+ lib/reports/html/app/ (render, evidence,  lib/reports/text/          lib/reports/*-export.js
+ annex, charts, dispatch, app)             lib/reports/delta/
+```
+
+- **The model** is computed once, in Node, from one or several findings documents (a portfolio
+  with `report render`): scans (state, failures, limits, sources), targets (family, kind, counts,
+  most affected components, end of life, the decision view of a system), actions (the remediation
+  plan joined to the findings), maintenance, and the findings in **columns** with dictionaries. The
+  details (every advisory record and occurrence, deduplicated; the inventories and chapters of the
+  annexes) are a separate block, compressed above 96 KB and decoded when first needed.
+- **Adapters** (`lib/reports/model/index.js`): `migrationSource` and `decisionSource` render the
+  remediation model's `migration` changes and the decision view (`summary.systems`, per finding
+  `sourcePackage`, `remediationGesture`) when the document has them, and derive them otherwise.
+- **The overview charts** keep the rules of `lib/reports/charts.js`: `chartRows()` gives the rows
+  as data, `model/charts-data.js` builds their input exactly as the previous report did.
+- **The views are pure functions** `(context, route) → HTML`, escaping by default (`html` tagged
+  template). The same files run in Node (first screen, print view, tests) and in the browser; the
+  script and styles are concatenated, stripped of comments (`html/minify.js`) and hashed into the
+  page's Content-Security-Policy: no request is possible at display time.
+- **Templates** (`lib/reports/templates/`): declarative, validated, never code; the default
+  VigieVuln template is one of them. Alert texts are logic-free templates (`lib/reports/text/`) over
+  the delta model (`lib/reports/delta/`, `vigievuln-delta/1`); the watch alert JSON is its projection.
+- **Watch pages** (`lib/reports/status/`, `lib/reports/fleet/`, served by `lib/watch/serve.js`) share
+  the severity scale and the templates, not the report's script.
+- **Parity.** `test/report-parity.test.js` renders every view of the new report for a corpus of every
+  type of scan (`test/helpers/report-corpus.js`) and fails when a value the previous renderer shows is
+  on no screen, or a chart differs; intentional removals would go in
+  `test/report-parity-allowlist.json` (empty).
 
 ## The dependency record
 
@@ -73,6 +114,7 @@ coordinate".
 | A Linux distribution | its scope in `DISTRIBUTIONS` (`lib/system-inventory/advisories.js`); an independent source as an adapter in `lib/system-inventory/distribution-sources.js` | the [distribution table](IMAGES.md#supported-distributions) and [COVERAGE.md](COVERAGE.md) |
 | A runtime or service | a JSON fingerprint in `data/fingerprints/`, imported literally in `data/fingerprints/index.js` | declare a `cveProduct` pair only when real CVE records use it |
 | A report format | `lib/reports/`, from the shared finding model | |
+| A view or fact of the HTML report | `lib/reports/model/` for the data, `lib/reports/html/app/` for its view; strings in `i18n.js` (both languages) | the parity test and its corpus |
 
 ## Rules a change must keep
 

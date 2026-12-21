@@ -358,7 +358,7 @@ vigievuln scan ./proj --report-sarif out/vigievuln.sarif # one format, at a path
 
 | `-r` | Flag | Content | Default name (`scan` / `system scan`) |
 | --- | --- | --- | --- |
-| `html` | `--report-html [file]` | Self-contained HTML report | `cve-report.html` |
+| `html` | `--report-html [file]` | Self-contained HTML report ([the report](#the-html-report)) | `cve-report.html` |
 | `doc` | `--report-doc [file]` | The same report as Word-compatible `.doc` | `cve-report.doc` |
 | `xlsx` | `--report-xlsx [file]` | Excel workbook | `findings.xlsx` / `report.xlsx` |
 | `sbom` | `--report-sbom [file]` | CycloneDX 1.6 SBOM with vulnerabilities | `sbom.cdx.json` |
@@ -373,11 +373,70 @@ chapter what VigieVuln does not assess. The update-advice chapter, the `remediat
 `findings.json` and the Excel Remediation sheet list the changes to make per owner (project, CMS
 instance, image, system).
 
+#### The HTML report
+
+One self-contained page, readable offline: no request at display time (a Content-Security-Policy
+with hashes forbids any), French and English both embedded (`--lang` picks the default, the reader
+switches), light, dark or automatic theme, print and PDF from the browser (cover page, running
+footer). A menu reads in three steps:
+
+- **Read**: the overview (the two families, code source and images and systems, side by side and
+  never summed: totals, severity bar, known exploited, fixes, end of life; the first three actions of
+  each family; three charts per family on one line), the targets (each project, CMS instance, image
+  or system with its own page and tabs: actions, findings, charts, maintenance, what was assessed),
+  and the charts page. Every chart of the previous report is kept, with its double ring, its question
+  and its rules; each copies as a PNG, downloads as SVG or PNG and has its data table.
+- **Act**: the remediation plan (exploited, then critical, then migrations off an end-of-life
+  release, then the rest), with select all, per target and per action; a target or a selection
+  copies as a short prompt for an AI agent (goal, the facts the agent cannot know, how to check with
+  VigieVuln; the method and the result are the agent's), a Markdown ticket, JSON or CSV. The findings
+  view filters, sorts and groups (component, target, advisory, source package) thousands of findings
+  in a virtual list; a finding opens a side panel with everything recorded about it, down to its
+  complete record. Maintenance and changes (with `--baseline`).
+- **Check**: what was assessed (failures of VigieVuln apart from the limits of inputs and sources),
+  inventories and context (descriptors parsed, ignored directories, licences, unmanaged components,
+  application instances, images and systems, end-of-life declarations, configuration, data sources,
+  warnings), appendices.
+
+Severity is never a colour alone: each level has a gauge mark, a word and a badge (█ Critical,
+▆ High, ▄ Medium, ▂ Low, · Unrated; ASCII `[####]` … `[?]`), known exploitation its own badge
+(☢︎ KEV), a malicious package ☣︎, an end of life ⌛. The same marks are used by the alerts and the
+terminal.
+
+| Option | What it does |
+| --- | --- |
+| `--report-template <dir\|name>` | Brand template: a directory with `template.json`, or a name looked up in `~/.vigie-vuln/templates/<name>/`, then among the bundled ones (`default`, `atelier-exemple`) |
+| `--report-var <key=value>` | A variable the template declares (repeatable) |
+| `--report-url <url>` | Where the report will be published (`http(s)`, no credentials): copied tickets, prompts and JSON then link to the target or action, and the panels offer "Copy link". Without it, no link is written anywhere |
+| `--report-html-legacy` | The previous renderer, kept for one minor version |
+
+A template is declarative: name, logo (PNG, JPEG or SVG of 96 KB at most, checked), accent colours
+(contrast verified), menu style, corner radius, fonts among system stacks, cover page, footer,
+classification, a closed list of brand texts per language, variables, the maintenance and changes
+pages it may hide, and the texts of the alerts (`alerts/`, see [Alerts](#alerts)). No HTML, CSS,
+script or URL; no key that states a result; "What was assessed", the incomplete banner and the
+disclaimer cannot be hidden. A template that does not validate stops the run before the scan
+(exit 2); the appendix names the template and its fingerprint.
+
+```bash
+vigievuln report templates list                          # templates that can be named, valid or not
+vigievuln report templates init ./brand                  # start from a copy of the default one
+vigievuln report templates validate ./brand              # errors and warnings; exit 0 or 1
+vigievuln scan ./proj --report-template ./brand --report-var client=ACME --report-url https://reports.example/acme/cve-report.html
+vigievuln report render findings.json -o fr.html --lang fr --report-template ./brand   # again, without scanning
+vigievuln report render a/findings.json b/findings.json -o portfolio.html --title "Portfolio"
+vigievuln report render findings.json --baseline last.json -o changes.html
+```
+
+`report render` reads `findings.json` documents (several make a portfolio, each scan its own
+targets); `--fleet <file>` also writes the fleet view of the systems among them. The configuration
+file can hold `reportTemplate`, `reportVars` (an object) and `reportUrl`.
+
 #### Large reports
 
 Findings are grouped by component (a system source package with the packages built from it). The
-HTML and Word reports detail the 100 highest-priority advisories of each group and count the
-others by severity; the exports keep every finding, those beyond the limit as compact entries
+Word report details the 100 highest-priority advisories of each group and counts the
+others by severity (the HTML report shows them all, their texts read on demand); the exports keep every finding, those beyond the limit as compact entries
 (`detail: "compact"`, counted in `summary.cve.compact`).
 
 #### Decision fields of `findings.json`
@@ -535,11 +594,19 @@ Where alerts go (`add`, `update`, and `defaults` for new entries):
 
 | Option | What it does |
 | --- | --- |
-| `--mail <address...>` | Plain-text e-mail through a sendmail-compatible program (`watch defaults --sendmail <program>`, default `/usr/sbin/sendmail`; `--mail-from <address>`). No SMTP credentials in VigieVuln. Subject: `[VigieVuln] prod-1: 2 alerts (1 critical)`. |
+| `--mail <address...>` | Plain-text e-mail through a sendmail-compatible program (`watch defaults --sendmail <program>`, default `/usr/sbin/sendmail`; `--mail-from <address>`). No SMTP credentials in VigieVuln. Subject: `[VigieVuln] prod-1: 2 alerts (█ 1 critical, ☢︎ 1 KEV)`, RFC 2047 encoded. |
 | `--command <program>` | Runs the program, without a shell, with the alert JSON on standard input and `VIGIEVULN_WATCH_NAME`, `VIGIEVULN_WATCH_KIND`, `VIGIEVULN_WATCH_ALERTS`, `VIGIEVULN_WATCH_MAX_SEVERITY` set; 60 s at most. |
 | `--webhook <url>`, `--webhook-format json\|slack\|ntfy` | POSTs the alert JSON, a Slack message (`{"text": …}`) or an ntfy notification (text with `Title`, `Priority` high for KEV or critical, `Tags`). HTTPS only (plain HTTP to this machine only), 15 s, never redirected to another host. |
 | `--hosted` | Also monitored by the hosted service, which e-mails you itself (see below). |
 | `--exclude <regex>` | With `--hosted`: packages whose name matches are not sent (internal packages). A project matches `namespace:name` (or the name alone), a system the package or its source package. |
+
+Mail, Slack, ntfy and terminal texts come from logic-free templates (`mail.subject`, `mail.body`,
+`slack`, `ntfy.title`, `ntfy.body`, `terminal`, each `.fr` and `.en`), with the marks of the
+severity scale (█ ▆ ▄ ▂ ·, ☢︎ KEV, ⌛ EOL). A report template overrides any of them in its `alerts/`
+directory (`<channel>[.fr|.en].txt`): `{{x}}`, `{{#x}}…{{/x}}`, `{{^x}}…{{/x}}` and nothing else;
+each channel escapes its own values (Slack `&<>`, headers on one line); a body template must show the
+`incomplete` and `groups` sections. The alert JSON is never templated: it is the
+`vigievuln-watch-alert/1` projection of the delta model (`vigievuln-delta/1`), unchanged.
 
 `update` takes `--no-mail`, `--no-command`, `--no-webhook`, `--no-hosted`, `--no-exclude`. Without any channel,
 alerts are printed. An alert is queued for each channel before the check records it as sent, and
@@ -645,6 +712,35 @@ fix-available counts, the channels (webhook URLs shortened to their host), the h
 (its last error, and `retryAt` when the service asked to wait),
 failed checks in a row, alerts waiting for delivery, the last 5 alerts, and what `schedule` and
 `hooks` installed. It is a view for a status screen; the entries' own files remain the state.
+
+### Status page (`watch serve`)
+
+```bash
+vigievuln watch serve                       # http://127.0.0.1:8765/ — status of every watched entry
+vigievuln watch serve --lang fr --title "Veille prod" --refresh 30
+vigievuln watch serve --write /var/www/status   # static status.html, status.json, fleet-<tags>.html
+```
+
+A read-only page of the watching machine: one card per entry, title first, then the same rows at the
+same height on every card (state, open findings at the followed level, known exploited, fixes, end of
+life, inventory age, last alert, failure); the most urgent first; systems sharing the same tags fold
+into one card from five, counted in systems by their worst severity (vulnerabilities of different
+hosts are never summed); the last alerts beside. The page reads `status.json` again every 60 s
+(`?refresh=15…3600`), says when it was written and keeps the last dated state with a banner when a
+read fails; opened from disk, it shows the snapshot written with it. `#wall` enlarges it for a wall
+screen. End of life comes from each entry's last findings.
+
+`--host` (default `127.0.0.1`; any other address prints a warning), `--port` (default 8765),
+`--write <dir>`, `--lang`, `--title`, `--refresh`, `--report-template`, `--report-var`. Only `GET`
+and `HEAD` of `/`, `/status.html`, `/status.json` (no-store) and `/fleet.html` are answered; no
+authentication: keep the loopback default, or put it behind a proxy that authenticates.
+
+**Fleet view** (`/fleet.html?group=<tags>`, linked from a folded card): the systems that share tags,
+read from their last findings: overview (exposed to an exploited vulnerability with a fix, behind
+their peers, inventory too old, failed collection), by vulnerability (each once, with its hosts), by
+host, drift against the version most peers of the same distribution run, and the work per group
+with a short ticket and agent prompt. A host already at the fixed version is known from the
+inventory the watch keeps; a failed collection keeps the fleet incomplete for that host.
 
 ### Alert JSON (`vigievuln-watch-alert/1`)
 
@@ -765,6 +861,8 @@ configuration or keys.
 | `-d report` (`--no-report`) | Write no file; the scan, summary and gates still run | — |
 | `-d checksums` | Do not write `SHA256SUMS` | written |
 | `--lang <code>` | Report language, `en` or `fr` | `en` |
+| `--report-template <dir\|name>`, `--report-var <k=v>`, `--report-url <url>` | Brand template, its variables, the publication address of the HTML report ([the HTML report](#the-html-report)) | default template, no link |
+| `--report-html-legacy` | The previous HTML renderer (one minor version) | — |
 
 ### CI gating and triage
 
@@ -902,7 +1000,10 @@ Without a terminal, `setup` uses an existing session or `VIGIEVULN_EMAIL` and `V
 #### `diff`
 
 `--report-json <file>` writes the differences (`fad-diff/1`); `--fail-on-new` exits 1 on a new
-production CVE finding, 2 when the baseline cannot tell.
+production CVE finding, 2 when the baseline cannot tell. The terminal shows the six counts of the
+delta (new, worse, fix now available, resolved, unchanged, not comparable — never counted as new or
+resolved), the not comparable entries by side and the end-of-life changes, with the marks of the
+severity scale (ASCII without a UTF-8 locale); `--lang fr|en`.
 
 #### `serve-cache`
 
@@ -966,7 +1067,8 @@ For each option, the first of these layers that sets it wins:
 4. `~/.vigie-vuln/config.json`, written by `setup`, `--set-*` and `--add-repo`.
 
 A file in the scanned repository is never loaded on its own: select only configuration you
-trust. `registries` and `excludePath` are merged across layers. In a JSON file, keys are option
+trust. `reportTemplate`, `reportVars` (an object of template variables) and `reportUrl` set the
+defaults of the HTML report. `registries` and `excludePath` are merged across layers. In a JSON file, keys are option
 names in camelCase, `--no-x` is `"x": false`, and `source` names the project:
 
 ```json

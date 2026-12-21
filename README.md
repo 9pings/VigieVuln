@@ -114,7 +114,7 @@ All regularly tested and compared with Trivy, Grype and OSV-Scanner on 87 real p
 - **Watch with alerts**; named projects, this host, inventories and images checked on a schedule or after each package installation, alerting by mail, program, webhook (Slack, ntfy) on new, worse, fixable and resolved findings → [watch](docs/USAGE.md#watch)
 - **Reports in English or French** (`--lang fr`)
 - **Outputs & CI**; Pro HTML report + JSON baseline by default + Word, Excel, CycloneDX 1.6 SBOM, CSAF 2.0 VEX, SARIF 2.1.0, JSON; gate with `--fail-on`, triage with `--ignore`/`--vex`.
-- Report **made for productivity**; every table / chart has a **Copy for word** button.
+- Report **made for productivity**; one offline page with a menu, an overview per family, a page per target, a filterable findings view and a remediation plan that copies as tickets or **short AI-agent prompts**; every chart copies as an image; brand templates (`--report-template`); `vigievuln report render` re-renders a `findings.json`.
 
 📖 **[Usage & all flags](docs/USAGE.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Comparison vs other tools](docs/COMPARISON.md)** · **[Data sources](docs/DATA-SOURCES.md)**
 
