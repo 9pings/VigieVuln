@@ -181,3 +181,12 @@ test('V10: deliver.lock: a dead delivery is taken over at once, a lock being wri
 	assert.equal(typeof release, 'function', 'its owner is gone');
 	release();
 });
+
+test('damaged copies are kept for inspection, the last five only', t => {
+	root(t);
+	store.writeSettings('system', 'db', { name: 'db', kind: 'system' });
+	const dir = store.entryDir('system', 'db');
+	for (let i = 0; i < 8; i++) { fs.writeFileSync(path.join(dir, 'state.json'), '{'); fs.writeFileSync(path.join(dir, `state.json.damaged-2026-01-0${i}`), 'old'); store.readJson(path.join(dir, 'state.json'), null, { quarantine: true }); }
+	assert.equal(fs.readdirSync(dir).filter(f => f.startsWith('state.json.damaged-')).length, 5);
+	store.takeWarnings();
+});
