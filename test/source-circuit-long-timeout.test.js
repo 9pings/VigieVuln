@@ -53,3 +53,16 @@ test('--source-timeout refuses an unknown source name, as -d does', () => {
 	assert.deepEqual(parseSourceBudgets('nvd=5m,nvd-mirror=2m,freexian=90s,osv=10m'), {nvd: 300000, 'nvd-mirror': 120000, freexian: 90000, osv: 600000});
 	assert.throws(() => parseSourceBudgets('nvdd=5m'), /unknown source "nvdd".*nvd/);
 });
+
+test('a stopped network run clears its timers: no late time-budget notice in a long-lived process', async () => {
+	const {startNetworkRun} = require('../lib/scan/network-run');
+	const notices = [];
+	const run = startNetworkRun({timeoutMs: 40, sourceBudgets: {nvd: 40}, noRefresh: false, maxAgeMs: 0}, {notify: m => notices.push(m)});
+	run.circuits.touch('nvd');
+	run.stop();
+	await tick(100);
+	assert.deepEqual(notices, []);
+	assert.equal(run.circuits.deadlineSignal().aborted, false);
+	assert.equal(run.circuits.check('nvd'), null);
+	require('../lib/cache/policy').setRefreshPolicy({});
+});
