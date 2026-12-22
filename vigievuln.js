@@ -555,6 +555,7 @@ program
 	.option("--refresh-after <[family|source=]duration>", "ask a source again past this age: 90s, 30m, 6h, 7d, 0 (always) or never; e.g. nvd=24h (repeatable)", (v, p) => [...(p || []), v])
 	.option("--max-age <[family|source=]duration>", "a saved check older than this no longer counts (its results stay, dated); e.g. 30d, kev=72h (repeatable)", (v, p) => [...(p || []), v])
 	.option("--quiet", "print only the findings and the verification statement")
+	.option("--include-minor", "also count the CVEs a distribution rates without security impact in the images scanned (Debian \"unimportant\", Ubuntu \"negligible\", Red Hat \"will not fix\")")
 	.addOption(new (require("commander").Option)("--force-update", "former name of --refresh-after 0").hideHelp())
 	.addOption(new (require("commander").Option)("--reuse-stable-advisories", "ignored: a record unchanged for a year is reused by the freshness policy").default(true).hideHelp())
 	.addOption(new (require("commander").Option)("--no-reuse-stable-advisories", "ignored").hideHelp())
@@ -2679,6 +2680,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		},
 	});
 	cveMatches = mergeBySource(cveMatches, imageState.matches);
+	// The images' real exposure (lib/findings/exposure.js): older kernels that do not run, CVEs the distribution dismisses.
+	if (imageState.artifacts.length) scanWarnings.push(...require('./lib/findings/exposure').applyExposure({ cveMatches, artifacts: imageState.artifacts }, { includeMinor: !!options.includeMinor, lang: options.lang }).notes);
 	for(const [key, dep] of imageState.resolvedDeps) resolved.set(key, dep);
 	scanWarnings.push(...imageState.warnings);
 	scanNotices.push(...imageState.notices);

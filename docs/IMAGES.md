@@ -336,31 +336,46 @@ from the system's own files: `/proc/sys/kernel/osrelease` and `/proc/version` on
 in their copies, which `system collect` and the shell collector take), or a file
 `vigievuln-running-kernel` dropped at the root of a tree rebuilt from copied files, holding the
 output of `uname -r` or `uname -a`. It is matched to the installed kernel image
-(`linux-image-<release>`, RPM `kernel-core` `<version>.<arch>`, APK `linux-<flavour>`). An image
-or a disk has no running kernel.
+(`linux-image-<release>`, RPM `kernel-core` `<version>.<arch>`, APK `linux-<flavour>`). Without
+that evidence (an image, a disk, an inventory without `/proc`), the newest installed kernel image,
+the one the machine boots, is assessed as the running one, and one line says so with the remedy
+(collect the live host, or copy `/proc/version` or `uname -r` into the tree); the kernels installed
+are never all listed.
 
 - **Fix installed, reboot required**: the running kernel is affected and a newer kernel image of
   the same flavour that reaches the fixed version is installed. A reboot onto it closes the
   vulnerability; the finding stays until then.
-- **Kernel installed, not running**: an older image or headers are affected but not the running
-  kernel. Still a finding, listed after those that expose the system now; removing or updating
-  the package closes it.
+- **Older kernels installed, not running**: an image that does not run, and the packages bound to
+  its release (modules, headers), are no exposure: none of their vulnerabilities is counted, alerted
+  or gated. One note says how many occurrences were set aside, and the update advice has one change
+  per system, "Remove the older kernels, which do not run", listing the packages
+  (`summary.systems[].runningKernel.notRunningImages`). The findings stay in `findings.json`, flagged
+  `suppressionStatus: "kernel-not-running"`. A newer image is the one a reboot takes, never listed
+  for removal.
 - The running release is not an installed package any more (removed since boot), or runs an older
   build than its package (upgraded in place, seen from Debian's `/proc/version`): a reboot is
-  pending, stated under "What was assessed". Without evidence, kernel findings are counted by
-  their fix and the running kernel is stated as unknown.
+  pending, stated under "What was assessed".
 
-Each binary package of a source package gets its own finding (a kernel CVE once per
-`linux-image`, `linux-headers`…, an OpenSSL CVE for `libssl3` and `openssl`). The findings stay;
-the terminal summary and `summary.systems` of `findings.json` also count what is decided, the
-vulnerability × source package pairs, and the gesture closing each: a reboot onto the kernel
-already installed, a package update, no fix published, kernel not running. The terminal lists one
-line per vulnerability and source package (`+2 package(s) of the same source`), with the
-tracker's urgency or no-DSA decision (`Debian: unimportant`, `no-dsa (Minor issue)`) and the
-kernel role next to it. Measured on a Debian 13 workstation with seven kernel images installed:
-39 110 findings, 7 692 vulnerability × source package pairs in 321 source packages; running the
-newest kernel, 5 042 pairs concern only kernels that do not run; running an older one
-(6.12.107), 5 018 pairs are closed by a reboot onto the newest kernel already installed.
+**What the distribution dismisses.** A CVE the distribution itself rates as without security impact
+— Debian and Freexian urgency "unimportant", Ubuntu priority "negligible", Red Hat "Will not fix" —
+is not counted, alerted or gated by default: one note gives their number, and `--include-minor`
+shows them. A CVE CISA lists as known exploited (KEV) is always shown, whatever the distribution's
+rating. "no-dsa" and "not yet assigned" stay: Debian states them affected, without a published fix.
+Set aside, the findings stay in `findings.json`, flagged `suppressionStatus:
+"distribution-dismissed"`, in the SBOM and the CSAF export.
+
+**Counted per vulnerability and source package.** A distribution's binary packages built from one
+source package are one finding per vulnerability (an OpenSSL CVE on `libssl3` and `openssl`, a
+driver CVE on its many binary packages): the headlines, the badges, the terminal and the alerts count
+these pairs (`summary.cve.total`); every occurrence stays in the detail and the JSON
+(`summary.cve.occurrences`, `cve[]`). The terminal lists one line per pair (`+2 package(s) of the same
+source`), with the tracker's urgency or no-DSA decision and the kernel role next to it.
+
+Measured on a Debian 13 workstation with seven kernel images installed and no `/proc` in the
+inventory: 39 110 occurrences and 7 692 pairs before; the newest kernel assessed as the running one
+sets aside 15 628 occurrences of the six older images, and 609 CVEs the distribution rates
+"unimportant" (2 397 occurrences): 4 417 pairs remain, every KEV entry and every CVE with a package
+update among them.
 
 A system on a release past its end of life has the state **end of life**, kept apart from "no
 known vulnerability": its security tracker no longer records vulnerabilities, so the absence of

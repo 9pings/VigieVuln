@@ -596,6 +596,8 @@ fields add what a decision is made on; nothing is removed or re-rated because of
 | `summary.systems[].state` | `end-of-life` (the release is past its end of life: its tracker no longer records vulnerabilities, so no finding proves nothing), `incomplete` (partly checked: some of its units were not checked, or VigieVuln could not read part of it), `not-assessed` (no package of it checked), `vulnerable`, `no-known-vulnerability` (in the sources consulted), `not-identified` |
 | `summary.systems[].lifecycle` | `status` (`eol`, `unsupported`), `product`, `cycle`, `eol` (date), `extendedSupport` (paid support, date), `supportedCycle` and `latest` (the migration target), or `null` |
 | `summary.systems[].findings` | `occurrences` (all findings of the system), `osPackageOccurrences`, `vulnerabilityPackagePairs` (vulnerability × binary package), `vulnerabilitySourcePairs` (vulnerability × source package: what is decided), `sourcePackages`, `kev` (KEV pairs) |
+| `summary.cve.total`, `summary.cve.occurrences` | Findings counted per (vulnerability, source package) for a distribution's packages, and every binary-package occurrence |
+| `summary.systems[].runningKernel.notRunningImages` | The older kernel images installed beside the one that runs (or is assessed as running): their findings are set aside (`suppressionStatus: "kernel-not-running"`), one change removes them |
 | `summary.systems[].gestures` | Per gesture, `{vulnerabilities, findings}`: `reboot` (the running kernel is affected and a fixed kernel of its flavour is installed: closed by a reboot onto it), `package-update` (a fixed version is published), `no-fix` (none published), `not-running` (only kernel packages that do not run: an older image, headers). `vulnerabilities` counts vulnerability × source package pairs, `findings` the occurrences |
 | `summary.systems[].runningKernel` | `state` (`installed`, `build-differs`: same release but an older build than the package upgraded in place, `not-installed`: removed since boot, `unknown`, `no-kernel-package`), `release`, `build`, `source` (the file read), `package`, `installedImages`, `rebootTargets` |
 | `cve[].sourcePackage`, `cve[].remediationGesture` | Of an OS package finding: its source package and the gesture that closes it (above) |
@@ -1041,6 +1043,7 @@ as a CVSS rating.
 | `--refresh-after [family\|source=]<duration>` | Ask a source again past this age; `0` always, `never` | 6 h advisories, 24 h signals |
 | `--max-age [family\|source=]<duration>` | A saved check older than this no longer counts (its results stay, dated) | 7 d |
 | `--quiet` | Print only the findings and the verification statement | off |
+| `--include-minor` | Also count the CVEs a distribution rates without security impact (Debian "unimportant", Ubuntu "negligible", Red Hat "will not fix"); KEV entries are always counted ([IMAGES](IMAGES.md#running-kernel-closing-gestures-and-end-of-life)) | off |
 | `--export-anonymized <file>` | Write the path-free descriptor and stop | — |
 
 The former `--force-update`, `--advisory-query-ttl`, `--max-advisory-age`, `-a cve-refresh`,

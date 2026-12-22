@@ -47,8 +47,14 @@ test('the running kernel is matched to an installed image, and a fixed image of 
  assert.equal(rk.installedFix(cloud,'6.12.60-1'),null);
 });
 
-test('states: unknown, container without a kernel, removed kernel, build upgraded in place',()=>{
- assert.equal(rk.matchRunningKernel(host,null).state,'unknown');
+test('states: assumed (unknown: the newest installed image), container without a kernel, removed kernel, build upgraded in place',()=>{
+ // No evidence of the running kernel: the newest installed image, the one the machine boots, is assessed as the running one.
+ const assumed=rk.matchRunningKernel(host,null);
+ assert.equal(assumed.state,'assumed');
+ const newest=[...assumed.images].sort((a,b)=>rk.compareFor('dpkg')(a.sourceVersion,b.sourceVersion)).at(-1);
+ assert.equal(assumed.release,newest.release);
+ assert.deepEqual(assumed.images.filter(i=>i.running).map(i=>i.release),[newest.release]);
+ assert.equal(rk.matchRunningKernel(host.slice(4).filter(p=>!rk.kernelImageRelease(p)),null).state,'unknown','no kernel image: nothing to assume');
  assert.equal(rk.matchRunningKernel(host.slice(4),{release:'6.12.57+deb13-amd64'}).state,'no-kernel-package');
  assert.equal(rk.matchRunningKernel(host,{release:'6.12.40+deb13-amd64'}).state,'not-installed');
  const inPlace=[image('5.10.0-28-amd64','5.10.218-1')];

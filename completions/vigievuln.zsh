@@ -39,6 +39,7 @@ _fad_check() {
 		'--refresh-after[ask a source again past this age: \[family|source=\]duration]:duration:'
 		'--max-age[a saved check older than this no longer counts: \[family|source=\]duration]:duration:'
 		'--quiet[print only the findings and the verification statement]'
+		'--include-minor[also count the CVEs a distribution rates without security impact]'
 		'--offline[no network: saved data only]'
 		'--no-jars[skip embedded .jar/.war/.ear scanning]'
 		'--no-binaries[skip committed native-binary scanning]'

@@ -76,13 +76,19 @@ test('a system whose distribution packages no covering source checked is "not as
  assert.doesNotMatch(lines.join('\n'),/no known vulnerability/);
 });
 
-test('without evidence of the running kernel, kernel findings go by their fix and the kernel is unknown',()=>{
+test('without evidence of the running kernel, the newest installed image is assessed as the running one; the older ones are not running',()=>{
  const s=systemSummary(payload(null));
  const [sys]=s.systems;
- assert.equal(sys.runningKernel.state,'unknown');
+ assert.equal(sys.runningKernel.state,'assumed');
+ assert.equal(sys.runningKernel.release,'6.12.63+deb13-amd64');
  assert.equal(sys.runningKernel.installedImages,3);
- assert.deepEqual(sys.gestures,{reboot:{vulnerabilities:0,findings:0},'package-update':{vulnerabilities:4,findings:8},'no-fix':{vulnerabilities:2,findings:2},'not-running':{vulnerabilities:0,findings:0}});
- assert.equal(s.finding(matches[0]).kernel.role,'running-unknown');
+ assert.deepEqual(sys.runningKernel.notRunningImages.map(i=>i.name).sort(),[older.name,running.name].sort());
+ // 6.12.63 has CVE-2025-2000 (fix 6.12.70): an update; every other kernel finding belongs to an image that does not run.
+ assert.equal(s.finding(matches[4]).kernel.role,'running');
+ assert.equal(s.finding(matches[4]).gesture,'package-update');
+ for (const i of [0,1,3,5,6]) assert.equal(s.finding(matches[i]).kernel.role,'installed-not-running',String(i));
+ // The headers of 6.12.57 are bound to a release that does not run either.
+ assert.equal(s.finding(matches[2]).kernel.role,'installed-not-running');
 });
 
 test('an end-of-life release is its own state, never "no known vulnerability"',()=>{
@@ -119,7 +125,10 @@ test('findings.json carries the decision view per system and per finding',()=>{
  const doc=buildFindings(payload('6.12.57+deb13-amd64'));
  assert.equal(doc.summary.systems.length,1);
  assert.equal(doc.summary.systems[0].findings.vulnerabilitySourcePairs,6);
- assert.equal(doc.summary.cve.total,10,'every occurrence is kept');
+ // Counted per (vulnerability, source package); every occurrence is kept in the detail.
+ assert.equal(doc.summary.cve.total,6);
+ assert.equal(doc.summary.cve.occurrences,10);
+ assert.equal(doc.cve.length,10);
  assert.equal(doc.summary.cve.development,0);
  const byId=(id,name)=>doc.cve.find(c=>c.id===id && c.dep.coord===name);
  assert.equal(byId('CVE-2025-1000',running.name).remediationGesture,'reboot');
@@ -137,7 +146,10 @@ test('the remediation plan has a reboot change and a migration ranked after expl
  const plan=buildRemediationPlan(payload('6.12.57+deb13-amd64',{eolResults}));
  const [host]=plan.owners;
  const kinds=host.changes.map(c=>c.kind);
- assert.deepEqual(kinds,['reboot','migration','system-packages'],'the exploited reboot first, the migration before the other updates');
+ assert.deepEqual(kinds,['reboot','migration','system-packages','remove-old-kernels'],'the exploited reboot first, the migration before the other updates, the older kernels last');
+ const remove=host.changes.at(-1);
+ assert.deepEqual(remove.components.map(c=>c.component),[older.name],'the older image only: 6.12.63, newer, is the one the reboot takes');
+ assert.equal(remove.target,'6.12.57+deb13-amd64');
  const reboot=host.changes[0];
  assert.equal(reboot.installed,'6.12.57+deb13-amd64');
  assert.equal(reboot.target,'6.12.63+deb13-amd64');
@@ -164,6 +176,7 @@ test('the terminal shows the state, the decision counts, the gestures, the kerne
   terminal.printSystemTargets({artifacts:p.projectInfo.artifacts,deps:components,matches,eolResults:[],name:()=>'web1',summary:systemSummary(p)});
  }finally{console.log=log;}
  const out=chunks.join('\n').replace(/\x1b\[[0-9;]*m/g,'');
+ assert.match(out,/findings\s+6 .*· 10 occurrences in binary packages/);
  assert.match(out,/to decide\s+6 vulnerability × source package pairs \(3 source packages\) · 10 × binary package · 10 occurrences/);
  assert.match(out,/closed by\s+reboot onto the installed kernel 1 · package update 2 · no published fix 2 · installed kernel not running 1/);
  assert.match(out,/kernel\s+running 6\.12\.57\+deb13-amd64 · fix installed \(6\.12\.63\+deb13-amd64\): reboot required/);
@@ -177,7 +190,8 @@ test('what the running kernel leaves open is a note on what was assessed, never 
  const {runningKernelNotices}=require('../lib/findings/system-summary');
  const reliability=require('../lib/scan/reliability');
  const [unknown]=runningKernelNotices([artifact(null)]);
- assert.equal(unknown.code,'running-kernel-unknown');
+ assert.equal(unknown.code,'running-kernel-assumed');
+ assert.match(unknown.message,/the newest installed kernel 6\.12\.63\+deb13-amd64 .* is assessed as the running one; the 2 older image\(s\) are not\. To assess the kernel that runs, collect the live host/);
  assert.equal(reliability.warningKind(unknown),'limit');
  assert.equal(reliability.isBlocking(unknown),false);
  assert.match(runningKernelNotices([artifact('6.12.40+deb13-amd64')])[0].message,/6\.12\.40\+deb13-amd64 is not an installed package/);
