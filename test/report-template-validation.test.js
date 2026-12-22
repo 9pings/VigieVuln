@@ -113,3 +113,20 @@ test('F16: the fingerprint covers the alert texts and the favicon', t => {
 	const plain = templateDir(t, base());
 	assert.notEqual(fp(plain), fp(one));
 });
+
+test('an SVG logo: unquoted references and character references are refused too (second barrier)', t => {
+	const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+	const { loadTemplate, initTemplate } = require('../lib/reports/templates');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-svg-logo-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const tpl = path.join(dir, 'brand');
+	initTemplate(tpl);
+	const manifest = JSON.parse(fs.readFileSync(path.join(tpl, 'template.json'), 'utf8'));
+	manifest.brand.logo = 'logo.svg';
+	fs.writeFileSync(path.join(tpl, 'template.json'), JSON.stringify(manifest));
+	const logo = body => { fs.writeFileSync(path.join(tpl, 'logo.svg'), `<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`); return loadTemplate(tpl); };
+	assert.equal(logo('<rect width="1" height="1"/>').ok, true);
+	assert.equal(logo('<a href="#x"><rect/></a>').ok, true, 'an internal reference');
+	for (const body of ['<a href=http://evil.example/><rect/></a>', '<a href="javas&#99;ript:alert(1)"><rect/></a>', '<a href="&#x6a;avascript:x"><rect/></a>'])
+		assert.equal(logo(body).ok, false, body);
+});
