@@ -1125,6 +1125,12 @@ delta (new, worse, fix now available, resolved, unchanged, not comparable — ne
 resolved), the not comparable entries by side and the end-of-life changes, with the marks of the
 severity scale (ASCII without a UTF-8 locale); `--lang fr|en`.
 
+A finding that disappeared is "not comparable" rather than "resolved" when the current audit could not
+tell: a failure, a source left out, a new limit, or an advisory comparison the audit could not decide.
+An undecidable comparison (the `advisory-evidence` note, a coverage entry with `affectsAssessment`) concerns
+only the advisory it names, or an alias, on the package it names (at its version, or the version that replaced
+it) and its target: an undecidable axios advisory does not keep an upgraded lodash open.
+
 #### `serve-cache`
 
 | Option | What it does | Default |
