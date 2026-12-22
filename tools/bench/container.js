@@ -279,11 +279,20 @@ function wrap(command, args, { tool, dir, env, network, root, repo, writable = [
     for (const part of ['inputs', 'tools']) mounts.push([mkdirSafe(path.join(root, part)), `/bench/data/${part}`, 'ro']);
     mounts.push([cache, `/bench/data/caches/${tool}`, 'rw'], [mkdirSafe(path.join(cache, 'xdg')), '/bench/home/.cache', 'rw']);
     if (tool === 'vigievuln') {
-      const state = mkdirSafe(path.join(cache, 'state'));
-      // The home is mounted read-only: the directory a mount lands on inside it must exist beforehand.
-      mkdirSafe(path.join(home, '.vigie-vuln'));
+      // Its own directories (lib/cache/directory.js): the configuration ~/.config/vigie-vuln (writable for its
+      // locks, its config.json the empty read-only one), the cache ~/.cache/vigie-vuln inside the tool's cache.
+      // Nothing in ~/.vigie-vuln, which 1.6 would try to move at every start.
+      const state = mkdirSafe(path.join(cache, 'state')), xdgCache = mkdirSafe(path.join(cache, 'xdg', 'vigie-vuln'));
+      // The cache database of the runs before 1.6 (in state/): moved once to the cache directory, not downloaded again.
+      for (const name of ['cache.sqlite-wal', 'cache.sqlite']) {
+        const old = path.join(state, name), now = path.join(xdgCache, name);
+        if (fs.existsSync(old) && !fs.existsSync(path.join(xdgCache, 'cache.sqlite'))) fs.renameSync(old, now);
+      }
+      fs.rmSync(path.join(state, 'cache.sqlite-shm'), { force: true });
+      // The configuration directory is mounted read-only: the directory a mount lands on inside it must exist beforehand.
+      mkdirSafe(path.join(config, 'vigie-vuln'));
       writeRegular(path.join(state, 'config.json'), '{}\n');
-      mounts.push([state, '/bench/home/.vigie-vuln', 'rw'], [path.join(config, 'config.json'), '/bench/home/.vigie-vuln/config.json', 'ro']);
+      mounts.push([state, '/bench/home/.config/vigie-vuln', 'rw'], [path.join(config, 'config.json'), '/bench/home/.config/vigie-vuln/config.json', 'ro']);
       // The dependency directory may be a maintainer-owned symlink. Never mount the checkout's .git or dotfiles.
       for (const part of ['vigievuln.js', 'lib', 'data', 'package.json', 'node_modules']) {
         mounts.push([fs.realpathSync(path.join(repo, part)), `/bench/repo/${part}`, 'ro']);

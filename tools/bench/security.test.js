@@ -371,7 +371,11 @@ c.stopNetwork(); console.log(JSON.stringify({run,extraction,off}));`;
   assert.ok(mounts.every(mount => mount.includes('bind-recursive=disabled')));
   assert.ok(mounts.includes(`type=bind,src=${modules},dst=/bench/repo/node_modules,bind-recursive=disabled,readonly`));
   assert.ok(mounts.some(mount => mount.includes('dst=/bench/home,') && mount.endsWith(',readonly')));
-  assert.ok(mounts.some(mount => mount.includes('dst=/bench/home/.vigie-vuln/config.json,') && mount.endsWith(',readonly')));
+  assert.ok(mounts.some(mount => mount.includes('dst=/bench/home/.config/vigie-vuln/config.json,') && mount.endsWith(',readonly')));
+  assert.ok(mounts.some(mount => mount.includes('dst=/bench/home/.config/vigie-vuln,') && !mount.endsWith(',readonly')));
+  assert.ok(mounts.some(mount => mount.includes('dst=/bench/home/.cache,') && !mount.endsWith(',readonly')));
+  // Nothing at ~/.vigie-vuln, which 1.6 moves at its start.
+  assert.ok(!mounts.some(mount => mount.includes('/.vigie-vuln')));
   assert.ok(!mounts.some(mount => mount.includes('dst=/bench/repo,')));
   assert.ok(!mounts.some(mount => mount.includes('dst=/bench/data/runs')));
   assert.ok(mounts.some(mount => mount.includes('src=' + scan + '/output,')));
