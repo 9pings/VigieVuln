@@ -416,7 +416,9 @@ classification, a closed list of brand texts per language, variables, the mainte
 pages it may hide, and the texts of the alerts (`alerts/`, see [Alerts](#alerts)). No HTML, CSS,
 script or URL; no key that states a result; "What was assessed", the incomplete banner and the
 disclaimer cannot be hidden. A template that does not validate stops the run before the scan
-(exit 2); the appendix names the template and its fingerprint.
+(exit 2); the appendix names the template and its fingerprint. Variable values, whether a default or
+`--report-var`, follow the same rules as the texts (no control or direction-override characters),
+and the length limits apply to the filled text.
 
 ```bash
 vigievuln report templates list                          # templates that can be named, valid or not
@@ -432,7 +434,10 @@ vigievuln report render findings.json --baseline last.json -o changes.html
 targets, named after its document unless the target is the document itself, as an image scanned
 alone); without `--title` a portfolio is titled with the names of its scans, or "N scans" when they
 are more than three or too long. `--fleet <file>` also writes the fleet view of the systems among
-them. `vigievuln report <command> --help` describes each command (exit 0).
+them. Each host is compared through its own system; container images found on a host are not
+compared with the hosts (the overview says how many) and stay in the host's own report. A
+distribution out of active support is not listed as end of life. `vigievuln report <command> --help`
+describes each command (exit 0).
 
 The overview charts of `report render` follow the scan's own rules (the same rows, slices and
 colours), computed from `findings.json` alone; a portfolio's charts count the findings of its
@@ -634,8 +639,11 @@ Mail, Slack, ntfy and terminal texts come from logic-free templates (`mail.subje
 `fleet.ntfy.body`, each `.fr` and `.en`), with the marks of the
 severity scale (█ ▆ ▄ ▂ ·, ☢︎ KEV, ⌛ EOL). A report template overrides any of them in its `alerts/`
 directory (`<channel>[.fr|.en].txt`): `{{x}}`, `{{#x}}…{{/x}}`, `{{^x}}…{{/x}}` and nothing else;
-each channel escapes its own values (Slack `&<>`, headers on one line); a body template must show the
-`incomplete` and `groups` sections. The alert JSON is never templated: it is the
+each channel escapes its own values (Slack `&<>`, headers on one line); a body template must show, at
+its top level (not inverted, not inside another section), `{{#incomplete}}` with a text or value,
+`{{#groups}}` with `{{label}}` and `{{count}}` or the events' `{{id}}`, and for `terminal`
+`{{#unassessed}}` with `{{unassessed}}`; a template whose rendered text does not show them gives way
+to the default text of that channel. The alert JSON is never templated: it is the
 `vigievuln-watch-alert/1` projection of the delta model (`vigievuln-delta/1`), unchanged.
 
 `update` takes `--no-mail`, `--no-command`, `--no-webhook`, `--no-hosted`, `--no-exclude`. Without any channel,
