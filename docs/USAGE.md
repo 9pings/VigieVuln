@@ -1285,8 +1285,15 @@ moving the files waits for it as long as it progresses (up to 15 minutes; a line
 takes over its lock, and reads each item where it is at the moment it reads it. A `~/.vigie-vuln`
 that is a link (to another disk) is neither moved nor deleted: every run reads its files through
 the link and a warning says how to finish the move (move the files, or keep the cache there with
-`VIGIEVULN_CACHE_DIR`, then remove the link). A failure never stops the command and is retried at
-the next run. A vigievuln 1.5 run afterwards
+`VIGIEVULN_CACHE_DIR`, then remove the link). An old folder that `VIGIEVULN_CONFIG_DIR` or
+`VIGIEVULN_CACHE_DIR` points to (or into), such as `VIGIEVULN_CONFIG_DIR=~/.vigie-vuln` to keep the old
+place, is in use: it is never renamed nor deleted, and only the items whose directory lies elsewhere
+move out of it. Old folders that belong to another user (root run with the user's `HOME`, `sudo -E`)
+are not moved and nothing is created in that home: run VigieVuln as that user to move them. A
+cache or configuration directory that cannot be used (created by root, a link in place of the cache
+directory, an unwritable home, an unreadable `config.json`) stops the command with exit code 2 and a
+message naming it and `VIGIEVULN_CACHE_DIR` / `VIGIEVULN_CONFIG_DIR`. A failure of the move never
+stops the command and is retried at the next run. A vigievuln 1.5 run afterwards
 recreates its own `~/.vigie-vuln/` and finds no configuration there; the next run of 1.6 sets its
 `config.json` aside as above, moves its `cache.sqlite` if 1.6 has none (else deletes it), and removes
 the folder again.

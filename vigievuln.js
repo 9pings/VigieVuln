@@ -48,7 +48,13 @@ if (process.argv.includes("--third-party-notices") && !process.env.__FAD_RETIRE_
 	process.stdout.write(require("./lib/reports/third-party-notices").renderThirdPartyNotices(require("./package.json").version) + "\n");
 	return;
 }
-if (!process.env.__FAD_RETIRE__) require('./lib/cache/startup').prepareDirectCache();
+if (!process.env.__FAD_RETIRE__) {
+	// A directory that cannot be used (created by root, a link, an unwritable home) stops here with a
+	// message naming VIGIEVULN_CACHE_DIR / VIGIEVULN_CONFIG_DIR, never a raw stack.
+	const startup = require('./lib/cache/startup');
+	try { startup.prepareDirectCache(); require('./lib/config').load(); }
+	catch (error) { process.stderr.write(startup.startupMessage(error) + '\n'); process.exit(2); }
+}
 const { rimraf } = require("rimraf");
 const chalk = require("chalk");
 const pLimit = require("p-limit");
