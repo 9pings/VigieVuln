@@ -556,7 +556,7 @@ program
 	// under --report-output). With NO --report-* flag at all, HTML + findings JSON are written
 	// by default. --no-report writes nothing (scan + gate only).
 	.option("--report-html [file]", "write the self-contained HTML report (default: <report-output>/cve-report.html)")
-	.option("--report-template <dir|name>", "brand template of the HTML report: a directory with template.json, or a name (~/.vigie-vuln/templates/<name>, or bundled: default, atelier-exemple)")
+	.option("--report-template <dir|name>", "brand template of the HTML report: a directory with template.json, or a name (~/.config/vigievuln/templates/<name> on Linux, or bundled: default, atelier-exemple)")
 	.option("--report-var <key=value>", "value of a variable the report template declares (repeatable)", (v, p) => [...(p || []), v])
 	.option("--report-url <url>", "where the HTML report will be published (http/https): copied tickets, prompts and JSON then carry links to it")
 	.option("--report-html-legacy", "write the HTML report with the previous renderer (kept for one minor version)")

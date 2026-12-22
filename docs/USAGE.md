@@ -405,7 +405,7 @@ terminal.
 
 | Option | What it does |
 | --- | --- |
-| `--report-template <dir\|name>` | Brand template: a directory with `template.json`, or a name looked up in `~/.vigie-vuln/templates/<name>/`, then among the bundled ones (`default`, `atelier-exemple`) |
+| `--report-template <dir\|name>` | Brand template: a directory with `template.json`, or a name looked up in the templates directory (`~/.config/vigievuln/templates/<name>/` on Linux; see "Where VigieVuln keeps its files"), then among the bundled ones (`default`, `atelier-exemple`) |
 | `--report-var <key=value>` | A variable the template declares (repeatable) |
 | `--report-url <url>` | Where the report will be published (`http(s)`, no credentials): copied tickets, prompts and JSON then link to the target or action, and the panels offer "Copy link". Without it, no link is written anywhere |
 | `--report-html-legacy` | The previous renderer, kept for one minor version |
@@ -547,8 +547,9 @@ A name is 1 to 64 lowercase letters, digits, `.`, `_` or `-`. Tags (`--tag prod 
 
 Checks use the same configuration as a scan you run by hand (`setup`, `config.json`,
 `VIGIEVULN_ENV`). The previous findings are the baseline, so the report has the changes chapter.
-Each entry keeps its state in `~/.vigie-vuln/watch/projects/<name>/` or `…/systems/<name>/` (as
-root: root's home): settings, the findings and HTML report of the last check, the inventory of a
+Each entry keeps its state in the watch directory (`~/.local/state/vigievuln/watch/` on Linux, as
+root in root's home; see "Where VigieVuln keeps its files"), under `projects/<name>/` or
+`systems/<name>/`: settings, the findings and HTML report of the last check, the inventory of a
 system, the last 200 alerts and the alerts still to deliver. The findings and inventories of a check
 are written whole in a new `data/<generation>/` directory before `state.json` names it, so an
 interrupted check leaves the previous one in force; findings of the last check that cannot be read
@@ -752,7 +753,7 @@ when to retry. An inventory already hosted is always updated.
 ### Status file (`vigievuln-watch-status/1`)
 
 After every `check`, `collect`, `add`, `update`, `rm`, `schedule` and `hooks`,
-`~/.vigie-vuln/watch/status.json` is written again (atomically) with every entry, projects and
+`status.json` at the root of the watch directory is written again (atomically) with every entry, projects and
 systems together: name, kind, tags, source (a URL without its password), level, collection policy
 (`each-check`, `on-request`, `re-read`), the last check (time, mode, `ok`, `alerts`, `incomplete`
 or `failed` with the reason, report path), for systems the date and age of the inventory assessed
@@ -819,7 +820,7 @@ What `--command` reads on standard input and `--webhook-format json` posts:
     "link": "https://www.cve.org/CVERecord?id=CVE-2026-0001",
     "previous": { "severity": "CRITICAL", "score": 9.8, "kev": false, "fixedIn": null }
   } ],
-  "report": "/root/.vigie-vuln/watch/systems/db/report/cve-report.html"
+  "report": "/root/.local/state/vigievuln/watch/systems/db/report/cve-report.html"
 }
 ```
 
@@ -1160,10 +1161,39 @@ VIGIEVULN_ENV='--fail-on high -d nuget' vigievuln scan ./proj
 | `VIGIEVULN_REGISTRY_HOST`, `_USER`, `_PASSWORD`, `_TOKEN` | OCI registry credentials for `system scan` without `--registry-auth` |
 | `GOWORK` | Go workspace file, as for Go (`off` ignores `go.work`) |
 | `TMPDIR` | Temporary space; decoding a VM disk needs room |
+| `VIGIEVULN_STATE_DIR` | One directory for the watch state (`<dir>/watch`) and the user report templates (`<dir>/templates`), instead of the platform's |
+| `XDG_STATE_HOME`, `XDG_CONFIG_HOME` | Linux and other Unix: where the watch state and the report templates go when `VIGIEVULN_STATE_DIR` is not set (absolute paths only) |
 
-`~/.vigie-vuln/` holds the cache (`cache.sqlite`), the configuration (`config.json`, mode 0600),
-the account session and the watched entries (`watch/`); `~/.vigie-vuln-proxy-cache/` is the store
-of `serve-cache`.
+### Where VigieVuln keeps its files
+
+`~/.vigie-vuln/` holds the cache (`cache.sqlite`), the configuration (`config.json`, mode 0600)
+and the account session; `~/.vigie-vuln-proxy-cache/` is the store of `serve-cache`. At startup,
+VigieVuln removes everything else from `~/.vigie-vuln/`, and so does every earlier release: what must
+last lives elsewhere.
+
+| What | Linux and other Unix | macOS | Windows |
+| --- | --- | --- | --- |
+| Watch state: entries, their state, queued alerts, `status.json` | `$XDG_STATE_HOME/vigievuln/watch/` (default `~/.local/state/vigievuln/watch/`) | `~/Library/Application Support/VigieVuln/watch/` | `%LOCALAPPDATA%\VigieVuln\watch\` |
+| User report templates | `$XDG_CONFIG_HOME/vigievuln/templates/` (default `~/.config/vigievuln/templates/`) | `~/Library/Application Support/VigieVuln/templates/` | `%LOCALAPPDATA%\VigieVuln\templates\` |
+
+`VIGIEVULN_STATE_DIR=<dir>` puts both in one directory (`<dir>/watch`, `<dir>/templates`), on any
+platform. Root uses its own home like any account (`/root/.local/state/vigievuln/watch/`); a system
+watch that should live in `/var/lib/vigievuln` sets `VIGIEVULN_STATE_DIR=/var/lib/vigievuln`. The
+units and crontab lines written by `watch schedule` and `system watch hooks` carry
+`VIGIEVULN_STATE_DIR`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME` when they are set, so a scheduled check
+reads the directory the commands use; for a system unit, every directory on the way must belong to
+root.
+
+**Moving from `~/.vigie-vuln/`.** The 1.6 development builds kept the watch state in
+`~/.vigie-vuln/watch/` and the templates in `~/.vigie-vuln/templates/`, where the startup of
+vigievuln 1.5.x (an older global install, a CI image, an old standalone executable still on the
+PATH) erases them, even for `--version`. The first run of any command moves them, with one line on
+standard error: one rename on the same file system, otherwise a copy that is checked file by file
+(size and SHA-256) before the old directory is removed. When the new directory already holds
+something, nothing is merged: the new one is used and a warning names both at every run until you
+move what you need and remove the old one. While a check started before the upgrade still holds an
+entry, the state stays where it is for that run and moves at the next one. Until it has moved, the
+old directories are kept at startup.
 
 ## Where to read more
 

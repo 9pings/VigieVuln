@@ -32,6 +32,20 @@ test('the texts of the watch pages exist in French and English with the same key
 	}
 });
 
+test('every watch event type has a label on the status page, in French and English (never the raw key)', () => {
+	// The event types of the alerts (lib/reports/text/view.js names every one for the other channels).
+	const types = Object.keys(require('../lib/reports/text/view').WORDS.en.event);
+	assert.ok(types.includes('eol') && types.includes('eol-soon'));
+	for (const lang of ['fr', 'en']) for (const type of types)
+		assert.equal(typeof STRINGS[lang]['type.' + type], 'string', `${lang}: type.${type} has a label`);
+	const s = status([entry('old', { result: 'alerts', alerts: [{ id: 'a1', checkedAt: at(3), subject: 's', alerts: types.length - 1, maxSeverity: 'HIGH', types }] })]);
+	for (const lang of ['fr', 'en']) {
+		const page = text(View.render(s, { lang, now: NOW, mode: 'live' }).toString());
+		assert.doesNotMatch(page, /type\.[a-z-]+/, `${lang}: no raw key`);
+		assert.match(page, lang === 'en' ? /end of life, end of life soon/ : /fin de vie, fin de vie proche/);
+	}
+});
+
 test('cards: most urgent first, title then the same eight rows in a fixed order', () => {
 	const s = status([entry('quiet', { result: 'ok' }), entry('broken', { result: 'failed', reason: 'registry unreachable', failures: 3 }),
 		entry('alerting', { result: 'alerts', sev: bySeverity(2, 1), kev: 1, fix: 2 }), entry('partial', { result: 'incomplete', reason: 'one source failed' }),

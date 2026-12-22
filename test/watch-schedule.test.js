@@ -86,21 +86,21 @@ test('V18/F8: the units look where the entries are, and root runs only root-owne
 	const dir = (uid, mode = 0o755) => ({ uid, mode: 0o040000 | mode, isDirectory: () => true });
 	const file = (uid, mode = 0o755) => ({ uid, mode: 0o100000 | mode, isDirectory: () => false });
 	// Entries written under the user's HOME (sudo -E) while the unit runs with root's home: refused, said.
-	const elsewhere = schedule.scheduleProblems('system', 'system', { command: ['/bin/sh'], home: '/root', storeRoot: '/home/u/.vigie-vuln/watch', entries: ['web'], stat: () => dir(0) });
-	assert.match(elsewhere.errors.join(), /kept in \/home\/u\/\.vigie-vuln\/watch, but the system units run with HOME=\/root/);
+	const elsewhere = schedule.scheduleProblems('system', 'system', { env: {}, command: ['/bin/sh'], home: '/root', storeRoot: '/home/u/.local/state/vigievuln/watch', entries: ['web'], stat: () => dir(0) });
+	assert.match(elsewhere.errors.join(), /kept in \/home\/u\/\.local\/state\/vigievuln\/watch, but the system units run with HOME=\/root/);
 	// Nothing watched where the unit looks: said, not refused.
-	const empty = schedule.scheduleProblems('project', 'user', { command: ['/bin/sh'], home: '/home/u', storeRoot: '/home/u/.vigie-vuln/watch', entries: [] });
+	const empty = schedule.scheduleProblems('project', 'user', { env: {}, command: ['/bin/sh'], home: '/home/u', storeRoot: '/home/u/.local/state/vigievuln/watch', entries: [] });
 	assert.deepEqual(empty.errors, []);
-	assert.match(empty.warnings.join(), /no project is watched in \/home\/u\/\.vigie-vuln\/watch yet/);
+	assert.match(empty.warnings.join(), /no project is watched in \/home\/u\/\.local\/state\/vigievuln\/watch yet/);
 	// A root unit running a user's nvm Node and checkout: refused.
-	for (const p of ['/', '/home', '/root', '/root/.vigie-vuln', '/root/.vigie-vuln/watch', '/usr', '/usr/bin', '/usr/bin/node']) stats.set(p, p === '/usr/bin/node' ? file(0) : dir(0, p === '/root' ? 0o700 : 0o755));
+	for (const p of ['/', '/home', '/root', '/root/.local', '/root/.local/state', '/root/.local/state/vigievuln', '/root/.local/state/vigievuln/watch', '/usr', '/usr/bin', '/usr/bin/node']) stats.set(p, p === '/usr/bin/node' ? file(0) : dir(0, p === '/root' ? 0o700 : 0o755));
 	stats.set('/home/u', dir(1000)); stats.set('/home/u/cli', dir(1000)); stats.set('/home/u/cli/vigievuln.js', file(1000, 0o644)); stats.set('/home/u/cli/lib', dir(1000));
-	const user = schedule.scheduleProblems('system', 'system', { command: ['/usr/bin/node', '/home/u/cli/vigievuln.js'], home: '/root', storeRoot: '/root/.vigie-vuln/watch', entries: ['web'], stat, realpath: p => p });
+	const user = schedule.scheduleProblems('system', 'system', { env: {}, command: ['/usr/bin/node', '/home/u/cli/vigievuln.js'], home: '/root', storeRoot: '/root/.local/state/vigievuln/watch', entries: ['web'], stat, realpath: p => p });
 	assert.match(user.errors.join(), /\/home\/u\/cli\/vigievuln\.js \(the CLI\) is owned by uid 1000/);
 	// A group- or world-writable directory on the way: refused too.
 	stats.set('/opt', dir(0, 0o777)); stats.set('/opt/vigievuln', file(0));
-	assert.match(schedule.scheduleProblems('system', 'system', { command: ['/opt/vigievuln'], home: '/root', storeRoot: '/root/.vigie-vuln/watch', entries: ['web'], stat, realpath: p => p }).errors.join(), /\/opt \(the program\) is writable by others/);
+	assert.match(schedule.scheduleProblems('system', 'system', { env: {}, command: ['/opt/vigievuln'], home: '/root', storeRoot: '/root/.local/state/vigievuln/watch', entries: ['web'], stat, realpath: p => p }).errors.join(), /\/opt \(the program\) is writable by others/);
 	// Root-owned all the way: nothing to say.
 	stats.set('/usr/local', dir(0)); stats.set('/usr/local/bin', dir(0)); stats.set('/usr/local/bin/vigievuln', file(0));
-	assert.deepEqual(schedule.scheduleProblems('system', 'system', { command: ['/usr/local/bin/vigievuln'], home: '/root', storeRoot: '/root/.vigie-vuln/watch', entries: ['web'], stat, realpath: p => p }), { errors: [], warnings: [] });
+	assert.deepEqual(schedule.scheduleProblems('system', 'system', { env: {}, command: ['/usr/local/bin/vigievuln'], home: '/root', storeRoot: '/root/.local/state/vigievuln/watch', entries: ['web'], stat, realpath: p => p }), { errors: [], warnings: [] });
 });
