@@ -477,7 +477,7 @@ directory, archive or VM disk, and to a live host collected with `system collect
 | `--no-publisher-advisories` | skip publisher feeds (GitHub advisories of Go applications) | on |
 | `--enrich <sources>` | `nvd,kev,epss,gcve,euvd,certfr` or `none` | all |
 | `--image-retire`, `--no-image-retire` | scan bundled JavaScript with RetireJS (also `scan`) | off |
-| `--cache-dir <directory>` | use another cache directory | `~/.vigie-vuln` |
+| `--cache-dir <directory>` | use another cache directory | the cache directory (`~/.cache/vigie-vuln` on Linux; `VIGIEVULN_CACHE_DIR`) |
 | `--export-inventory <file>` | save the portable inventory | |
 | `--prepare-cache <file>` | for an inventory: export the advisory data it needs | |
 | **`system collect`** | | |

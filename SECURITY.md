@@ -48,7 +48,7 @@ reports there are especially welcome. In particular:
 ## What leaves your machine
 
 Under `--offline`, **nothing**: no network call is made at all, only the warmed
-`~/.vigie-vuln/` caches are read. This is enforced by a regression test
+caches (`~/.cache/vigie-vuln/` on Linux) are read. This is enforced by a regression test
 (`test/offline-guarantee.test.js`, a tripwire fetcher that throws if touched) and is
 reproducible in a network-free namespace:
 
@@ -74,6 +74,7 @@ explicit trusted origin. See [`docs/IMAGES.md`](docs/IMAGES.md) for these option
 limits and offline operation. Review image inventories and descriptors before
 transferring them: image references and package identities can be sensitive.
 
-Configuration, including your NVD API key, lives in `~/.vigie-vuln/config.json` with mode
-`0600`. Registry credentials given via `--add-repo --auth`/`--token` are stored there too —
+Configuration, including your NVD API key, lives in `config.json` of the configuration
+directory (`~/.config/vigie-vuln/config.json` on Linux) with mode `0600`; the account session in
+`session/` there (directory 0700, file 0600; DPAPI-encrypted on Windows). Registry credentials given via `--add-repo --auth`/`--token` are stored there too —
 they are sent only to the registry they belong to, and never appear in a report or export.

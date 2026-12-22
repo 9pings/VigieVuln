@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { resolveHostedProxy, checkHostedProxy, loginForProxy } = require('../lib/service/hosted-proxy');
+const { configFileOf } = require('./helpers/home-dirs');
 
 test('hosted proxy selects only the two official origins and requires an account key online', () => {
   assert.equal(resolveHostedProxy({vigievulnProxy:true}, {VIGIEVULN_PROXY_CACHE_TOKEN:'secret'}).proxyCache, 'https://api.vigievuln.fr');
@@ -28,7 +29,7 @@ test('proxy cache setting persists across CLI invocations and can be removed', (
   const run=(...args)=>spawnSync(process.execPath,[cli,...args],{env,encoding:'utf8'});
   try {
     assert.equal(run('--set-proxy-cache','vigievuln').status,0);
-    const config=JSON.parse(fs.readFileSync(path.join(home,'.vigie-vuln','config.json'),'utf8'));
+    const config=JSON.parse(fs.readFileSync(configFileOf(home),'utf8'));
     assert.equal(config.proxyCache,'vigievuln');
     assert.match(run('--show-config').stdout,/"proxyCache": "vigievuln"/);
     const scan=run('scan',home);
@@ -41,7 +42,7 @@ test('proxy cache setting persists across CLI invocations and can be removed', (
     assert.equal(run('--unset-proxy-cache-token').status,0);
     assert.equal(run('--set-proxy-cache','not-a-proxy').status,1);
     assert.equal(run('--unset-proxy-cache').status,0);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(home,'.vigie-vuln','config.json'),'utf8')).proxyCache,undefined);
+    assert.equal(JSON.parse(fs.readFileSync(configFileOf(home),'utf8')).proxyCache,undefined);
   } finally {fs.rmSync(home,{recursive:true,force:true})}
 });
 
@@ -125,7 +126,7 @@ test('scan proxy login and stored account sessions enforce terms before key crea
       } else {
         assert.match(result.stderr,mode==='no'?/terms not accepted/:/terms acceptance required/);
         assert.deepEqual(names,stored?['me']:['login','logout']);
-        assert.equal(fs.existsSync(path.join(home,'.vigie-vuln','config.json')),false);
+        assert.equal(fs.existsSync(configFileOf(home)),false);
       }
       if(stored) assert.equal(require('../lib/service/account-session').createAccountSessionStore({homeDir:home}).read().token,'stored_session');
       else assert.equal(fs.existsSync(path.join(home,'.vigievuln','account-session.json')),false);

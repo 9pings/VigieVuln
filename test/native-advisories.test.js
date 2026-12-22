@@ -23,6 +23,7 @@ const {importCveDirectory,importGcveIndex,matchCveStore,matchGcveStore}=require(
 const {buildGcveIndex}=require('../lib/providers/gcve/local-index');
 const {newIndex,addToIndex,extractMavenRelevantCve}=require('../lib/providers/cveproject/download');
 const {makeDepRecord}=require('../lib/inventory/dep-record');
+const { cacheDirOf } = require('./helpers/home-dirs');
 function seedCveIndex(cache,index){
  const db=require('../lib/cache/db').getCacheDb(cache),crypto=require('node:crypto');
  index.meta.builtAt ||= new Date().toISOString();
@@ -86,7 +87,7 @@ test('offline CLI reads GCVE from journal without a legacy GCVE index',async t=>
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-gcve-journal-cli-'));t.after(()=>removeFixture(root));
  const home=path.join(root,'home'),src=path.join(root,'src'),out=path.join(root,'out');fs.mkdirSync(home);fs.mkdirSync(src);
  fs.writeFileSync(path.join(src,'package.json'),JSON.stringify({name:'app',version:'1.0.0',dependencies:{'gcve-test':'1.0.0'}}));
- const store=openAdvisoryStore({cacheDir:path.join(home,'.vigie-vuln')});
+ const store=openAdvisoryStore({cacheDir:cacheDirOf(home)});
  const raw={cveMetadata:{vulnId:'GCVE-1-test-cli',state:'PUBLISHED',dateUpdated:'2026-01-01T00:00:00Z'},containers:{cna:{affected:[{packageURL:'pkg:npm/gcve-test',versions:[{version:'1.0.0',status:'affected'}]}],x_gcve:[{vulnId:'GCVE-1-test-cli',recordType:'advisory'}]}}};
  const index=buildGcveIndex([{gna:1,sourceUrl:'https://example.org/feed',collectedAt:new Date().toISOString(),complete:true,records:[raw]}]);index.directory={verified:true,notCollected:0};
  await importGcveIndex(store,index);
@@ -114,7 +115,7 @@ test('zero advisory TTL retries stale GCVE online and retains cached findings on
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-gcve-zero-'));t.after(()=>removeFixture(root));
  const home=path.join(root,'home'),src=path.join(root,'src'),out=path.join(root,'out');fs.mkdirSync(home);fs.mkdirSync(src);
  fs.writeFileSync(path.join(src,'package.json'),JSON.stringify({name:'app',version:'1.0.0',dependencies:{'gcve-test':'1.0.0'}}));
- const store=openAdvisoryStore({cacheDir:path.join(home,'.vigie-vuln')});
+ const store=openAdvisoryStore({cacheDir:cacheDirOf(home)});
  const raw={cveMetadata:{vulnId:'GCVE-1-test-zero',state:'PUBLISHED',dateUpdated:'2026-01-01T00:00:00Z'},containers:{cna:{affected:[{packageURL:'pkg:npm/gcve-test',versions:[{version:'1.0.0',status:'affected'}]}],x_gcve:[{vulnId:'GCVE-1-test-zero',recordType:'advisory'}]}}};
  const index=buildGcveIndex([{gna:1,sourceUrl:'https://example.org/feed',collectedAt:new Date().toISOString(),complete:true,records:[raw]}]);index.directory={verified:true,notCollected:0};await importGcveIndex(store,index);
  const hook=path.join(root,'hook.cjs'), marker=path.join(root,'requests');
@@ -128,7 +129,7 @@ test('zero advisory TTL retries stale GCVE online and retains cached findings on
 test('CVEProject TTL uses cached index until expiry and zero forces refresh',t=>{
  const {spawnSync}=require('node:child_process');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-cve-ttl-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),cache=path.join(home,'.vigie-vuln');fs.mkdirSync(cache,{recursive:true});
+ const home=path.join(root,'home'),cache=cacheDirOf(home);fs.mkdirSync(cache,{recursive:true});
  seedCveIndex(cache,{meta:{indexVersion:require('../lib/providers/cveproject/download').MAVEN_INDEX_VERSION,builtAt:new Date().toISOString()},byPackageName:{},byProduct:{}});
  const modulePath=path.join(__dirname,'../lib/providers/cveproject/download.js');
  const script=`let calls=0;globalThis.fetch=async()=>{calls++;return new Response('',{status:503})};const m=require(${JSON.stringify(modulePath)});(async()=>{await m.ensureCveIndex({ttlMs:3600000});if(calls!==0)throw Error('fresh index revalidated');try{await m.ensureCveIndex({ttlMs:0});throw Error('zero TTL did not revalidate')}catch(e){if(!/HTTP 503/.test(e.message))throw e;}if(calls<1)throw Error('refresh did not fetch')})().catch(e=>{console.error(e);process.exit(1)});`;
@@ -139,7 +140,7 @@ test('CVEProject TTL uses cached index until expiry and zero forces refresh',t=>
 test('obsolete fresh CVE projection refreshes online and preserves only native proof offline',t=>{
  const {spawnSync}=require('node:child_process');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-cve-old-projection-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),cache=path.join(home,'.vigie-vuln');fs.mkdirSync(cache,{recursive:true});
+ const home=path.join(root,'home'),cache=cacheDirOf(home);fs.mkdirSync(cache,{recursive:true});
  const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/cve-samples/cve-with-packagename.json'),'utf8'));raw.cveMetadata.state='PUBLISHED';
  const store=openAdvisoryStore({cacheDir:cache});store.commit({records:[require('../lib/advisories/native').cveEnvelope(raw,{fetchedAt:Date.now()})],coverages:[{source:'cveproject',ecosystem:'*',fetchedAt:Date.now(),complete:false}]});
  const index=require('../lib/providers/cveproject/download').newIndex();require('../lib/providers/cveproject/download').addToIndex(index,require('../lib/providers/cveproject/download').extractMavenRelevantCve(raw));delete index.meta.indexVersion;
@@ -153,7 +154,7 @@ test('obsolete fresh CVE projection refreshes online and preserves only native p
 test('failed CVEProject TTL refresh retains native findings and signals failure',t=>{
  const {spawnSync}=require('node:child_process');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-cve-stale-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),store=openAdvisoryStore({cacheDir:path.join(home,'.vigie-vuln')});
+ const home=path.join(root,'home'),store=openAdvisoryStore({cacheDir:cacheDirOf(home)});
  const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/cve-samples/cve-with-packagename.json'),'utf8'));raw.cveMetadata.state='PUBLISHED';raw.cveMetadata.dateUpdated='2025-01-01T00:00:00Z';
  store.commit({records:[require('../lib/advisories/native').cveEnvelope(raw,{fetchedAt:Date.now()})],coverages:[{source:'cveproject',ecosystem:'*',fetchedAt:Date.now(),complete:false}]});
  const codec=path.join(__dirname,'../lib/codecs/maven.codec.js'),depRecord=path.join(__dirname,'../lib/inventory/dep-record.js');
@@ -165,7 +166,7 @@ test('failed CVEProject TTL refresh retains native findings and signals failure'
 test('complete native CVE corpus is not marked partial solely because a legacy index exists',t=>{
  const {spawnSync}=require('node:child_process');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-cve-complete-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),cache=path.join(home,'.vigie-vuln'),store=openAdvisoryStore({cacheDir:cache});
+ const home=path.join(root,'home'),cache=cacheDirOf(home),store=openAdvisoryStore({cacheDir:cache});
  const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/cve-samples/cve-with-packagename.json'),'utf8'));raw.cveMetadata.state='PUBLISHED';raw.cveMetadata.dateUpdated='2025-01-01T00:00:00Z';
  const fetchedAt=Date.now();store.commit({records:[require('../lib/advisories/native').cveEnvelope(raw,{fetchedAt})],coverages:[{source:'cveproject',ecosystem:'*',fetchedAt,complete:true}]});
  const legacy=newIndex();addToIndex(legacy,extractMavenRelevantCve(raw));fs.mkdirSync(path.join(cache,'cve-data'),{recursive:true});fs.writeFileSync(path.join(cache,'cve-data','maven-cve-index.json'),JSON.stringify(legacy));
@@ -177,7 +178,7 @@ test('complete native CVE corpus is not marked partial solely because a legacy i
 test('a complete current Maven index covers the scan even when native journal coverage is partial', t=>{
  const {spawnSync}=require('node:child_process');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-cve-index-complete-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),cache=path.join(home,'.vigie-vuln');
+ const home=path.join(root,'home'),cache=cacheDirOf(home);
  const store=openAdvisoryStore({cacheDir:cache}),at=Date.now();
  store.commit({coverages:[{source:'cveproject',ecosystem:'*',fetchedAt:at,complete:false}]});store.close();
  const download=path.join(__dirname,'../lib/providers/cveproject/download.js'),codec=path.join(__dirname,'../lib/codecs/maven.codec.js'),depRecord=path.join(__dirname,'../lib/inventory/dep-record.js'),cacheDb=path.join(__dirname,'../lib/cache/db.js');
@@ -188,7 +189,7 @@ test('a complete current Maven index covers the scan even when native journal co
 
 test('hosted CVE batch wins over older cached native findings and preserves upstream timestamp',t=>{
  const {spawnSync}=require('node:child_process');const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-hosted-cve-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),store=openAdvisoryStore({cacheDir:path.join(home,'.vigie-vuln')});
+ const home=path.join(root,'home'),store=openAdvisoryStore({cacheDir:cacheDirOf(home)});
  const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/cve-samples/cve-with-packagename.json'),'utf8'));raw.cveMetadata.state='PUBLISHED';raw.cveMetadata.dateUpdated='2025-01-01T00:00:00Z';
  const now=Date.now(),fetchedAt=now-7200000;store.commit({records:[require('../lib/advisories/native').cveEnvelope(raw,{fetchedAt:now-1000})],coverages:[{source:'cveproject',ecosystem:'*',fetchedAt:now-1000,complete:false}]});
  const codec=path.join(__dirname,'../lib/codecs/maven.codec.js'),provider=path.join(__dirname,'../lib/providers'),depRecord=path.join(__dirname,'../lib/inventory/dep-record.js');
@@ -198,7 +199,7 @@ test('hosted CVE batch wins over older cached native findings and preserves upst
 
 test('hosted CVE batch reports a demonstrably newer native revision as a conflict',t=>{
  const {spawnSync}=require('node:child_process');const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-hosted-conflict-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),store=openAdvisoryStore({cacheDir:path.join(home,'.vigie-vuln')});
+ const home=path.join(root,'home'),store=openAdvisoryStore({cacheDir:cacheDirOf(home)});
  const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/cve-samples/cve-with-packagename.json'),'utf8'));raw.cveMetadata.state='PUBLISHED';raw.cveMetadata.dateUpdated='2025-01-01T00:00:00Z';
  store.commit({records:[require('../lib/advisories/native').cveEnvelope(raw,{fetchedAt:Date.now()})]});
  const codec=path.join(__dirname,'../lib/codecs/maven.codec.js'),provider=path.join(__dirname,'../lib/providers'),depRecord=path.join(__dirname,'../lib/inventory/dep-record.js');
@@ -231,7 +232,7 @@ test('GCVE per-GNA complete snapshots prove absence without inventing rejection;
 
 for (const builtAt of [null,'2026-10-01T00:00:00Z']) test(`hosted positive cannot resurrect native rejection when corpus date is ${builtAt || 'unknown'}`,t=>{
  const {spawnSync}=require('node:child_process');const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-cve-tombstone-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),store=openAdvisoryStore({cacheDir:path.join(home,'.vigie-vuln')});
+ const home=path.join(root,'home'),store=openAdvisoryStore({cacheDir:cacheDirOf(home)});
  const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/cve-samples/cve-with-packagename.json'),'utf8'));raw.cveMetadata.state='PUBLISHED';raw.cveMetadata.dateUpdated='2025-01-01T00:00:00Z';
  const rejected={cveMetadata:{cveId:raw.cveMetadata.cveId,state:'REJECTED',dateUpdated:'2025-11-01T00:00:00Z'},containers:{cna:{}}};
  store.commit({records:[require('../lib/advisories/native').cveEnvelope(rejected,{fetchedAt:Date.now()-1000})]});
@@ -243,7 +244,7 @@ for (const builtAt of [null,'2026-10-01T00:00:00Z']) test(`hosted positive canno
 
 test('--gcve-offline uses stale local GCVE data during an online scan without refreshing it',async t=>{
  const {spawnSync}=require('node:child_process'),root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-gcve-local-'));t.after(()=>removeFixture(root));
- const home=path.join(root,'home'),src=path.join(root,'src'),out=path.join(root,'out'),cache=path.join(home,'.vigie-vuln');fs.mkdirSync(home);fs.mkdirSync(src);
+ const home=path.join(root,'home'),src=path.join(root,'src'),out=path.join(root,'out'),cache=cacheDirOf(home);fs.mkdirSync(home);fs.mkdirSync(src);
  fs.writeFileSync(path.join(src,'package.json'),JSON.stringify({name:'fixture',version:'1.0.0',dependencies:{'gcve-test':'1.0.0'}}));
  const at=new Date(Date.now()-86400000).toISOString(),raw={cveMetadata:{vulnId:'GCVE-1-stale-fixture',state:'PUBLISHED'},containers:{cna:{affected:[{packageURL:'pkg:npm/gcve-test',versions:[{version:'1.0.0',status:'affected'}]}],x_gcve:[{vulnId:'GCVE-1-stale-fixture',recordType:'advisory'}]}}};
  const index=buildGcveIndex([{gna:1,sourceUrl:'https://example.org/feed',collectedAt:at,complete:true,records:[raw]}]);index.directory={verified:true,notCollected:0};const store=openAdvisoryStore({cacheDir:cache});await importGcveIndex(store,index);store.close();require('../lib/cache/repository').createCacheRepository(cache).put('catalogue','gcve',index,{fetchedAt:Date.parse(at)});

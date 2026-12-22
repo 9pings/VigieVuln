@@ -12,8 +12,10 @@ and `fad-checker` command aliases: replace them with `vigievuln` in scripts. `--
 
 ## Configuration and caches
 
-The CLI stores configuration and SQLite caches under `~/.vigie-vuln/`; the shared
-cache server uses `~/.vigie-vuln-proxy-cache/`. Filesystem-format cache archives
+The CLI stores its configuration in `~/.config/vigie-vuln/` and its SQLite caches in
+`~/.cache/vigie-vuln/` (platform equivalents in [USAGE](USAGE.md#where-vigievuln-keeps-its-files));
+the shared cache server uses `serve-cache/` of the cache directory. Releases up to 1.5 used
+`~/.vigie-vuln/` and `~/.vigie-vuln-proxy-cache/`: 1.6 moves them at its first run. Filesystem-format cache archives
 are not supported. Prepare and export a fresh cache before an offline upgrade;
 see [cache preparation](USAGE.md#offline--cache-control).
 

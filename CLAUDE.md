@@ -6,8 +6,11 @@ This Git repository contains the `vigievuln` npm CLI at its root. Run `npm ci`,
 `package.json` is authoritative for the version and supported Node.js releases.
 The independent server repository lives alongside this checkout at `../server`.
 It consumes the CLI through its npm dependency. There is no parent repository.
-The default client cache and configuration directory is `~/.vigie-vuln/`; current
-advisories and cached resources use SQLite (`cache.sqlite`). Legacy filesystem cache
+The configuration directory is `~/.config/vigie-vuln/` (config.json, session/, templates/, watch/)
+and the cache directory `~/.cache/vigie-vuln/` (`cache.sqlite`, proxy-scopes/, serve-cache/), with
+the platform equivalents and overrides of `lib/cache/directory.js`; releases up to 1.5 used
+`~/.vigie-vuln/`, moved at the first run (`lib/cache/migration.js`). Current advisories and cached
+resources use SQLite (`cache.sqlite`). Legacy filesystem cache
 archives are not imported into the current format. Some protocol and schema names retain
 their historical `fad` prefix; do not infer cache-format compatibility from that prefix.
 

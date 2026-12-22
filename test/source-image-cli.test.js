@@ -19,13 +19,14 @@ const imageFlags=[...flags,'--images'];
 const DISTRIBUTION_TRACKERS=/^https:\/\/(?:endoflife\.date\/api\/debian\.json|deb\.freexian\.com\/|security-tracker\.debian\.org\/)/;
 const cancelled=require('./helpers/cancelled-scan');
 const incomplete=require('./helpers/incomplete-scan');
+const { cacheDirOf } = require('./helpers/home-dirs');
 const ok=r=>assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
 
 test('source image descriptor prepares cache online and replays real project offline',async t=>{
  const {dir,src,run,manifestDigest}=await fixture(t),isolated=path.join(dir,'isolated'),online=path.join(dir,'online'),offline=path.join(dir,'offline'),descriptor=path.join(dir,'descriptor.json'),bundle=path.join(dir,'prepared.tar.gz'),report=path.join(dir,'live.json'),replay=path.join(dir,'replay.json');
  let result=run(['scan',src,'--export-anonymized',descriptor,...imageFlags],isolated,true);ok(result);assert.deepEqual(result.calls,[]);
  const doc=JSON.parse(fs.readFileSync(descriptor));assert.ok(doc.imageReferences.some(x=>x.reference==='example.test/team/demo:1'));assert.ok(doc.imageReferences.every(x=>!String(x.reference).includes('private-local')&&!String(x.reference).includes('$')));
- const cacheDir=path.join(online,'.vigie-vuln');fs.mkdirSync(cacheDir,{recursive:true});await require('../lib/system-inventory').importSystemAdvisories([{id:'DEBIAN-CVE-X',aliases:['CVE-2024-12345'],affected:[{package:{ecosystem:'Debian:12',name:'foo',purl:'pkg:deb/debian/foo?arch=source'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1.0-2'}]}]}]}],{distribution:{id:'debian',versionId:'12'},cacheDir,complete:true});require('../lib/cache/db').closeCacheDbs();
+ const cacheDir=cacheDirOf(online);fs.mkdirSync(cacheDir,{recursive:true});await require('../lib/system-inventory').importSystemAdvisories([{id:'DEBIAN-CVE-X',aliases:['CVE-2024-12345'],affected:[{package:{ecosystem:'Debian:12',name:'foo',purl:'pkg:deb/debian/foo?arch=source'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1.0-2'}]}]}]}],{distribution:{id:'debian',versionId:'12'},cacheDir,complete:true});require('../lib/cache/db').closeCacheDbs();
  // Only the distribution advisories are seeded: online the report is marked incomplete (no second source
  // for the image package); offline that gap is a limit of the saved data, in the one freshness warning.
  // The offline replay must reproduce the online image finding from the prepared cache.
@@ -63,7 +64,7 @@ test('cache prepare rejects an unavailable image and never writes an incomplete 
 });
 
 test('standalone registry CLI reports mutable references in JSON and French HTML, including offline replay',async t=>{
- const {dir,run}=await fixture(t),home=path.join(dir,'home'),cache=path.join(home,'.vigie-vuln'),out=path.join(dir,'registry-report');
+ const {dir,run}=await fixture(t),home=path.join(dir,'home'),cache=cacheDirOf(home),out=path.join(dir,'registry-report');
  const args=['system','scan','example.test/team/demo:1','--registry','--retries','0','--platform','linux/amd64','--cache-dir',cache,'--no-osv','--no-distro-advisories','--no-gcve','--enrich','none','--lang','fr','--report-output',out];
  cancelled(run(args,home),[path.join(out,'findings.json')]);
  for(const offline of [false,true]){

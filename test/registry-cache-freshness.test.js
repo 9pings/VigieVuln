@@ -24,7 +24,7 @@ const fs = require("node:fs"), path = require("node:path"), assert = require("no
 require("node:os").homedir = () => process.argv[2];
 const [eco, mod, method, filename, key] = JSON.parse(process.argv[1]);
 const check = require(path.resolve(mod))[method];
-const dir = path.join(process.argv[2], ".vigie-vuln");
+const dir = require("./lib/cache/directory").getCacheDir();
 const cacheKey = {npm:'npm-registry',composer:'packagist',ruby:'rubygems',pypi:'pypi',nuget:'nuget',go:'go-proxy',maven:'version-cache.json'}[eco];
 const cache = require('./lib/cache/json'), repository = require('./lib/cache/repository').createCacheRepository(dir);
 const read = () => cache.load(dir,cacheKey,null);

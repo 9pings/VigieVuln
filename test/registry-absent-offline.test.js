@@ -38,7 +38,7 @@ globalThis.fetch = async () => { calls++; return new Response("not found", { sta
 	assert.equal(calls, 0);
 	assert.deepEqual(offline.private.map(p => p.dep.version), ["1.0.0"], "the saved answer is replayed offline");
 	// A transient failure is not an answer and is never saved as one.
-	require("./lib/cache/repository").createCacheRepository(path.join(process.argv[2], ".vigie-vuln")).db.exec("DELETE FROM cache_entries WHERE namespace='auxiliary'");
+	require("./lib/cache/repository").createCacheRepository(require("./lib/cache/directory").getCacheDir()).db.exec("DELETE FROM cache_entries WHERE namespace='auxiliary'");
 	globalThis.fetch = async () => new Response("busy", { status: 503 });
 	const failed = await check(deps, { offline: false, registries: [] });
 	assert.deepEqual(failed.private, []);

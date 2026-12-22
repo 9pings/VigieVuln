@@ -111,7 +111,7 @@ function retireFixture(code) {
 		const script = `
 		const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 		const R=require(${JSON.stringify(path.join(CLI, 'lib/providers/retire/scan'))});
-		const dbCache=require(${JSON.stringify(path.join(CLI, 'lib/cache/repository'))}).createCacheRepository(path.join(process.env.HOME,'.vigie-vuln'));
+		const dbCache=require(${JSON.stringify(path.join(CLI, 'lib/cache/repository'))}).createCacheRepository(require(${JSON.stringify(path.join(CLI, 'lib/cache/directory'))}).getCacheDir());
 		const {configureResourceRoute}=require(${JSON.stringify(path.join(CLI, 'lib/providers'))});
 		const {createSourceHealth}=require(${JSON.stringify(path.join(CLI, 'lib/scan/source-health'))});
 		const repo=${JSON.stringify(REPO)},old=${JSON.stringify(OLD)};
@@ -198,7 +198,7 @@ test('hosted Drupal/Retire distinguish confirmed refresh failures from normal re
 		fs.mkdirSync(src);
 		fs.writeFileSync(path.join(src, 'webform.info.yml'), 'name: Webform\ntype: module\nproject: webform\nversion: 1.0.0\ncore_version_requirement: ^10\n');
 		fs.writeFileSync(path.join(src, 'widget-1.0.0.js'), '// fixture');
-		const cacheRoot = path.join(home, '.vigie-vuln');
+		const cacheRoot = require('../lib/cache/directory').appDirs({ env: {}, home }).cache;
 		for (const directory of ['advisory-snapshots', 'retire-signatures', 'retire-cache']) fs.mkdirSync(path.join(cacheRoot, directory), { recursive: true });
 		fs.writeFileSync(path.join(cacheRoot, 'advisory-snapshots/drupal-security-advisories.json'), JSON.stringify(SNAPSHOT));
 		fs.writeFileSync(path.join(cacheRoot, 'retire-signatures/jsrepository-v5.json'), '{}');

@@ -150,6 +150,7 @@ coordinate".
 ## Tests
 
 `npm test` runs the offline suite with a temporary `HOME`. A single file run directly with
-`node --test` writes into the real `~/.vigie-vuln`: give it a scratch `HOME`
-(`HOME=$(mktemp -d) node --test test/<name>.test.js`). Tests use fixtures and fake providers;
+`node --test` writes into the real `~/.config/vigie-vuln` and `~/.cache/vigie-vuln` (and would move a
+real `~/.vigie-vuln`): give it a scratch `HOME` and no `XDG_*` / `VIGIEVULN_*_DIR` variables
+(`env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME=$(mktemp -d) node --test test/<name>.test.js`). Tests use fixtures and fake providers;
 network tests are opt-in.

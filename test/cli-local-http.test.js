@@ -4,6 +4,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');
 const {spawn,spawnSync}=require('node:child_process');
+const { cacheDirOf, configDirOf, configFileOf } = require('./helpers/home-dirs');
 const cli=path.resolve(__dirname,'../vigievuln.js');
 function run(args,root,env={}) {
  return new Promise((resolve,reject)=>{
@@ -42,7 +43,7 @@ test('anonymous HTTP setup, seed and online scan require consent and never send 
  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));
  const origin=`http://127.0.0.1:${server.address().port}`;
  await require('../lib/cache/archive').exportCache(tar,{sourceDir:seed,proxyOrigin:origin});
- fs.mkdirSync(path.join(root,'.vigie-vuln'));fs.writeFileSync(path.join(root,'.vigie-vuln','config.json'),JSON.stringify({proxyCacheToken:'old-secret',proxyCacheTokenOrigin:'https://old.example'}));
+ fs.mkdirSync(configDirOf(root),{recursive:true});fs.writeFileSync(configFileOf(root),JSON.stringify({proxyCacheToken:'old-secret',proxyCacheTokenOrigin:'https://old.example'}));
  const setup=['setup','--mode','server','--server-url',origin,'--seed'];
  const denied=await run(setup,root);assert.notEqual(denied.status,0);assert.match(denied.stderr,/--allow-insecure-http/);assert.equal(hits.length,0);
  const done=await run([...setup,'--allow-insecure-http'],root);assert.equal(done.status,0,done.stderr);assert.match(done.stderr,/not encrypt/i);
@@ -52,7 +53,7 @@ test('anonymous HTTP setup, seed and online scan require consent and never send 
   {path:'/dumps/vigievuln-cli-cache.tar.gz',method:'GET',range:'bytes=0-16383'},
   {path:'/dumps/vigievuln-cli-cache.tar.gz',method:'GET'},
  ]);
- const config=JSON.parse(fs.readFileSync(path.join(root,'.vigie-vuln','config.json')));assert.equal(config.insecureHttpOrigin,origin);assert.equal(config.proxyAnonymousOrigin,origin);
+ const config=JSON.parse(fs.readFileSync(configFileOf(root)));assert.equal(config.insecureHttpOrigin,origin);assert.equal(config.proxyAnonymousOrigin,origin);
  const identity=await run(['whoami'],root);assert.equal(identity.status,0,identity.stdout+identity.stderr);assert.match(identity.stdout,/anonymous access; login is not required/i);
  const project=path.join(root,'project');fs.mkdirSync(project);fs.writeFileSync(path.join(project,'package.json'),JSON.stringify({name:'fixture',version:'1.0.0',dependencies:{lodash:'4.17.20'}}));
  const report=path.join(root,'report.json');
@@ -84,7 +85,7 @@ test('HTTP authenticated setup and subsequent login use the saved origin consent
  const origin=`http://127.0.0.1:${server.address().port}`,env={VIGIEVULN_EMAIL:'user@example.test',VIGIEVULN_PASSWORD:'test-only'};
  const result=await run(['setup','--mode','server','--server-url',origin,'--allow-insecure-http'],root,env);
  assert.equal(result.status,0,result.stdout+result.stderr);assert.deepEqual(hits,['/v1/proxy/capabilities','/v1/accounts/login','/v1/accounts/proxy-keys']);
- const file=path.join(root,'.vigie-vuln','config.json'),config=JSON.parse(fs.readFileSync(file));config.proxyAnonymousOrigin=origin;fs.writeFileSync(file,JSON.stringify(config));
+ const file=configFileOf(root),config=JSON.parse(fs.readFileSync(file));config.proxyAnonymousOrigin=origin;fs.writeFileSync(file,JSON.stringify(config));
  const status=await run(['whoami'],root);assert.equal(status.status,0,status.stdout+status.stderr);assert.equal(hits.at(-1),'/v1/accounts/me');assert.match(status.stderr,/not encrypt/i);
  assert.equal(JSON.parse(fs.readFileSync(file)).proxyAnonymousOrigin,origin,'status does not change mode');
  const login=await run(['login'],root);assert.equal(login.status,0,login.stdout+login.stderr);assert.equal(JSON.parse(fs.readFileSync(file)).proxyAnonymousOrigin,undefined,'successful explicit login restores authenticated mode');
@@ -102,8 +103,8 @@ test('explicit login records anonymous mode without changing the saved key; stat
   res.writeHead(404);res.end();
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));
- const origin=`http://127.0.0.1:${server.address().port}`, configDir=path.join(root,'.vigie-vuln'),configPath=path.join(configDir,'config.json');
- fs.mkdirSync(configDir);fs.writeFileSync(configPath,JSON.stringify({proxyCacheToken:'old-secret',proxyCacheTokenOrigin:'https://old.example',insecureHttpOrigin:origin}));
+ const origin=`http://127.0.0.1:${server.address().port}`, configDir=configDirOf(root),configPath=path.join(configDir,'config.json');
+ fs.mkdirSync(configDir,{recursive:true});fs.writeFileSync(configPath,JSON.stringify({proxyCacheToken:'old-secret',proxyCacheTokenOrigin:'https://old.example',insecureHttpOrigin:origin}));
  const selected=await run(['--set-proxy-cache',origin],root);assert.equal(selected.status,0,selected.stdout+selected.stderr);
  const before=fs.readFileSync(configPath,'utf8');
  const status=await run(['whoami'],root);assert.equal(status.status,0,status.stdout+status.stderr);assert.equal(fs.readFileSync(configPath,'utf8'),before);

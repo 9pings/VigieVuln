@@ -6,6 +6,7 @@ const {isClibManifest}=require('../lib/codecs/npm/manifest-kind');
 const {parsePackageJson}=require('../lib/codecs/npm/parse');
 const {collectNpmDeps}=require('../lib/codecs/npm/collect');
 const {createDiscoveryCoverage}=require('../lib/scan/reliability');
+const { cacheDirOf } = require('./helpers/home-dirs');
 const clib={name:'sha256',version:'0.0.2',repo:'jb55/sha256.c',src:['sha256.c','sha256.h'],
  dependencies:{'jb55/rotate-bits.h':'0.1.1'},development:{'thlorenz/tap.c':'*'}};
 function tmp(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-clib-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
@@ -65,7 +66,7 @@ for(const status of [404,410,405,429])test(`CLI registry HTTP ${status}: only co
    const replay=run(['--offline']);assert.equal(replay.status,0,replay.stdout+'\n'+replay.stderr);
    doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.ok(doc.warnings.some(w=>w.type==='private-libs'));
    if(status===404){
-    const store=require('../lib/advisories/store').openAdvisoryStore({cacheDir:path.join(dir,'.vigie-vuln')});
+    const store=require('../lib/advisories/store').openAdvisoryStore({cacheDir:cacheDirOf(dir)});
     store.commit({records:[{source:'osv',fetchedAt:Date.now(),document:{id:'CVE-2025-12345',summary:'Previously recorded advisory',database_specific:{severity:'HIGH'}}}],
       queries:[{source:'osv',ecosystem:'npm',name,version:'1.0.0',ids:['CVE-2025-12345'],complete:true,fetchedAt:Date.now()}]});store.close();
     const known=run(['--offline']);assert.equal(known.status,0,known.stdout+'\n'+known.stderr);

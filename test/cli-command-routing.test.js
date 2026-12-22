@@ -7,6 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { routeArguments } = require('../lib/cli-command-routing');
 const { createAccountSessionStore } = require('../lib/service/account-session');
+const { cacheDirOf, configDirOf, configFileOf } = require('./helpers/home-dirs');
 const CLI = path.join(__dirname, '../vigievuln.js');
 const ID = '12345678-1234-1234-1234-123456789abc';
 const PROJECT = { id: ID, name: 'My Project', revision: 7 };
@@ -23,7 +24,7 @@ function fixture(t, settings = {}) {
   const src = path.join(home, 'private source'), capture = path.join(home, 'calls.jsonl');
   fs.mkdirSync(src);
   fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'secret-root', dependencies: { demo: '1.2.3', '@private/hidden': '2.0.0' } }));
-  const sessionFile = path.join(home, '.vigievuln/account-session.json');
+  const sessionFile = path.join(configDirOf(home), 'session', 'account-session.json');
   const store=createAccountSessionStore({homeDir:home,now:()=>settings.expired?0:Date.now()});
   if (settings.session !== false) store.write({ token: 'account_session', expiresAt: settings.expired ? 1 : Date.now() + 3600000 });
   const hook = path.join(home, 'mock.cjs');
@@ -111,7 +112,7 @@ for(const command of ['login','whoami','auth status','auth whoami']) test(`${com
   const f=fixture(t);const run=f.run(command.split(' '));success(run);
   assert.match(run.stdout,/Signed in as person@example.test/);assert.doesNotMatch(run.stderr,/Register:/);
   assert.deepEqual(f.calls().map(c=>c.url),['https://www.vigievuln.fr/v1/accounts/me']);
-  const cfg=path.join(f.home,'.vigie-vuln/config.json');
+  const cfg=configFileOf(f.home);
   if(command==='login') assert.equal(JSON.parse(fs.readFileSync(cfg)).proxyCache,'vigievuln');
   else assert.equal(fs.existsSync(cfg),false);
 });
@@ -150,8 +151,8 @@ test('scan positional alias and legacy -s produce identical local project descri
 
 test('config and cache aliases execute existing masked config and archive handlers offline', t => {
   const f=fixture(t,{noNetwork:true});
-  const cache=path.join(f.home,'.vigie-vuln');fs.mkdirSync(cache);
-  fs.writeFileSync(path.join(cache,'config.json'),JSON.stringify({proxyCacheToken:'secret-proxy'}));
+  const cache=cacheDirOf(f.home);fs.mkdirSync(cache,{recursive:true});fs.mkdirSync(configDirOf(f.home),{recursive:true});
+  fs.writeFileSync(configFileOf(f.home),JSON.stringify({proxyCacheToken:'secret-proxy'}));
   const repo=require('../lib/cache/repository').createCacheRepository(cache);
   repo.put('fixture','sample',{hello:'world'});
   const shown=f.run(['config','show']);success(shown);assert.doesNotMatch(shown.stdout,/secret-proxy/);
@@ -180,12 +181,12 @@ test('top-level login prompts only when necessary and persists an account sessio
   assert.deepEqual(Object.keys(stored).sort(),['expiresAt','token']);
   const second=f.run(['login']);success(second);assert.doesNotMatch(second.stderr,/Register:|E-mail:|Password:/);
   assert.deepEqual(f.calls().map(c=>c.url.split('/').pop()),['login','me']);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(f.home,'.vigie-vuln/config.json'))).proxyCache,'vigievuln');
+  assert.equal(JSON.parse(fs.readFileSync(configFileOf(f.home))).proxyCache,'vigievuln');
 });
 
 test('login uses the configured custom proxy and binds its session and proxy key to that origin', t => {
   const f=fixture(t,{session:false,tty:true,customOrigin:'https://proxy.example.test'});
-  const dir=path.join(f.home,'.vigie-vuln');fs.mkdirSync(dir);
+  const dir=configDirOf(f.home);fs.mkdirSync(dir,{recursive:true});
   fs.writeFileSync(path.join(dir,'config.json'),JSON.stringify({proxyCache:'https://proxy.example.test'}));
   success(f.run(['login']));
   assert.deepEqual(f.calls().map(c=>c.url),['https://proxy.example.test/v1/proxy/capabilities','https://proxy.example.test/v1/accounts/login','https://proxy.example.test/v1/accounts/proxy-keys']);

@@ -4,8 +4,8 @@ const path = require("path");
 const os = require("os");
 const R = require("../lib/providers/retire/scan");
 
-test("retire signature cache lives INSIDE ~/.vigie-vuln/ (so --export-cache carries it)", () => {
-	const fadDir = path.join(os.homedir(), ".vigie-vuln");
+test("retire signature cache lives INSIDE the cache directory (so --export-cache carries it)", () => {
+	const fadDir = require("../lib/cache/directory").getCacheDir();
 	assert.ok(R.RETIRE_SIG_DIR.startsWith(fadDir), `${R.RETIRE_SIG_DIR} should be under ${fadDir}`);
 	assert.ok(R.RETIRE_SIG_FILE.startsWith(R.RETIRE_SIG_DIR));
 	assert.ok(R.RETIRE_CACHE_DIR.startsWith(fadDir));

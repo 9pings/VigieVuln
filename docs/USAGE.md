@@ -3,8 +3,9 @@
 VigieVuln reads what you point it at (a project's manifests and lock files, an image, a disk, a
 host inventory, a CMS installation) and matches its components against vulnerability advisory
 sources, without building your project or running its code. It writes a report directory
-(`./vigievuln-report/`: an HTML report, `findings.json`, `SHA256SUMS`) and keeps its cache and
-configuration in `~/.vigie-vuln/`.
+(`./vigievuln-report/`: an HTML report, `findings.json`, `SHA256SUMS`) and keeps its configuration
+in `~/.config/vigie-vuln/` and its cache in `~/.cache/vigie-vuln/` (Linux; see
+[Where VigieVuln keeps its files](#where-vigievuln-keeps-its-files) for macOS and Windows).
 
 Below: how the commands are organised, the use cases, every option, recipes and configuration.
 Images, systems and CMS have their own guides: [IMAGES.md](IMAGES.md),
@@ -339,7 +340,7 @@ vigievuln --set-proxy-cache http://cache-host:8321                              
 
 Only public data sources go through it; private registries stay direct. When an upstream source
 fails, the server serves its last copy; its keys serve every client. `GET /__stats` shows
-counters, `POST /__clear` empties the store (`~/.vigie-vuln-proxy-cache/`, one server per store).
+counters, `POST /__clear` empties the store (`serve-cache/` of the cache directory, one server per store).
 Limit: plain HTTP does not encrypt the token; put TLS in front across an untrusted network.
 [Options](#serve-cache).
 
@@ -430,7 +431,7 @@ Windows console), the alerts printed by `watch check`, `diff` and the scan summa
 
 | Option | What it does |
 | --- | --- |
-| `--report-template <dir\|name>` | Brand template: a directory with `template.json`, or a name looked up in the templates directory (`~/.config/vigievuln/templates/<name>/` on Linux; see "Where VigieVuln keeps its files"), then among the bundled ones (`default`, `atelier-exemple`) |
+| `--report-template <dir\|name>` | Brand template: a directory with `template.json`, or a name looked up in the templates directory (`~/.config/vigie-vuln/templates/<name>/` on Linux; see "Where VigieVuln keeps its files"), then among the bundled ones (`default`, `atelier-exemple`) |
 | `--report-var <key=value>` | A variable the template declares (repeatable) |
 | `--report-url <url>` | Where the report will be published (`http(s)`, no credentials): copied tickets, prompts and JSON then link to the target or action, and the panels offer "Copy link". Without it, no link is written anywhere |
 | `--report-html-legacy` | The previous renderer, kept for one minor version |
@@ -572,7 +573,7 @@ A name is 1 to 64 lowercase letters, digits, `.`, `_` or `-`. Tags (`--tag prod 
 
 Checks use the same configuration as a scan you run by hand (`setup`, `config.json`,
 `VIGIEVULN_ENV`). The previous findings are the baseline, so the report has the changes chapter.
-Each entry keeps its state in the watch directory (`~/.local/state/vigievuln/watch/` on Linux, as
+Each entry keeps its state in the watch directory (`~/.config/vigie-vuln/watch/` on Linux, as
 root in root's home; see "Where VigieVuln keeps its files"), under `projects/<name>/` or
 `systems/<name>/`: settings, the findings and HTML report of the last check, the inventory of a
 system, the last 200 alerts and the alerts still to deliver. The findings and inventories of a check
@@ -849,7 +850,7 @@ What `--command` reads on standard input and `--webhook-format json` posts:
     "link": "https://www.cve.org/CVERecord?id=CVE-2026-0001",
     "previous": { "severity": "CRITICAL", "score": 9.8, "kev": false, "fixedIn": null }
   } ],
-  "report": "/root/.local/state/vigievuln/watch/systems/db/report/cve-report.html"
+  "report": "/root/.config/vigie-vuln/watch/systems/db/report/cve-report.html"
 }
 ```
 
@@ -1115,7 +1116,7 @@ severity scale (ASCII without a UTF-8 locale); `--lang fr|en`.
 | --- | --- | --- |
 | `--port <n>`, `--host <address>` | Listen address; `0.0.0.0` shares it (use `--token`) | `127.0.0.1:8321` |
 | `--token <token>` | Require this token on every endpoint but `/__health` | — |
-| `--cache-dir <dir>` | Store directory | `~/.vigie-vuln-proxy-cache` |
+| `--cache-dir <dir>` | Store directory | `serve-cache/` of the cache directory (`~/.cache/vigie-vuln/serve-cache`) |
 | `--ttl <seconds>`, `--no-swr` | Override every source's lifetime; refetch an expired entry before answering instead of serving it while it refreshes | OSV 12 h, NVD and endoflife.date 7 days, WPVulnerability 4 h, others 24 h |
 | `--max-body-mb`, `--max-transfer-mb`, `--max-store-mb`, `--max-entries <n>` | Largest stored response, largest upstream response, store budget, entries | `32`, `1024`, `2048`, `10000` |
 | `--upstream-timeout <seconds>`, `--max-concurrent <n>` | Upstream deadline, simultaneous transfers | `120`, `16` |
@@ -1168,7 +1169,7 @@ For each option, the first of these layers that sets it wins:
 1. flags on the command line;
 2. a JSON file you select with `--config <file>`;
 3. `VIGIEVULN_ENV`: a string of flags, or the path of a file holding them;
-4. `~/.vigie-vuln/config.json`, written by `setup`, `--set-*` and `--add-repo`.
+4. `config.json` of the configuration directory (`~/.config/vigie-vuln/config.json` on Linux), written by `setup`, `--set-*` and `--add-repo`.
 
 A file in the scanned repository is never loaded on its own: select only configuration you
 trust. `reportTemplate`, `reportVars` (an object of template variables) and `reportUrl` set the
@@ -1203,39 +1204,64 @@ VIGIEVULN_ENV='--fail-on high -d nuget' vigievuln scan ./proj
 | `VIGIEVULN_REGISTRY_HOST`, `_USER`, `_PASSWORD`, `_TOKEN` | OCI registry credentials for `system scan` without `--registry-auth` |
 | `GOWORK` | Go workspace file, as for Go (`off` ignores `go.work`) |
 | `TMPDIR` | Temporary space; decoding a VM disk needs room |
-| `VIGIEVULN_STATE_DIR` | One directory for the watch state (`<dir>/watch`) and the user report templates (`<dir>/templates`), instead of the platform's |
-| `XDG_STATE_HOME`, `XDG_CONFIG_HOME` | Linux and other Unix: where the watch state and the report templates go when `VIGIEVULN_STATE_DIR` is not set (absolute paths only) |
+| `VIGIEVULN_CONFIG_DIR` | The configuration directory (configuration, account session, report templates, watch state), instead of the platform's |
+| `VIGIEVULN_CACHE_DIR` | The cache directory, instead of the platform's (`--cache-dir`, where a command has it, wins) |
+| `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` | Linux and other Unix: the parents of `vigie-vuln/` when the two variables above are not set (absolute paths only) |
 
 ### Where VigieVuln keeps its files
 
-`~/.vigie-vuln/` holds the cache (`cache.sqlite`), the configuration (`config.json`, mode 0600)
-and the account session; `~/.vigie-vuln-proxy-cache/` is the store of `serve-cache`. At startup,
-VigieVuln removes everything else from `~/.vigie-vuln/`, and so does every earlier release: what must
-last lives elsewhere.
+Two directories, nothing else in your home directory:
 
-| What | Linux and other Unix | macOS | Windows |
+| | Linux and other Unix | macOS | Windows |
 | --- | --- | --- | --- |
-| Watch state: entries, their state, queued alerts, `status.json` | `$XDG_STATE_HOME/vigievuln/watch/` (default `~/.local/state/vigievuln/watch/`) | `~/Library/Application Support/VigieVuln/watch/` | `%LOCALAPPDATA%\VigieVuln\watch\` |
-| User report templates | `$XDG_CONFIG_HOME/vigievuln/templates/` (default `~/.config/vigievuln/templates/`) | `~/Library/Application Support/VigieVuln/templates/` | `%LOCALAPPDATA%\VigieVuln\templates\` |
+| Configuration (keep it) | `$XDG_CONFIG_HOME/vigie-vuln/` (default `~/.config/vigie-vuln/`) | `~/Library/Application Support/VigieVuln/` | `%APPDATA%\VigieVuln\` |
+| Cache (disposable) | `$XDG_CACHE_HOME/vigie-vuln/` (default `~/.cache/vigie-vuln/`) | `~/Library/Caches/VigieVuln/` | `%LOCALAPPDATA%\VigieVuln\Cache\` |
 
-`VIGIEVULN_STATE_DIR=<dir>` puts both in one directory (`<dir>/watch`, `<dir>/templates`), on any
-platform. Root uses its own home like any account (`/root/.local/state/vigievuln/watch/`); a system
-watch that should live in `/var/lib/vigievuln` sets `VIGIEVULN_STATE_DIR=/var/lib/vigievuln`. The
+The configuration directory holds `config.json` (mode 0600: the NVD key, the proxy key, private
+registries and their credentials, saved choices), `session/account-session.json` (the account
+session of `login`/`setup`: a 0700 directory and a 0600 file; on Windows it is encrypted with
+DPAPI and lives in `%LOCALAPPDATA%\VigieVuln\session\`, on the local disk even when a roaming
+profile moves `%APPDATA%`), `templates/<name>/` (your report templates) and `watch/` (the watched
+entries and everything about them: settings, findings of the last checks, queued alerts, history,
+`status.json`, the locks of running checks). Nothing there is ever deleted at startup.
+
+The cache directory holds `cache.sqlite` (advisories, records, downloaded and derived resources),
+`proxy-scopes/<id>/` (the separate cache of each `--proxy-cache` origin) and `serve-cache/` (the store
+of `serve-cache`). It can be deleted at any time; offline scans then lack their saved data until it is
+downloaded or imported again (`--import-cache`, which replaces or merges `cache.sqlite` only, never
+the configuration). At startup, VigieVuln clears the transient files of the cache directory of the
+platform; it never clears a directory set by `VIGIEVULN_CACHE_DIR` or `--cache-dir`, nor one that
+is, contains or lies inside the configuration directory.
+
+`VIGIEVULN_CONFIG_DIR=<dir>` and `VIGIEVULN_CACHE_DIR=<dir>` choose them on any platform (the
+session then is `<dir>/session/`). Root uses its own home like any account
+(`/root/.config/vigie-vuln/`); a system watch that should live in `/var/lib/vigievuln` sets
+`VIGIEVULN_CONFIG_DIR=/var/lib/vigievuln` (and `VIGIEVULN_CACHE_DIR=/var/cache/vigievuln`). The
 units and crontab lines written by `watch schedule` and `system watch hooks` carry
-`VIGIEVULN_STATE_DIR`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME` when they are set, so a scheduled check
-reads the directory the commands use; for a system unit, every directory on the way must belong to
-root.
+`VIGIEVULN_CONFIG_DIR` and `VIGIEVULN_CACHE_DIR`, resolved, when the directories the commands use are
+not the defaults of the unit's home (a variable above, or an XDG variable), so a scheduled check reads
+the same directories; for a system unit, every directory on the way must belong to root.
 
-**Moving from `~/.vigie-vuln/`.** The 1.6 development builds kept the watch state in
-`~/.vigie-vuln/watch/` and the templates in `~/.vigie-vuln/templates/`, where the startup of
-vigievuln 1.5.x (an older global install, a CI image, an old standalone executable still on the
-PATH) erases them, even for `--version`. The first run of any command moves them, with one line on
-standard error: one rename on the same file system, otherwise a copy that is checked file by file
-(size and SHA-256) before the old directory is removed. When the new directory already holds
-something, nothing is merged: the new one is used and a warning names both at every run until you
-move what you need and remove the old one. While a check started before the upgrade still holds an
-entry, the state stays where it is for that run and moves at the next one. Until it has moved, the
-old directories are kept at startup.
+**Moving from `~/.vigie-vuln/`.** Up to 1.5, VigieVuln kept everything in `~/.vigie-vuln/`, the
+account session in `~/.vigievuln/`, the proxy caches in `~/.vigie-vuln-proxy-scopes/` and the
+`serve-cache` store in `~/.vigie-vuln-proxy-cache/` (the 1.6 development builds also used
+`~/.local/state/vigievuln/watch/` and `~/.config/vigievuln/templates/`). The first run of any
+command of 1.6 (`--version` and the watch commands included) moves them, says where in one line on
+standard error, and deletes the old folders: `config.json`, `watch/`, `templates/` and the session
+go to the configuration directory, `cache.sqlite` and the proxy caches to the cache directory;
+the rest of `~/.vigie-vuln/` is what every startup since 1.2 erased there. Each move is a rename,
+or across file systems a copy checked file by file (size and SHA-256) before the original is
+removed. `~/.vigie-vuln/` is first renamed `~/.vigie-vuln.migrating`, and removed only when every
+item is in its new place: an interrupted move resumes at the next run. When the new place already
+holds something, nothing is merged: an identical copy simply replaces the old one; a cache or a
+session already there is kept and the old one deleted; for `config.json`, `watch/` and `templates/`
+the new one is kept, the old one is set aside beside it as `<name>.from-vigie-vuln-<date>`, and a
+warning names both. Nothing moves while a check started before the upgrade holds an entry, or a CVE
+list refresh runs, in the old folder: that run reads the old places, the next one moves them; a
+failure never stops the command and is retried at the next run. A vigievuln 1.5 run afterwards
+recreates its own `~/.vigie-vuln/` and finds no configuration there; the next run of 1.6 sets its
+`config.json` aside as above, moves its `cache.sqlite` if 1.6 has none (else deletes it), and removes
+the folder again.
 
 ## Where to read more
 

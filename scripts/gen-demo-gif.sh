@@ -6,7 +6,7 @@
 #    under WSL, exiting 0 with an empty temp dir. This path has no browser.)
 #
 # Requires: util-linux `script`, `agg` (https://github.com/asciinema/agg),
-#           JetBrains Mono installed, and a warm ~/.vigie-vuln cache.
+#           JetBrains Mono installed, and a warm cache (~/.cache/vigie-vuln).
 # Set DEMO_CACHE_DIR to reuse a specific local snapshot without changing settings.
 #
 # The run is --offline on purpose: deterministic (no network timing in the

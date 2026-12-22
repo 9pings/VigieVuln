@@ -29,9 +29,12 @@ if (process.argv[2] === "system" && process.argv[3] === "collect" && !process.en
 	});
 	return;
 }
-// The watch manages entries and runs each check as a child scan: no cache or configuration here.
+// The watch manages entries and runs each check as a child scan: no cache or configuration here, only
+// the move of the files of older releases (the watch state among them) before the entries are read.
 if ((process.argv[2] === "watch" || (process.argv[2] === "system" && process.argv[3] === "watch")) && !process.env.__FAD_RETIRE__) {
 	const kind = process.argv[2] === "watch" ? "project" : "system";
+	try { require("./lib/cache/migration").migrateHome(); }
+	catch (error) { process.stderr.write(`VigieVuln: warning: the files of older releases were not moved out of the home directory: ${error.message}\n`); }
 	process.stdout.on("error", error => { if (error.code !== "EPIPE") throw error; });
 	require("./lib/cli-watch").run(kind, process.argv.slice(kind === "project" ? 3 : 4)).then(code => { process.exitCode = code; }, error => {
 		console.error(`❌  ${error.message}`); process.exitCode = 2;
@@ -311,7 +314,7 @@ if (process.argv.includes("--export-cache") || process.argv.includes("--import-c
 		const proxyOrigin = archiveOptions.sourceProfile === "proxy" || (archiveOptions.cacheDir && archiveOptions.proxyCache) ? require("./lib/cache/proxy-scope").proxyOrigin(archiveOptions.proxyCache) : null;
         const customRoot = archiveOptions.cacheDir ? path.resolve(archiveOptions.cacheDir) : null;
         if (proxyOrigin && customRoot) fs.mkdirSync(customRoot, {recursive:true,mode:0o700});
-        const cacheDir = proxyOrigin ? require("./lib/cache/proxy-scope").proxyScope(proxyOrigin, customRoot ? {homeDir:customRoot} : {}) : customRoot || require("./lib/cache/directory").getCacheDir();
+        const cacheDir = proxyOrigin ? require("./lib/cache/proxy-scope").proxyScope(proxyOrigin, customRoot ? {root:customRoot} : {}) : customRoot || require("./lib/cache/directory").getCacheDir();
 		const { exportCache, importCache } = require("./lib/cache/archive");
 		const verbose = process.argv.includes("--verbose");
 		const exportIdx = process.argv.indexOf("--export-cache");
@@ -452,11 +455,11 @@ if (process.argv[2] === "serve-cache") {
 	const { startProxyCacheServer, DEFAULT_CACHE_DIR, CLIENT_CACHE_DIR, createCacheStore } = require("./lib/cache/proxy-cache");
 	const storeDir = path.resolve(cacheDir || DEFAULT_CACHE_DIR());
 	// The scan's per-pass caches and the shared server base are two different roles:
-	// a store inside ~/.vigie-vuln/ would be bundled/swapped by --export-cache /
-	// --import-cache together with the client's own caches. Separate roots, always.
+	// a store sharing the client's cache.sqlite would be bundled/swapped by --export-cache /
+	// --import-cache together with the client's own caches. Separate databases, always.
 	const clientRoot = path.resolve(CLIENT_CACHE_DIR());
-	if (storeDir === clientRoot || storeDir.startsWith(clientRoot + path.sep)) {
-		console.warn(chalk.yellow(`⚠️  --cache-dir is inside the client cache root (${clientRoot}) — --export-cache/--import-cache would bundle or swap the shared base together with the scan's own caches. Keep the two stores separate.`));
+	if (storeDir === clientRoot) {
+		console.warn(chalk.yellow(`⚠️  --cache-dir is the client cache directory (${clientRoot}) — --export-cache/--import-cache would bundle or swap the shared base together with the scan's own caches. Keep the two stores separate.`));
 	}
 	// --seed <dump.manifest.json>: fill the store from a vigievuln dump before serving
 	// (an air-gapped relay seeded from a signed build). --trust-key <public.pem> makes the
@@ -486,7 +489,7 @@ if (process.argv[2] === "serve-cache") {
 		token, swr, keys,
 	})).then(({ server, url }) => {
 		console.log(chalk.green(`✅  proxy-cache listening on ${url}`));
-		console.log(chalk.gray(`   store:    ${storeDir}  (persists across restarts; separate from the scan's own ~/.vigie-vuln/ caches)`));
+		console.log(chalk.gray(`   store:    ${storeDir}  (persists across restarts; separate from the scan's own cache database)`));
 		console.log(chalk.gray(`   upstream: ${upstreamProxy ? "via corporate proxy" : "direct"}`));
 		console.log(chalk.gray(`   stats:    ${url}/__stats    clear: POST ${url}/__clear`));
 		const active = Object.entries(keys).filter(([, v]) => v).map(([k]) => k);
@@ -556,7 +559,7 @@ program
 	// under --report-output). With NO --report-* flag at all, HTML + findings JSON are written
 	// by default. --no-report writes nothing (scan + gate only).
 	.option("--report-html [file]", "write the self-contained HTML report (default: <report-output>/cve-report.html)")
-	.option("--report-template <dir|name>", "brand template of the HTML report: a directory with template.json, or a name (~/.config/vigievuln/templates/<name> on Linux, or bundled: default, atelier-exemple)")
+	.option("--report-template <dir|name>", "brand template of the HTML report: a directory with template.json, or a name (~/.config/vigie-vuln/templates/<name> on Linux, or bundled: default, atelier-exemple)")
 	.option("--report-var <key=value>", "value of a variable the report template declares (repeatable)", (v, p) => [...(p || []), v])
 	.option("--report-url <url>", "where the HTML report will be published (http/https): copied tickets, prompts and JSON then carry links to it")
 	.option("--report-html-legacy", "write the HTML report with the previous renderer (kept for one minor version)")
@@ -590,11 +593,11 @@ program
 	.option("--vigievuln-proxy [domain]", "legacy hosted cache option: fr or com")
 	.option("--proxy-cache-token <token>", "authenticate to a shared proxy-cache server (or set VIGIEVULN_PROXY_CACHE_TOKEN)")
 	.option("--proxy <url>", "corporate proxy for all requests")
-	.option("--set-nvd-key <key>", "save an NVD API key in ~/.vigie-vuln/config.json (10× faster NVD enrichment)")
-	.option("--show-config", "print the persisted ~/.vigie-vuln/config.json")
+	.option("--set-nvd-key <key>", "save an NVD API key in config.json of the configuration directory (10× faster NVD enrichment)")
+	.option("--show-config", "print the persisted configuration (config.json)")
 	.option("--export-cache <file>", "export the SQLite cache as a tar.gz bundle (excludes local configuration)")
-	.option("--import-cache <file>", "merge a previously exported archive into ~/.vigie-vuln/ (keeps the local cache and config.json; the newest entry wins)")
-	.option("--replace", "with --import-cache: replace ~/.vigie-vuln/ entirely instead of merging (the previous directory is kept as .bak unless --force)")
+	.option("--import-cache <file>", "merge a previously exported archive into the cache directory (keeps the local cache; the configuration is never touched; the newest entry wins)")
+	.option("--replace", "with --import-cache: replace the cache database instead of merging (the previous one is kept as .bak unless --force; the configuration is never touched)")
 	.option("--include-config", "deprecated, ignored: the cache bundle never contains config.json (it holds API keys)")
 	.option("--export-anonymized <file>", "offline: write a path-free dependency descriptor and exit")
 	.option("--prepare-project <file>", "offline: prepare a path-free project descriptor for review")
@@ -733,7 +736,7 @@ program.parse(process.argv);
 
 const options = program.opts();
 // Layered config: CLI flags > explicitly selected config file (--config, JSON) >
-// FAD_CHECKER_ENV (a CLI-flag string) > global ~/.vigie-vuln/config.json >
+// FAD_CHECKER_ENV (a CLI-flag string) > global config.json (configuration directory) >
 // commander defaults. A file/env value fills an option only if the CLI didn't
 // set it. `registries` are unioned separately (below). Source has src/source aliases.
 const { loadLayers, applyLayers } = require("./lib/options-env");
@@ -1161,7 +1164,7 @@ let preparedSource;
 	}
 	ui.banner(pkg.version);
 
-	// Build the Maven repo list once: persisted repos (from ~/.vigie-vuln/config.json)
+	// Build the Maven repo list once: persisted repos (from config.json)
 	// + ad-hoc --repo URLs + Maven Central as final fallback. Used by transitive
 	// resolution, outdated-version check, and existence check.
 	const { getRegistryMap } = require("./lib/config");

@@ -33,7 +33,7 @@ async function fixture(t) {
 	const inventory = path.join(home, 'inventory.json');
 	const collect = () => assert.equal(run(['system', 'collect', root, '-o', inventory]).status, 0);
 	const program = (name, body) => { const file = path.join(home, name); fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 }); return file; };
-	const entry = (kind, name) => path.join(home, '.local/state/vigievuln/watch', kind, name);
+	const entry = (kind, name) => path.join(home, '.config/vigie-vuln/watch', kind, name);
 	await seed(false); collect();
 	return { home, root, cache, run, seed, collect, packages, inventory, program, entry };
 }
@@ -85,7 +85,7 @@ test('system watch: baseline, fix available, resolved; mail and command receive 
 	assert.equal(r.status, 0, out(r));
 	const settings = JSON.parse(fs.readFileSync(path.join(f.entry('systems', 'db'), 'settings.json'), 'utf8'));
 	assert.deepEqual([settings.level, settings.tags, settings.mail, settings.command], ['critical', ['prod'], [], command]);
-	const status = () => JSON.parse(fs.readFileSync(path.join(f.home, '.local/state/vigievuln/watch/status.json'), 'utf8'));
+	const status = () => JSON.parse(fs.readFileSync(path.join(f.home, '.config/vigie-vuln/watch/status.json'), 'utf8'));
 	const db = status().entries[0];
 	assert.equal(status().schema, 'vigievuln-watch-status/1');
 	// The last check only resolved: not an "alerts" check (F16).
@@ -225,7 +225,7 @@ test('schedule and hooks print systemd units and crontab lines; the units pass s
 	t.after(() => { process.env.HOME = previous; });
 	const system = schedule.units('system', '1d', { scope: 'system', home: f.home });
 	const collect = system.files['vigievuln-system-watch-collect.service'];
-	for (const line of ['PrivateNetwork=yes', 'NoNewPrivileges=yes', 'ProtectSystem=strict', `ReadWritePaths=${path.join(f.home, '.local/state/vigievuln/watch/systems')}`, 'CapabilityBoundingSet=CAP_DAC_READ_SEARCH'])
+	for (const line of ['PrivateNetwork=yes', 'NoNewPrivileges=yes', 'ProtectSystem=strict', `ReadWritePaths=${path.join(f.home, '.config/vigie-vuln/watch/systems')}`, 'CapabilityBoundingSet=CAP_DAC_READ_SEARCH'])
 		assert.ok(collect.includes(line), line);
 	assert.match(system.files['vigievuln-system-watch.service'], /Wants=vigievuln-system-watch-collect\.service/);
 	assert.match(system.files['vigievuln-system-watch.service'], /system watch check --quiet --collected/);
@@ -249,7 +249,7 @@ test('schedule and hooks print systemd units and crontab lines; the units pass s
 test('one damaged entry never stops the checks of the others', async t => {
 	const f = await fixture(t);
 	for (const name of ['a', 'b', 'c']) assert.equal(f.run(['system', 'watch', 'add', name, f.inventory]).status, 0);
-	const watch = path.join(f.home, '.local/state/vigievuln/watch');
+	const watch = path.join(f.home, '.config/vigie-vuln/watch');
 	fs.writeFileSync(path.join(f.entry('systems', 'a'), 'settings.json'), '{"name": "a", "kind"');
 	fs.writeFileSync(path.join(f.entry('systems', 'b'), 'state.json'), '{"alerted": {');
 	fs.mkdirSync(path.join(f.entry('systems', 'c'), 'pending'), { recursive: true });
@@ -340,7 +340,7 @@ test('V4: watch update and rm wait for a running check: they never write beside 
 	const f = await fixture(t);
 	assert.equal(f.run(['system', 'watch', 'add', 'db', f.inventory]).status, 0);
 	const store = require('../lib/watch/store');
-	store.setRoot(path.join(f.home, '.local/state/vigievuln/watch'));
+	store.setRoot(path.join(f.home, '.config/vigie-vuln/watch'));
 	t.after(() => store.setRoot(null));
 	const release = store.lock('system', 'db');
 	assert.equal(typeof release, 'function');

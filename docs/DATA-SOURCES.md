@@ -2,7 +2,7 @@
 
 The public sources VigieVuln asks, what each gives and how to turn it off. A source is asked
 only when the scan has something for it. Every answer is cached in
-`~/.vigie-vuln/cache.sqlite`; `--offline` uses only saved data and sends nothing,
+`cache.sqlite` of the cache directory (`~/.cache/vigie-vuln/` on Linux); `--offline` uses only saved data and sends nothing,
 `--force-update` revalidates online, and `cache export`, `cache import` and `cache prepare`
 move the data to another machine (see [Usage](USAGE.md)).
 

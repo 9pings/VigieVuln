@@ -182,6 +182,8 @@ vigievuln scan ./proj --offline
 
 Review the descriptor before sharing and the report's coverage and freshness information after scanning. An incomplete or outdated cache can limit results. [Offline workflow and cache options](docs/USAGE.md).
 
+VigieVuln keeps its configuration (keys, account session, report templates, watch state) in `~/.config/vigie-vuln/` and its disposable cache in `~/.cache/vigie-vuln/` (macOS `~/Library/Application Support/VigieVuln/` and `~/Library/Caches/VigieVuln/`, Windows `%APPDATA%\VigieVuln\` and `%LOCALAPPDATA%\VigieVuln\Cache\`; `VIGIEVULN_CONFIG_DIR`, `VIGIEVULN_CACHE_DIR`). Version 1.6 moves the `~/.vigie-vuln/` of earlier releases there at its first run. [Where VigieVuln keeps its files](docs/USAGE.md#where-vigievuln-keeps-its-files).
+
 ### Keep projects and systems under watch
 
 Name what to watch; each check scans it again, compares with the last check and alerts on what changed: a new finding at or above the level, one that became worse or known exploited, a fix published, a finding resolved.

@@ -124,7 +124,7 @@ globalThis.fetch=async url=>{const u=new URL(url);
  if(u.hostname==='www.cisa.gov')return Response.json({count:1,vulnerabilities:[{cveID:id,dateAdded:'2024-01-01',dueDate:'2024-02-01',knownRansomwareCampaignUse:'Unknown'}]});
  throw Error('Unexpected external request '+url);
 };`);
-	const home = path.join(dir, '.vigie-vuln');
+	const home = require('../lib/cache/directory').appDirs({env: {}, home: dir}).cache;
 	const journal = require('../lib/advisories/store').openAdvisoryStore({cacheDir: home});
 	journal.commit({queries: [{source: 'cveproject', ecosystem: 'Packagist', name: 'example/widget', version: '*', ids: [], fetchedAt: Date.now(), complete: true}]});
 	journal.close();

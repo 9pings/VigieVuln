@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { cacheDirOf } = require("./helpers/home-dirs");
 
 for (const kind of ["kev", "hash-id"]) {
 	test(`${kind}: stale offline cache retains evidence without network or timestamp changes`, t => {
@@ -17,7 +18,7 @@ const stamp = Date.now() - 72 * 3600e3;
 const body = kind === "kev"
 	? { _fetchedAt: stamp, body: { byId: { [id]: { dateAdded: "2099-01-01", dueDate: "2099-02-01", ransomware: true } } } }
 	: { _fetchedAt: stamp, entries: { [hash]: identity } };
-const repo=require(path.resolve('lib/cache/repository')).createCacheRepository(path.join(process.argv[2],'.vigie-vuln'));
+const repo=require(path.resolve('lib/cache/repository')).createCacheRepository(require(path.resolve('lib/cache/directory')).getCacheDir());
 const namespace=kind==='kev'?'catalogue':'auxiliary',key=kind==='kev'?'kev':'hash-id';
 repo.put(namespace,key,body,{fetchedAt:stamp});
 const before=repo.get(namespace,key);
@@ -70,6 +71,6 @@ const fetcher = async () => {
 	assert.equal(repo.get(namespace,key), null, "cold offline reads never create a cache entry");
 })().catch(error => { console.error(error); process.exitCode = 1; });
 `, kind, root], { cwd: path.resolve(__dirname, ".."), encoding: "utf8" });
-		assert.equal(fs.existsSync(path.join(root, ".vigie-vuln", `${kind}-cache.json`)), false);
+		assert.equal(fs.existsSync(path.join(cacheDirOf(root), `${kind}-cache.json`)), false);
 	});
 }

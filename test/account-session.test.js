@@ -21,18 +21,18 @@ function fixture(t, fsImpl = fs) {
 
 test('session path is distinct from proxy config; absent reads/clears do not create files', posix, t => {
   const { homeDir, store } = fixture(t);
-  assert.equal(store.filePath, path.join(homeDir, '.vigievuln', 'account-session.json'));
+  assert.equal(store.filePath, path.join(homeDir, '.config', 'vigie-vuln', 'session', 'account-session.json'));
   assert.equal(store.read(), null);
   store.clear();
   store.clear();
   assert.deepEqual(fs.readdirSync(homeDir), []);
-  assert.equal(createAccountSessionStore().filePath, path.join(os.homedir(), '.vigievuln', 'account-session.json'));
+  assert.equal(createAccountSessionStore().filePath, path.join(require('../lib/cache/directory').sessionDir(), 'account-session.json'));
 });
 
 test('only session and expiry persist, in a 0700 directory and an atomic 0600 file', posix, t => {
   const { homeDir, store, directory } = fixture(t);
-  fs.mkdirSync(path.join(homeDir, '.vigie-vuln'));
-  const proxyPath = path.join(homeDir, '.vigie-vuln', 'config.json');
+  fs.mkdirSync(path.join(homeDir, '.config', 'vigie-vuln'), { recursive: true });
+  const proxyPath = path.join(homeDir, '.config', 'vigie-vuln', 'config.json');
   const proxyConfig = '{"proxyCacheToken":"separate-proxy-secret"}';
   fs.writeFileSync(proxyPath, proxyConfig);
   store.write({ ...SESSION, password: 'never-save', email: 'private@example.test', proxyCacheToken: 'never-save', account: {} });
@@ -120,8 +120,9 @@ test('file symlinks, dangling symlinks and hard links cannot be read, replaced o
 
 test('a symlinked storage directory cannot redirect credentials into the proxy cache', posix, t => {
   const { homeDir, store, directory } = fixture(t);
-  const proxy = path.join(homeDir, '.vigie-vuln');
-  fs.mkdirSync(proxy, { mode: 0o700 });
+  const proxy = path.join(homeDir, '.cache', 'vigie-vuln');
+  fs.mkdirSync(proxy, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(path.dirname(directory), { recursive: true });
   fs.symlinkSync(proxy, directory);
   for (const action of [() => store.read(), () => store.write(SESSION), () => store.clear()]) {
     assert.throws(action, { code: 'UNSAFE_SESSION_FILE' });
@@ -193,7 +194,9 @@ function simulatedWindows(options = {}) {
 test('simulated Windows uses a fixed native bridge; credentials never enter argv or compiled source', () => {
   const homeDir = 'C:\\Users\\O\'Brien; $(throw "injected") & é';
   const { store, calls } = simulatedWindows({ homeDir });
-  assert.equal(store.filePath, path.win32.join(homeDir, '.vigievuln', 'account-session.json'));
+  // The session directory of that home: %LOCALAPPDATA%\\VigieVuln\\session (a local path), its parent checked by the helper.
+  const parent = path.win32.join(homeDir, 'AppData', 'Local', 'VigieVuln');
+  assert.equal(store.filePath, path.win32.join(parent, 'session', 'account-session.json'));
   assert.equal(store.read(), null);
   store.clear();
   store.write({ ...SESSION, password: 'never-save', email: 'private@example.test', account: {}, proxyCacheToken: 'proxy-secret' });
@@ -212,7 +215,7 @@ test('simulated Windows uses a fixed native bridge; credentials never enter argv
     assert.equal(call.settings.timeout, 15000);
     assert.equal(call.settings.maxBuffer, 16384);
     assert.equal(call.settings.env, undefined);
-    assert.equal(call.data.homeDir, homeDir);
+    assert.equal(call.data.homeDir, parent);
     assert.deepEqual(Object.keys(call.data).sort(), call.data.operation === 'write' ? ['homeDir', 'operation', 'session'] : ['homeDir', 'operation']);
     const code = Buffer.from(call.source, 'base64').toString('utf8') +
       Buffer.from(call.args.at(-1), 'base64').toString('utf16le');
@@ -312,7 +315,8 @@ function nativeFixture(t, suffix = '') {
   const config = JSON.parse(nativeCommand(`
     $suffix = [Console]::In.ReadToEnd()
     $p = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'vv-session-' + $suffix + [Guid]::NewGuid().ToString('N'))
-    [void][IO.Directory]::CreateDirectory($p)
+    # The parent of the session directory of that home (%LOCALAPPDATA%\VigieVuln), as the CLI creates it on Windows.
+    [void][IO.Directory]::CreateDirectory([IO.Path]::Combine($p, 'AppData', 'Local', 'VigieVuln'))
     [Console]::Write((@{homeDir=$p; windowsRoot=$env:SystemRoot} | ConvertTo-Json -Compress))
   `, suffix));
   t.after(() => nativeCommand('[IO.Directory]::Delete([Console]::In.ReadToEnd(), $true)', config.homeDir));
@@ -326,7 +330,7 @@ function nativeFixture(t, suffix = '') {
   return { store: createAccountSessionStore(options), options, edit(script) {
     return nativeCommand(`
       $homePath = [Console]::In.ReadToEnd()
-      $dir = [IO.Path]::Combine($homePath, '.vigievuln')
+      $dir = [IO.Path]::Combine($homePath, 'AppData', 'Local', 'VigieVuln', 'session')
       $file = [IO.Path]::Combine($dir, 'account-session.json')
       ${script}
     `, config.homeDir);
@@ -376,7 +380,7 @@ test('native Windows DPAPI round trip, private ACLs, replacement, expiry and cor
   const { store, options, edit } = nativeFixture(t);
   assert.equal(store.read(), null);
   store.clear();
-  assert.equal(edit('[Console]::Write([IO.Directory]::GetFileSystemEntries($homePath).Length)'), '0');
+  assert.equal(edit('[Console]::Write([IO.Directory]::GetFileSystemEntries([IO.Path]::GetDirectoryName($dir)).Length)'), '0');
   store.write({ ...SESSION, password: 'never-save', email: 'private@example.test' });
   assert.deepEqual(createAccountSessionStore(options).read(), SESSION);
   const inspected = JSON.parse(edit(`
@@ -449,7 +453,8 @@ test('native Windows refuses permissive/inherited ACLs, hard links and directory
   `);
   refused();
   assert.equal(edit("[Console]::Write([IO.Directory]::GetFileSystemEntries([IO.Path]::Combine($homePath,'elsewhere')).Length)"), '0');
-  const redirected = createAccountSessionStore({ ...options, homeDir: path.win32.join(options.homeDir, '.vigievuln') });
+  // A session directory below the junction: an ancestor that is a reparse point is refused.
+  const redirected = createAccountSessionStore({ ...options, directory: path.win32.join(options.homeDir, 'AppData', 'Local', 'VigieVuln', 'session', 'session') });
   assert.throws(() => redirected.write(SESSION), { code: 'UNSAFE_SESSION_FILE' });
   edit("[IO.Directory]::Delete([IO.Path]::Combine($homePath,'elsewhere'))");
   refused();

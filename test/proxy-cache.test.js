@@ -19,11 +19,13 @@ const {
 
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "fad-proxy-"));
 
-test("client and server caches live in separate roots (never bundled/swapped together)", () => {
+test("client and server caches have separate databases (never bundled/swapped together)", () => {
+	// serve-cache/ of the cache directory: its own cache.sqlite, never the client's, which is the
+	// only file --export-cache / --import-cache bundle or replace.
 	const server = path.resolve(DEFAULT_CACHE_DIR());
 	const client = path.resolve(CLIENT_CACHE_DIR());
-	assert.ok(!server.startsWith(client + path.sep), "the shared store must NOT live inside the client cache root");
 	assert.notEqual(server, client);
+	assert.equal(server, path.join(require("../lib/cache/directory").getCacheRoot(), "serve-cache"));
 });
 const URL_NPM = "https://registry.npmjs.org/express";          // known source (host match)
 const URL_NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2024-31210";

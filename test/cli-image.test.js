@@ -5,6 +5,7 @@ function fixture(t){const d=fs.mkdtempSync(path.join(os.tmpdir(),'vv-cli-image-'
 function run(args,d){return spawnSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',timeout:30000,env:{...process.env,HOME:d,USERPROFILE:d,NO_COLOR:'1',FAD_CHECKER_ENV:'',HTTP_PROXY:'http://127.0.0.1:9',HTTPS_PROXY:'http://127.0.0.1:9'}});}
 const cancelled=require('./helpers/cancelled-scan');
 const incomplete=require('./helpers/incomplete-scan');
+const { cacheDirOf, configDirOf, configFileOf } = require('./helpers/home-dirs');
 function seedNative(cacheDir){
  const store=require('../lib/advisories/store').openAdvisoryStore({cacheDir});
  store.commit({coverages:[{source:'cveproject',ecosystem:'*',complete:true,fetchedAt:Date.now()}]});
@@ -98,7 +99,7 @@ test('fleet proxy routes image advisories and isolates scoped offline cache',asy
  fs.writeFileSync(snapshot,JSON.stringify(require('../lib/artifacts/scan').createSnapshot(doc.targets)));
  const partial=path.join(d,'partial.tar.gz'),partialRun=await launch(['cache','prepare',snapshot,'--output',partial,'--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--enrich','none']);assert.equal(partialRun.status,0,partialRun.output);assert.ok(fs.existsSync(partial));assert.match(partialRun.output,/incomplete advisory or source coverage/);
  const strictFile=path.join(d,'partial-strict.tar.gz'),strictRun=await launch(['cache','prepare',snapshot,'--output',strictFile,'--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--enrich','none','--fail-on-incomplete','advisories']);assert.equal(strictRun.status,2,strictRun.output);assert.equal(fs.existsSync(strictFile),false);
- const globalConfig=path.join(d,'.vigie-vuln','config.json');fs.mkdirSync(path.dirname(globalConfig),{recursive:true});fs.writeFileSync(globalConfig,JSON.stringify({sourceProfile:'proxy',proxyCache:url}));
+ const globalConfig=configFileOf(d);fs.mkdirSync(path.dirname(globalConfig),{recursive:true});fs.writeFileSync(globalConfig,JSON.stringify({sourceProfile:'proxy',proxyCache:url}));
  const saved=await launch(['system','scan',sbom,'--sbom','--offline','--cache-dir',cache,'--no-report','--enrich','none']);offlineLimit(saved);
  const count=requests.length, offline=await launch([...args,'--offline']);offlineLimit(offline);assert.equal(requests.length,count);assert.ok(fs.readFileSync(trace,'utf8').trim().split('\n').every(line=>new URL(line).origin===url));
  const denied=await launch(['system','scan',sbom,'--sbom','--config',cfg,'--cache-dir',cache,'--no-report']);assert.notEqual(denied.status,0);assert.match(denied.output,/not encrypted|allow-insecure-http/);
@@ -108,7 +109,7 @@ test('EU advisory profile excludes cached and imported OSV evidence',t=>{
  const rejected=run(['system','scan','--offline','--source-profile','eu','--import-advisories','some.json','--distribution','debian:12','--cache-dir',cache],d);assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/excluded/);
 });
 test('originless saved proxy keys are accepted only for official hosted proxies',t=>{
- const {d,root,cache}=fixture(t),dir=path.join(d,'.vigie-vuln'),config=path.join(dir,'config.json');fs.mkdirSync(dir,{recursive:true});
+ const {d,root,cache}=fixture(t),dir=configDirOf(d),config=path.join(dir,'config.json');fs.mkdirSync(dir,{recursive:true});
  const data={sourceProfile:'proxy',proxyCache:'https://api.vigievuln.fr',proxyCacheToken:'example-secret',proxyCacheTokenOrigin:null};
  fs.writeFileSync(config,JSON.stringify(data));let p=run(['system','scan',root,'--offline','--cache-dir',cache,'--no-report','--enrich','none'],d);assert.equal(p.status,2,p.stderr);assert.ok(!p.stderr.includes(data.proxyCacheToken));
  data.proxyCache='https://unrelated.example';fs.writeFileSync(config,JSON.stringify(data));p=run(['system','scan',root,'--offline','--cache-dir',cache,'--no-report','--enrich','none'],d);assert.notEqual(p.status,0);assert.match(p.stderr,/unbound custom proxy/);assert.ok(!p.stderr.includes(data.proxyCacheToken));

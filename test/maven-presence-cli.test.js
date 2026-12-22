@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { cacheDirOf } = require('./helpers/home-dirs');
 
 const CLI = path.resolve(__dirname, "../vigievuln.js");
 const key = "org.slf4j:slf4j-api";
@@ -24,7 +25,7 @@ function scenario(t) {
 	const home = path.join(root, "home"), src = path.join(root, "project");
 	const preload = path.join(root, "preload.cjs"), calls = path.join(root, "calls.jsonl");
 	const report = path.join(root, "report.json");
-	const cache = (...parts) => path.join(home, ".vigie-vuln", ...parts);
+	const cache = (...parts) => path.join(cacheDirOf(home), ...parts);
 	const presence=()=>require('../lib/cache/json').load(cache(),'maven-exists-cache.json',{meta:{fetchedAt:0},entries:{}});
 	const savePresence=value=>require('../lib/cache/json').save(cache(),'maven-exists-cache.json',value);
 	write(path.join(src, "pom.xml"), "<project><modelVersion>4.0.0</modelVersion><groupId>example</groupId>" +
