@@ -2015,12 +2015,37 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	let commercialBuildNotes = [];
 	// Lifecycle data older than --max-advisory-age is not used (lib/maintenance/outdated.js): said once per product, a limit.
 	const eolTooOld = new Map(), onTooOld = (product, reason, at) => eolTooOld.set(product, {reason, at});
+	// A runtime or a component without lifecycle data (none, even cached) has no established end of life: a
+	// limit stated in the report, and a --fail-on eol gate that cannot pass (exit 2, as system scan) when it is
+	// outside the development scope.
+	const eolUndetermined = [];
+	const noteEolUndetermined = (names, why, { gate = true, what = "declared runtime", say = true } = {}) => {
+		if (gate) eolUndetermined.push(...names);
+		if (say) scanWarnings.push({type:'source-unavailable', capability:'sources', source:'eol', kind:'limit', severity:'info', affectsCompleteness:false,
+			message:`End of life: no lifecycle data for ${names.join(', ')} (endoflife.date${offline ? ', offline cache' : ''}${why ? `: ${why}` : ''}); the end of life of the ${what} is not established.`});
+	};
 	if (willEol) {
 		const st = progress.start("End of life (endoflife.date)");
+		const undetermined = [];
 		try {
-			eolResults = await outdated.checkEolDeps(resolved, { verbose, offline, eolSupport: !!options.eolSupport, upcoming: eolUpcoming, onTooOld });
-			st.done(eolSummaryLabel(eolResults));
-		} catch (err) { st.fail(err.message); }
+			eolResults = await outdated.checkEolDeps(resolved, { verbose, offline, eolSupport: !!options.eolSupport, upcoming: eolUpcoming, onTooOld, undetermined });
+			st.done([eolSummaryLabel(eolResults), undetermined.length ? `no lifecycle data for ${[...new Set(undetermined.map(u => u.label))].join(", ")}` : null].filter(Boolean).join(", "));
+		} catch (err) { st.fail(err.message); noteEolUndetermined(["the dependencies' frameworks and libraries"], err.message, { what: "components" }); }
+		// Development dependencies are stated, outside the gate (it reads the development scope like the CVE gate).
+		const dev = d => d?.isDev ?? ["dev", "test", "provided", "development"].includes(d?.scope);
+		for (const production of [true, false]) {
+			const byProduct = new Map();
+			for (const u of undetermined.filter(u => !dev(u.dep) === production)) {
+				// Refused as older than --max-advisory-age: said once below (eolTooOld), in the gate here.
+				if (eolTooOld.has(u.product)) { if (production) noteEolUndetermined([u.label], "", { say: false }); continue; }
+				const why = u.error || "";
+				const key = JSON.stringify([why]);
+				if (!byProduct.has(key)) byProduct.set(key, { why, names: new Set() });
+				byProduct.get(key).names.add(u.label);
+			}
+			for (const { why, names } of byProduct.values())
+				noteEolUndetermined([...names].sort(), why, { gate: production, what: production ? "component" : "development component" });
+		}
 	}
 
 	// 2b. PHP runtime — the Composer platform constraint against endoflife.date/php.
@@ -2030,6 +2055,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const st = progress.start("PHP runtime (endoflife.date/php)");
 		try {
 			const phpCycles = await outdated.getEolCycles("php", { offline, onTooOld });
+			// A bounded constraint (one a lifecycle can judge) without lifecycle data: not established.
+			if (!Array.isArray(phpCycles) && composerPlatforms.some(p => p?.constraint && require("./lib/codecs/composer/platform").phpCeiling(p.constraint)))
+				noteEolUndetermined(["php"], "", { what: "PHP runtime the project allows", say: !eolTooOld.has("php") });
 			const r = evaluatePhpRuntime(composerPlatforms, phpCycles, { eolSupport: !!options.eolSupport });
 			eolResults.push(...r.findings);
 			st.done(r.findings.length ? eolSummaryLabel(r.findings) : "supported");
@@ -2037,14 +2065,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 
 	// 2c. Declared runtimes (endoflife.date ruby / nodejs / python). Findings, never dependencies.
-	// A runtime without lifecycle data (none, even cached) has no established end of life: a limit
-	// stated in the report, and a --fail-on eol gate that cannot pass (exit 2, as system scan).
-	const eolUndetermined = [];
-	const noteEolUndetermined = (runtimes, why) => {
-		eolUndetermined.push(...runtimes);
-		scanWarnings.push({type:'source-unavailable', capability:'sources', source:'eol', kind:'limit', severity:'info', affectsCompleteness:false,
-			message:`End of life: no lifecycle data for ${runtimes.join(', ')} (endoflife.date${offline ? ', offline cache' : ''}${why ? `: ${why}` : ''}); the end of life of the declared runtime is not established.`});
-	};
+	// Without lifecycle data: noteEolUndetermined above.
 	if (declaredRuntimes.length) {
 		const { evaluateRuntimeEol } = require("./lib/maintenance/runtime-versions");
 		const st = progress.start("Declared runtimes (endoflife.date)");
