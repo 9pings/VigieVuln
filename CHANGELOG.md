@@ -73,6 +73,7 @@
 - Fleet view: each host is compared through its own target; container images found on a host are left out of the host comparison (distribution, versions, vulnerabilities, end of life) and the view says how many.
 - Report: a project nested in a CMS instance carries the findings its own changes address; a system at end of life or not identified is not told "no known vulnerability"; an action keeps all its exploited identifiers (counts, JSON, CSV).
 - Watch: a `--command` program (or sendmail) that ignores SIGTERM at the end of its 60 s gets SIGKILL 5 s later (the delivery waited for it for ever); `watch <dir> --name <n>`, the form of 1.5, is answered with the new one (`watch add <n> <dir>`) instead of "unknown command"; `--quiet` no longer prints at every check the packages the hosted copy leaves out.
+- Excel workbook (`-r xlsx`), for those who read it by name: sheets renamed `EOL` → `End of life`, `Excluded dirs` → `Excluded directories`, `Diff` → `Changes`; columns renamed `Generated` → `Generated at` (summary), `Fix version` → `Fixed version` (CVE, Vendored CVE), `EOL date` → `End-of-life date` and `Support` → `End of active support` (End of life), `Latest` → `Latest version` (Outdated), `CVEs` → `Vulnerabilities` and `Severity` → `Highest severity` (Embedded), `Count` → `Vulnerabilities` and `Severity` → `Highest severity` (Vendored JS), `Characters` → `Character kinds` (Hidden text), `Unassessed` → `Not confirmed` (Changes). The values and their order are unchanged.
 
 ## [1.5.1] — 2026-12-15
 
