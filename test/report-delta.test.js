@@ -117,3 +117,15 @@ test('the delta page is self-contained: CSP with the hashes of its styles, no sc
 	assert.match(deltaSection({ lang: 'en' }, delta).toString(), /data-delta="new"/);
 	assert.deepEqual(Object.keys(STRINGS.fr).sort(), Object.keys(STRINGS.en).sort(), 'French and English carry the same keys');
 });
+
+test('a document that does not say it is complete (another tool) settles nothing; eolUpcoming warns ahead', () => {
+	const f = { id: 'CVE-2026-1', severity: 'HIGH', dep: { ecosystem: 'npm', coord: 'a', version: '1.0', isDev: false } };
+	const base = { schema: 'fad-findings/1', summary: { scanReliable: true }, cve: [f], eol: [], warnings: [], coverage: [] };
+	const thirdParty = { cve: [] };
+	const d = buildDelta(base, thirdParty);
+	assert.deepEqual(d.events.filter(e => e.type === 'resolved'), []);
+	assert.equal(d.unassessed.length, 1);
+	const soon = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
+	const up = buildDelta(base, { ...base, generatedAt: new Date().toISOString(), eolUpcoming: [{ product: 'Node.js', cycle: '20', eol: soon, status: 'unsupported', dep: { coord: 'nodejs', manifestPaths: ['.nvmrc'] } }] });
+	assert.deepEqual(up.endOfLife.map(e => [e.type, e.since]), [['eol-soon', soon]]);
+});
