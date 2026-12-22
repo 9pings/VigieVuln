@@ -1627,7 +1627,12 @@ let preparedSource;
 	console.error(chalk.red(`❌  scan failed: ${err.message || String(err)}`));
 	if (verbose && err.stack) console.error(err.stack);
 	process.exitCode = 2;
-}).finally(async()=>{await preparedSource?.cleanup();});
+}).finally(async()=>{
+	// The run's network state ends with it: the resume watch's timer, the circuits' deadline (an
+	// embedder of this entry point keeps no interval running after the scan).
+	try { networkRun?.stop(); } catch { /* already stopped */ }
+	await preparedSource?.cleanup();
+});
 
 async function runReportFlow(resolved, ecoFlags = {}) {
 	if (!options.proxyCache && !options.importAnonymized) {
