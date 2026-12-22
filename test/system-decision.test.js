@@ -219,6 +219,9 @@ test('F14: Red Hat kernel-core and kernel-modules of the running release are run
  assert.equal(rk.kernelImageRelease({name:'kernel-rt-core',manager:'rpm',version:'5.14.0-427.13.1.el9_4',architecture:'x86_64'}),'5.14.0-427.13.1.el9_4.x86_64+rt');
  assert.equal(rk.kernelImageRelease({name:'kernel-rt',manager:'rpm',version:'4.18.0-513.5.1.rt7.307.el8_9',architecture:'x86_64'}),'4.18.0-513.5.1.rt7.307.el8_9.x86_64');
  assert.equal(rk.kernelImageRelease({name:'kernel-tools',manager:'rpm',version:'5.14.0-427.13.1.el9_4',architecture:'x86_64'}),null);
+ // SUSE real-time (SLE RT, openSUSE): kernel-rt 6.4.0-150600.10.20.1 runs as 6.4.0-150600.10.20-rt, as kernel-default does.
+ assert.equal(rk.kernelImageRelease({name:'kernel-rt',manager:'rpm',version:'6.4.0-150600.10.20.1',architecture:'x86_64'}),'6.4.0-150600.10.20-rt');
+ assert.equal(rk.matchRunningKernel([{name:'kernel-rt',manager:'rpm',version:'6.4.0-150600.10.20.1',architecture:'x86_64'}],{release:'6.4.0-150600.10.20-rt'}).state,'installed');
 });
 
 test('gate: an unknown level never passes (fail closed); the eol gate reads the development scope like the CVE gate', () => {
