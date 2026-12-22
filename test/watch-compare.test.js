@@ -157,3 +157,28 @@ test('at level low, an unrated finding alerts (it is not taken for harmless); ab
 	const { buildDelta } = require('../lib/reports/delta');
 	assert.deepEqual(buildDelta(base, unrated, { level: 'low' }).events.map(e => e.type), ['new']);
 });
+
+// Third review, finding 13: what was known is merged, and a renamed advisory matched, before the level test.
+test('R13: an incomplete check that drops a finding under the level keeps it followed; the next complete check is silent', () => {
+	const high = doc([finding('CVE-2026-50', 'a', '1', 'HIGH')]);
+	const base = compareChecks({ current: high, baseline: true, level: 'high' }).alerted;
+	// The source of the rating did not answer: the finding is unrated in this incomplete check.
+	const unrated = doc([finding('CVE-2026-50', 'a', '1', 'UNKNOWN')]);
+	const partial = run(high, unrated, base, { complete: false });
+	assert.deepEqual(partial.events, []);
+	assert.equal(Object.values(partial.alerted)[0]?.severity, 'HIGH', 'the known rating is kept');
+	const again = run(unrated, high, partial.alerted);
+	assert.deepEqual(again.events, [], 'not "worse": it was high all along');
+});
+
+test('R13: a renamed advisory that falls under the level is not resolved', () => {
+	const ghsa = doc([finding('GHSA-aaaa-bbbb-cccc', 'a', '1', 'HIGH')]);
+	const base = compareChecks({ current: ghsa, baseline: true, level: 'high' }).alerted;
+	const cve = doc([finding('CVE-2026-1234', 'a', '1', 'MEDIUM', { aliases: ['GHSA-aaaa-bbbb-cccc'] })]);
+	const r = run(ghsa, cve, base);
+	assert.deepEqual(types(r), [], 'still reported under another id and a lower rating: not resolved');
+	// An incomplete check: the renamed finding stays followed with what was known.
+	const partial = run(ghsa, cve, base, { complete: false });
+	assert.deepEqual(types(partial), []);
+	assert.deepEqual(Object.values(partial.alerted).map(f => [f.id, f.severity]), [['CVE-2026-1234', 'HIGH']]);
+});
