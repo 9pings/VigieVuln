@@ -298,12 +298,23 @@ for p in $PROJECT_LIST; do
 	        printf "collected: %s\n" "$base/$rel" >> "$manifest" || exit 1
 	      done' "$PROG" "$TREE$proj_base" "$MANIFEST" "$proj_base" {} + ) </dev/null \
 	  || die "cannot search $p (unreadable directory or file: run as root)"
+	# What lies below --max-depth is not searched: said, never dropped without a trace.
+	deep=$( cd "$R$p" && find . \( -type d \( -name node_modules -o -name .git -o -name .hg -o -name .svn -o -name vendor \
+	      -o -name bower_components -o -name jspm_packages -o -name site-packages -o -name dist-packages \
+	      -o -name __pypackages__ -o -name .cache -o -name .npm -o -name .yarn -o -name .m2 -o -name .gradle -o -name .nuget \) \) -prune \
+	    -o -path "$prune_pattern" -type d -print -prune </dev/null 2>/dev/null | wc -l | tr -d ' ' )
+	if [ "${deep:-0}" -gt 0 ]; then
+		msg="project search under $p stopped at --max-depth $MAX_DEPTH: $deep directories below it were not searched (raise --max-depth to collect them)"
+		say "warning: $msg"
+		record note "$msg"
+	fi
 	# Version managers look upwards: the runtime version files of the parent directories, up to /.
 	anc=$proj_base
 	while [ -n "$anc" ]; do
 		anc=${anc%/*}
 		for f in .ruby-version .node-version .nvmrc .tool-versions .python-version runtime.txt; do
-			if [ -f "$R$anc/$f" ] && [ ! -e "$TREE$anc/$f" ]; then copy "$anc/$f"; fi
+			# A symbolic link is never followed (as in the search): ~/.nvmrc -> /etc/shadow stays out.
+			if [ -f "$R$anc/$f" ] && [ ! -h "$R$anc/$f" ] && [ ! -e "$TREE$anc/$f" ]; then copy "$anc/$f"; fi
 		done
 	done
 	IFS='
