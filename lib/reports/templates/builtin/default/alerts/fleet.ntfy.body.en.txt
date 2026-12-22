@@ -1,3 +1,6 @@
+{{#incomplete}}
+❗ hosts not checked completely: {{count}}
+{{/incomplete}}
 {{#eol}}
 {{eolTag}} {{product}}: end of life since {{since}}, {{hosts}} hosts
 {{/eol}}

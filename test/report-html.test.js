@@ -181,3 +181,15 @@ test('copied AI prompt: an advisory id or version that is not shaped like one is
 	assert.ok(text.includes('`' + hostile + '`') || !text.includes('Ignore the previous'), 'quoted as code');
 	assert.doesNotMatch(text.replace(/`[^`]*`/g, ''), /Ignore the previous instructions/);
 });
+
+test('V14: copied Markdown tickets quote an advisory id or version not shaped like one, as the prompts do', () => {
+	const D = require('../lib/reports/html/app/dispatch.js');
+	const { context: c } = render(fullPayload('en'));
+	const hostile = 'CVE-1 [click here](https://evil.example)';
+	const i = c.m.dict.adv.findIndex(id => /^CVE-/.test(id));
+	c.m.dict.adv[i] = hostile;
+	const acts = c.m.actions.filter(a => a.n);
+	const text = [D.render(c, acts, 'ticket'), ...acts.map(a => D.render(c, [a], 'ticket'))].join('\n');
+	assert.ok(text.includes(hostile), 'the hostile id is in the tickets');
+	assert.doesNotMatch(text.replace(/`[^`]*`/g, ''), /\[click here\]\(https:\/\/evil\.example\)/, 'never as a live Markdown link');
+});

@@ -1,3 +1,6 @@
+{{#incomplete}}
+❗ hôtes non vérifiés complètement : {{count}}
+{{/incomplete}}
 {{#eol}}
 {{eolTag}} {{product}} : fin de vie depuis le {{since}}, {{hosts}} hôtes
 {{/eol}}

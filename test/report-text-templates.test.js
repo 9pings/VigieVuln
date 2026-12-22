@@ -155,3 +155,13 @@ test('ntfy tags: the emoji short names of the worst severity and of each signal'
 	assert.deepEqual(tags([{ type: 'check-failing', message: 'x' }]), ['exclamation'], 'a notice is not a medium severity');
 	assert.deepEqual(tags([event(1, { type: 'resolved', severity: 'CRITICAL' })]), ['information_source'], 'a resolved finding is no alarm');
 });
+
+test('V14: a fleet alert text must show its hosts not checked completely, as the other texts their state', () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-fleet-alerts-'));
+	try {
+		fs.mkdirSync(path.join(dir, 'alerts'));
+		fs.writeFileSync(path.join(dir, 'alerts', 'fleet.slack.en.txt'), '{{#events}}{{id}}{{/events}}');
+		const { errors } = channels.validateAlertTemplates(dir);
+		assert.ok(errors.some(e => /fleet\.slack\.en\.txt: must show \{\{#incomplete\}\}/.test(e)), errors.join('\n'));
+	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
