@@ -182,3 +182,15 @@ test('R13: a renamed advisory that falls under the level is not resolved', () =>
 	assert.deepEqual(types(partial), []);
 	assert.deepEqual(Object.values(partial.alerted).map(f => [f.id, f.severity]), [['CVE-2026-1234', 'HIGH']]);
 });
+
+test('R1: an undecidable comparison noted on a host blocks its advisory there, whatever the host id became', () => {
+	const artifact = id => ({ id, kind: 'rootfs', metadata: { acquisition: { kind: 'rootfs-directory', source: '/' } },
+		coverage: [{ capability: 'inventory', collector: 'dpkg', execution: 'completed' }, { capability: 'advisories', collector: 'system-osv', execution: 'completed' }] });
+	const sys = (id, cve, pkg) => finding(cve, pkg, '1.0', 'HIGH', { source: 'osv', dep: { ecosystem: 'system', artifactTargetId: id, packageType: 'deb', manager: 'dpkg' } });
+	const before = doc([sys('rootfs-inventory:sha256:a', 'CVE-1', 'openssl'), sys('rootfs-inventory:sha256:a', 'CVE-2', 'curl')], { artifacts: [artifact('rootfs-inventory:sha256:a')] });
+	const base = compareChecks({ current: before, baseline: true, level: 'high' }).alerted;
+	const note = { type: 'advisory-evidence', severity: 'info', affectsAssessment: true, artifactTargetId: 'rootfs-inventory:sha256:b', count: 1,
+		items: [{ id: 'CVE-1 · openssl@1.0', advisory: 'CVE-1', package: 'openssl', version: '1.0', artifactTargetId: 'rootfs-inventory:sha256:b' }] };
+	const after = doc([], { artifacts: [artifact('rootfs-inventory:sha256:b')], warnings: [note], provenance: { notices: [note] } });
+	assert.deepEqual(types(run(before, after, base)), ['resolved:CVE-2'], 'CVE-1 cannot be decided on that host: not resolved');
+});
