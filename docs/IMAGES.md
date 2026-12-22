@@ -371,11 +371,12 @@ these pairs (`summary.cve.total`); every occurrence stays in the detail and the 
 (`summary.cve.occurrences`, `cve[]`). The terminal lists one line per pair (`+2 package(s) of the same
 source`), with the tracker's urgency or no-DSA decision and the kernel role next to it.
 
-Measured on a Debian 13 workstation with seven kernel images installed and no `/proc` in the
-inventory: 39 110 occurrences and 7 692 pairs before; the newest kernel assessed as the running one
-sets aside 15 628 occurrences of the six older images, and 609 CVEs the distribution rates
-"unimportant" (2 397 occurrences): 4 417 pairs remain, every KEV entry and every CVE with a package
-update among them.
+Measured on a Debian 13 workstation with seven kernel images installed (offline, the same saved
+data): 39 124 occurrences, 7 692 pairs before. Without `/proc` the newest kernel, which is also the
+running one, is assessed; the six older images set aside 15 638 occurrences; 609 CVEs the
+distribution rates "unimportant" set aside 2 397 more: 4 417 pairs remain (5 028 with
+`--include-minor`). No KEV entry, no CVE with a package update outside the older kernels, and no CVE
+of another rating was set aside; with `/proc` the result is the same.
 
 A system on a release past its end of life has the state **end of life**, kept apart from "no
 known vulnerability": its security tracker no longer records vulnerabilities, so the absence of
