@@ -118,7 +118,7 @@ test('three failed checks alert once; an old inventory reminds once; a passive e
 	let r = f.run(['system', 'watch', 'check', 'db']);
 	assert.equal(r.status, 1, out(r));
 	assert.match(r.stderr, /the inventory assessed is 40 days old \(limit 30\)/);
-	assert.match(r.stdout, /Old inventory: the inventory assessed was collected 40 days ago/);
+	assert.match(r.stdout, /Inventory too old: the inventory assessed was collected 40 days ago/);
 	r = f.run(['system', 'watch', 'check', 'db']);
 	assert.equal(r.status, 0, out(r)); assert.doesNotMatch(r.stderr, /40 days old/, 'said once, with the reminder');
 	assert.equal(alerts().length, 2, 'one reminder, not one per check');

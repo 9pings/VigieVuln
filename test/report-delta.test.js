@@ -7,7 +7,8 @@ const { buildDelta, deltaFromWatch, alertFromDelta } = require('../lib/reports/d
 const { deltaPage, deltaSection, STRINGS } = require('../lib/reports/delta/view');
 const { buildAlert } = require('../lib/watch/alert');
 
-// The alert as lib/watch/alert.js built it before the delta model: the projection must stay byte-identical.
+// The alert as lib/watch/alert.js built it before the delta model: the projection must keep its keys and order.
+// One value changed on purpose: summary.alerts counts every event but the resolved ones, as every channel does.
 function legacyAlert({ settings, checkedAt, level, complete, incomplete = [], events, report = null, collection = null }) {
 	const ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'], NOTICES = ['resolved', 'check-failing', 'stale-inventory'];
 	const active = events.filter(e => !NOTICES.includes(e.type));
@@ -18,7 +19,7 @@ function legacyAlert({ settings, checkedAt, level, complete, incomplete = [], ev
 		entry: { name: settings.name, kind: settings.kind, source: settings.source }, checkedAt, level,
 		check: { complete: !!complete, incomplete: [...incomplete] },
 		collection: { collectedAt: collection?.collectedAt || null, packagesAt: collection?.packagesAt || null },
-		summary: { alerts: events.length, maxSeverity, critical: count('CRITICAL'), high: count('HIGH'), medium: count('MEDIUM'), low: count('LOW'),
+		summary: { alerts: events.filter(e => e.type !== 'resolved').length, maxSeverity, critical: count('CRITICAL'), high: count('HIGH'), medium: count('MEDIUM'), low: count('LOW'),
 			kev: active.filter(e => e.kev).length, resolved: events.filter(e => e.type === 'resolved').length },
 		events: events.map(({ key, ...event }) => ({ entry: settings.name, ...event })), report,
 	};

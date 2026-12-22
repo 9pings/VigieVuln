@@ -182,12 +182,16 @@ spaces are written as `\u00a0` / `\u202f`, never as invisible characters.
 - **Raw record trees** of the annexes (Images and systems, Totals of the document, complete record of a
   finding) show the data's field names and values as recorded ("Reason", "Not Covered", English
   coverage reasons): they are the record, not chrome.
-- **Tool sentences not in the catalogue** stay English in the French view, as in the previous report
-  (examples from real scans: "GCVE index is older than the advisory query TTL…", "NVD: some native
-  affected entries have unverified package identities…", "Some advisory candidates have insufficient
-  product identity…", "3 coordinate(s) absent from all configured registries…", "85 of 89 CVEs
-  consulted; 85 enriched; 4 unavailable"). They are written in English into findings.json by their
-  producers; each needs a template in `lib/reports/tool-messages.js` and a French entry.
+- **Tool sentences not in the catalogue** (fixed after the review): the sentences real scans record in
+  English and the reports show ("GCVE index is older than the advisory query TTL…", "NVD: some native
+  affected entries…", "Some advisory candidates have insufficient product identity…", "3 coordinate(s)
+  absent from all configured registries…", source details such as "shared store: partial", coverage and
+  image update reasons, the WordPress integrity notes, the Windows native-file folders) now have templates
+  in `lib/reports/tool-messages.js` and French entries; both reports show them in French, values as
+  written. "85 of 89 CVEs consulted; 85 enriched; 4 unavailable" already had its template. Left in
+  English: a reason cut short by its producer ("ENISA EUVD is not asked again during this scan: … (--no-euv"),
+  the per-CVE record states of a warning ("not listed") and the advisory observation statements of the
+  Debian and kernel lanes, which the reports show only in raw record trees.
 - **Scan data messages with "(s)"** recorded in findings.json (`vigievuln.js`, `lib/cli-collect.js`,
   `lib/scan/reliability.js`, `lib/findings/cve-record-coverage.js`) were not changed: changing a
   recorded sentence changes the data and the tool-messages patterns that match it. One with a wrong
@@ -198,9 +202,11 @@ spaces are written as `\u00a0` / `\u202f`, never as invisible characters.
 - **Terminal output stays English with `--lang fr`** (`--lang` is the report's language), except
   `diff`, the cancellation notices and the setup hint. **XLSX is English only.**
 - **⌛ EOL** is the badge text in both languages (decided badge set), also in French alerts.
-- **Mail alert counts**: the line "6 alertes" counts every event but end-of-life ones, resolutions and
-  notices included, while the subject says "5 alertes, 1 résolue": the numbers differ by design of
-  `alertsLine`; worth a look, not a wording fix.
+- **Mail alert counts** (fixed after the review): the subject said "5 alertes, 1 résolue" and the body
+  "6 alertes". One count now (`alertCounts`, `lib/reports/delta`): an alert is an event that calls for
+  attention, every type but resolved; the resolved are counted apart. Subject, body, Slack, ntfy, the
+  terminal of `watch check`, the status page and `summary.alerts` of the alert JSON say the same numbers
+  (`test/watch-alert-counts.test.js`).
 - **The fleet alert templates** (`fleet.*.txt`) are not rendered by any code path yet; their wording
   was fixed without a render.
 - **Tagline "Autonomous Dependency Checker"** kept (brand; system scans are not dependencies).

@@ -135,3 +135,88 @@ test('the HTML report carries its icon inline, so it stays a single self-contain
 	assert.equal(png.subarray(1, 4).toString(), 'PNG');
 	assert.ok(png.length < 4096, 'small enough to inline');
 });
+
+// Sentences recorded by real scans (the report design study, December 2026) that French reports showed in
+// English: each now has its French template; the values (counts, names, paths, dates) are kept as written.
+const RECORDED = [
+	['GCVE index is older than the advisory query TTL or lacks a source timestamp; advisory coverage may be outdated.',
+		'L’index GCVE est plus ancien que la durée de validité des requêtes d’avis, ou n’indique pas la date de sa source\u202f; la couverture des avis peut être dépassée.'],
+	['NVD: some native affected entries have unverified package identities or version applicability; those candidates were not reported and coverage is incomplete.',
+		'NVD\u00a0: certaines entrées natives concernées ont une identité de paquet ou une applicabilité de version non vérifiée\u202f; ces candidats n’ont pas été signalés et la couverture est incomplète.'],
+	['Some advisory candidates have insufficient product identity or version evidence to establish applicability; they were not reported as findings.',
+		'Certains avis candidats n’établissent pas assez l’identité du produit ou la version pour juger de leur applicabilité\u202f; ils n’ont pas été signalés comme vulnérabilités.'],
+	['3 coordinate(s) absent from all configured registries (maven, npm) — possibly private/internal, removed, or incorrect coordinates. This does not exclude them from CVE matching against available data; coverage is not guaranteed. Audit internal packages against your internal feed. Only definitive 404/410 answers from every configured registry count; timeouts and errors leave presence unknown.',
+		'3 coordonnées absentes de tous les registres configurés (maven, npm) — peut-être privées ou internes, retirées ou erronées. Elles restent rapprochées des CVE avec les données disponibles\u202f; la couverture n’est pas garantie. Vérifiez les paquets internes avec votre propre source d’avis. Seules comptent les réponses 404/410 définitives de chaque registre configuré\u202f; un délai dépassé ou une erreur laisse la présence inconnue.'],
+	['EUVD-DETAILS: 85 of 89 CVEs consulted; 85 enriched; 4 unavailable', 'EUVD-DETAILS\u00a0: 85 CVE consultées sur 89\u202f; 85 enrichies\u202f; 4 indisponibles'],
+	['Debian GNU/Linux 11 (bullseye) reached end of life on 2026-08-31: its security tracker no longer records fixes, so vulnerabilities published since then are not reported for its packages.',
+		'Debian GNU/Linux 11 (bullseye) est en fin de vie depuis le 2026-08-31\u00a0: son suivi de sécurité n’enregistre plus de correctifs, les vulnérabilités publiées depuis ne sont donc pas signalées pour ses paquets.'],
+	['Partial source coverage: 6 GNA source(s) not collected; 490 source records lack explicit package coordinates. These records are not necessarily relevant to this project.', null],
+	['5 advisory package/version comparison(s) remain undecidable with the available data; no affected or unaffected verdict is inferred.',
+		'5 comparaisons paquet/version d’avis restent indécidables avec les données disponibles\u202f; aucun verdict «\u00a0concerné\u00a0» ou «\u00a0non concerné\u00a0» n’en est déduit.'],
+	['1 advisory package/version comparison(s) remain undecidable with the available data; no affected or unaffected verdict is inferred.',
+		'1 comparaison paquet/version d’un avis reste indécidable avec les données disponibles\u202f; aucun verdict «\u00a0concerné\u00a0» ou «\u00a0non concerné\u00a0» n’en est déduit.'],
+	['freexian-tracker: partial; coverage is incomplete.', 'freexian-tracker\u00a0: partiel\u202f; la couverture est incomplète.'],
+	['cveproject: The offline auditor cache contains no cveproject snapshot or verified lookup for the selected packages..',
+		'cveproject\u00a0: le cache hors ligne de l’auditeur ne contient ni instantané cveproject ni consultation vérifiée pour les paquets sélectionnés.'],
+	['wordpress:site: wp-admin/index.php differs from the official WordPress 6.6.2 distribution reference', null],
+	['wordpress:site: 3005 file(s) are listed in the official WordPress 6.6.2 distribution reference but absent from the scanned tree; the report lists the first 100',
+		'wordpress:site\u00a0: 3005 fichiers figurent dans la référence officielle de la distribution WordPress 6.6.2 mais sont absents de l’arborescence analysée\u202f; le rapport liste les 100 premiers'],
+	['1 software folder (3 native files, including 2 declaring Microsoft Windows Operating System outside system directories) has no supported package/version identity for advisory queries.',
+		'1 dossier de logiciel (3 fichiers natifs, dont 2 déclarant Microsoft Windows Operating System hors des répertoires système) n’a pas d’identité paquet/version exploitable pour interroger les avis.'],
+	['shared store: partial; stale', 'base partagée\u00a0: partielle\u202f; périmée'],
+	['4572 cached records', '4572 fiches en cache'],
+	['323 cached packages', '323 paquets en cache'],
+	['No registry image reference is available; update the image or its affected package or binary.', null],
+	['Registry tag ordering does not establish that any vulnerability is fixed.', null],
+	['package.json without lockfile — best-effort: 1 pinned dep(s) scanned, 2 range(s) skipped (run "npm install" or "yarn install" for full coverage)', null],
+	['Composer dependency chains unavailable for 1 package(s): composer.json is missing or unreadable; existing scopes are retained, not evidence of direct dependencies.', null],
+	['1 package(s): direct/transitive relation or root chain unavailable; existing scopes retained.', null],
+	['No cached Packagist advisory data was available for 1 Composer package(s): vendor/vulnerable-lib. Their Packagist advisory coverage is unknown.',
+		'Aucune donnée d’avis Packagist en cache pour 1 paquet Composer\u00a0: vendor/vulnerable-lib. Sa couverture d’avis Packagist est inconnue.'],
+	['OSV: offline coverage is incomplete for 1 Packagist package/version(s) without a verified consultation (vendor/vulnerable-lib@1.0.0). Available advisory ranges were still matched; no finding does not prove those versions clean.', null],
+	['FIRST EPSS queries for 1 distinct CVE(s) are absent from the auditor cache.', 'La requête FIRST EPSS de 1 CVE distincte est absente du cache de l’auditeur.'],
+	['The advisories used for this assessment contain no description for 48 CVE(s).', 'Les avis utilisés pour cette évaluation ne contiennent aucune description pour 48 CVE.'],
+	['/usr/share/java/libintl-0.21.jar is covered by its installed OS package gettext-base@0.21-4; no independent Maven identity is declared.',
+		'/usr/share/java/libintl-0.21.jar est couvert par son paquet système installé gettext-base@0.21-4\u202f; aucune identité Maven indépendante n’est déclarée.'],
+	...['Available native npm records were assessed; this dataset does not certify an exhaustive catalogue.', 'Available advisory data does not establish whether this version is affected.',
+		'Consulted Alpine tracker rules for the installed source versions.', 'Current unqualified tracker notes are observations; their applicability to an unsupported release is not established.',
+		'Derived locally from CVE identifiers', 'Distribution OSV ranges do not establish applicability for packages declaring another vendor.',
+		'Historical release evidence ends at the snapshot; later vulnerabilities remain unassessed.', 'Historical release snapshot is unavailable or outdated.',
+		'No comparable tag with verified image platform is available in the registry observation.', 'No matching indeterminate release assessments.',
+		'Only published ELA fixes are covered; absence of an ELA is not a clean verdict.', 'Prepared advisory records checked', 'Selected package identities checked',
+		'Release has not reached its historical cutoff.', 'Release has not reached its support cutoff.', 'Some CPE configuration conditions could not be established.',
+		'Some CVE record version statements could not be evaluated for this version.', 'Using the prepared image digest and inventory offline; the registry tag is not re-resolved in this mode.',
+		'Version applicability is assessed from vendor declarations; runtime configuration and package signature remain unverified.', 'No usable source record for 1 CVE(s).',
+		'contradictory affected statuses', 'version semantics unknown'].map(s => [s, null]),
+];
+// English words of the tool's sentences; the data values of RECORDED hold none of them.
+const ENGLISH = /\b(?:the|is|are|was|were|not|no|of|for|with|from|has|have|could|available|unavailable|records?|coverage|established?|checked|cached|consulted|stale)\b/;
+
+test('the sentences real scans recorded in English read in French in a French report, values as written', () => {
+	for (const [en, expected] of RECORDED) {
+		const fr = localizeMessage(en, 'fr');
+		if (expected) assert.equal(fr, expected);
+		assert.notEqual(fr, en, en);
+		assert.doesNotMatch(fr.replace(/WordPress|Microsoft Windows Operating System|EUVD-DETAILS|freexian-tracker|cveproject|wordpress:site|vendor\/vulnerable-lib@1\.0\.0/g, ''), ENGLISH, `${en}\n→ ${fr}`);
+		assert.equal(localizeMessage(en, 'en'), en, 'the English report shows what was recorded');
+	}
+});
+
+test('both reports show those sentences in French: the new report through its table, the previous one through its catalogue', () => {
+	const {frenchTexts} = require('../lib/reports/html/messages');
+	const sentences = RECORDED.map(([en]) => en);
+	const table = frenchTexts({ scans: [{ limits: sentences.map(message => ({ message })) }] });
+	for (const en of sentences) assert.ok(table[en] && table[en] !== en, `new report: ${en}`);
+	const warnings = sentences.map(message => ({type: 'source-stale', severity: 'info', message}));
+	const provenance = {dataSources: [{id: 'nvd', label: 'NVD', status: 'cached', asOf: null, detail: '4572 cached records'}, {id: 'osv', label: 'OSV', status: 'cached', asOf: null, detail: 'shared store: partial; stale'}],
+		sourceLimitations: [{source: 'GCVE', message: 'Partial source coverage: 6 GNA source(s) not collected; 490 source records lack explicit package coordinates. These records are not necessarily relevant to this project.'},
+			{source: 'CVEProject', message: 'Some advisory candidates have insufficient product identity or version evidence to establish applicability; they were not reported as findings.'}],
+		notices: [{type: 'source-stale', message: 'GCVE index is older than the advisory query TTL or lacks a source timestamp; advisory coverage may be outdated.'}]};
+	const fr = generateHtmlReport({cveMatches: [], projectInfo: {name: 'fixture', provenance}, warnings, locale: 'fr'});
+	for (const english of ['GCVE index is older', 'coordinate(s) absent from all configured', 'Partial source coverage', 'insufficient product identity', 'cached records', 'shared store', 'reached end of life'])
+		assert.ok(!fr.includes(english), `previous report shows "${english}" in French`);
+	assert.ok(fr.includes('Couverture partielle') || fr.includes('couverture partielle'), 'the GCVE source note');
+	assert.ok(fr.includes('4572 fiches en cache'));
+	const en = generateHtmlReport({cveMatches: [], projectInfo: {name: 'fixture', provenance}, warnings, locale: 'en'});
+	assert.ok(en.includes('GCVE index is older than the advisory query TTL'), 'the English report is unchanged');
+});

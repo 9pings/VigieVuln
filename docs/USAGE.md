@@ -804,7 +804,10 @@ What `--command` reads on standard input and `--webhook-format json` posts:
 or `eol-soon`. `check-failing` and `stale-inventory` carry a `message` instead of a finding; `eol`
 and `eol-soon` carry `product`, `cycle`, `since` (the end-of-life date, or null when only declared),
 `moveTo`, `package`, `version`, `target` and a `message`, and count in `summary.alerts` only (a
-consumer that does not know these types can skip them: every other key is unchanged). `fixedIn` is null when no fix is published yet;
+consumer that does not know these types can skip them: every other key is unchanged). `summary.alerts`
+counts the events that call for attention, every type but `resolved`; `summary.resolved` counts the
+resolved ones. The mail subject and body, Slack, ntfy, the terminal and `VIGIEVULN_WATCH_ALERTS` say
+the same numbers ("6 alerts, 1 resolved"). `fixedIn` is null when no fix is published yet;
 `previous` is the state last alerted, for `worse`, `fix-available` and `resolved`. `id` stays the
 same when a failed delivery is retried.
 
