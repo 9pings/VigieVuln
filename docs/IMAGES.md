@@ -345,13 +345,15 @@ are never all listed.
 - **Fix installed, reboot required**: the running kernel is affected and a newer kernel image of
   the same flavour that reaches the fixed version is installed. A reboot onto it closes the
   vulnerability; the finding stays until then.
-- **Older kernels installed, not running**: an image that does not run, and the packages bound to
-  its release (modules, headers), are no exposure: none of their vulnerabilities is counted, alerted
+- **Older kernels installed, not running**: an image that does not run, and every package of the
+  kernel sources named after its release (headers, modules, `linux-kbuild-<release>`, the release's
+  tools; RPM `kernel-devel`, `kernel-modules` of that version), are no exposure: none of their vulnerabilities is counted, alerted
   or gated. One note says how many occurrences were set aside, and the update advice has one change
   per system, "Remove the older kernels, which do not run", listing the packages
   (`summary.systems[].runningKernel.notRunningImages`). The findings stay in `findings.json`, flagged
   `suppressionStatus: "kernel-not-running"`. A newer image is the one a reboot takes, never listed
-  for removal.
+  for removal. Packages of the kernel sources that carry no release (`linux-libc-dev`, `linux-perf`,
+  `bpftool`, `usbip`) are userspace and stay counted.
 - The running release is not an installed package any more (removed since boot), or runs an older
   build than its package (upgraded in place, seen from Debian's `/proc/version`): a reboot is
   pending, stated under "What was assessed".
@@ -364,6 +366,16 @@ rating. "no-dsa" and "not yet assigned" stay: Debian states them affected, witho
 Set aside, the findings stay in `findings.json`, flagged `suppressionStatus:
 "distribution-dismissed"`, in the SBOM and the CSAF export.
 
+**Packages from another origin.** A distribution's record decides only the versions its release
+status describes. A package installed from backports (`~bpo`), from another vendor's repository, or at
+a version above every archive version the tracker knows for the release (NVIDIA's CUDA repository
+drivers on Debian) is not judged by an open record without a fixed version: the NVD record's ranges on
+the upstream version decide where they name its product (FreeRDP 3.34.1 from backports is past
+"before 3.32.0": not affected; inside a range: counted). Otherwise the finding is set aside
+(`suppressionStatus` `other-origin-not-affected` / `other-origin-undecided`), said once per system,
+never alerted, and the completeness statement is not affected. A KEV entry stays shown; a vendor's
+own feed (nginx.org for its packages) keeps its verdict.
+
 **Counted per vulnerability and source package.** A distribution's binary packages built from one
 source package are one finding per vulnerability (an OpenSSL CVE on `libssl3` and `openssl`, a
 driver CVE on its many binary packages): the headlines, the badges, the terminal and the alerts count
@@ -372,11 +384,12 @@ these pairs (`summary.cve.total`); every occurrence stays in the detail and the 
 source`), with the tracker's urgency or no-DSA decision and the kernel role next to it.
 
 Measured on a Debian 13 workstation with seven kernel images installed (offline, the same saved
-data): 39 124 occurrences, 7 692 pairs before. Without `/proc` the newest kernel, which is also the
-running one, is assessed; the six older images set aside 15 638 occurrences; 609 CVEs the
-distribution rates "unimportant" set aside 2 397 more: 4 417 pairs remain (5 028 with
-`--include-minor`). No KEV entry, no CVE with a package update outside the older kernels, and no CVE
-of another rating was set aside; with `/proc` the result is the same.
+data): 39 124 occurrences, 7 692 pairs before. The six older images and the 15 packages of their
+releases set aside 25 871 occurrences; 607 CVEs the distribution rates "unimportant" 2 101 more; three
+packages from another origin (FreeRDP and one other package from backports, the NVIDIA driver from
+NVIDIA's repository) 4 938 more, 985 of them settled "not affected" by the upstream ranges: 1 726 pairs
+remain, the 4 KEV entries among them. Nothing with a fixed version on the running kernel or on a
+package of the release archive was set aside; with or without `/proc` the result is the same.
 
 A system on a release past its end of life has the state **end of life**, kept apart from "no
 known vulnerability": its security tracker no longer records vulnerabilities, so the absence of
