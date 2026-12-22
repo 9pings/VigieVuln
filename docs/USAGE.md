@@ -902,7 +902,7 @@ as a CVSS rating.
 | `--force-update` | Revalidate every source consulted, keeping cached data on failure | off |
 | `--advisory-query-ttl <hours>` | Refresh an advisory lookup after this age (0 to 8760; 0: every scan) | `4` |
 | `--reuse-cache` | Use cached answers whatever their age (within `--max-advisory-age`): only what is not cached is asked. Between the default and `--offline`; the dates are in the report | off |
-| `--max-advisory-age <duration>` | Never use advisory data older than this (`72h`, `30d`): snapshots, and cached answers, fresh or as a fallback | — |
+| `--max-advisory-age <duration>` | Never use advisory data older than this (`72h`, `30d`): snapshots, and cached answers, fresh or as a fallback, offline too (saved data older than the bound is no answer) | — |
 | `--reuse-stable-advisories`, `--no-reuse-stable-advisories`, `--stable-advisory-age-days <days>` | Advisories unchanged for this long are reused as they are; the `--no-` form refreshes them too | reuse, `365` |
 | `-a cve-refresh`, `-a cve-offline` | Download the CVE list again; use the saved one only | — |
 | `-a gcve-offline`, `-a osv-db-refresh`, `-a retire-refresh` | Saved GCVE data only; revalidate OSV lookups; ignore saved retire.js results | off |
@@ -946,7 +946,7 @@ configuration or keys.
 | `--allow-insecure-http` | Allow plain HTTP to the proxy for this run | off |
 | `--retries <n>` | Retries before a source is unavailable, waiting 5+n s each | `5` |
 | `--timeout <duration>` | Stop all lookups after this running time (`90s`, `15m`, `2h`); the report is still written, marked incomplete with what was not done | — |
-| `--source-timeout <source=duration,...>` | Time budget per source, e.g. `nvd=5m,osv=10m` | — |
+| `--source-timeout <source=duration,...>` | Time budget per source, e.g. `nvd=5m,osv=10m`; the names are those of the providers (nvd, nvd-mirror, osv, epss, freexian…), an unknown name is refused | — |
 | `--proxy-rate-limit-wait-ms <ms>` | Longest wait per request when the proxy rate-limits | `45000` |
 | `--repo <eco=url...>` | Extra registry for this scan; repeatable | — |
 | `--add-repo <eco> <name> <url>` (`--auth <user:pass>` or `--token <token>`), `--remove-repo <eco> <name>`, `--list-repos` | Save, remove, list registries ([details](#private-registries)) | — |
@@ -967,7 +967,7 @@ Options of the CMS and framework plugins; what each detects: [CMS-FRAMEWORKS.md]
 | `--drupal-advisories <file>`, `--prestashop-advisories <file>`, `--typo3-advisories <file>`, `--spip-advisories <file>` | Local snapshot instead of the live query | — |
 | `--drupal-advisories-live [url]`, `--prestashop-advisories-live [url]`, `--typo3-advisories-live [url]`, `--spip-advisories-live [url]` | Live query; with a URL, from a mirror of the same API (online, the official API is queried without the flag) | official |
 | `--wp-checksums <file>`, `--wp-checksums-live [url]`, `--wp-checksums-locale <locale>` | Compare WordPress core files with the official checksums (diagnostics, not CVEs) | off, `en_US` |
-| `--max-advisory-age <duration>` | Refuse snapshots older than this (`72h`, `30d`); also bounds cached answers | — |
+| `--max-advisory-age <duration>` | Refuse snapshots older than this (`72h`, `30d`); also bounds cached answers, offline too, and the distribution advisories (bulk snapshot and per-version consultations) | — |
 
 An invalid or unreadable snapshot stops the scan with exit 2. Formats: Drupal
 `{ "queriedPackages": [...], "advisories": {...} }` (every package asked, those without

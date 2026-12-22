@@ -80,6 +80,18 @@
 - The changes of two documents (`report render --baseline`, the changes chapter): a document that does not say it is complete (another tool's, a hand-made one, without `summary.scanReliable`) settles nothing, no "resolved" and no "new" from it; near end-of-life dates (`eolUpcoming`) are listed as "end of life soon" as the watch alerts them.
 - Copied AI prompts: an advisory identifier or fixed version that does not have the shape of one (a feed could carry a sentence there) is quoted as code, so it never reads as an instruction to the agent.
 - Watch alerts at `--level low` include the findings no source rated (they never alerted at any level).
+- `--timeout` and `--source-timeout` of 25 to 30 days no longer expire at once (Node clamps longer timers); a stopped network run clears its timers.
+- `--max-advisory-age` also bounds saved data read offline (any answer, NVD records and absences, KEV, EPSS, EUVD, the MSRC index), stable NVD, OSV and EUVD records reused past their lifetime, and the distribution advisories of `system scan` (bulk snapshot and per-version consultations: a consultation older than the bound gave "complete, no match"). Saved data older than the bound is no answer, as if nothing were saved. `system scan --reuse-cache` reuses a usable bulk snapshot.
+- EPSS: a stale or undated answer of the proxy is kept as dated stale evidence, never cached as fresh; the EPSS lane says so with its date.
+- An absence the proxy remembers (HTTP 410 `source_not_found`) is an answer for NVD, ConanCenter and the Alpine tracker, not a failed lookup.
+- A private registry has its own circuit: its refusals (401/403) no longer stop the public registry or blame it.
+- The service's `result_limit` is a cap of one answer, not an outage; it never opens the source's circuit. A deferred lookup (Retry-After longer than the lookup may wait) is reported with its cause and remedy.
+- `--source-timeout` refuses an unknown source name.
+- `scan --fail-on eol`: a declared runtime with no lifecycle data is stated in the report (a limit) and the gate exits 2, as `system scan` does.
+- Hosted service: an image label the service would refuse (dotted first path component, more than 120 characters) is no longer sent (the whole hosted copy was refused at every check); a 409 `busy` is no longer taken for a revision conflict; RPM snapshot versions (with `^`) are said to be left out.
+- Shell collector: what lies below `--max-depth` is said (stderr and a note in `vigievuln-collect.txt`); runtime version files of parent directories are never followed through symbolic links.
+- Gemfile: `end if …` and computed groups no longer class production gems as development.
+- A source warning emitted without a kind (a failed EPSS, KEV, OSV, GCVE, Packagist or CVEProject lookup, a distribution source) marks the report incomplete (`summary.scanReliable`), as it already failed `--fail-on-incomplete`.
 
 ## [1.5.1] — 2026-12-15
 

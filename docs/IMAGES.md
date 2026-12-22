@@ -161,7 +161,9 @@ vigievuln system scan server.tar.gz -o ./server-report
 - `-p`/`--projects` takes absolute directories (comma-separated, repeatable). They are
   searched `--max-depth` levels deep (default 6), without following symbolic links and
   without entering `node_modules`, `vendor`, `.git` or other package stores. The runtime
-  version files of their parent directories, up to `/`, are copied too.
+  version files of their parent directories, up to `/`, are copied too, never through a
+  symbolic link. Directories below `--max-depth` are not searched; the collector says so on
+  stderr and notes their count in `vigievuln-collect.txt`.
 - A non-empty `rpmdb.sqlite-wal` or `-journal` is copied and reported: an RPM transaction
   was in progress, and `system scan` refuses that database as inconsistent. Collect again
   once no `rpm`, `dnf`, `yum` or `zypper` command runs.
