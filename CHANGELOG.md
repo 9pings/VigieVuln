@@ -79,6 +79,7 @@
 - Shell completion offers `--timeout`, `--source-timeout`, `--reuse-cache`, `--report-template`, `--report-var`, `--report-url`, `--report-html-legacy` and `--images-only` (bash: every option of `scan` and `system scan`, checked by a test).
 - The changes of two documents (`report render --baseline`, the changes chapter): a document that does not say it is complete (another tool's, a hand-made one, without `summary.scanReliable`) settles nothing, no "resolved" and no "new" from it; near end-of-life dates (`eolUpcoming`) are listed as "end of life soon" as the watch alerts them.
 - Copied AI prompts: an advisory identifier or fixed version that does not have the shape of one (a feed could carry a sentence there) is quoted as code, so it never reads as an instruction to the agent.
+- Watch alerts at `--level low` include the findings no source rated (they never alerted at any level).
 
 ## [1.5.1] — 2026-12-15
 

@@ -148,3 +148,12 @@ test('F6: an advisory whose main id changes (GHSA, then the CVE with the GHSA as
 	const both = doc([finding('GHSA-aaaa-bbbb-cccc', 'a', '1', 'HIGH'), finding('CVE-2026-9999', 'a', '1', 'HIGH')]);
 	assert.deepEqual(types(run(ghsa, both, base)), ['new:CVE-2026-9999']);
 });
+
+test('at level low, an unrated finding alerts (it is not taken for harmless); above, it waits for a rating', () => {
+	const unrated = doc([finding('CVE-2026-7', 'u', '1', 'UNKNOWN')]);
+	const base = doc([]);
+	assert.deepEqual(types(compareChecks({ previous: base, current: unrated, alerted: {}, level: 'low', complete: true })), ['new:CVE-2026-7']);
+	assert.deepEqual(compareChecks({ previous: base, current: unrated, alerted: {}, level: 'medium', complete: true }).events, []);
+	const { buildDelta } = require('../lib/reports/delta');
+	assert.deepEqual(buildDelta(base, unrated, { level: 'low' }).events.map(e => e.type), ['new']);
+});

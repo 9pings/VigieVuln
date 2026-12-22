@@ -604,7 +604,7 @@ yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects
 | end of life | a component or target of the entry reached its end of life (once) |
 | end of life soon | its end-of-life date is within the next 90 days (once per date: a date moved later warns again), also for a component still supported or in security-only support that the report does not list as end of life (`eolUpcoming` of `findings.json`) |
 
-`--level kev|critical|high|medium|low` (default `high`) is the minimum severity; a known exploited
+`--level kev|critical|high|medium|low` (default `high`) is the minimum severity (`low`: every finding, an unrated one included); a known exploited
 vulnerability (CISA KEV) and a known malicious package alert at every level. A finding is followed
 per target, advisory and package, not per version: an upgrade that leaves the same advisory open
 is not a new alert. The first check records the baseline and alerts nobody. An incomplete check
