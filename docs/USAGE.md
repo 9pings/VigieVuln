@@ -805,7 +805,7 @@ What `--command` reads on standard input and `--webhook-format json` posts:
 {
   "schema": "vigievuln-watch-alert/1",
   "id": "1ca677fd9627b02b12de91d9b1b8b3b2",
-  "generator": "vigievuln 1.5.1",
+  "generator": "vigievuln <version>",
   "entry": { "name": "db", "kind": "system", "source": "/srv/inventory.json", "tags": ["prod"] },
   "checkedAt": "2026-12-21T08:06:36.648Z",
   "level": "high",
