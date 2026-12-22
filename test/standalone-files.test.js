@@ -27,3 +27,12 @@ test('--completion prints the script, refuses an unknown or path-like shell', ()
 	assert.match(run(['--completion', 'bash']).stdout, /complete/);
 	for (const shell of ['fish', '../package']) { const r = run(['--completion', shell]); assert.equal(r.status, 1); assert.match(r.stderr, /not available/); }
 });
+
+test('F16: the completion scripts offer the options of 1.6 (bash: every scan and system scan option)', () => {
+	const src = fs.readFileSync(path.join(root, 'vigievuln.js'), 'utf8') + fs.readFileSync(path.join(root, 'lib', 'cli-image.js'), 'utf8');
+	const options = new Set([...src.matchAll(/(?:\.option|new Option)\(\s*["'](?:-\w, )?(--[a-z0-9-]+)/g)].map(m => m[1]));
+	const bash = fs.readFileSync(path.join(root, 'completions', 'vigievuln.bash'), 'utf8'), zsh = fs.readFileSync(path.join(root, 'completions', 'vigievuln.zsh'), 'utf8');
+	const words = new Set(bash.match(/opts="([^"]*)"/)[1].split(/\s+/));
+	assert.deepEqual([...options].filter(o => !words.has(o)), []);
+	for (const o of ['--timeout', '--source-timeout', '--reuse-cache', '--report-template', '--report-var', '--report-url', '--report-html-legacy']) assert.ok(zsh.includes(`'${o}[`), o);
+});
