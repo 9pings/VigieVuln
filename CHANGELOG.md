@@ -102,7 +102,7 @@
 - `--source-timeout` refuses an unknown source name.
 - `scan --fail-on eol`: a declared runtime with no lifecycle data is stated in the report (a limit) and the gate exits 2, as `system scan` does.
 - Hosted service: an image label the service would refuse (dotted first path component, more than 120 characters) is no longer sent (the whole hosted copy was refused at every check); a 409 `busy` is no longer taken for a revision conflict; RPM snapshot versions (with `^`) are said to be left out.
-- Shell collector: what lies below `--max-depth` is said (stderr and a note in `vigievuln-collect.txt`, which `system scan` of the collected tree reads: the report is then incomplete and says why); runtime version files of parent directories are never followed through symbolic links.
+- Shell collector: what lies below `--max-depth` is said (stderr and a note in `vigievuln-collect.txt`, which `system scan` of the collected tree reads: the report is then incomplete and says why); runtime version files of parent directories are never followed through symbolic links. The note counts the project files below the depth that the search would have collected, never directories: an ordinary Java service (`src/main/java/com/acme/…`) was noted, and its host scanned incomplete and never resolved in `system watch`, for source directories that hold nothing to collect.
 - Gemfile: `end if …` and computed groups no longer class production gems as development.
 
 ## [1.5.1] — 2026-12-15

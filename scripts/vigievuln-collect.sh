@@ -260,6 +260,21 @@ optional /proc/version
 
 # Projects: lock files, manifests and runtime version files, as named by the codecs. Package
 # stores and VCS directories are pruned; symbolic links are not followed.
+# The project files the search collects, as find operands: one list for the search and for the count
+# of what lies below --max-depth. Split unquoted where pathname expansion is off (set -f below).
+MANIFEST_FIND='-name Gemfile.lock -o -name Gemfile
+ -o -name package-lock.json -o -name npm-shrinkwrap.json -o -name yarn.lock -o -name pnpm-lock.yaml -o -name package.json
+ -o -name composer.lock -o -name composer.json
+ -o -name poetry.lock -o -name uv.lock -o -name pdm.lock -o -name Pipfile.lock -o -name Pipfile
+ -o -name requirements*.txt -o -name pyproject.toml
+ -o -name go.mod -o -name go.sum -o -name go.work
+ -o -name Cargo.lock -o -name Cargo.toml
+ -o -name packages.lock.json -o -name packages.config -o -name Directory.Packages.props -o -name project.assets.json
+ -o -name *.csproj -o -name *.fsproj -o -name *.vbproj
+ -o -name gradle.lockfile -o -name build.gradle -o -name build.gradle.kts -o -name settings.gradle -o -name settings.gradle.kts
+ -o -name *.versions.toml -o -name pom.xml
+ -o -name conan.lock -o -name conanfile.txt -o -name conanfile.py -o -name .gitmodules -o -path */subprojects/*.wrap
+ -o -name .ruby-version -o -name .node-version -o -name .nvmrc -o -name .tool-versions -o -name .python-version -o -name runtime.txt'
 prune_pattern='./*'
 i=0
 while [ "$i" -le "$MAX_DEPTH" ]; do prune_pattern="$prune_pattern/*"; i=$((i + 1)); done
@@ -275,19 +290,7 @@ for p in $PROJECT_LIST; do
 	      -o -name bower_components -o -name jspm_packages -o -name site-packages -o -name dist-packages \
 	      -o -name __pypackages__ -o -name .cache -o -name .npm -o -name .yarn -o -name .m2 -o -name .gradle -o -name .nuget \) \) -prune \
 	    -o -path "$prune_pattern" -prune \
-	    -o -type f \( -name Gemfile.lock -o -name Gemfile \
-	      -o -name package-lock.json -o -name npm-shrinkwrap.json -o -name yarn.lock -o -name pnpm-lock.yaml -o -name package.json \
-	      -o -name composer.lock -o -name composer.json \
-	      -o -name poetry.lock -o -name uv.lock -o -name pdm.lock -o -name Pipfile.lock -o -name Pipfile \
-	      -o -name 'requirements*.txt' -o -name pyproject.toml \
-	      -o -name go.mod -o -name go.sum -o -name go.work \
-	      -o -name Cargo.lock -o -name Cargo.toml \
-	      -o -name packages.lock.json -o -name packages.config -o -name Directory.Packages.props -o -name project.assets.json \
-	      -o -name '*.csproj' -o -name '*.fsproj' -o -name '*.vbproj' \
-	      -o -name gradle.lockfile -o -name build.gradle -o -name build.gradle.kts -o -name settings.gradle -o -name settings.gradle.kts \
-	      -o -name '*.versions.toml' -o -name pom.xml \
-	      -o -name conan.lock -o -name conanfile.txt -o -name conanfile.py -o -name .gitmodules -o -path '*/subprojects/*.wrap' \
-	      -o -name .ruby-version -o -name .node-version -o -name .nvmrc -o -name .tool-versions -o -name .python-version -o -name runtime.txt \) \
+	    -o -type f \( $MANIFEST_FIND \) \
 	    -exec sh -c '
 	      dest=$1 manifest=$2 base=$3; shift 3
 	      for f do
@@ -299,12 +302,14 @@ for p in $PROJECT_LIST; do
 	      done' "$PROG" "$TREE$proj_base" "$MANIFEST" "$proj_base" {} + ) </dev/null \
 	  || die "cannot search $p (unreadable directory or file: run as root)"
 	# What lies below --max-depth is not searched: said, never dropped without a trace.
+	# Counted in project files the search would have collected, never in directories: a source tree
+	# (src/main/java/com/acme/...) is deep without holding anything to collect.
 	deep=$( cd "$R$p" && find . \( -type d \( -name node_modules -o -name .git -o -name .hg -o -name .svn -o -name vendor \
 	      -o -name bower_components -o -name jspm_packages -o -name site-packages -o -name dist-packages \
 	      -o -name __pypackages__ -o -name .cache -o -name .npm -o -name .yarn -o -name .m2 -o -name .gradle -o -name .nuget \) \) -prune \
-	    -o -path "$prune_pattern" -type d -print -prune </dev/null 2>/dev/null | wc -l | tr -d ' ' )
+	    -o -type f -path "$prune_pattern" \( $MANIFEST_FIND \) -print </dev/null 2>/dev/null | wc -l | tr -d ' ' )
 	if [ "${deep:-0}" -gt 0 ]; then
-		msg="project search under $p stopped at --max-depth $MAX_DEPTH: $deep directories below it were not searched (raise --max-depth to collect them)"
+		msg="project search under $p stopped at --max-depth $MAX_DEPTH: $deep project files below it were not collected (raise --max-depth to collect them)"
 		say "warning: $msg"
 		record note "$msg"
 	fi

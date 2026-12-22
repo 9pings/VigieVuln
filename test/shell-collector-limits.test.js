@@ -39,6 +39,24 @@ test('project files below --max-depth are said, in the manifest and on stderr', 
 	assert.doesNotMatch(quiet.stderr, /--max-depth/);
 });
 
+test('R7: deep directories without manifests (a Java source tree) are not a limit; only manifests below the depth count', t => {
+	const {d, root} = host(t);
+	put(root, 'srv/api/pom.xml', '<project/>');
+	put(root, 'srv/api/services/api/src/main/java/com/acme/shop/api/Main.java', 'class Main {}');
+	put(root, 'srv/api/services/api/src/main/java/com/acme/shop/api/web/deeper/Other.java', 'class Other {}');
+	const out = path.join(d, 'tree');
+	const r = run(root, ['-d', out, '-p', '/srv/api']);
+	assert.equal(r.status, 0, r.stderr);
+	assert.doesNotMatch(fs.readFileSync(path.join(out, 'vigievuln-collect.txt'), 'utf8'), /--max-depth/, 'source directories are not manifests');
+	assert.doesNotMatch(r.stderr, /--max-depth/);
+	put(root, 'srv/api/services/api/src/main/java/com/acme/shop/api/web/pom.xml', '<project/>');
+	put(root, 'srv/api/services/api/src/main/java/com/acme/shop/api/web/deeper/package.json', '{}');
+	const again = path.join(d, 'again');
+	const r2 = run(root, ['-d', again, '-p', '/srv/api']);
+	assert.equal(r2.status, 0, r2.stderr);
+	assert.match(fs.readFileSync(path.join(again, 'vigievuln-collect.txt'), 'utf8'), /^note: project search under \/srv\/api stopped at --max-depth \d+: 2 project files below it were not collected/m);
+});
+
 test('a runtime version file of a parent directory that is a symbolic link is not followed', t => {
 	const {d, root} = host(t);
 	put(root, 'etc/shadow', 'root:$6$secret:1:0:99999:7:::\n');

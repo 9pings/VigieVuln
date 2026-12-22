@@ -162,8 +162,9 @@ vigievuln system scan server.tar.gz -o ./server-report
   searched `--max-depth` levels deep (default 6), without following symbolic links and
   without entering `node_modules`, `vendor`, `.git` or other package stores. The runtime
   version files of their parent directories, up to `/`, are copied too, never through a
-  symbolic link. Directories below `--max-depth` are not searched; the collector says so on
-  stderr and notes their count in `vigievuln-collect.txt`; `system scan` of the collected tree
+  symbolic link. Project files below `--max-depth` are not collected; the collector says so on
+  stderr and notes their count in `vigievuln-collect.txt` (project files it would have collected,
+  not directories: a deep source tree without them is no limit); `system scan` of the collected tree
   then reports the inventory incomplete and says why.
 - A non-empty `rpmdb.sqlite-wal` or `-journal` is copied and reported: an RPM transaction
   was in progress, and `system scan` refuses that database as inconsistent. Collect again
