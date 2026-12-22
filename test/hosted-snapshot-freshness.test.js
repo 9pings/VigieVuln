@@ -89,7 +89,10 @@ test('Drupal explicit snapshots and offline replay keep priority and max-age che
 		assert.equal((await runApplicationPlugins(root, { ...opts, drupalAdvisoriesPath: file })).findings.length, 1);
 		const offline = { ...opts, offline: true, liveDrupalAdvisoriesUrl: 'https://packages.drupal.org/8/security-advisories' };
 		assert.equal((await runApplicationPlugins(root, offline)).findings.length, 1);
-		await assert.rejects(runApplicationPlugins(root, { ...offline, maxAdvisoryAgeMs: 24 * 3600000 }), /stale/);
+		// Offline, a cached snapshot older than --max-advisory-age is not used: a dated limit, the scan goes on.
+		const refused = await runApplicationPlugins(root, { ...offline, maxAdvisoryAgeMs: 24 * 3600000 });
+		assert.equal(refused.findings.length, 0);
+		assert.equal(refused.diagnostics.find(d => d.savedData)?.savedData.state, 'too-old');
 		await assert.rejects(runApplicationPlugins(root, { ...opts, drupalAdvisoriesPath: file, maxAdvisoryAgeMs: 24 * 3600000 }), /stale/);
 		fs.unlinkSync(file);
 		const cold = await runApplicationPlugins(root, offline);

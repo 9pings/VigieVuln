@@ -343,7 +343,10 @@ test("Wordfence plugin uses targeted cache offline, preserves stale coverage and
 	assert.ok(coverage.some(c => c.diagnostic === "CMS_ADVISORY_STALE" && c.sourceSnapshot.stale));
 	assert.ok(coverage.some(c => c.diagnostic === "CMS_PROVIDER_NOT_QUERIED"));
 	assert.ok(coverage.every(c => c.result === "indeterminate"));
-	await assert.rejects(runApplicationPlugins(root, { ...opts, maxAdvisoryAgeMs: 3600000 }), /is stale/);
+	// Offline, older than --max-advisory-age: not used, a dated limit (the scan goes on).
+	const refused = await runApplicationPlugins(root, { ...opts, maxAdvisoryAgeMs: 3600000 });
+	assert.equal(refused.diagnostics.find(d => d.savedData)?.savedData.state, "too-old");
+	assert.equal(refused.coverage.some(c => c.diagnostic === "CMS_ADVISORY_STALE"), false);
 });
 
 test("Wordfence plugin live scan is end-to-end targeted and the next offline scan agrees", async t => {

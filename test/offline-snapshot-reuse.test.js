@@ -100,17 +100,20 @@ test("offline: a corrupt cached Drupal snapshot fails the scan like an invalid e
 	} finally { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(temp, { recursive: true, force: true }); }
 });
 
-test("offline: a cached snapshot past --max-advisory-age is rejected (the fallback honors freshness)", async () => {
+// Offline the saved data is taken as it is; one older than --max-advisory-age is no answer: as if none were
+// saved (a limit with its date), the scan goes on.
+test("offline: a cached snapshot past --max-advisory-age is not used (the fallback honors freshness)", async () => {
 	const temp = tempDir();
 	try {
 		const cacheDir = path.join(temp, "advisory-snapshots");
 		writeCached(cacheDir, "drupal-security-advisories.json", drupalSnapshot());
 		const root = path.join(__dirname, "fixtures", "drupal-custom");
 		const { deps } = await composer.collect(root);
-		await assert.rejects(() => runApplicationPlugins(root, { plugins: [drupal], selection: "drupal",
+		const result = await runApplicationPlugins(root, { plugins: [drupal], selection: "drupal",
 			resolvedDeps: deps, activeCodecIds: ["composer"], offline: true, advisoryCacheDir: cacheDir,
-			maxAdvisoryAgeMs: 3600 * 1000, now: Date.parse("2026-09-24T12:00:00.000Z") }),
-		/is stale/);
+			maxAdvisoryAgeMs: 3600 * 1000, now: Date.parse("2026-09-24T12:00:00.000Z") });
+		assert.equal(result.findings.length, 0);
+		assert.equal(result.diagnostics.find(d => d.savedData)?.savedData.state, "too-old");
 	} finally { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(temp, { recursive: true, force: true }); }
 });
 

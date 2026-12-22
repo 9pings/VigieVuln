@@ -32,10 +32,11 @@ test('system collection lists APK software including unknown versions and retain
   assert.equal(findings.cve.length,14);assert.equal(result.resolvedDeps.size,3);
  }
 });
-test('zero package inventory still assesses Android and missing cache remains blocking',async t=>{
+test('zero package inventory still assesses Android; offline, a missing saved feed is a dated limit',async t=>{
  const f=setup(t),target=await inventoryTarget(f.target,f.options);
  const result=await assessInventories([target],f.options);assert.equal(result.artifacts[0].androidUpdates.status,'unavailable');assert.equal(result.cveMatches.length,0);
- assert.ok(result.warnings.some(w=>w.reason==='android-security-updates'&&require('../lib/scan/reliability').isBlocking(w)));
+ // Offline, the saved data is the user's choice: a missing feed is a limit of the replay (savedData), not a failure.
+ assert.ok(result.artifacts[0].androidUpdates.warnings.some(w=>w.reason==='android-security-updates'&&w.kind==='limit'&&w.savedData?.state==='missing'));
 });
 test('reassessment replaces Android advisory coverage copied into an inventory',async t=>{
  const f=setup(t),target=await inventoryTarget(f.target,f.options),first=await assessInventories([target],f.options);
@@ -178,9 +179,10 @@ test('unavailable feed, unsupported SDK and indeterminate identity never render 
   f.put('system/build.prop',`ro.build.version.release=${release}\nro.build.version.sdk=${sdk}\nro.build.version.codename=REL\nro.build.version.security_patch=${patch}\n`);
   const target=await inventoryTarget(f.target,f.options),r=await assessInventories([target],f.options);
   assert.equal(r.artifacts[0].androidUpdates.status,state==='unavailable'?state:'indeterminate');assert.equal(r.cveMatches.length,0);
-  // A feed VigieVuln could not obtain is a failure; a release the feed does not carry or an identity
-  // the input does not establish is a limit, never shown as clean either.
-  assert.equal(buildFindings(payload(r)).summary.scanReliable,state!=='unavailable');
+  // Offline, a feed not saved is a limit of the replay (a feed VigieVuln could not obtain online is a
+  // failure); a release the feed does not carry or an identity the input does not establish is a
+  // limit. None is shown as clean.
+  assert.equal(buildFindings(payload(r)).summary.scanReliable,true);
   for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
    const html=render({...payload(r),locale}),body=DomUtils.textContent(block(html));
    assert.match(body,locale==='en'?en:fr);assert.doesNotMatch(body,/No missing|Aucune mise à jour.*manquante/);assert.equal(rows(html).length,0);

@@ -126,7 +126,10 @@ test('offline uses aged projection without network, including with a live URL, a
 	assertStale(result);
 	assert.equal(f.calls.length, 0);
 	assert.equal(fs.readFileSync(f.file, 'utf8'), f.original);
-	await assert.rejects(f.run({ ...offline, maxAdvisoryAgeMs: HOUR }), /is stale/);
+	// Offline, older than --max-advisory-age: not used, a dated limit (the scan goes on).
+	const refused = await f.run({ ...offline, maxAdvisoryAgeMs: HOUR });
+	assert.equal(refused.findings.length, 0);
+	assert.equal(refused.diagnostics.find(d => d.savedData)?.savedData.state, 'too-old');
 });
 
 test('online revalidation precedes strict max-age check; failed required source still fails', async t => {
