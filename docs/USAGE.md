@@ -1258,6 +1258,12 @@ profile moves `%APPDATA%`), `templates/<name>/` (your report templates) and `wat
 entries and everything about them: settings, findings of the last checks, queued alerts, history,
 `status.json`, the locks of running checks). Nothing there is ever deleted at startup.
 
+On Windows the watch state stays in `%APPDATA%\VigieVuln\watch\`, with the configuration, by choice: it is
+what the user keeps (entries, followed findings, queued alerts), not a cache. With a roaming profile it
+therefore travels with the profile, the last checks' findings included, and two machines that share the
+profile share their watch entries; a machine whose watch should stay its own sets `VIGIEVULN_CONFIG_DIR`
+to a local directory (the session already stays local, see above).
+
 The cache directory holds `cache.sqlite` (advisories, records, downloaded and derived resources),
 `proxy-scopes/<id>/` (the separate cache of each `--proxy-cache` origin) and `serve-cache/` (the store
 of `serve-cache`). It can be deleted at any time; offline scans then lack their saved data until it is
