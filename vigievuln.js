@@ -396,7 +396,7 @@ if (process.argv[2] === "diff") {
 	const counted = (k, n) => { const [one, many] = plurals[S.indexOf(k)].split("|"); return `${n.toLocaleString(lang === "fr" ? "fr-FR" : "en-US")} ${(lang === "fr" ? n < 2 : n === 1) ? one : many}`; };
 	const sev = Object.entries(s.cve.addedBySeverity).filter(([, n]) => n).map(([k, n]) => counted(k, n)).join(", ") || (lang === "fr" ? "aucune" : "none");
 	const delta = require("./lib/reports/delta").buildDelta(baseDoc, curDoc, { level: "low" });
-	process.stdout.write("\n" + require("./lib/reports/text").renderTerminal(delta, { lang, ascii: !/utf-?8/i.test(process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "UTF-8"),
+	process.stdout.write("\n" + require("./lib/reports/text").renderTerminal(delta, { lang, ascii: require("./lib/ui").asciiSigns(),
 		extra: { files: { baseline: basePath, current: curPath }, production: { added: newProd, bySeverity: sev } } }) + "\n");
 	if (jsonOut) {
 		const out = { tool: "vigievuln", kind: "fad-diff/1", baseline: basePath, current: curPath, summary: s, diff: d,

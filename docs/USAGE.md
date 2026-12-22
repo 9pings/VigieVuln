@@ -398,10 +398,22 @@ footer). A menu reads in three steps:
   application instances, images and systems, end-of-life declarations, configuration, data sources,
   warnings), appendices.
 
-Severity is never a colour alone: each level has a gauge mark, a word and a badge (█ Critical,
-▆ High, ▄ Medium, ▂ Low, · Unrated; ASCII `[####]` … `[?]`), known exploitation its own badge
-(☢︎ KEV), a malicious package ☣︎, an end of life ⌛. The same marks are used by the alerts and the
-terminal.
+Severity is never a colour or a sign alone: each level has a sign, a word and a badge (💣 Critical,
+🚨 High, ⚠️ Medium, 🔔 Low, ℹ️ Unrated; in French Critique, Majeure, Modérée, Mineure, Non notée),
+known exploitation its own badge (☠️ KEV), a malicious package ☣️, an end of life 🪦. The signs are
+Unicode emoji, the same characters in the page, the copied tickets, prompts and summaries, the alerts
+and the terminal: a copied text keeps them. In the page a subset of Noto Color Emoji (SIL Open Font
+License 1.1, embedded: 6 KB, nothing is downloaded) draws them the same way in Chrome, Edge and
+Firefox; Safari, which does not read that font format, draws them with the system's emoji font. Where
+no colour emoji font is available the sign may be drawn in black and white or not at all; the word
+in the badge still says the level. Charts, bars and legend swatches draw critical as a plain black
+segment (a charcoal one in the dark theme); the red border is the badge's. A chart copied or
+downloaded carries the font with it. The CSV and JSON work items keep the severity codes
+(`CRITICAL`, `HIGH`…), not the signs.
+Where a terminal cannot show emoji (a locale that is not UTF-8, the Linux console, the classic
+Windows console), the alerts printed by `watch check`, `diff` and the scan summary use ASCII forms:
+`[CRIT]` `[HIGH]` `[MED]` `[LOW]` `[INFO]` (in French `[CRIT]` `[MAJ]` `[MOD]` `[MIN]` `[INFO]`),
+`[KEV]`, `[MAL]`, `[EOL]`.
 
 | Option | What it does |
 | --- | --- |
@@ -446,8 +458,8 @@ the direct dependency that brings an indirect CVE when no dependency path names 
 modules chart, that modules are named by their descriptor file and counted only when they have a
 finding. A chart the page has to approximate says so in its caption.
 
-Copied tickets, prompts and summaries name a known exploitation with its sources: "☢︎ exploited
-(KEV, EUVD)", "☢︎ exploited (EUVD)"; KEV is written only for a vulnerability CISA KEV lists. The
+Copied tickets, prompts and summaries name a known exploitation with its sources: "☠️ exploited
+(KEV, EUVD)", "☠️ exploited (EUVD)"; KEV is written only for a vulnerability CISA KEV lists. The
 work items (JSON) carry `exploitedBy` per vulnerability. The configuration
 file can hold `reportTemplate`, `reportVars` (an object) and `reportUrl`.
 
@@ -621,9 +633,9 @@ Where alerts go (`add`, `update`, and `defaults` for new entries):
 
 | Option | What it does |
 | --- | --- |
-| `--mail <address...>` | Plain-text e-mail through a sendmail-compatible program (`watch defaults --sendmail <program>`, default `/usr/sbin/sendmail`; `--mail-from <address>`). No SMTP credentials in VigieVuln. Subject: `[VigieVuln] prod-1: 2 alerts (█ 1 critical, ☢︎ 1 KEV)`, RFC 2047 encoded. |
+| `--mail <address...>` | Plain-text e-mail through a sendmail-compatible program (`watch defaults --sendmail <program>`, default `/usr/sbin/sendmail`; `--mail-from <address>`). No SMTP credentials in VigieVuln. Subject: `[VigieVuln] prod-1: 2 alerts (💣 1 critical, ☠️ 1 KEV)`, RFC 2047 encoded. |
 | `--command <program>` | Runs the program, without a shell, with the alert JSON on standard input and `VIGIEVULN_WATCH_NAME`, `VIGIEVULN_WATCH_KIND`, `VIGIEVULN_WATCH_ALERTS`, `VIGIEVULN_WATCH_MAX_SEVERITY` set; 60 s at most (SIGTERM, then SIGKILL 5 s later). |
-| `--webhook <url>`, `--webhook-format json\|slack\|ntfy` | POSTs the alert JSON, a Slack message (`{"text": …}`) or an ntfy notification (text with `Title`, `Priority` high for KEV or critical, `Tags`). HTTPS only (plain HTTP to this machine only), 15 s, never redirected to another host. |
+| `--webhook <url>`, `--webhook-format json\|slack\|ntfy` | POSTs the alert JSON, a Slack message (`{"text": …}`) or an ntfy notification (text with `Title`, `Priority` high for KEV or critical, `Tags`: the emoji of the worst severity among the alerts, `bomb`, `rotating_light`, `warning`, `bell` or `information_source`, then `skull_and_crossbones` for known exploitation, `biohazard` for a malicious package, `headstone` for an end of life; `exclamation` for an alert that is only a notice of the check). HTTPS only (plain HTTP to this machine only), 15 s, never redirected to another host. |
 | `--hosted` | Also monitored by the hosted service, which e-mails you itself (see below). |
 | `--exclude <regex>` | With `--hosted`: packages whose name matches are not sent (internal packages). A project matches `namespace:name` (or the name alone), a system the package or its source package. |
 
@@ -637,8 +649,12 @@ in the entry's language: an alert is never lost to its wording. The alert JSON i
 
 Mail, Slack, ntfy and terminal texts come from logic-free templates (`mail.subject`, `mail.body`,
 `slack`, `ntfy.title`, `ntfy.body`, `terminal`, and for a fleet `fleet.mail.body`, `fleet.slack`,
-`fleet.ntfy.body`, each `.fr` and `.en`), with the marks of the
-severity scale (█ ▆ ▄ ▂ ·, ☢︎ KEV, ⌛ EOL). A report template overrides any of them in its `alerts/`
+`fleet.ntfy.body`, each `.fr` and `.en`), with the signs of the
+severity scale (💣 🚨 ⚠️ 🔔 ℹ️, ☠️ KEV, ☣️ malicious, 🪦 EOL, as Unicode characters, Slack included; a
+notice of the check is ❗). A template receives them prepared: `{{mark}}` (the sign), `{{severity}}`
+(the word), `{{severityText}}` (sign and word), `{{kevTag}}`, `{{malTag}}`, `{{eolTag}}`; with ASCII
+forms where the channel asks for them (the terminal without emoji). A report template overrides any
+of them in its `alerts/`
 directory (`<channel>[.fr|.en].txt`): `{{x}}`, `{{#x}}…{{/x}}`, `{{^x}}…{{/x}}` and nothing else;
 each channel escapes its own values (Slack `&<>`, headers on one line); a body template must show, at
 its top level (not inverted, not inside another section), `{{#incomplete}}` with a text or value,

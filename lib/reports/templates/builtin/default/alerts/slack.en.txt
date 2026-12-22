@@ -1,5 +1,5 @@
 *[{{brand.name}}] {{entry.name}}: {{headline}}*
-{{summaryLine}} · checked {{checkedAt}}{{#incomplete}} · :warning: incomplete check, nothing is reported resolved: {{reasons}}{{/incomplete}}
+{{summaryLine}} · checked {{checkedAt}}{{#incomplete}} · ❗ incomplete check, nothing is reported resolved: {{reasons}}{{/incomplete}}
 {{#collection}}
 Inventory {{text}}
 {{/collection}}
@@ -7,7 +7,7 @@ Inventory {{text}}
 {{eolTag}} *{{product}}*: {{#soon}}end of life on {{since}}{{/soon}}{{^soon}}end of life since {{since}}{{/soon}}{{#moveTo}} → {{moveTo}}{{/moveTo}}
 {{/eol}}
 {{#notices}}
-:warning: *{{label}}*: {{message}}
+❗ *{{label}}*: {{message}}
 {{/notices}}
 {{#groups}}
 

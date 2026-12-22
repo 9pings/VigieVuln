@@ -1,7 +1,9 @@
 'use strict';
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const terminal=require('../lib/reports/terminal');
-function capture(fn){const chunks=[],log=console.log,write=process.stdout.write;console.log=(...a)=>chunks.push(a.join(' ')+'\n');process.stdout.write=s=>{chunks.push(String(s));return true;};try{fn();}finally{console.log=log;process.stdout.write=write;}return chunks.join('').replace(/\x1b\[[0-9;]*m/g,'');}
+// A terminal without emoji (a locale that is not UTF-8): the words alone, as before the signs (ui.asciiSigns).
+function capture(fn){const locale=process.env.LC_ALL;process.env.LC_ALL='C';try{return captureRaw(fn);}finally{if(locale===undefined)delete process.env.LC_ALL;else process.env.LC_ALL=locale;}}
+function captureRaw(fn){const chunks=[],log=console.log,write=process.stdout.write;console.log=(...a)=>chunks.push(a.join(' ')+'\n');process.stdout.write=s=>{chunks.push(String(s));return true;};try{fn();}finally{console.log=log;process.stdout.write=write;}return chunks.join('').replace(/\x1b\[[0-9;]*m/g,'');}
 const dep=(id,extra={})=>({ecosystem:'system',name:'openssl',artifactId:'openssl',version:'3.0.1-1',manager:'dpkg',packageType:'deb',artifactTargetId:id,...extra});
 const match=(id,cveId,severity,extra={})=>({dep:dep(id),cve:{id:cveId,severity,...extra}});
 
@@ -13,7 +15,10 @@ test('project and system scans share the labels of a finding',()=>{
  const line=capture(()=>console.log(terminal.findingLine(match('t','CVE-1','HIGH',{epssPercentile:0.42,kev:true,kevVendor:'OpenSSL',kevProduct:'OpenSSL'}))));
  assert.match(line,/HIGH\s+CVE-1\s+deb:openssl:3\.0\.1-1 epss 42% {2}KEV {2}OpenSSL/);
  assert.doesNotMatch(capture(()=>console.log(terminal.findingLine(match('t','CVE-1','HIGH',{epssPercentile:0.42}),{scores:false}))),/epss/);
- assert.equal(terminal.fmtStats({critical:1,low:2}).replace(/\x1b\[[0-9;]*m/g,''),'1 critical  2 low');
+ assert.equal(terminal.fmtStats({critical:1,low:2},{ascii:true}).replace(/\x1b\[[0-9;]*m/g,''),'1 critical  2 low');
+ // Where the terminal shows emoji, the sign of each level before its count; nothing is aligned after a sign.
+ assert.equal(terminal.fmtStats({critical:1,high:2,medium:3,low:4,unknown:5},{ascii:false}).replace(/\x1b\[[0-9;]*m/g,''),'💣 1 critical  🚨 2 high  ⚠️ 3 medium  🔔 4 low  ℹ️ 5 unrated');
+ assert.equal(terminal.kevBadge(2,{ascii:false}).replace(/\x1b\[[0-9;]*m/g,''),' ☠️ 2 KEV ');
  assert.equal(terminal.proxyLabel('https://user:secret@proxy.example/path?token=x'),'https://proxy.example/path');
  assert.equal(terminal.proxyLabel('not a url'),'configured');
 });
@@ -44,4 +49,15 @@ test('scan issues name the check a folded warning comes from',()=>{
  const out=capture(()=>terminal.printScanWarnings([{type:'scan-reliability',message:'system-osv: not-run (advisories).',reliabilityFailure:true}]));
  assert.match(out,/1 scan issue\b/);
  assert.match(out,/\[scan-reliability\] system-osv: not-run/);
+});
+
+test('the terminal shows the signs as emoji where it can, their ASCII forms elsewhere',()=>{
+ const {asciiSigns}=require('../lib/ui');
+ assert.equal(asciiSigns({LANG:'fr_FR.UTF-8'},'linux'),false);
+ assert.equal(asciiSigns({},'darwin'),false,'no locale set: UTF-8, as diff assumed until now');
+ assert.equal(asciiSigns({LANG:'C'},'linux'),true);
+ assert.equal(asciiSigns({LC_ALL:'en_US.ISO-8859-1',LANG:'en_US.UTF-8'},'linux'),true);
+ assert.equal(asciiSigns({LANG:'C.UTF-8',TERM:'linux'},'linux'),true,'the Linux console has no emoji font');
+ assert.equal(asciiSigns({},'win32'),true,'the classic Windows console host');
+ assert.equal(asciiSigns({WT_SESSION:'x'},'win32'),false,'Windows Terminal');
 });

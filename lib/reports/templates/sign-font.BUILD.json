@@ -1,0 +1,23 @@
+{
+	"_comment": "Written by tools/sign-font/build.py; do not edit.",
+	"name": "Noto Color Emoji (subset: VigieVuln Signs)",
+	"version": "2.057",
+	"license": "OFL-1.1",
+	"repository": "https://github.com/googlefonts/noto-emoji",
+	"source": "https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/2D/fonts/Noto-COLRv1.ttf",
+	"sourceSha256": "b8e25ea68db82f9e4d0aee921f4420be2be39887bd5c893a2ad98710531f9d0c",
+	"unicodes": [
+		"U+1F4A3",
+		"U+1F6A8",
+		"U+26A0",
+		"U+1F514",
+		"U+2139",
+		"U+1FAA6",
+		"U+2620",
+		"U+2623",
+		"U+FE0F"
+	],
+	"files": {
+		"sign-font.js (woff2)": "c0ba599e7f43be2fd92673ac90d277b981042a21ddc61e07dd58a3372fb5c1dc"
+	}
+}

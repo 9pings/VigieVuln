@@ -26,21 +26,37 @@ test('the model keeps one lane per family and counts the production findings of 
 	assert.equal(details.scans.length, 1);
 });
 
-test('severity scale: gauge marks, the words of the maintainer, KEV radioactive, ASCII fallbacks', () => {
-	assert.equal(S.text('CRITICAL', 'fr'), '█ Critique');
-	assert.equal(S.text('HIGH', 'fr'), '▆ Majeure');
-	assert.equal(S.text('MEDIUM', 'en'), '▄ Medium');
-	assert.equal(S.text('LOW', 'en', { ascii: true }), '[#---] Low');
-	assert.equal(S.text('UNKNOWN', 'fr', { ascii: true }), '[?] Non notée');
-	assert.equal(S.text('kev', 'fr'), '\u2622\uFE0E KEV');
+test('severity scale: emoji signs, the words of the maintainer, ASCII fallbacks per language', () => {
+	// The same Unicode characters everywhere, with the emoji variation selector where the character has a text form.
+	assert.equal(S.text('CRITICAL', 'fr'), '\u{1F4A3} Critique');
+	assert.equal(S.text('HIGH', 'fr'), '\u{1F6A8} Majeure');
+	assert.equal(S.text('MEDIUM', 'en'), '\u26A0\uFE0F Medium');
+	assert.equal(S.text('LOW', 'en'), '\u{1F514} Low');
+	assert.equal(S.text('UNKNOWN', 'fr'), '\u2139\uFE0F Non notée');
+	assert.equal(S.text('kev', 'fr'), '\u2620\uFE0F KEV');
+	assert.equal(S.text('eol', 'en'), '\u{1FAA6} EOL');
+	assert.equal(S.text('mal', 'fr'), '\u2623\uFE0F Contaminé');
+	assert.deepEqual([0, 1, 2, 3, 4, 'kev', 'mal', 'eol'].map(l => S.mark(l)).join(' '), '💣 🚨 ⚠️ 🔔 ℹ️ ☠️ ☣️ 🪦');
+	// ASCII: the forms of each language for the levels, the same for the signals.
+	assert.deepEqual([0, 1, 2, 3, 4].map(l => S.mark(l, { ascii: true, lang: 'fr' })), ['[CRIT]', '[MAJ]', '[MOD]', '[MIN]', '[INFO]']);
+	assert.deepEqual([0, 1, 2, 3, 4].map(l => S.mark(l, { ascii: true, lang: 'en' })), ['[CRIT]', '[HIGH]', '[MED]', '[LOW]', '[INFO]']);
+	assert.equal(S.text('LOW', 'en', { ascii: true }), '[LOW] Low');
+	assert.equal(S.text('UNKNOWN', 'fr', { ascii: true }), '[INFO] Non notée');
+	assert.equal(S.text('HIGH', 'fr', { ascii: true }), '[MAJ] Majeure');
 	assert.equal(S.text('kev', 'fr', { ascii: true }), '[KEV]');
-	assert.equal(S.text('eol', 'en'), '\u231B EOL');
-	assert.equal(S.text('mal', 'fr'), '\u2623\uFE0E Contaminé');
+	assert.equal(S.text('eol', 'fr', { ascii: true }), '[EOL]');
+	assert.equal(S.text('mal', 'en', { ascii: true }), '[MAL] Malicious');
+	// The signs the embedded font draws: exactly these eight characters.
+	assert.deepEqual(S.SIGNS.map(c => c.codePointAt(0).toString(16)), ['1f4a3', '1f6a8', '26a0', '1f514', '2139', '2620', '2623', '1faa6']);
 	assert.deepEqual(S.WORDS.en, ['Critical', 'High', 'Medium', 'Low', 'Unrated']);
 	// Critical is the same black badge in both themes, with a red border and red ink.
 	const light = S.SETS.final.pills('light')(S.SETS.final.colors.light)[0], dark = S.SETS.final.pills('dark')(S.SETS.final.colors.dark)[0];
 	assert.equal(light.bg, dark.bg); assert.equal(light.ink, dark.ink);
 	assert.equal(S.SETS.final.colors.dark[0], '#1d1d21');
+	// Charts and bars: no outline of its own for critical; on a dark surface it is lifted so that it stays visible.
+	assert.equal(S.SETS.final.barStroke, undefined);
+	assert.equal(S.SETS.final.chartColors.light[0], '#1d1d21');
+	assert.notEqual(S.SETS.final.chartColors.dark[0], '#1d1d21');
 });
 
 test('templates: the default and the example load; the rejected example gives exactly its errors', () => {

@@ -9,7 +9,8 @@
  * package-lock.json and the installed packages.
  *
  * Every runtime package of the lockfile is listed with the license files it ships, and
- * every library built into the repository (hivex) with the notices kept under licenses/.
+ * every library or font built into the repository (hivex, the Noto Color Emoji subset of the report's signs)
+ * with the notices kept under licenses/.
  * Identical texts are stored once.
  */
 'use strict';
@@ -23,7 +24,9 @@ const NOTICE_FILE = /licen[cs]e|copying|notice|copyright/i;
 const EXTRA = { '7z-wasm': ['licenses/7z-wasm/LGPL-2.1.txt'] };
 // Libraries shipped inside the repository instead of installed by npm: each has a build
 // record naming its version, and its notices under licenses/.
-const VENDORED = [{ record: 'lib/system-inventory/windows/hivex/BUILD.json', files: ['licenses/hivex/COPYRIGHT', 'licenses/hivex/LICENSE', 'licenses/hivex/EMSCRIPTEN-LICENSE', 'licenses/hivex/MUSL-COPYRIGHT'] }];
+const VENDORED = [{ record: 'lib/system-inventory/windows/hivex/BUILD.json', files: ['licenses/hivex/COPYRIGHT', 'licenses/hivex/LICENSE', 'licenses/hivex/EMSCRIPTEN-LICENSE', 'licenses/hivex/MUSL-COPYRIGHT'] },
+	// The signs of the severity scale in the HTML pages: a subset of Noto Color Emoji (tools/sign-font/build.py).
+	{ record: 'lib/reports/templates/sign-font.BUILD.json', files: ['licenses/noto-emoji/COPYRIGHT', 'licenses/noto-emoji/LICENSE'] }];
 // Texts are kept as shipped; only the line endings and the blank lines around them are normalised.
 const text = file => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^\n+/, '').replace(/\s+$/, '') + '\n';
 

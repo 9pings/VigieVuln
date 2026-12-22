@@ -1,0 +1,7 @@
+Copyright 2022 Google Inc.
+
+Noto Color Emoji, Version 2.057;GOOG;noto-emoji:20260911:fc4ca365e7c20e78278ae702aa20434bfe704c8f
+https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/2D/fonts/Noto-COLRv1.ttf
+
+VigieVuln embeds a subset of this font (the 8 signs of its severity scale), renamed "VigieVuln Signs",
+in the HTML pages it writes, as allowed by the SIL Open Font License 1.1.

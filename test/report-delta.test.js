@@ -106,7 +106,7 @@ test('the delta page is self-contained: CSP with the hashes of its styles, no sc
 	const delta = buildDelta(doc([]), doc([hostile, finding('CVE-8', 'b', '2', { severity: 'UNKNOWN' })]));
 	for (const lang of ['fr', 'en']) {
 		const html = deltaPage(delta, { lang });
-		assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-[^']+' 'sha256-[^']+'; img-src data:; base-uri 'none'; form-action 'none'">/);
+		assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-[^']+' 'sha256-[^']+'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">/);
 		const styles = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => "'sha256-" + crypto.createHash('sha256').update(m[1], 'utf8').digest('base64') + "'");
 		for (const hash of styles) assert.ok(html.includes(hash));
 		assert.doesNotMatch(html, /<script|<[a-z][^>]*\s(?:style|on[a-z]+)=/i);

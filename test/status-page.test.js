@@ -110,7 +110,7 @@ test('the page: self-contained, hashed policy, nothing loadable, values escaped,
 	const hostile = entry('<img src=x onerror=alert(1)>', { result: 'failed', reason: '</script><script>alert(2)</script>' });
 	for (const lang of ['fr', 'en']) {
 		const { html, csp } = statusPage(status([hostile, entry('b')]), { lang, title: 'veille-01', now: NOW });
-		assert.match(csp, /^default-src 'none'; connect-src 'self'; script-src 'sha256-[^']+'; style-src 'sha256-[^']+' 'sha256-[^']+'; img-src data:; base-uri 'none'; form-action 'none'$/);
+		assert.match(csp, /^default-src 'none'; connect-src 'self'; script-src 'sha256-[^']+'; style-src 'sha256-[^']+' 'sha256-[^']+'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'$/);
 		assert.ok(html.includes(`content="${csp}"`));
 		const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 		assert.equal(scripts.length, 1);

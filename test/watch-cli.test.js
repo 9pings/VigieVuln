@@ -61,7 +61,7 @@ test('system watch: baseline, fix available, resolved; mail and command receive 
 	await f.seed(true);
 	r = f.run(['system', 'watch', 'check', '--tag', 'prod']);
 	assert.equal(r.status, 1, out(r));
-	assert.match(r.stdout, /Fix available: CVE-2026-0001 — \u2588 Critical 9\.8\n\s+specimen 1\.0-1 \(deb · debian 12\)\n\s+Fixed in: 1\.0-2/);
+	assert.match(r.stdout, /Fix available: CVE-2026-0001 — (?:\u{1F4A3}|\[CRIT\]) Critical 9\.8\n\s+specimen 1\.0-1 \(deb · debian 12\)\n\s+Fixed in: 1\.0-2/u);
 	const alert = JSON.parse(fs.readFileSync(got, 'utf8'));
 	assert.equal(alert.schema, 'vigievuln-watch-alert/1');
 	assert.deepEqual(alert.events.map(e => [e.entry, e.type, e.id, e.fixedIn, e.previous.fixedIn]), [['db', 'fix-available', 'CVE-2026-0001', '1.0-2', null]]);
@@ -70,7 +70,7 @@ test('system watch: baseline, fix available, resolved; mail and command receive 
 	const message = fs.readFileSync(mail, 'utf8');
 	assert.match(message, /^-i -f vigie@example.org -- ops@example.org\n/);
 	const subject = /\nSubject: ([^\r\n]+)\r\n/.exec(message)[1];
-	assert.equal(require('../lib/reports/text').decodeHeader(subject), '[VigieVuln] db: 1 alert (\u2588 1 critical)');
+	assert.equal(require('../lib/reports/text').decodeHeader(subject), '[VigieVuln] db: 1 alert (\u{1F4A3} 1 critical)');
 
 	f.packages('1.0-2'); f.collect();
 	r = f.run(['system', 'watch', 'check', 'db', '--quiet']);

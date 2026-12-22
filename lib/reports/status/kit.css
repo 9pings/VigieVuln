@@ -48,10 +48,12 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
 .chip.info { color: var(--ink-2); }
 .tag { font-size: 0.78rem; color: var(--ink-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
-.g { width: 12px; height: 12px; flex: none; vertical-align: -1.5px; fill: currentColor; }
+.g { display: inline-block; flex: none; width: 1.3em; height: 1.2em; line-height: 1.2; overflow: hidden; white-space: pre; text-align: left; vertical-align: -0.24em;
+	font-family: var(--font-sign); font-style: normal; font-weight: 400; letter-spacing: 0; text-transform: none; text-decoration: none; font-variant: normal; }
 .gc-0 { color: var(--p0-mark); } .gc-1 { color: var(--p1-mark); } .gc-2 { color: var(--p2-mark); } .gc-3 { color: var(--p3-mark); } .gc-4 { color: var(--p4-mark); }
-.pill { display: inline-flex; align-items: center; gap: 5px; min-height: 22px; padding: 1px 9px 1px 7px; border-radius: 99px; line-height: 1; font-size: 0.8rem; font-weight: 650; white-space: nowrap; border: 1.5px solid transparent; vertical-align: middle; }
-.pill .g { width: 13px; height: 13px; }
+/* Inline, not flex: a selected badge is copied on one line, "💣 1 critique" (flex items would be copied apart). */
+.pill { display: inline-block; padding: 1.5px 9px 1.5px 7px; border-radius: 99px; line-height: 18px; font-size: 0.8rem; font-weight: 650; white-space: nowrap; border: 1.5px solid transparent; vertical-align: middle; }
+.pill .g { font-size: 1.12em; width: 1.25em; margin-right: 4px; vertical-align: -0.27em; }
 .pill.s0 { --pill-bg: var(--p0-bg); background: var(--p0-bg); color: var(--p0-ink); border: 2px solid var(--p0-line); font-weight: 800; }
 .pill.s1 { --pill-bg: var(--p1-bg); background: var(--p1-bg); color: var(--p1-ink); border-color: var(--p1-line); font-weight: 750; }
 .pill.s2 { --pill-bg: var(--p2-bg); background: var(--p2-bg); color: var(--p2-ink); border-color: var(--p2-line); }
@@ -65,13 +67,13 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .pill.eol.unsupported { background: transparent; color: var(--eol-text); border-color: color-mix(in srgb, var(--eol-bg) 45%, transparent); border-style: dotted; font-weight: 600; }
 .pill.n { padding: 1px 8px 1px 6px; font-variant-numeric: tabular-nums; }
 .pill.zero { background: transparent; color: var(--ink-3); border: 1.5px solid var(--line); font-weight: 500; box-shadow: none; }
-.pill.zero .g { color: var(--ink-3); opacity: 0.55; }
+.pill.zero .g { color: var(--ink-3); opacity: 0.55; filter: grayscale(1); }
 .sev { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sev .score { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 0.86rem; }
 .sevcounts { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 0.84rem; }
 .bar { display: block; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
 .bar svg { display: block; width: 100%; }
-.bar .s0 { fill: var(--sev-critical); stroke: var(--sev-critical-stroke, none); stroke-width: 2; } .bar .s1 { fill: var(--sev-high); } .bar .s2 { fill: var(--sev-medium); } .bar .s3 { fill: var(--sev-low); } .bar .s4 { fill: var(--sev-unknown); }
+.bar .s0 { fill: var(--sev-critical); } .bar .s1 { fill: var(--sev-high); } .bar .s2 { fill: var(--sev-medium); } .bar .s3 { fill: var(--sev-low); } .bar .s4 { fill: var(--sev-unknown); }
 .bar .ok { fill: var(--ok); } .bar .rest { fill: var(--line-strong); }
 .banner { display: flex; gap: 12px; align-items: flex-start; padding: 11px 15px; border-radius: calc(var(--radius) + 2px); border: 1px solid var(--line); background: var(--surface); margin-bottom: 14px; }
 .banner.fail { border-color: var(--fail); background: color-mix(in srgb, var(--fail) 7%, var(--surface)); }
@@ -80,7 +82,7 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .banner b { margin-right: 6px; }
 .fact { border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 11px; background: var(--surface); }
 .fact .v { font-size: 1.6rem; font-weight: 650; line-height: 1.1; display: flex; align-items: center; gap: 6px; }
-.fact .v .g { width: 18px; height: 18px; }
+.fact .v .g { font-size: 0.7em; }
 .fact .k { font-size: 0.82rem; color: var(--ink-2); margin-top: 2px; }
 .fact.alert { border-color: var(--fail); }
 .fact.kev .g { color: var(--kev-mark); }

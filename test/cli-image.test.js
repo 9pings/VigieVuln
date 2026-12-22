@@ -151,7 +151,7 @@ test('system scan shows the banner, what is scanned, the steps and a complete su
  assert.match(shown,/▸ Results\n\n  \S+  root filesystem\n/);
  assert.match(shown,/system\s+debian \(12\)|system\s+Debian/i);
  assert.match(shown,/components\s+1 — 1 OS packages \(dpkg\)/);
- assert.match(shown,/findings\s+1  1 unrated/);
+ assert.match(shown,/findings\s+1  (?:\u2139\uFE0F )?1 unrated/u);
  assert.match(shown,/assessment\s+complete/);
  assert.match(shown,/UNKNOWN\s+CVE-2024-12345\s+deb:specimen:1\.0-1/);
  assert.match(shown,new RegExp(`Findings JSON → ${path.join(out,'findings.json').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}`));

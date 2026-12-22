@@ -29,7 +29,7 @@ test('escaping belongs to the channel: one line, no injected header, no Slack me
 	assert.equal(T.render('{{v}}', { v: '<img onerror="x">' }, 'html'), '&lt;img onerror=&quot;x&quot;&gt;');
 	assert.equal(T.render('{{v}}', { v: 'x'.repeat(300) }, 'header').length, 180);
 	// Header values: ASCII on the wire, RFC 2047 encoded-words of at most 75 characters, read back as written.
-	const subject = '[VigieVuln] prod: 3 alerts (\u2588 1 critical, \u2622\uFE0E 1 KEV, \u231B 1 EOL) ' + 'é'.repeat(40);
+	const subject = '[VigieVuln] prod: 3 alerts (\u{1F4A3} 1 critical, \u2620\uFE0F 1 KEV, \u{1FAA6} 1 EOL) ' + 'é'.repeat(40);
 	const header = T.headerValue(subject);
 	assert.match(header, /^[\x20-\x7e]+$/);
 	for (const word of header.split(' ')) assert.ok(word.length <= 75, word);
@@ -50,15 +50,21 @@ test('every channel, in French and English, with the marks of the severity scale
 		const out = channels.renderAlert(alert, { lang });
 		const all = [out.subject, out.text, out.slack.text, out.ntfy.title, out.ntfy.body];
 		for (const text of all) { assert.doesNotMatch(text, /\{\{|\}\}/); assert.ok(text.trim()); }
-		assert.ok(out.subject.includes('\u2588 1') && out.subject.includes('\u2622\uFE0E 1 KEV'), out.subject);
-		assert.ok(out.text.includes(lang === 'fr' ? '\u2588 Critique' : '\u2588 Critical'));
-		assert.ok(out.text.includes(lang === 'fr' ? '\u2584 Modérée' : '\u2584 Medium'), 'the severity before a worse event');
+		assert.ok(out.subject.includes('\u{1F4A3} 1') && out.subject.includes('\u2620\uFE0F 1 KEV'), out.subject);
+		assert.ok(out.text.includes(lang === 'fr' ? '\u{1F4A3} Critique' : '\u{1F4A3} Critical'));
+		assert.ok(out.text.includes(lang === 'fr' ? '\u26A0\uFE0F Modérée' : '\u26A0\uFE0F Medium'), 'the severity before a worse event');
+		assert.ok(out.slack.text.includes('\u{1F4A3} ') && !/:[a-z_]+:/.test(out.slack.text), 'Slack: the Unicode characters, not short codes');
+		assert.ok(out.slack.text.includes('\u2757 '), 'a notice of the check: ❗, not the ⚠️ of a medium severity');
+		// ntfy: its emoji tags, the worst severity first, then known exploitation.
+		assert.deepEqual(out.ntfy.tags, ['bomb', 'skull_and_crossbones']);
 		assert.ok(out.text.includes('the inventory is 40 days old'));
 		assert.ok(out.text.includes(lang === 'fr' ? 'Inventaire collecté le 2026-12-18 07:14 UTC, il y a 3 jours' : 'Inventory collected 2026-12-18 07:14 UTC, 3 days ago'));
 		assert.equal(out.ntfy.priority, 'high');
 	}
 	const ascii = channels.renderAlert(alert, { lang: 'en', ascii: true });
-	assert.ok(ascii.text.includes('[####] Critical') && ascii.text.includes('[KEV]'));
+	assert.ok(ascii.text.includes('[CRIT] Critical') && ascii.text.includes('[KEV]'));
+	assert.match(ascii.text, /^[\x00-\x7e\u00a0-\u00ff\u2013\u2014\u2019\u2192\u2026\u00b7]*$/, 'no sign left in the ASCII form');
+	assert.ok(channels.renderAlert(alert, { lang: 'fr', ascii: true }).text.includes('[MOD] Modérée'));
 	assert.match(ascii.subject, /^[\x20-\x7e]+$/);
 	// An incomplete check says so in every channel, and never announces anything resolved from it.
 	const incomplete = channels.renderAlert(alertOf([event(1)], { complete: false, incomplete: ['NVD unreachable'] }), { lang: 'en' });
@@ -119,7 +125,7 @@ test('terminal rendering of a delta (vigievuln diff), both languages', () => {
 	const en = channels.renderTerminal(delta, { lang: 'en', extra: { files: { baseline: 'a.json', current: 'b.json' }, production: { added: 1, bySeverity: '1 high' } } });
 	assert.match(en, /^Differential audit  shop/);
 	assert.match(en, /New {19}1\n  Worse {17}1\n  Fix now available {5}0\n  Resolved {14}1\n  Unchanged {13}0/);
-	assert.match(en, /\u2588 Critical  CVE-1 .* \(before: \u2586 High\)/u);
+	assert.match(en, /\u{1F4A3} Critical  CVE-1 .* \(before: \u{1F6A8} High\)/u);
 	assert.match(en, /New production CVE findings: 1  \(1 high\)/);
 	const fr = channels.renderTerminal(delta, { lang: 'fr' });
 	assert.match(fr, /^Audit différentiel  shop/);
@@ -137,4 +143,15 @@ test('every alert template of the default template exists in French and English,
 	}
 	assert.ok(stems.has('fleet.mail.body') && stems.has('fleet.slack') && stems.has('fleet.ntfy.body'));
 	assert.deepEqual(channels.validateAlertTemplates(channels.DEFAULT_DIR).errors, []);
+});
+
+test('ntfy tags: the emoji short names of the worst severity and of each signal', () => {
+	const tags = events => channels.ntfyTags({ events });
+	assert.deepEqual(tags([event(1, { severity: 'LOW' }), event(2, { severity: 'MEDIUM', malicious: true })]), ['warning', 'biohazard']);
+	assert.deepEqual(tags([event(1, { severity: 'HIGH', kev: true })]), ['rotating_light', 'skull_and_crossbones']);
+	assert.deepEqual(tags([event(1, { severity: 'UNKNOWN' })]), ['information_source']);
+	assert.deepEqual(tags([event(1, { severity: 'LOW' })]), ['bell']);
+	assert.deepEqual(tags([{ type: 'eol', message: 'debian 10' }]), ['headstone']);
+	assert.deepEqual(tags([{ type: 'check-failing', message: 'x' }]), ['exclamation'], 'a notice is not a medium severity');
+	assert.deepEqual(tags([event(1, { type: 'resolved', severity: 'CRITICAL' })]), ['information_source'], 'a resolved finding is no alarm');
 });

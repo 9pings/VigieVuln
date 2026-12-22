@@ -1,6 +1,6 @@
 *{{entry.name}}* — {{headline}}
 {{#incomplete}}
-:warning: hôtes non vérifiés complètement : {{count}}
+❗ hôtes non vérifiés complètement : {{count}}
 {{/incomplete}}
 {{#eol}}
 {{eolTag}} *{{product}}* : fin de vie depuis le {{since}}, {{hosts}} hôtes{{#moveTo}} → {{moveTo}}{{/moveTo}}

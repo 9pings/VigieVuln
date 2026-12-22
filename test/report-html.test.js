@@ -162,8 +162,8 @@ test('copied texts: an exploitation is named with its sources, KEV only when CIS
 			const family = lang === 'fr' ? /exploitées? \(KEV\/EUVD\)/ : /exploited \(KEV\/EUVD\)/;
 			assert.ok(/CVE-2021-44228/.test(line) || family.test(line) || /^\| ID \|/.test(line), `KEV next to an EUVD-only exploitation: ${line}`);
 		}
-		assert.match(texts, lang === 'fr' ? /☢︎ exploitée \(EUVD\)\u00a0: CVE-2020-36518/ : /☢︎ exploited \(EUVD\): CVE-2020-36518/);
-		assert.match(texts, /\| CVE-2020-36518 \|[^\n]*\| ☢︎ EUVD \|/);
+		assert.match(texts, lang === 'fr' ? /☠️ exploitée \(EUVD\)\u00a0: CVE-2020-36518/ : /☠️ exploited \(EUVD\): CVE-2020-36518/);
+		assert.match(texts, /\| CVE-2020-36518 \|[^\n]*\| ☠️ EUVD \|/);
 		const json = JSON.parse(D.render(c, acts, 'json'));
 		const v = json.items.flatMap(x => x.vulnerabilities.list);
 		assert.deepEqual(v.find(x => x.id === 'CVE-2021-44228').exploitedBy, ['KEV', 'EUVD']);

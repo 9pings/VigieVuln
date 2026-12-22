@@ -1,5 +1,5 @@
 *[{{brand.name}}] {{entry.name}} : {{headline}}*
-{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · :warning: vérification incomplète, rien n’est annoncé comme résolu : {{reasons}}{{/incomplete}}
+{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · ❗ vérification incomplète, rien n’est annoncé comme résolu : {{reasons}}{{/incomplete}}
 {{#collection}}
 Inventaire {{text}}
 {{/collection}}
@@ -7,7 +7,7 @@ Inventaire {{text}}
 {{eolTag}} *{{product}}* : {{#soon}}fin de vie le {{since}}{{/soon}}{{^soon}}fin de vie depuis le {{since}}{{/soon}}{{#moveTo}} → {{moveTo}}{{/moveTo}}
 {{/eol}}
 {{#notices}}
-:warning: *{{label}}* : {{message}}
+❗ *{{label}}* : {{message}}
 {{/notices}}
 {{#groups}}
 

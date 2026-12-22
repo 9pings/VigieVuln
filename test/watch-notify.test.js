@@ -34,14 +34,14 @@ test('the alert names its entry in every event and keeps a stable id', () => {
 	assert.equal(a.events[0].entry, 'prod-1'); assert.deepEqual(a.entry.tags, ['prod']); assert.equal(a.events[0].key, undefined);
 	assert.deepEqual(a.summary, { alerts: 1, maxSeverity: 'CRITICAL', critical: 1, high: 0, medium: 0, low: 0, kev: 1, resolved: 0 });
 	// The marks of the severity scale: the gauge of critical, the radioactive sign of KEV.
-	assert.equal(subject(a), '[VigieVuln] prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)');
+	assert.equal(subject(a), '[VigieVuln] prod-1: 1 alert (\u{1F4A3} 1 critical, \u2620\uFE0F 1 KEV)');
 	assert.match(text(a), /Inventory collected 2026-12-18 07:14 UTC, 3 days ago/);
 	assert.match(text(a), /No published fix yet\./);
 	assert.equal(subject(alert([{ ...event, type: 'resolved' }])), '[VigieVuln] prod-1: 1 resolved');
 	// An HTTP header carries ASCII only: the title is RFC 2047 encoded, and reads back as written.
-	assert.deepEqual(ntfy(a).headers, { Title: headerValue('prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)'), Priority: 'high', Tags: 'rotating_light' });
+	assert.deepEqual(ntfy(a).headers, { Title: headerValue('prod-1: 1 alert (\u{1F4A3} 1 critical, \u2620\uFE0F 1 KEV)'), Priority: 'high', Tags: 'bomb,skull_and_crossbones' });
 	assert.match(ntfy(a).headers.Title, /^[\x20-\x7e]+$/);
-	assert.equal(decodeHeader(ntfy(a).headers.Title), 'prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)');
+	assert.equal(decodeHeader(ntfy(a).headers.Title), 'prod-1: 1 alert (\u{1F4A3} 1 critical, \u2620\uFE0F 1 KEV)');
 });
 
 test('mail goes through the sendmail program with recipients as arguments; a missing program is said', async t => {
@@ -52,7 +52,7 @@ test('mail goes through the sendmail program with recipients as arguments; a mis
 	assert.match(mail, /^-i -f vigie@example.org -- ops@example.org\n/);
 	const header = /\r\nSubject: ([^\r\n]+)\r\n/.exec(mail)[1];
 	assert.match(header, /^[\x20-\x7e]+$/, 'the subject header is RFC 2047 encoded');
-	assert.equal(decodeHeader(header), '[VigieVuln] prod-1: 1 alert (\u2588 1 critical, \u2622\uFE0E 1 KEV)');
+	assert.equal(decodeHeader(header), '[VigieVuln] prod-1: 1 alert (\u{1F4A3} 1 critical, \u2620\uFE0F 1 KEV)');
 	assert.match(mail, /Content-Type: text\/plain; charset=utf-8/);
 	const missing = await notify.sendMail(alert(), ['ops@example.org'], { sendmail: path.join(dir, 'none') });
 	assert.equal(missing.ok, false); assert.match(missing.error, /no sendmail program at .*--sendmail/);
@@ -89,7 +89,7 @@ test('webhooks: HTTPS or loopback only, json, Slack and ntfy bodies, no redirect
 	await notify.postWebhook(alert(), `${base}/hook`, 'slack');
 	assert.match(JSON.parse(received.at(-1).body).text, /^\*\[VigieVuln\] prod-1: 1 alert/);
 	await notify.postWebhook(alert(), `${base}/hook`, 'ntfy');
-	assert.equal(received.at(-1).headers.priority, 'high'); assert.match(received.at(-1).body, /^1 new\.\nNew:\n\u2588 Critical \u2622\uFE0E KEV CVE-2026-0001/);
+	assert.equal(received.at(-1).headers.priority, 'high'); assert.match(received.at(-1).body, /^1 new\.\nNew:\n\u{1F4A3} Critical \u2620\uFE0F KEV CVE-2026-0001/u);
 	assert.match(decodeHeader(received.at(-1).headers.title), /^prod-1: 1 alert/);
 	assert.deepEqual(await notify.postWebhook(alert(), `${base}/moved`, 'json'), { ok: true }, 'a redirect on the same host is followed');
 	assert.match((await notify.postWebhook(alert(), `${base}/away`, 'json')).error, /refused a redirect to another host/);
@@ -151,7 +151,7 @@ test('an entry\'s language and report template choose the texts of its alerts, o
 	assert.deepEqual([options.lang, options.brand.name, path.basename(options.templateDir)], ['fr', 'Atelier Exemple', 'atelier-exemple']);
 	assert.equal((await notify.sendMail(alert(), ['ops@example.org'], { sendmail }, options)).ok, true);
 	const mail = fs.readFileSync(out, 'utf8');
-	assert.equal(decodeHeader(/\r\nSubject: ([^\r\n]+)\r\n/.exec(mail)[1]), '[Atelier Exemple] prod-1\u00a0: 1 alerte (\u2588 1 critique, \u2622\uFE0E 1 KEV)');
+	assert.equal(decodeHeader(/\r\nSubject: ([^\r\n]+)\r\n/.exec(mail)[1]), '[Atelier Exemple] prod-1\u00a0: 1 alerte (\u{1F4A3} 1 critique, \u2620\uFE0F 1 KEV)');
 	assert.match(mail, /Voici ce qui a changé pour prod-1/, 'the template\'s own French mail body');
 	const bodies = [];
 	const fetcher = async (url, init) => { bodies.push(init); return { status: 200, ok: true, headers: new Map(), body: null }; };

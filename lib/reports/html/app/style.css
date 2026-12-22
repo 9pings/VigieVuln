@@ -130,12 +130,17 @@ svg.defs { position: absolute; width: 0; height: 0; }
 
 /* severity: symbol + word + badge style + colour, never colour alone.
    Critical and high are filled badges, known exploitation is an inverse badge of its own; the rest stays calm. */
-.g { width: 12px; height: 12px; flex: none; vertical-align: -1.5px; fill: currentColor; }
+/* A sign (💣 🚨 ⚠️ 🔔 ℹ️ ☠️ ☣️ 🪦): the character in a box of fixed width, so that a missing or wider emoji font never
+   moves the word; the space after it is kept for a copied text and clipped here. Its colour only shows in a monochrome font. */
+.g { display: inline-block; flex: none; width: 1.3em; height: 1.2em; line-height: 1.2; overflow: hidden; white-space: pre; text-align: left; vertical-align: -0.24em;
+	font-family: var(--font-sign); font-style: normal; font-weight: 400; letter-spacing: 0; text-transform: none; text-decoration: none; font-variant: normal; }
 .gc-0 { color: var(--p0-mark); } .gc-1 { color: var(--p1-mark); } .gc-2 { color: var(--p2-mark); } .gc-3 { color: var(--p3-mark); } .gc-4 { color: var(--p4-mark); }
 .pill {
-	display: inline-flex; align-items: center; gap: 5px; min-height: 22px; padding: 1px 9px 1px 7px; border-radius: 99px; line-height: 1;
+	/* Inline, not flex: a selected badge is copied on one line, "💣 1 critique" (flex items would be copied apart). */
+	display: inline-block; padding: 1.5px 9px 1.5px 7px; border-radius: 99px; line-height: 18px;
 	font-size: 0.8rem; font-weight: 650; white-space: nowrap; border: 1.5px solid transparent; vertical-align: middle;
 }
+.pill .g { margin-right: 4px; vertical-align: -0.27em; }
 /* Background, ink and border of each level come from the active severity set (tools/app/severity.js). */
 .pill.s0 { --pill-bg: var(--p0-bg); background: var(--p0-bg); color: var(--p0-ink); border-color: var(--p0-line); font-weight: 800; }
 .pill.s1 { --pill-bg: var(--p1-bg); background: var(--p1-bg); color: var(--p1-ink); border-color: var(--p1-line); font-weight: 750; }
@@ -150,7 +155,7 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .pill.eol.unsupported { border-style: dotted; }
 .pill.n { padding: 1px 8px 1px 6px; font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0; font-size: 0.82rem; }
 .pill.zero { background: transparent; color: var(--ink-3); border: 1.5px solid var(--line); font-weight: 500; box-shadow: none; }
-.pill.zero .g { color: var(--ink-3); opacity: 0.55; }
+.pill.zero .g { color: var(--ink-3); opacity: 0.55; filter: grayscale(1); }
 .sev { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sev .score { color: var(--ink-2); font-variant-numeric: tabular-nums; font-size: 0.86rem; }
 .sevcounts { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 0.86rem; }
@@ -161,7 +166,7 @@ svg.defs { position: absolute; width: 0; height: 0; }
 
 .bar { display: block; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
 .bar svg { display: block; width: 100%; }
-.bar .s0 { fill: var(--sev-critical); stroke: var(--sev-critical-stroke, none); stroke-width: 2; paint-order: fill; } .bar .s1 { fill: var(--sev-high); } .bar .s2 { fill: var(--sev-medium); } .bar .s3 { fill: var(--sev-low); }
+.bar .s0 { fill: var(--sev-critical); } .bar .s1 { fill: var(--sev-high); } .bar .s2 { fill: var(--sev-medium); } .bar .s3 { fill: var(--sev-low); }
 .bar .s4 { fill: url(#vv-hatch); }
 .bar .gap { fill: var(--bar-gap, var(--surface)); }
 .bar .one { fill: var(--accent); }
@@ -169,7 +174,7 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .bar .hatch { fill: url(#vv-hatch); }
 #vv-hatch rect { fill: var(--surface-2); } #vv-hatch path { stroke: var(--sev-unknown); stroke-width: 2; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.82rem; color: var(--ink-2); margin-top: 8px; }
-.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend span:has(> i) { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .legend .l-one { background: var(--accent); } .legend .l-two { background: var(--ink-3); }
 
@@ -429,8 +434,8 @@ dialog.modal::backdrop { background: rgb(10 12 16 / 0.45); }
 /* ---------- iteration 2: tools on cards, KEV and end-of-life blocks, plan selection */
 .fact.kev { background: var(--kev-bg); border-color: var(--kev-bg); color: var(--kev-ink); box-shadow: 0 0 0 2px color-mix(in srgb, var(--kev-mark) 55%, transparent); }
 .fact.kev .k { color: color-mix(in srgb, var(--kev-ink) 80%, transparent); }
-.fact.kev .v .g { width: 18px; height: 18px; color: var(--kev-mark); margin-right: 5px; vertical-align: -2px; }
-.fact .v .g { width: 16px; height: 16px; color: var(--ink-3); margin-right: 5px; vertical-align: -2px; }
+.fact.kev .v .g { color: var(--kev-mark); }
+.fact .v .g { font-size: 0.62em; color: var(--ink-3); margin-right: 5px; vertical-align: 0.12em; }
 .card-tools { float: right; display: flex; gap: 6px; }
 .head-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .copychart button { display: inline-flex; align-items: center; gap: 4px; }
@@ -507,7 +512,7 @@ dialog.modal::backdrop { background: rgb(10 12 16 / 0.45); }
 .colophon { margin-top: 22px; }
 @media (max-width: 1100px) { .strip-panel { grid-template-columns: minmax(0, 1fr); } .trow.tight { grid-template-columns: minmax(0, 1fr); } }
 @media print { .strip-panel { display: grid !important; } .strip-tabs, .minicopy { display: none; } }
-.pill .g { width: 13px; height: 13px; }
+.pill .g { font-size: 1.12em; width: 1.25em; }
 .trow.tight { grid-template-columns: minmax(0, 1fr) 130px 372px 232px; padding: 6px 16px; }
 .trow.tight .name > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .trow.tight .counts { flex-wrap: nowrap; gap: 6px; }
