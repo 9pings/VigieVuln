@@ -72,6 +72,12 @@ jobs:
             if (blocks.length < 3 || blocks.some(b => !csp.includes(crypto.createHash("sha256").update(b).digest("base64")))) process.exit(1);
           ' "$smoke/work/rendered.html"
           vv diff out/findings.json out/findings.json > /dev/null
+          # A document with CVEs and CWEs: the weakness names come from data files the executable must carry
+          # (a computed require() path left them out, the charts showing raw CWE ids).
+          cp test/fixtures/watch-real/after.findings.json "$smoke/work/cwe.findings.json"
+          vv report render cwe.findings.json -o cwe.html
+          grep -q 'Cross-site Scripting (XSS)' "$smoke/work/cwe.html"
+          grep -q 'Prototype Pollution' "$smoke/work/cwe.html"
           vv report templates validate default
           vv watch schedule 6h --print > "$smoke/schedule.txt"
           grep -q '^ExecStart=/smoke/bin/vigievuln watch check' "$smoke/schedule.txt"
