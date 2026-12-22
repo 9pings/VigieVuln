@@ -436,3 +436,23 @@ test('a check whose target no covering source checked resolves nothing and is "n
 	const back = await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
 	assert.deepEqual(back.events.map(e => e.type), ['resolved']);
 });
+
+test('V4: an offline check against saved data older than the last check resolves nothing; newer data does', async t => {
+	const { settings } = entry(t);
+	const at = day => `2026-12-${day}T08:00:00.000Z`;
+	const withChecks = (findings, mode, checkedAt) => async (s, { out }) => {
+		const d = doc(findings, { generatedAt: at(checkedAt), freshness: { mode, perSource: { osv: { checked: 1 } }, savedData: [],
+			coordinates: [{ id: 'a@1', ecosystem: 'npm', checks: { osv: at(checkedAt) } }] } });
+		fs.mkdirSync(out, { recursive: true });
+		fs.writeFileSync(path.join(out, 'findings.json'), JSON.stringify(d));
+		return { doc: d, inventory: null, collectedAt: new Date().toISOString(), incomplete: [], failure: null, log: path.join(out, 'check.log') };
+	};
+	await checkEntry(settings, { notify: false, injected: { runScan: withChecks([finding('CVE-1', 'a')], 'online', 20) } });
+	// Offline, an older imported cache that predates the advisory: the finding is not resolved.
+	const old = await checkEntry(settings, { notify: false, injected: { runScan: withChecks([], 'offline', 10) } });
+	assert.deepEqual(old.events.map(e => e.type), []);
+	assert.deepEqual(Object.values(store.readState('system', 'db').alerted).map(f => f.id), ['CVE-1'], 'still followed');
+	// Offline with saved data newer than the first check: resolved.
+	const newer = await checkEntry(settings, { notify: false, injected: { runScan: withChecks([], 'offline', 21) } });
+	assert.deepEqual(newer.events.map(e => e.type), ['resolved']);
+});

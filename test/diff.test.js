@@ -344,3 +344,66 @@ test('a finding gone because nothing covering its package checked it is unassess
 	assert.deepStrictEqual(added.cve.added, []);
 	assert.deepStrictEqual(added.cve.unassessedAdded, [npmFinding]);
 });
+
+// V4 (1.6.0 review): offline, a finding is resolved only by the lanes that detected it, having checked its
+// package against data at least as recent as the baseline's.
+test('V4: offline, a finding whose lane read no saved data, did not check the package, or checked older data is not resolved', () => {
+	const rack = { ...cve('CVE-2026-9', 'rack', '2.2.3', { ecosystem: 'gem' }), source: 'rubysec' };
+	const online = { ...doc([rack]), generatedAt: '2026-12-20T10:00:00Z', freshness: { mode: 'online',
+		perSource: { osv: { checked: 1 }, rubysec: { checked: 1 } }, coordinates: [{ id: 'rack@2.2.3', ecosystem: 'gem', checks: { osv: '2026-12-20T09:00:00Z', rubysec: '2026-12-20T09:00:00Z' } }] } };
+	const offline = (checks, extra = {}) => ({ ...doc([]), generatedAt: '2026-12-22T10:00:00Z', freshness: { mode: 'offline', perSource: Object.fromEntries(Object.keys(checks).map(s => [s, { checked: 1 }])),
+		coordinates: [{ id: 'rack@2.2.3', ecosystem: 'gem', checks }], savedData: [], ...extra } });
+	// RubySec had no saved data (a folded limit): the finding it detected is not resolved.
+	let d = diffFindings(online, offline({ osv: '2026-12-21T00:00:00Z' }, { savedData: [{ source: 'rubysec', state: 'missing' }] }));
+	assert.deepStrictEqual([d.cve.removed.length, d.cve.unassessed.length], [0, 1]);
+	// RubySec ran, but not for this package.
+	d = diffFindings(online, offline({ osv: '2026-12-21T00:00:00Z' }, { perSource: { osv: {}, rubysec: {} } }));
+	assert.deepStrictEqual([d.cve.removed.length, d.cve.unassessed.length], [0, 1]);
+	// Checked against saved data older than the baseline's (an older imported cache).
+	d = diffFindings(online, offline({ osv: '2026-11-01T00:00:00Z', rubysec: '2026-11-01T00:00:00Z' }));
+	assert.deepStrictEqual([d.cve.removed.length, d.cve.unassessed.length], [0, 1]);
+	// Checked by its lane against newer data: resolved.
+	d = diffFindings(online, offline({ osv: '2026-12-21T00:00:00Z', rubysec: '2026-12-21T00:00:00Z' }));
+	assert.deepStrictEqual([d.cve.removed.length, d.cve.unassessed.length], [1, 0]);
+	// The package left the inventory (upgraded): resolved, whatever the lanes.
+	d = diffFindings(online, { ...offline({}), freshness: { mode: 'offline', perSource: {}, coordinates: [{ id: 'rack@2.2.4', ecosystem: 'gem', checks: { osv: '2026-11-01T00:00:00Z' } }], savedData: [] } });
+	assert.deepStrictEqual([d.cve.removed.length, d.cve.unassessed.length], [1, 0]);
+	// Online, the freshness of the checks decides nothing (a refresh failure is a failure of its own).
+	d = diffFindings(online, { ...offline({ osv: '2026-11-01T00:00:00Z' }), freshness: { ...offline({ osv: '2026-11-01T00:00:00Z' }).freshness, mode: 'online' } });
+	assert.deepStrictEqual([d.cve.removed.length, d.cve.unassessed.length], [1, 0]);
+	// The other way: a baseline read offline without the lane cannot make a finding new.
+	d = diffFindings(offline({ osv: '2026-12-21T00:00:00Z' }, { savedData: [{ source: 'rubysec', state: 'missing' }] }), online);
+	assert.deepStrictEqual([d.cve.added.length, d.cve.unassessedAdded.length], [0, 1]);
+});
+
+// V5 (1.6.0 review): end of life, deprecation, newer versions and licenses have the same care.
+test('V5: an end of life, deprecation, outdated or license entry gone without evidence is not comparable, never resolved', () => {
+	const dep = (coord, version) => ({ ecosystem: 'npm', coord, version });
+	const eolEntry = { product: 'express', cycle: '3', status: 'eol', dep: dep('express', '3.21.2') };
+	const outdatedEntry = { latest: '4.17.21', dep: dep('lodash', '4.17.20') };
+	const before = { ...doc([], { eol: [eolEntry], outdated: [outdatedEntry] }) };
+	// The package is still there at the same version, and nothing reports it.
+	const still = { ...doc([]), freshness: { mode: 'online', coordinates: [{ id: 'express@3.21.2', ecosystem: 'npm', checks: { osv: null } }, { id: 'lodash@4.17.20', ecosystem: 'npm', checks: { osv: null } }] } };
+	let d = diffFindings(before, still);
+	assert.deepStrictEqual([d.eol.removed.length, d.eol.unassessed.length, d.outdated.removed.length, d.outdated.unassessed.length], [0, 1, 0, 1]);
+	const s = summarizeDiff(d);
+	assert.deepStrictEqual([s.eol.removed, s.eol.unassessed, s.outdated.removed, s.outdated.unassessed], [0, 1, 0, 1]);
+	// Upgraded: resolved.
+	d = diffFindings(before, { ...doc([]), freshness: { mode: 'online', coordinates: [{ id: 'express@4.21.2', ecosystem: 'npm', checks: {} }, { id: 'lodash@4.17.21', ecosystem: 'npm', checks: {} }] } });
+	assert.deepStrictEqual([d.eol.removed.length, d.eol.unassessed.length, d.outdated.removed.length], [1, 0, 1]);
+	// The lifecycle lane had no data (offline, nothing saved): every end of life gone is not comparable.
+	d = diffFindings(before, { ...doc([]), freshness: { mode: 'offline', coordinates: [], savedData: [{ source: 'eol', state: 'missing' }] } });
+	assert.deepStrictEqual([d.eol.removed.length, d.eol.unassessed.length], [0, 1]);
+	d = diffFindings(before, { ...doc([]), warnings: [{ type: 'source-unavailable', source: 'eol', kind: 'limit', message: 'End of life: no lifecycle data for Express' }] });
+	assert.deepStrictEqual([d.eol.removed.length, d.eol.unassessed.length], [0, 1]);
+	// Excluded with -d eol, which the baseline did not: not comparable either way.
+	d = diffFindings({ ...before, provenance: { configuration: { eol: true } } }, { ...doc([]), provenance: { configuration: { eol: false } } });
+	assert.deepStrictEqual([d.eol.removed.length, d.eol.unassessed.length], [0, 1]);
+	// A status change (out of active support → end of life) is the new entry, not a loss of evidence.
+	const unsupported = { ...eolEntry, status: 'unsupported' };
+	d = diffFindings(doc([], { eol: [unsupported] }), { ...doc([], { eol: [eolEntry] }), freshness: { mode: 'online', coordinates: [{ id: 'express@3.21.2', ecosystem: 'npm', checks: {} }] } });
+	assert.deepStrictEqual([d.eol.added.length, d.eol.removed.length, d.eol.unassessed.length], [1, 1, 0]);
+	// A failure that leaves the current audit incomplete settles nothing.
+	d = diffFindings(before, { ...doc([]), warnings: [{ type: 'source-unavailable', message: 'registry down' }] });
+	assert.deepStrictEqual([d.eol.removed.length, d.outdated.removed.length], [0, 0]);
+});
