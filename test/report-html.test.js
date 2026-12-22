@@ -128,7 +128,8 @@ test('the minified script renders exactly what the modules render', () => {
 		evidence: R2 === R ? require('../lib/reports/html/app/evidence.js') : sandbox.VVEvidence, annex: R2 === R ? require('../lib/reports/html/app/annex.js') : sandbox.VVAnnex, chartMode: 'light' }); c.reportTitle = 'T';
 		return ['#/', '#/plan?all=1', '#/charts', '#/annex/context', '#/print'].map(h => String(R2.page(c, R2.parseRoute(h)))).join('\n') + String(R2.drawer(c, 0)); };
 	assert.equal(both(sandbox.VVRender), both(R));
-	assert.equal(minifyCss('a { color: red; } /* x */ b > c { x: 1 }'), 'a{color: red}b>c{x: 1}');
+	assert.equal(minifyCss('a { color: red; } /* x */ b > c { x: 1 }'), 'a{color:red}b>c{x:1}');
+	assert.equal(minifyCss('a:hover { color: red; } @media (max-width: 9px) { a:not(:hover) { x: 1; y: 2 } }'), 'a:hover{color:red}@media (max-width:9px){a:not(:hover){x:1;y:2}}', 'selector colons are kept');
 });
 
 test('several documents without a title: the names of the scans, else their number; the breadcrumb never repeats the page name', () => {
