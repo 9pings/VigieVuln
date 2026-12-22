@@ -25,7 +25,10 @@ test('rootfs uses offline scoped advisory snapshots and package ownership',async
  const summaries=repeated.warnings.filter(w=>w.type==='cve-enrichment-summary');assert.equal(summaries.length,1);assert.equal(summaries[0].records.length,1);assert.equal(summaries[0].affectsCompleteness,false);
  assert.ok(repeated.artifacts.every(a=>a.coverage.filter(c=>['nvd','euvd','euvd-details'].includes(c.collector)).every(c=>c.affectsCompleteness===false)));
  assert.ok(!repeated.warnings.some(w=>['nvd','euvd','euvd-details'].includes(w.source)));
- const missing=await assessInventories(targets,{offline:true,cacheDir:path.join(work,'empty')});assert.ok(incompleteCapabilities(missing).some(x=>x.capability==='advisories'));assert.ok(missing.warnings.some(x=>/No offline system advisory/.test(x.message)));
+ const missing=await assessInventories(targets,{offline:true,cacheDir:path.join(work,'empty')});
+ // Offline with nothing saved for any package: the missing snapshot is a limit of the saved data (savedData),
+ // and nothing at all could be checked, which is still a failure (no assessing source).
+ assert.ok(incompleteCapabilities(missing).some(x=>x.capability==='sources'));assert.ok(missing.warnings.some(x=>/No offline system advisory/.test(x.message)&&x.savedData?.state==='missing'));
 });
 test('system package coordinates retain distinct architectures and versions',()=>{
  const {systemDep}=require('../lib/artifacts/scan'),distribution={id:'debian',versionId:'12'},pkg={name:'libfoo',manager:'dpkg',version:'1-1',architecture:'amd64',manifestPath:'/var/lib/dpkg/status'};

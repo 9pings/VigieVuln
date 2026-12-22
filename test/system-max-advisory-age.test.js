@@ -39,7 +39,15 @@ test('bulk snapshot: offline, a snapshot older than --max-advisory-age is not us
 	policy.setRefreshPolicy({maxAgeMs: 3600000});
 	const result = await assessInventories(await targets(), {offline: true, cacheDir});
 	assert.equal(result.cveMatches.length, 0, 'a snapshot 300 days old was used under --max-advisory-age 1h');
-	assert.ok(incompleteCapabilities(result).some(x => x.capability === 'advisories'));
+	// Offline the saved data is all there is: its refusal is a limit, folded into the one freshness warning.
+	// Nothing at all was left to check the package against: nothing reliable to show, as with an empty cache.
+	assert.ok(result.warnings.some(w => w.code === 'package-advisory-coverage' && w.fatal));
+	const {warnings} = require('../lib/scan/freshness').fold(result.warnings, result.freshness, {offline: true});
+	const notices = warnings.filter(w => w.code === 'saved-data-freshness');
+	assert.equal(notices.length, 1);
+	assert.equal(notices[0].kind, 'limit');
+	assert.match(notices[0].items.map(i => i.detail).join('\n'), /older than --max-advisory-age/);
+	assert.ok(!warnings.some(w => w.savedData), 'the individual saved-data warnings are folded');
 });
 
 function osvFetcher() {

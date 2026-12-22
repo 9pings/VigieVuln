@@ -25,9 +25,12 @@ test('a missing CVE record blocks when a record source failed, not when the user
  const disabled=summarizeCveRecords([row],{nvd:false,euvd:false});
  assert.equal(isBlocking(disabled.warning),false);assert.equal(disabled.warning.kind,'limit');
  assert.equal(disabled.coverage.missing,1);
- // Offline without a saved record for the finding's own CVE: a failure.
+ // Offline without a saved record for the finding's own CVE: a limit of the saved data, folded into the
+ // scan's one freshness warning (lib/scan/freshness.js). Online, a record source that failed: a failure.
  const offline=summarizeCveRecords([row],{offline:true,euvd:false});
- assert.ok(isBlocking(offline.warning));assert.equal(offline.warning.kind,'failure');
+ assert.equal(isBlocking(offline.warning),false);assert.equal(offline.warning.kind,'limit');assert.equal(offline.warning.savedData.state,'missing');
+ const failed=summarizeCveRecords([{source:'osv',cve:{id}}],{euvd:false});
+ assert.ok(isBlocking(failed.warning));assert.equal(failed.warning.kind,'failure');
  // An alias of a finding described by its own CVE record needs no record of its own.
  const alias={source:'osv',cve:{id:'CVE-2024-10002',aliases:[id],description:'Heap overflow in the parser.',nvdEvidence:{records:[{id:'CVE-2024-10002'}]}}};
  const aliased=summarizeCveRecords([alias],{offline:true,euvd:false});
@@ -48,7 +51,7 @@ test('a required POM on a private Maven mirror retries a temporary 429 and keeps
  assert.notEqual(signals[0],signals[1]);
 });
 
-test('analyse publishes a host summary with one CVE record; OSV excluded by option is a limit; missing OSV data cancels a strict rerun and marks a default rerun incomplete',async t=>{
+test('analyse publishes a host summary with one CVE record; OSV excluded by option is a limit; missing saved OSV data offline is one freshness limit',async t=>{
  const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), {spawnSync}=require('node:child_process');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-publish-host-'));t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(dir,{recursive:true,force:true});});
  const root=path.join(dir,'root'), cacheDir=path.join(dir,'cache'), out=path.join(dir,'out'), input=path.join(dir,'inventory.json');
@@ -80,22 +83,20 @@ test('analyse publishes a host summary with one CVE record; OSV excluded by opti
  assert.ok(limited.warnings.some(w=>w.code==='package-advisory-sources'&&w.kind==='limit'&&w.items.some(i=>i.id==='fixture@1.0-1'&&i.reason==='source-excluded')),JSON.stringify(limited.warnings));
  const limitedHtml=fs.readFileSync(path.join(out,'cve-report.html'),'utf8');
  assert.doesNotMatch(limitedHtml.replace(/<script[\s\S]*?<\/script>/g,''),/class="banner fail" role="alert"/);assert.match(limitedHtml,/Ce qui a été évalué/);
- // Offline data without the OSV answer the package needs is a failure. Under --fail-on-incomplete
- // the scan is cancelled and the previous reports are left untouched.
+ // Offline the saved data is all there is: a package the saved OSV data does not cover is a limit of
+ // that data, stated once in the freshness warning (lib/scan/freshness.js), even under --fail-on-incomplete.
  const missingOsv=path.join(dir,'cache-without-osv');
  const bare=require('../lib/advisories/store').openAdvisoryStore({cacheDir:missingOsv});
  bare.commit({queries:['system:deb:debian:12','system:deb:debian:*'].map(ecosystem=>({source:'cveproject',ecosystem,name:'fixture',version:'*',ids:[],complete:true,fetchedAt:Date.now()}))});bare.close();
- const kept=new Map(fs.readdirSync(out).map(file=>[file,fs.readFileSync(path.join(out,file))]));
- const cancelled=run(['--fail-on-incomplete','advisories'],missingOsv);
- assert.equal(cancelled.status,2,cancelled.stderr);assert.match(cancelled.stderr,/Scan annulé/);
- for(const [file,body] of kept)assert.deepEqual(fs.readFileSync(path.join(out,file)),body,file);
- // By default the same gap is not fatal (the native source assessed the package): the
- // report is replaced by one marked incomplete that names the missing OSV consultation.
- const incomplete=run([],missingOsv);
- const {doc:partial}=require('./helpers/incomplete-scan')(incomplete,path.join(out,'findings.json'));
- assert.match(incomplete.stderr,/Couverture incomplète/);
- assert.ok(partial.warnings.some(w=>w.code==='package-advisory-coverage'&&w.kind==='failure'&&w.fatal===false&&w.items.some(i=>i.id==='fixture@1.0-1'&&i.detail==='OSV')),JSON.stringify(partial.warnings));
- assert.match(fs.readFileSync(path.join(out,'cve-report.html'),'utf8').replace(/<script[\s\S]*?<\/script>/g,''),/class="banner fail" role="alert"/);
+ const strict=run(['--fail-on-incomplete','advisories'],missingOsv);
+ assert.equal(strict.status,0,strict.stderr);assert.doesNotMatch(strict.stderr,/Scan annulé|Couverture incomplète/);
+ const offline=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.equal(offline.summary.scanReliable,true);
+ assert.ok(!offline.warnings.some(w=>w.code==='package-advisory-coverage'),JSON.stringify(offline.warnings));
+ const freshness=offline.warnings.filter(w=>w.code==='saved-data-freshness');
+ assert.equal(freshness.length,1);assert.equal(freshness[0].kind,'limit');
+ assert.ok(freshness[0].items.some(i=>i.id==='fixture@1.0-1'&&i.detail==='OSV'),JSON.stringify(freshness[0]));
+ assert.equal(offline.freshness.partial,1);assert.equal(offline.freshness.checked,1);
 });
 
 test('unsupported package managers still block while raw binary identities do not require package advisory coverage',()=>{

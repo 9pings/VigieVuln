@@ -140,7 +140,8 @@ test("--no-report still runs the gate (and fails on a high finding)", () => {
 	require("./helpers/incomplete-scan")(res, null, { status: 1 });
 	assert.match(res.stdout, /CVE-2099-0001/, "the HIGH sentinel is matched");
 	assert.match(res.stdout, /--fail-on high: 1 finding\(s\) at or above high/, "gate must fail on the HIGH sentinel");
-	assert.match(res.stderr, /Advisory discovery is incomplete for \d+ package\/version\(s\)/);
+	// Offline, the packages no saved answer covers are a limit, in the one freshness warning.
+	assert.match(res.stdout, /\[source-stale\] Saved data: \d+ package\/version\(s\) checked/);
 	fs.rmSync(home, { recursive: true, force: true });
 });
 

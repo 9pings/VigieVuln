@@ -206,12 +206,13 @@ test('hosted OSV database options perform only package lookups and never downloa
   const findings=path.join(home,'vigievuln-report','findings.json');fs.rmSync(findings,{force:true});
   const r=spawnSync(process.execPath,[path.join(__dirname,'../vigievuln.js'),'scan',project,'--proxy-cache','default',...isolatedFlags,...flags],{cwd:home,env,encoding:'utf8',timeout:15000});
   // OSV and the reviewed advisories both answer through the hosted proxy, consulted during
-  // this run (`--advisory-query-ttl 0` asks for new consultations, which then count). The
-  // report is published (default directory), marked incomplete for the missing CVE index only.
-  require('./helpers/incomplete-scan')(r,null);
-  const report=JSON.parse(fs.readFileSync(findings,'utf8'));assert.equal(report.summary.scanReliable,false);
-  assert.ok(report.warnings.some(w=>w.type==='source-unavailable'&&w.source==='cveproject'),JSON.stringify(report.warnings));
-  assert.ok(!report.warnings.some(w=>w.code==='package-advisory-coverage'||w.type==='source-stale'),JSON.stringify(report.warnings));
+  // this run (`--advisory-query-ttl 0` asks for new consultations, which then count). With
+  // -a cve-offline the saved CVE list is all there is: its absence is a limit, in the one
+  // freshness warning, and the report is complete.
+  assert.equal(r.status,0,r.stdout+r.stderr);
+  const report=JSON.parse(fs.readFileSync(findings,'utf8'));assert.equal(report.summary.scanReliable,true);
+  assert.ok(report.warnings.some(w=>w.code==='saved-data-freshness'&&w.kind==='limit'&&w.items.some(i=>i.id==='cveproject')),JSON.stringify(report.warnings));
+  assert.ok(!report.warnings.some(w=>w.code==='package-advisory-coverage'||(w.type==='source-stale'&&w.code!=='saved-data-freshness')),JSON.stringify(report.warnings));
   const requests=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse);
   assert.ok(requests.some(c=>c.body&&JSON.parse(c.body).provider==='osv'));
   assert.ok(requests.every(c=>!c.url.includes('storage.googleapis.com')));
@@ -390,9 +391,9 @@ test('official proxy key fetches VV partial ranges without OSV and reuses them o
  const env={...process.env,HOME:home,USERPROFILE:home,NODE_OPTIONS:`--require=${hook}`,VIGIEVULN_PROXY_CACHE_TOKEN:'test-key',VIGIEVULN_ENV:'',FAD_CHECKER_ENV:'',FORCE_COLOR:'0'};
  const flags=['--cve-offline','--no-osv','--no-gcve','--no-transitive','--no-all-libs','--no-nvd','--no-euvd','--no-certfr','--no-epss','--no-kev','--no-eol','--no-retire','--no-binaries','--no-jars','--no-certs','--retries','0'];
  const run=(name,extra=[],runEnv=env)=>spawnSync(process.execPath,[path.join(__dirname,'../vigievuln.js'),'scan',project,'--proxy-cache','default',...flags,'--report-json',path.join(home,name),...extra],{env:runEnv,encoding:'utf8',timeout:20000});
- // The reviewed advisories answered for the package: the scan is published, marked incomplete
- // because OSV was disabled, and carries their finding.
- const published=name=>{const report=JSON.parse(fs.readFileSync(path.join(home,name)));assert.ok(report.cve.some(x=>x.id==='CVE-2026-103387'&&x.aliases.includes('VV:CVE-2026-103387')),name);assert.equal(report.summary.scanReliable,false,name);};
+ // The reviewed advisories answered for the package: the scan is published and carries their finding.
+ // OSV is excluded by option and -a cve-offline finds no saved CVE list: limits, so the report is complete.
+ const published=name=>{const report=JSON.parse(fs.readFileSync(path.join(home,name)));assert.ok(report.cve.some(x=>x.id==='CVE-2026-103387'&&x.aliases.includes('VV:CVE-2026-103387')),name);assert.equal(report.summary.scanReliable,true,name);assert.ok(report.warnings.some(w=>w.code==='saved-data-freshness'),name);};
  const online=run('online.json');assert.equal(online.status,0,online.stdout+online.stderr);published('online.json');
  const requests=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse),resource=requests.find(x=>x.body&&JSON.parse(x.body).provider==='vigievuln');assert.equal(resource.token,'test-key');
  const savedEnv={...env,VIGIEVULN_PROXY_CACHE_TOKEN:'',FAD_PROXY_CACHE_TOKEN:''};

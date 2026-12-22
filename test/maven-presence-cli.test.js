@@ -159,15 +159,18 @@ for (const mode of ["osv-503", "osv-truncated", "unreachable"]) {
 		const proof = store.getQuery({ source: 'osv', ecosystem: 'Maven', name: key, version: '2.0.18' });
 		assert.equal(proof.fetchedAt, stamp, 'a failed network refresh cannot mint a fresh consultation');
 		assert.equal(proof.fresh, false);
-		// Offline, the preserved (stale) OSV consultation is replayed: the report is published
-		// marked incomplete, the cached finding is kept and the --fail-on high gate fires.
+		// Offline, the preserved (stale) OSV consultation is replayed as it is: the cached finding is kept and
+		// the --fail-on high gate fires; the missing second source is a limit of the saved data.
 		const offline = s.scan("offline", ["--fail-on", "high"], osvFlags);
-		const { doc } = require("./helpers/incomplete-scan")(offline, s.report, { status: 1 });
+		assert.equal(offline.status, 1, offline.stdout + offline.stderr);
+		const doc = JSON.parse(fs.readFileSync(s.report, "utf8"));
+		assert.equal(doc.summary.scanReliable, true);
 		assert.deepEqual(doc.cve.map(c => c.id), [id]);
 		// Without --max-advisory-age, the age of a saved consultation is context, not an alert.
-		assert.ok(!doc.warnings.some(w => w.type === "source-stale"), JSON.stringify(doc.warnings));
+		assert.ok(!doc.warnings.some(w => w.type === "source-stale" && w.code !== "saved-data-freshness"), JSON.stringify(doc.warnings));
 		assert.ok(doc.provenance.notices.some(w => w.type === "cache-freshness" && w.source === "osv" && w.oldestFetchedAt === new Date(stamp).toISOString()), JSON.stringify(doc.provenance));
-		assert.ok(doc.warnings.some(w => w.code === "package-advisory-coverage" && w.fatal === false && w.items.some(i => i.id === "org.slf4j:slf4j-api@2.0.18" && i.detail === "a second advisory source")), JSON.stringify(doc.warnings));
+		assert.ok(doc.warnings.some(w => w.code === "saved-data-freshness" && w.kind === "limit" && w.items.some(i => i.id === "org.slf4j:slf4j-api@2.0.18" && i.detail === "a second advisory source")), JSON.stringify(doc.warnings));
+		assert.equal(doc.freshness.coordinates.find(c => c.id === "org.slf4j:slf4j-api@2.0.18").checks.osv, new Date(stamp).toISOString());
 	});
 }
 
@@ -207,12 +210,14 @@ test("CLI: --fail-on kev still fails offline with a catalogue older than 24 hour
 	const before = repo.get('catalogue','kev');
 	const result = s.scan("offline", ["--fail-on", "kev"],
 		flags.filter(f => !["--no-osv", "--no-kev"].includes(f)));
-	// The second advisory source is missing, so the report is published marked incomplete;
-	// the 72-hour-old KEV catalogue is still used and the kev gate fails the run (exit 1).
-	const { doc } = require("./helpers/incomplete-scan")(result, s.report, { status: 1 });
+	// Offline the saved data is all there is: the missing second source is a limit, in the one freshness
+	// warning; the 72-hour-old KEV catalogue is used as it is and the kev gate fails the run (exit 1).
+	assert.equal(result.status, 1, result.stdout + result.stderr);
+	const doc = JSON.parse(require("node:fs").readFileSync(s.report, "utf8"));
+	assert.equal(doc.summary.scanReliable, true);
 	assert.match(result.stdout, /--fail-on kev: 1 known-exploited \(CISA KEV\) finding/);
 	assert.ok(doc.cve.some(c => c.id === id && c.kev === true), JSON.stringify(doc.cve));
-	assert.ok(doc.warnings.some(w => w.code === "package-advisory-coverage"), JSON.stringify(doc.warnings));
+	assert.ok(doc.warnings.some(w => w.code === "saved-data-freshness" && w.kind === "limit" && w.partial === 1), JSON.stringify(doc.warnings));
 	assert.deepEqual(repo.get('catalogue','kev'), before);
 });
 

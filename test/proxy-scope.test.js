@@ -48,9 +48,10 @@ test('proxy offline scan reads an imported advisory from its isolated cache with
   encoding:'utf8', timeout:30000, env:{...process.env, NODE_OPTIONS:`--require=${hook}`}
  });
  assert.doesNotMatch(child.stderr + child.stdout,/NETWORK_ATTEMPT/);
- // Only OSV is seeded, so the report is published marked incomplete; the imported
- // advisory is read from the proxy-scoped cache and matched.
- const {doc}=require('./helpers/incomplete-scan')(child,report);
+ // Only OSV is seeded: offline, the missing second source is a limit of the saved data, in the one
+ // freshness warning; the imported advisory is read from the proxy-scoped cache and matched.
+ assert.equal(child.status,0,child.stdout+child.stderr);
+ const doc=JSON.parse(fs.readFileSync(report,'utf8'));assert.equal(doc.summary.scanReliable,true);
  assert.deepEqual(doc.cve.map(c=>c.id),['CVE-2024-12345']);
- assert.ok(doc.warnings.some(w=>w.code==='package-advisory-coverage'&&w.items.some(i=>i.id==='lodash@4.17.20'&&i.detail==='a second advisory source')),JSON.stringify(doc.warnings));
+ assert.ok(doc.warnings.some(w=>w.code==='saved-data-freshness'&&w.kind==='limit'&&w.items.some(i=>i.id==='lodash@4.17.20'&&i.detail==='a second advisory source')),JSON.stringify(doc.warnings));
 });

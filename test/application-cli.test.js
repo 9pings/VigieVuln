@@ -31,7 +31,9 @@ test("Wordfence live scanning requires a key and explains how to provide it", ()
 	} finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });
 
-test("CLI cancels on incomplete private WordPress plugin coverage", () => {
+// Offline with nothing saved for any package (no WPVulnerability answer, no OSV, no CVE list): nothing could
+// be checked, the scan is cancelled; the saved data that is missing is named in the one freshness warning.
+test("CLI cancels an offline scan of a private WordPress plugin with nothing saved", () => {
 	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fad-app-cli-"));
 	try {
 		const src = path.join(__dirname, "fixtures", "wordpress-custom");
@@ -41,7 +43,7 @@ test("CLI cancels on incomplete private WordPress plugin coverage", () => {
 			"--report-json", out, "--no-checksums"];
 		const run = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 30000, env: { ...process.env, FORCE_COLOR: "0" } });
 		assert.equal(run.status, 2, `${run.stdout}\n${run.stderr}`);
-		assert.match(run.stdout + run.stderr, /No cached WPVulnerability response/);
+		assert.match(run.stdout + run.stderr, /\[source-stale\] Saved data: 0 package\/version\(s\) checked/);
 		require("./helpers/cancelled-scan")(run,[out]);
 	} finally { fs.rmSync(temp, { recursive: true, force: true }); }
 });

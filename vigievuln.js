@@ -1964,9 +1964,10 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const r = await cveScanner.scan(publicMavenDeps, { cveRefresh: !!options.cveRefresh, cveOffline: !!options.cveOffline, offline, verbose, hostedProxy: !!options.vigievulnProxy, queryTtlMs:options.advisoryQueryTtlMs });
 			cveMatches = r.matches || [];
 			cveDataDate = r.meta?.cveDataDate || null;
-			if (!r.meta?.incomplete && !r.meta?.stale && !r.meta?.timestampUnknown) for (const dep of publicMavenDeps.values()) {
+			// Offline the saved list is taken as it is: checked, with the date of the list used.
+			if (!r.meta?.incomplete && (offline || (!r.meta?.stale && !r.meta?.timestampUnknown))) for (const dep of publicMavenDeps.values()) {
 				if (dep.ecosystem === 'maven') for (const version of dep.versions?.length ? dep.versions : [dep.version])
-					discoveryCoverage.consulted(dep,'cveproject',version);
+					discoveryCoverage.consulted(dep,'cveproject',version,r.meta?.fetchedAt);
 			}
 			if (r.meta?.incomplete) {
 				if (!r.meta.refreshError) noteSourceLimitation('CVEProject','The Maven lookup uses a partial native or legacy projection; some source records may not be represented.');
@@ -1975,13 +1976,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			if (r.meta?.identityUncertain) {
 				noteSourceLimitation('CVEProject','Some advisory candidates have insufficient product identity or version evidence to establish applicability; they were not reported as findings.');
 			}
-			if (r.meta?.stale || r.meta?.timestampUnknown) scanWarnings.push({type:"source-stale",message:`CVEProject: proxy response ${r.meta.timestampUnknown ? "has no trustworthy collection timestamp" : "is stale"}; advisory coverage may be outdated.`});
+			if (r.meta?.stale || r.meta?.timestampUnknown) scanWarnings.push({type:"source-stale",source:"cveproject",message:`CVEProject: proxy response ${r.meta.timestampUnknown ? "has no trustworthy collection timestamp" : "is stale"}; advisory coverage may be outdated.`,...require('./lib/cache/policy').savedDataNote(offline,'cveproject','stale',r.meta?.fetchedAt)});
 			// The native revision answered: a note on the data used, not a gap.
 			if (r.meta?.conflict) scanWarnings.push({type:"source-unavailable",severity:"info",kind:"limit",message:"CVEProject: a native record conflicts with the proxy corpus; the native revision or rejection was used."});
 			st.done(`${ui.count(cveMatches.length, "match", "matches")}${cveDataDate ? ` · ${String(cveDataDate).slice(0, 10)}` : ""}`);
 		} catch (err) {
 			st.fail(err.message);
-			scanWarnings.push({type:"source-unavailable",message:`CVEProject: ${err.message}; Maven CVE coverage is incomplete.`});
+			scanWarnings.push({type:"source-unavailable",source:"cveproject",message:`CVEProject: ${err.message}; Maven CVE coverage is incomplete.`,...(err.savedData ? {kind:err.kind,savedData:err.savedData} : {})});
 		}
 	}
 
@@ -2009,10 +2010,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// End-of-life dates near of components not reported at end of life: the watch's advance warning (findings.json eolUpcoming).
 	const eolUpcoming = [];
 	let commercialBuildNotes = [];
+	// Lifecycle data older than --max-advisory-age is not used (lib/maintenance/outdated.js): said once per product, a limit.
+	const eolTooOld = new Map(), onTooOld = (product, reason, at) => eolTooOld.set(product, {reason, at});
 	if (willEol) {
 		const st = progress.start("End of life (endoflife.date)");
 		try {
-			eolResults = await outdated.checkEolDeps(resolved, { verbose, offline, eolSupport: !!options.eolSupport, upcoming: eolUpcoming });
+			eolResults = await outdated.checkEolDeps(resolved, { verbose, offline, eolSupport: !!options.eolSupport, upcoming: eolUpcoming, onTooOld });
 			st.done(eolSummaryLabel(eolResults));
 		} catch (err) { st.fail(err.message); }
 	}
@@ -2023,7 +2026,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const { evaluatePhpRuntime } = require("./lib/codecs/composer/platform");
 		const st = progress.start("PHP runtime (endoflife.date/php)");
 		try {
-			const phpCycles = await outdated.getEolCycles("php", { offline });
+			const phpCycles = await outdated.getEolCycles("php", { offline, onTooOld });
 			const r = evaluatePhpRuntime(composerPlatforms, phpCycles, { eolSupport: !!options.eolSupport });
 			eolResults.push(...r.findings);
 			st.done(r.findings.length ? eolSummaryLabel(r.findings) : "supported");
@@ -2044,15 +2047,19 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const st = progress.start("Declared runtimes (endoflife.date)");
 		try {
 			const cycles = {};
-			for (const runtime of new Set(declaredRuntimes.map(d => d.runtime))) cycles[runtime] = await outdated.getEolCycles(runtime, { offline });
+			for (const runtime of new Set(declaredRuntimes.map(d => d.runtime))) cycles[runtime] = await outdated.getEolCycles(runtime, { offline, onTooOld });
 			const found = evaluateRuntimeEol(declaredRuntimes, cycles, { eolSupport: !!options.eolSupport, upcoming: eolUpcoming });
 			eolResults.push(...found);
 			const missing = Object.keys(cycles).filter(r => !cycles[r]);
-			if (missing.length) noteEolUndetermined(missing);
+			for (const runtime of missing.filter(r => eolTooOld.has(r))) noteEolUndetermined([runtime], eolTooOld.get(runtime).reason);
+			if (missing.some(r => !eolTooOld.has(r))) noteEolUndetermined(missing.filter(r => !eolTooOld.has(r)));
 			st.done([found.length ? eolSummaryLabel(found) : "supported or undetermined", missing.length ? `no lifecycle data for ${missing.join(", ")}` : null].filter(Boolean).join(", "));
 		} catch (err) { st.fail(err.message); noteEolUndetermined([...new Set(declaredRuntimes.map(d => d.runtime))], err.message); }
 	}
 
+	for (const [product, {reason, at}] of eolTooOld) if (!declaredRuntimes.some(d => d.runtime === product))
+		scanWarnings.push({type:'source-unavailable', capability:'sources', source:'eol', kind:'limit', affectsCompleteness:false,
+			...(offline ? require('./lib/cache/policy').savedDataNote(true,'eol','too-old',at) : {severity:'info'}), message:`End of life (${product}): ${reason}.`});
 	// License findings accumulate from each registry pass (same fetched metadata)
 	// plus Maven's cached POMs — assessed against the copyleft policy below.
 	let licenseFindings = [];
@@ -2127,7 +2134,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	const privateAdvisoryDeps = discoveryCoverage.publicDependencies(resolved,privateDiscovery,true);
 	if (!options.disableCveProject && cveScanner && (options.cveOffline || offline) && !cveIndexExists &&
 		[...publicAdvisoryDeps.values()].some(d=>d.ecosystem==='maven')) {
-		scanWarnings.push({type: "source-unavailable", reliabilityFailure:true, message: "CVEProject: local Maven CVE index is missing; Maven CVE coverage is incomplete."});
+		// Offline (or -a cve-offline) the saved list is all there is: a missing one is a limit of it (lib/scan/freshness.js).
+		scanWarnings.push({type: "source-unavailable", source: "cveproject", ...require('./lib/cache/policy').savedDataNote(true,'cveproject','missing'), message: "CVEProject: local Maven CVE index is missing; Maven CVE coverage is incomplete."});
 	}
 	const advisoryWarningStart = scanWarnings.length;
 	// CVEProject also publishes explicit npm PURLs. They are independent of
@@ -2145,7 +2153,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			cveMatches = require('./lib/findings/merge').mergeBySource(cveMatches, npmCves.matches);
 			undecidableAdvisories.push(...npmCves.unknown);
 			const npmNames=require('./lib/providers/cveproject/npm-proxy').packageNames(publicAdvisoryDeps);
-			if (!cveStore.getSourceCoverage('cveproject','*')?.complete && npmNames.some(name=>{const q=cveStore.getQuery({source:'cveproject',ecosystem:'npm',name,version:'*'},{ttlMs:options.advisoryQueryTtlMs});return !q || q.provenance?.stale || (!(offline || options.cveOffline) && !q.fresh);})) noteSourceLimitation('CVEProject','Available native npm records were assessed; this dataset does not certify an exhaustive catalogue.');
+			if (!cveStore.getSourceCoverage('cveproject','*')?.complete && npmNames.some(name=>{const q=cveStore.getQuery({source:'cveproject',ecosystem:'npm',name,version:'*'},{ttlMs:options.advisoryQueryTtlMs});return !q || q.provenance?.stale || !require('./lib/cache/policy').withinMaxAge(q.fetchedAt) || (!(offline || options.cveOffline) && !q.fresh);})) noteSourceLimitation('CVEProject','Available native npm records were assessed; this dataset does not certify an exhaustive catalogue.');
 		} catch (err) { scanWarnings.push({type:'source-unavailable',message:`CVEProject npm: ${err.message}; advisory coverage is incomplete.`}); }
 	}
 
@@ -2226,11 +2234,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				(unknownPackages.length ? ` · ${ui.count(unknownPackages.length, "package")} with unknown coverage` : ""));
 			if (skippedOtherRegistry.length) scanWarnings.push({ type: "packagist-non-packagist-package",
 				message: `${skippedOtherRegistry.length} Composer package(s) from another registry were not queried against Packagist: ${skippedOtherRegistry.join(", ")}. Their application advisory coverage remains incomplete.` });
-			if (unknownPackages.length) scanWarnings.push({ type: "packagist-advisory-data-unknown",
+			// Offline, packages without saved Packagist advisories: a limit of the saved data (lib/scan/freshness.js).
+			if (unknownPackages.length) scanWarnings.push({ type: "packagist-advisory-data-unknown", source: "packagist",
+				...(offline ? {...require('./lib/cache/policy').savedDataNote(true,'packagist','missing'), items: unknownPackages.map(id => ({id}))} : {}),
 				message: `No ${offline ? "cached " : ""}Packagist advisory data was available for ${unknownPackages.length} Composer package(s): ${unknownPackages.join(", ")}. Their Packagist advisory coverage is unknown.` });
 		} catch (err) {
 			st.fail(err.message);
-			scanWarnings.push({type:"source-unavailable",message:`Packagist: ${err.message}; advisory coverage is incomplete.`});
+			scanWarnings.push({type:"source-unavailable",source:"packagist",message:`Packagist: ${err.message}; advisory coverage is incomplete.`,...(err.savedData ? {kind:err.kind,savedData:err.savedData} : {})});
 		}
 	}
 
@@ -2246,7 +2256,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			st.done(`${ui.count(rubyMatches.length, "advisory", "advisories")} matched · +${cveMatches.length - before} after merge`);
 		} catch (err) {
 			st.fail(err.message);
-			scanWarnings.push({type:"source-unavailable",message:`Ruby advisory database: ${err.message}; advisory coverage is incomplete.`});
+			// Offline, a missing or too old saved database is a limit of the saved data (lib/cache/policy.js savedDataNote).
+			scanWarnings.push({type:"source-unavailable",source:"rubysec",message:`Ruby advisory database: ${err.message}${err.savedData ? "" : "; advisory coverage is incomplete"}.`,...(err.savedData ? {kind:err.kind,savedData:err.savedData} : {})});
 		}
 	}
 
@@ -2261,30 +2272,37 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const file = path.join(require('./lib/cache/directory').getCacheDir(), 'gcve-data', 'index.json');
 			let index = null;
 			try { index = readGcveIndex(file); } catch {}
-			const nativeCoverage = store.getSourceCoverage('gcve','*');
-			const oldest = index?.coverage?.map(c => Date.parse(c.collectedAt)).filter(Number.isFinite) || (nativeCoverage?.fetchedAt ? [nativeCoverage.fetchedAt] : []);
+			let nativeCoverage = store.getSourceCoverage('gcve','*');
+			const policy = require('./lib/cache/policy'), gcveOff = offline || options.gcveOffline;
+			let oldest = index?.coverage?.map(c => Date.parse(c.collectedAt)).filter(Number.isFinite) || (nativeCoverage?.fetchedAt ? [nativeCoverage.fetchedAt] : []);
 			let stale = !oldest.length || Date.now() - Math.min(...oldest) >= options.advisoryQueryTtlMs;
-			if ((!index && !nativeCoverage || stale || options.forceUpdate) && !offline && !options.gcveOffline) {
+			// --max-advisory-age: an index older than the bound is asked again, and is no answer after a failed refresh or offline.
+			const tooOld = () => policy.refreshPolicy().maxAgeMs && !policy.withinMaxAge(oldest.length ? Math.min(...oldest) : null);
+			if ((!index && !nativeCoverage || stale || tooOld() || options.forceUpdate) && !offline && !options.gcveOffline) {
 				try {
 					const feed=require('./lib/providers/gcve/feed');
 					index = (await feed.updateGcveIndex({cacheFile:file,
 						...(options.proxyCache?{fetcher:feed.proxyGcveFetcher}:{})})).index;
 					stale = false;
+					oldest = index?.coverage?.map(c => Date.parse(c.collectedAt)).filter(Number.isFinite) || [];
 				}
 				catch (err) {
 					if (!index && !nativeCoverage) throw err;
 					scanWarnings.push({type:'source-unavailable',message:`GCVE refresh failed: ${err.message}; previous index retained.`});
 				}
 			}
-			if (!index && !nativeCoverage) throw new Error(offline || options.gcveOffline
+			let refused = null;
+			if ((index || nativeCoverage) && tooOld()) { refused = policy.tooOld('The saved GCVE index', oldest.length ? Math.min(...oldest) : null); index = null; nativeCoverage = null; }
+			if (!index && !nativeCoverage) throw Object.assign(new Error(refused || (gcveOff
 				? 'GCVE has no local data for an offline scan; run an online scan first or import a GCVE cache seed'
-				: 'GCVE source returned no advisory data');
+				: 'GCVE source returned no advisory data')), gcveOff ? policy.savedDataNote(true, 'gcve', refused ? 'too-old' : 'missing') : {});
 			const asOf = oldest.length ? Math.min(...oldest) : 0;
 			if (index && (!nativeCoverage || nativeCoverage.fetchedAt < asOf)) await require('./lib/advisories/native').importGcveIndex(store,index,{provenance:{transport:'cache'}});
 			const result = require('./lib/advisories/native').matchGcveStore(resolved,store,index);
 			const before = cveMatches.length;
 			cveMatches = mergeBySource(cveMatches,result.matches);
-			if (stale) scanWarnings.push({type:'source-stale',...(offline || options.gcveOffline ? {severity:'info'} : {}),message:'GCVE index is older than the advisory query TTL or lacks a source timestamp; advisory coverage may be outdated.'});
+			// Offline the saved index is taken as it is: its date is in the data sources, no warning.
+			if (stale && !gcveOff) scanWarnings.push({type:'source-stale',message:'GCVE index is older than the advisory query TTL or lacks a source timestamp; advisory coverage may be outdated.'});
 			const skipped = index?.directory?.notCollected;
 			const unindexed = result.coverage.reduce((n,c)=>n+(c.unindexed || 0),0);
 			if (!result.sourceCoverage?.complete || (index && (!index.directory?.verified || !result.coverage.length || result.coverage.some(c=>!c.complete) || skipped || unindexed)))
@@ -2295,7 +2313,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			st.done(`${result.matches.length} matched · +${cveMatches.length-before} new`);
 		} catch (err) {
 			st.fail(err.message);
-			scanWarnings.push({type:'source-unavailable',message:`GCVE: ${err.message}; advisory coverage is incomplete.`});
+			scanWarnings.push({type:'source-unavailable',source:'gcve',message:`GCVE: ${err.message}; advisory coverage is incomplete.`,...(err.savedData ? {kind:err.kind,savedData:err.savedData} : {})});
 		}
 	}
 
@@ -2316,8 +2334,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 					onCveProgress: (phase, detail) => st.phase(phase, detail),
 				});
 				for (const c of prepared.coverage) {
-					sourceConsultations.push({capability:'sources',collector:c.source,execution:c.execution,result:c.status,reason:c.reason,fetchedAt:c.fetchedAt});
-					if (c.issue && c.issue!=='refresh-failed') scanWarnings.push({type:'source-unavailable',source:c.source,message:`CVEProject: ${String(c.reason).replace(/\.$/, '')}.`});
+					const note = c.savedData ? {kind:c.kind,savedData:c.savedData} : {};
+					sourceConsultations.push({capability:'sources',collector:c.source,execution:c.execution,result:c.status,reason:c.reason,fetchedAt:c.fetchedAt,...note});
+					if (c.issue && c.issue!=='refresh-failed') scanWarnings.push({type:'source-unavailable',source:c.source,message:`CVEProject: ${String(c.reason).replace(/\.$/, '')}.`,...note});
 					if (c.issue) preparationIssue = c;
 				}
 				for (const warning of prepared.warnings) scanWarnings.push(typeof warning==='string'?{type:'source-unavailable',message:warning}:warning);
@@ -2426,7 +2445,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 	scanWarnings.push(...discoveryCoverage.assessAll(resolved,{store:cveStore,options,
 		nativeSources:matchedNativeSources,completeSources:completeDiscoverySources,reviewed:reviewedMatched,
-		sourceFailure:scanWarnings.some(reliability.sourceFailed),...privateDiscovery}));
+		// Offline, a source without saved data may be the second source a package lacks: said as such (partial).
+		sourceFailure:scanWarnings.some(reliability.sourceFailed) || (offline && scanWarnings.some(require('./lib/scan/freshness').savedDataWarning)),...privateDiscovery}));
 	// 4e. EPSS — exploit-prediction percentile for each matched CVE (FIRST.org).
 	if (willEpss) {
 		const st = progress.start("EPSS (FIRST.org)");
@@ -2434,7 +2454,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		else {
 			try {
 				const { enrichEpss } = require("./lib/providers/epss/enrich");
-				await enrichEpss(cveMatches, { verbose, offline, onProgress: (p, t) => st.tick(p, t) });
+				// Offline, scores not saved (or older than --max-advisory-age): a limit, folded into the freshness warning.
+				await enrichEpss(cveMatches, { verbose, offline, onProgress: (p, t) => st.tick(p, t),
+					onSavedData: note => scanWarnings.push({type:"source-unavailable", capability:"sources", source:"epss", ...note, message:`EPSS: ${note.savedData.state === 'too-old' ? 'saved scores older than --max-advisory-age are not used' : 'no saved scores'}${note.savedData.count ? ` for ${note.savedData.count} CVE(s)` : ''}.`}) });
 				const scored = cveMatches.filter(m => m.cve?.epssPercentile != null).length;
 				st.done(`${scored} scored`);
 			} catch (err) { st.fail(err.message); scanWarnings.push({type:"source-unavailable",message:`EPSS: ${err.message}; enrichment is incomplete.`}); }
@@ -2448,7 +2470,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		else {
 			try {
 				const { enrichKev } = require("./lib/providers/kev/enrich");
-				await enrichKev(cveMatches, { verbose, offline, hostedProxy: !!options.vigievulnProxy });
+				await enrichKev(cveMatches, { verbose, offline, hostedProxy: !!options.vigievulnProxy,
+					onSavedData: note => scanWarnings.push({type:"source-unavailable", capability:"sources", source:"kev", ...note, message:`CISA KEV: ${note.savedData.state === 'too-old' ? 'the saved catalogue is older than --max-advisory-age and is not used' : 'no saved catalogue'}${note.savedData.count ? ` for ${note.savedData.count} CVE(s)` : ''}.`}) });
 				const kevd = cveMatches.filter(m => m.cve?.kev).length;
 				st.done(`${kevd} known exploited`);
 			} catch (err) { st.fail(err.message); scanWarnings.push({type:"source-unavailable",message:`CISA KEV: ${err.message}; exploitation status is incomplete.`}); }
@@ -2481,6 +2504,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				retireMatches = r.matches || [];
 				if (options.vendoredJsInventory !== false) vendoredJsInventory = r.meta?.inventory || [];
 				const invN = vendoredJsInventory.length;
+				// Offline, saved signatures missing or too old: a limit of the saved data (lib/providers/retire/scan.js).
+				if (r.meta?.warning) retireWarnings.push(r.meta.warning);
 				if (r.meta?.error) {
 					// A genuine scan failure — surface it instead of letting an empty
 					// vendored-JS chapter look like "nothing found".
@@ -2741,7 +2766,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	sourceConsultations.push(recordSummary.coverage);
 	{ const split=require('./lib/scan/diagnostics').partitionDiagnostics(scanWarnings); scanWarnings=split.warnings; scanNotices.push(...split.notices); }
 	// Limits of the input or of the sources are what was assessed, not issues (lib/scan/reliability.js).
-	terminal.printScanWarnings(scanWarnings);
+	// Offline, the saved-data statements are one warning (lib/scan/freshness.js), as in the report.
+	{
+		const freshness = require('./lib/scan/freshness'), folded = freshness.fold(scanWarnings, freshness.merge([discoveryCoverage.freshness(), imageState.freshness]), {offline, lang: options.lang});
+		terminal.printScanWarnings(folded.warnings);
+		terminal.printFreshness(folded.freshness, options.lang);
+	}
 
 	// License assessment — Maven licenses come (network-free) from cached POMs;
 	// the registry passes already filled licenseFindings for the other ecosystems.
@@ -2880,6 +2910,14 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			}];
 		})(),
 	];
+	// Offline the saved data is taken as it is: what it lacks, and the date of the oldest check of a
+	// package/version, are one warning, a limit (lib/scan/freshness.js); the table goes to findings.json.
+	{
+		const freshness = require('./lib/scan/freshness');
+		const folded = freshness.fold(reportWarnings, freshness.merge([discoveryCoverage.freshness(), imageState.freshness]), {offline, lang: options.lang});
+		reportWarnings.splice(0, reportWarnings.length, ...folded.warnings);
+		projectInfo.freshness = folded.freshness;
+	}
 	// Freshness is provenance, not a source outage. Keep the evidence in JSON
 	// and scan context, without classifying normal provenance as failed work.
 	const informational=require('./lib/scan/diagnostics').partitionDiagnostics(reportWarnings);
