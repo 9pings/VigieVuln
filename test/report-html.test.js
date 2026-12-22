@@ -193,3 +193,15 @@ test('V14: copied Markdown tickets quote an advisory id or version not shaped li
 	assert.ok(text.includes(hostile), 'the hostile id is in the tickets');
 	assert.doesNotMatch(text.replace(/`[^`]*`/g, ''), /\[click here\]\(https:\/\/evil\.example\)/, 'never as a live Markdown link');
 });
+
+test('R20: copied Markdown tickets quote a current or target version not shaped like one, in the heading and the tables', () => {
+	const D = require('../lib/reports/html/app/dispatch.js');
+	const { context: c } = render(fullPayload('en'));
+	const hostile = '1.0 [click here](https://evil.example)';
+	const acts = c.m.actions.filter(a => a.n && a.from);
+	assert.ok(acts.length, 'an action with a current version');
+	for (const a of acts) { a.from = hostile; a.to = hostile; }
+	const text = [D.render(c, acts, 'ticket'), ...acts.map(a => D.render(c, [a], 'ticket'))].join('\n');
+	assert.ok(text.includes(hostile), 'the hostile version is in the tickets');
+	assert.doesNotMatch(text.replace(/`[^`]*`/g, ''), /\[click here\]\(https:\/\/evil\.example\)/, 'never as a live Markdown link');
+});
