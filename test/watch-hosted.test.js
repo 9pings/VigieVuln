@@ -38,7 +38,7 @@ test('a project is created under its entry name, then updated with its revision 
 	assert.equal(s.calls[1].body.name, 'project shop');
 	assert.deepEqual(s.calls[1].body.descriptor.deps.map(d => [d.name, d.version]), [['demo', '1.2.3']]);
 	assert.ok(!JSON.stringify(s.calls[1].body).includes(dir), 'no path leaves the machine');
-	const same = await pushHosted(settings, { hosted: { projectId: ID, digest: first.digest }, session: async () => { throw new Error('no session needed'); }, fetcher: s.fetcher });
+	const same = await pushHosted(settings, { hosted: { projectId: ID, digest: first.digest, pushedAt: new Date().toISOString() }, session: async () => { throw new Error('no session needed'); }, fetcher: s.fetcher });
 	assert.equal(same.pushed, false);
 	fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'shop', dependencies: { demo: '1.2.4' } }));
 	const s2 = service({ projects: [{ id: ID, name: 'project shop', revision: 3 }] });
@@ -165,4 +165,34 @@ test('the service cap of system inventories is said plainly, with its Retry-Afte
 	const { createProject } = require('../lib/service/project-client');
 	await assert.rejects(createProject({ session: 's', name: 'system db', descriptor: { schema: 'fad-deps/2', deps: [] }, fetcher: capped({ 'retry-after': '90' }) }),
 		error => error.code === 'SYSTEM_INVENTORY_CAPACITY' && /not accepting new system inventories for now; retry after 90s$/.test(error.message));
+});
+
+test('F16: a hosted project deleted on the service is created again within a day though the content is unchanged', async t => {
+	const dir = project(t), settings = { kind: 'project', name: 'shop', source: dir, watch: { excludePath: [] } };
+	const first = await pushHosted(settings, { session: service().session, fetcher: service().fetcher });
+	const day = 24 * 3600000, pushedAt = new Date(Date.now() - day - 60000).toISOString();
+	// Still there: asked once a day, nothing sent.
+	const there = service({ projects: [{ id: ID, name: 'project shop', revision: 2 }] });
+	const kept = await pushHosted(settings, { hosted: { projectId: ID, digest: first.digest, pushedAt }, session: there.session, fetcher: there.fetcher });
+	assert.deepEqual(there.calls.map(c => `${c.method} ${c.path}`), [`GET /v1/projects/${ID}`]);
+	assert.equal(kept.pushed, false); assert.ok(kept.verifiedAt);
+	// Deleted: created again.
+	const gone = service();
+	const again = await pushHosted(settings, { hosted: { projectId: ID, digest: first.digest, pushedAt }, session: gone.session, fetcher: gone.fetcher });
+	assert.deepEqual(gone.calls.map(c => `${c.method} ${c.path}`), [`GET /v1/projects/${ID}`, 'GET /v1/projects', 'POST /v1/projects']);
+	assert.equal(again.created, true);
+});
+
+test('F16: a creation whose answer was lost is found again, never created twice', async t => {
+	const dir = project(t), settings = { kind: 'project', name: 'shop', source: dir, watch: { excludePath: [] } };
+	const asked = [];
+	const lost = service();
+	const fetcher = async (url, init) => { const r = await lost.fetcher(url, init); if (init.method === 'POST') throw new Error('socket hang up'); return r; };
+	await assert.rejects(pushHosted(settings, { session: lost.session, fetcher, onCreating: name => asked.push(name) }));
+	assert.deepEqual(asked, ['project shop']);
+	// The service did create it: the next check updates that one.
+	const s = service({ projects: [{ id: ID, name: 'project shop', revision: 1 }] });
+	const next = await pushHosted(settings, { hosted: { creating: { name: 'project shop', at: new Date().toISOString() } }, session: s.session, fetcher: s.fetcher });
+	assert.deepEqual(s.calls.map(c => `${c.method} ${c.path}`), ['GET /v1/projects', `PUT /v1/projects/${ID}`]);
+	assert.deepEqual([next.projectId, next.created, next.recovered], [ID, false, true]);
 });
