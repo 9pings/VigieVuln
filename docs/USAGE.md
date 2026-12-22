@@ -222,6 +222,19 @@ them with `-e` and read the file before it leaves. For a system, `cache prepare`
 inventory, then `system scan <inventory> --offline`. Limit: keep the options and manifests
 unchanged between phases; a dependency found only offline has no prepared data.
 
+Offline, the saved data is used as it is: no source warns about its age, and saved data never
+makes the report incomplete (an offline scan with nothing saved for any package is still
+cancelled: nothing could be checked). The report and the terminal give the date of each check
+instead: `findings.json` `freshness` holds, for every package/version, the date of the data each
+source checked it against (`coordinates`), the count per source with its oldest check
+(`perSource`), the versions no saved answer covers (`unchecked`, `partial`) and the oldest check
+(`oldestCheckAt`); "What was assessed" and the terminal say "N package/version(s) checked, the
+oldest on <date>". One warning, a limit, sums it up when a version was never checked, a source
+had no saved data (or only data older than `--max-advisory-age`), or the oldest check is older
+than the threshold: `--max-advisory-age` when given, otherwise 7 days. `-a cve-offline` and
+`-a gcve-offline` make that source offline in the same way. Online, a source that should have
+answered and has no usable saved data is still a failure.
+
 ### Hosted VigieVuln proxy
 
 Use the hosted VigieVuln service as your single data source, with VigieVuln's reviewed advisories
@@ -919,11 +932,24 @@ as a CVSS rating.
 | `--force-update` | Revalidate every source consulted, keeping cached data on failure | off |
 | `--advisory-query-ttl <hours>` | Refresh an advisory lookup after this age (0 to 8760; 0: every scan) | `4` |
 | `--reuse-cache` | Use cached answers whatever their age (within `--max-advisory-age`): only what is not cached is asked. Between the default and `--offline`; the dates are in the report | off |
-| `--max-advisory-age <duration>` | Never use advisory data older than this (`72h`, `30d`): snapshots, and cached answers, fresh or as a fallback, offline too (saved data older than the bound is no answer) | — |
+| `--max-advisory-age <duration>` | Never use advisory data older than this (`72h`, `30d`), whatever reads it: snapshots and cached answers, fresh, as the fallback of a failed refresh, or offline; see below | — |
 | `--reuse-stable-advisories`, `--no-reuse-stable-advisories`, `--stable-advisory-age-days <days>` | Advisories unchanged for this long are reused as they are; the `--no-` form refreshes them too | reuse, `365` |
 | `-a cve-refresh`, `-a cve-offline` | Download the CVE list again; use the saved one only | — |
 | `-a gcve-offline`, `-a osv-db-refresh`, `-a retire-refresh` | Saved GCVE data only; revalidate OSV lookups; ignore saved retire.js results | off |
 | `--export-anonymized <file>` | Write the path-free descriptor and stop | — |
+
+`--max-advisory-age` bounds, by the date each piece was collected: the answers of every provider
+(OSV package/version and repository consultations and advisory details, NVD records and remembered
+absences, the CVE list and its package and product records, GCVE, KEV, EPSS, EUVD, CERT-FR, the
+VigieVuln reviewed advisories, Packagist, RubySec, retire.js signatures, GitHub publisher advisories,
+WPVulnerability and the cached CMS advisory snapshots, NVD product consultations); the
+distribution lanes of `system scan` (bulk OSV snapshot and per-version consultations, Debian security
+tracker history and current candidates, Freexian ELA, tracker and release pages, Red Hat errata and
+OVAL, Azure Linux OVAL, Alpine tracker, NGINX vendor advisories, Wolfi/Chainguard security databases);
+MSRC guides and the Android security bulletins; endoflife.date lifecycle data; CMS snapshot files.
+Online, data older than the bound is asked again and is no fallback when the source fails: a failure.
+Offline it is not used, as if nothing were saved: a limit stated in the freshness warning (above).
+Registry metadata (versions, hashes, licenses) is not advisory data and is not bounded.
 
 Older spellings still work: `--prepare-offline <file> --output <file>` (`cache prepare`),
 `--import-anonymized <file>` (`scan <descriptor.json>`), `--export-cache`, `--import-cache`,
@@ -984,7 +1010,7 @@ Options of the CMS and framework plugins; what each detects: [CMS-FRAMEWORKS.md]
 | `--drupal-advisories <file>`, `--prestashop-advisories <file>`, `--typo3-advisories <file>`, `--spip-advisories <file>` | Local snapshot instead of the live query | — |
 | `--drupal-advisories-live [url]`, `--prestashop-advisories-live [url]`, `--typo3-advisories-live [url]`, `--spip-advisories-live [url]` | Live query; with a URL, from a mirror of the same API (online, the official API is queried without the flag) | official |
 | `--wp-checksums <file>`, `--wp-checksums-live [url]`, `--wp-checksums-locale <locale>` | Compare WordPress core files with the official checksums (diagnostics, not CVEs) | off, `en_US` |
-| `--max-advisory-age <duration>` | Refuse snapshots older than this (`72h`, `30d`); also bounds cached answers, offline too, and the distribution advisories (bulk snapshot and per-version consultations) | — |
+| `--max-advisory-age <duration>` | Refuse snapshots older than this (`72h`, `30d`); also bounds every saved answer, offline too ([what it bounds](#offline--cache-control)) | — |
 
 An invalid or unreadable snapshot stops the scan with exit 2. Formats: Drupal
 `{ "queriedPackages": [...], "advisories": {...} }` (every package asked, those without
