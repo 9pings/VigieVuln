@@ -442,8 +442,9 @@ directory, archive or VM disk, and to a live host collected with `system collect
   pin them as `nginx:1.30.7@sha256:<digest>`.
 - **What was assessed** (chapter 0) states the limits of the input and of the sources: no
   update revision, unsupported distribution, release past its end of life, excluded source,
-  saved data read offline. A report is marked **incomplete** only when VigieVuln or a source
-  it needed failed (unreadable files, unreachable source without saved data, a cap reached).
+  saved data read offline. A report is **partly checked** only when units it must check were
+  not checked (a required source without a check that counts, data absent from the saved cache)
+  or VigieVuln could not read part of the input ([freshness](USAGE.md#freshness-and-completeness)).
 - **Large systems.** HTML and Word keep full detail for the 100 highest-priority advisories of
   each component; JSON and XLSX keep every finding.
 

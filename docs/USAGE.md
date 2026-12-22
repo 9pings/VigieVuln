@@ -39,24 +39,134 @@ vigievuln
 - `system scan` and `system collect` have their own options; a shared name means the same thing.
 - Tool settings (`--set-nvd-key`, `--add-repo`, `--set-proxy-cache`…) are flags that exit at once.
 
-### Exit codes and incomplete reports
+### Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | Done, no gate failed. |
 | 1 | A gate failed: `--fail-on`, `--fail-on-new`, or a known-malicious package in production or embedded code (always blocks). `vigievuln` alone also exits 1 after its short help. |
-| 2 | Usage or configuration error, an output not written, a cancelled scan, or a `--fail-on-incomplete` requirement not met. Wins over 1. |
+| 2 | Usage or configuration error, an output not written, nothing at all could be checked, or a requirement of `--fail-on-incomplete`, `--freshness strict` or `--fail-on kev` not met (the report is written). Wins over 1. |
 
-A report is **incomplete** only when VigieVuln itself failed: a source it needed did not answer
-and no current saved data covered it, a refresh or parse failed, a file could not be read, one
-of its own limits cut a read short, or a step crashed. The report is still written; a banner and
-chapter 0 name each failure, and `summary.scanReliable` is `false` in `findings.json`. The scan
-is cancelled (exit 2, no report) only when a failure leaves no inventory or no source that
-assessed anything, or when `--fail-on-incomplete` requires what a failure left incomplete.
+### Freshness and completeness
 
-Limits of the input or of the sources are not failures: no lock file, unknown versions, a
-package only one source covers, a source your options exclude, saved data read offline. Chapter
-0 lists them under **What was assessed**. Nothing that could not be assessed is shown as clean.
+**The rule.** Every package/version a scan must check carries, for each source, the date of its last
+successful check, made during this scan or saved by an earlier one. An answer "nothing known" (a 404,
+an empty list) is a check. A report is **complete** when every unit it must check has a check that
+counts, and it says one date, the oldest of them:
+
+```
+✔ Complete as of 2026-12-22 · 1,240 packages checked
+✔ Complete as of 2026-12-18 (NVD) · 1,240 packages checked          the late source is named
+✔ Complete as of 2026-11-26 · 1,240 packages checked · archive of 2026-11-27
+```
+
+Online or offline, the same words: the date says how recent the data is. Otherwise the report is
+**partly checked**, and one statement says how many units were not checked, where, why, and what to
+do; the rest of the report stands:
+
+```
+✔ Checked as of 2026-11-26: 139 of 206 packages
+⚠ Not checked: 67 of 206 packages (npm, node:22-alpine) — not in the saved data — the rest stands · to do: `vigievuln cache prepare` on a connected machine, then `cache import`
+```
+
+The terminal prints this statement in three lines at most (one note: a complementary check not done,
+units not checkable); the HTML report shows it as its badge and, when partly checked, one banner;
+"What was assessed" holds the table per source and the lists, folded; `findings.json` holds all of it
+(below). `--quiet` keeps only the findings and the statement.
+
+**Three words.** *Checked*: one of the unit's required sources has a check that counts. *Not
+checked*: none has (the source did not answer and nothing saved counts, the saved data lacks it, the
+time budget was spent, the check is older than the limit): the report is partial for that unit and its
+target only. *Not checkable*: no source can check it — version unknown, private package, a package no
+public registry knows, no source for its kind (an unsupported distribution), a source your options
+exclude, no identity a source knows. Not checkable never makes a report partial, under any strategy.
+
+**What is required, per unit** (one of the sources listed suffices; the others are complementary and
+never leave a unit unchecked):
+
+| Unit | Required (any one) | Complementary |
+| --- | --- | --- |
+| npm, Maven/Gradle, PyPI, Go (modules of a binary too), Cargo, NuGet | OSV | CVE list, VigieVuln advisories, GCVE, GitHub (Go) |
+| RubyGems | OSV or RubySec | CVE list |
+| Composer | OSV or the Packagist advisories | CVE list, Drupal advisories |
+| C/C++ (ConanCenter, submodules, wraps) | the CVE records, or OSV by repository | NVD configurations |
+| Runtime or service outside the package manager | the CVE records' affected entries | NVD configurations |
+| Distribution package (dpkg, apk, rpm) | the distribution's advisory data (its OSV data, Wolfi secdb, Red Hat errata), Azure Linux OVAL, a vendor's own feed (nginx) | Debian tracker, Freexian, Red Hat OVAL, Alpine tracker |
+| WordPress core, plugin, theme | WPVulnerability or Wordfence | — |
+| Windows build, Android patch level | MSRC guides; Android bulletins | — |
+| Exploitation of a CVE found | KEV | EPSS, EUVD, CERT-FR |
+| Rating of a CVE found | NVD, EUVD, the CVE record's own metrics or the advisory's own rating | — |
+
+End-of-life dates and registry metadata (latest versions, deprecations, licences) never make a report
+partial: a finding from such data carries its own date.
+
+**Age never removes data.** A saved answer is always read, whatever its age: a vulnerability known
+twenty days ago is still one. Its age only decides whether its check *counts*. Past the limit, the
+results stay in the report, dated, and the statement says the units were not checked:
+
+```
+⚠ Beyond the limit asked for (1 h): 3 of 3 packages — results given from the data of 2026-12-22
+```
+
+**Strategies** (`--freshness`; `--offline` is `--freshness offline`):
+
+| Strategy | Network | Asks a source again | A saved check counts until | Partly checked |
+| --- | --- | --- | --- | --- |
+| `online` (default) | yes | past refresh-after | max-age | report written, exit 0 |
+| `cached` | yes | only what is missing or past max-age | max-age | report written, exit 0 |
+| `offline` | no | never | always (or an explicit `--max-age`) | report written, exit 0 |
+| `strict` | yes | past refresh-after | refresh-after | report written, exit 2 |
+
+**Durations** by family, `refresh-after` / `max-age`: advisories (OSV, NVD, the CVE list, the
+distributions, the CMS feeds…) 6 h / 7 d; signals (KEV, EPSS) 24 h / 7 d; lifecycle 7 d / 30 d;
+registry 24 h / 30 d; inventory (a watched system's collection) 30 d. Facts bound to one published
+version (a POM, a checksum, a module path) never expire. `--refresh-after` and `--max-age` take a
+duration with its unit (`90s`, `30m`, `6h`, `7d`, `0`, `never`), without key for the families that
+count, or `family=` / `source=` (`--max-age kev=72h`, `--refresh-after nvd=24h,cveproject=never`;
+repeatable). `--refresh-after 0` asks every source again. An explicit `--max-age` is a firm limit,
+offline too. The configuration file can hold the same:
+
+```json
+{ "freshness": { "preset": "online", "refreshAfter": { "nvd": "24h" }, "maxAge": { "kev": "72h" } } }
+```
+
+**When a source does not answer**, the scan sends one capped attempt (30 s, no retry) when a saved
+copy is at hand, then uses the saved copy; without network at all one line says so and no source is
+asked again. A source that stays silent is reported by the units it left unchecked, never as a
+failure of its own; a refusal (key, terms, quota) names its remedy.
+
+**Exit codes.** The report is always written. Exit `2` when nothing at all could be checked; under
+`--fail-on-incomplete [inventory,advisories,recipes,sources]` or the `strict` strategy, when the report
+is partly checked for those capabilities; under `--fail-on kev`, when the exploitation of a CVE found
+could not be checked. A scan is cancelled (exit 2, no report) only when a failure leaves no inventory.
+CI recipes:
+
+```bash
+vigievuln scan . --fail-on high --freshness strict          # nothing older than 6 h counts; partial → exit 2
+vigievuln scan . --fail-on high --max-age 3d --fail-on-incomplete
+vigievuln scan . --offline --max-age 30d --fail-on-incomplete  # air gap: an archive older than 30 days fails
+```
+
+**`findings.json` `verification`** (schema `vigievuln-verification/1`): `state` (`complete` or
+`partial`), `asOf` and `asOfSource`, `checkedAt`, `policy` (strategy, durations, whether a limit was
+explicit), `coordinates` (`total`, `verified`, `unverified`, `notCheckable`), `exploitation`,
+`nothingChecked`, `sources[]` (role, units, `asOf`, `newest`, `notAnswered`), `unverified[]` (by cause,
+source, scope and target, every item listed), `complementaryNotDone[]`, `notCheckable[]`, `targets[]`
+and `units[]`: every unit with the date of each source's check, its state and the source that
+satisfied it. `summary.complete` is `state === 'complete'`; `summary.scanReliable` is its former name,
+kept for this minor version.
+
+**Watch and diff** settle a finding unit by unit: a finding gone is resolved only when its package was
+checked this time, by each source that detected it, against data at least as recent as the check that
+established it. A partial check resolves what it checked and nothing else; a package that was not
+checked keeps its findings followed. The same rule decides `diff`, `--baseline` and `--fail-on-new`.
+
+**Former options**, accepted for this minor version with one notice: `--force-update` (`--refresh-after
+0`), `--advisory-query-ttl <h>` (`--refresh-after advisories=<h>h`), `--max-advisory-age <d>`
+(`--max-age <d>`: it no longer removes data), `-a cve-refresh` (`cveproject=0`), `-a cve-offline`
+(`cveproject=never`), `-a gcve-offline` (`gcve=never`), `-a osv-db-refresh` (`osv=0`), `-a
+retire-refresh` (`retire=0`); `--reuse-stable-advisories`, `--no-reuse-stable-advisories` and
+`--stable-advisory-age-days` are ignored (a record unchanged for a year is reused by the policy).
 
 ## Use cases
 
@@ -109,7 +219,7 @@ Use it in a pipeline to fail the job on findings.
 vigievuln scan . --fail-on high --no-report                  # exit 1 on a high or critical finding
 vigievuln scan . --fail-on kev --report-sarif vigievuln.sarif # known-exploited only; SARIF for code scanning
 vigievuln scan . --fail-on high,eol                         # also exit 1 on an end-of-life runtime or framework
-vigievuln scan . --fail-on critical --fail-on-incomplete     # also exit 2 when a failure left gaps
+vigievuln scan . --fail-on critical --fail-on-incomplete     # also exit 2 when the report is partly checked
 vigievuln scan . --report-json current.json --baseline main.json --fail-on-new   # new findings only
 ```
 
@@ -223,33 +333,9 @@ them with `-e` and read the file before it leaves. For a system, `cache prepare`
 inventory, then `system scan <inventory> --offline`. Limit: keep the options and manifests
 unchanged between phases; a dependency found only offline has no prepared data.
 
-Offline, the saved data is used as it is: no source warns about its age, and saved data never
-makes the report incomplete (an offline scan with nothing saved for any package is still
-cancelled: nothing could be checked). The report and the terminal give the date of each check
-instead: `findings.json` `freshness` holds, for every package/version, the date of the data each
-source checked it against (`coordinates`), the count per source with its oldest check
-(`perSource`), the versions no saved answer covers (`unchecked`, `partial`) and the oldest check
-(`oldestCheckAt`); "What was assessed" and the terminal say "N package/version(s) checked, the
-oldest on <date>". One warning, a limit, sums it up when a version was never checked, a source
-had no saved data (or only data older than `--max-advisory-age`), or the oldest check is older
-than the threshold: `--max-advisory-age` when given, otherwise 7 days. `-a cve-offline` and
-`-a gcve-offline` make that source offline in the same way. Online, a source that should have
-answered and has no usable saved data is still a failure.
-
-Only a source that covers a package's ecosystem checks it: for a dpkg, apk or rpm package, the
-distribution's OSV data (snapshot or per-package consultation) or its own tracker, errata or OVAL
-lanes; for a language package, OSV, the reviewed records, Packagist, RubySec or a publisher's
-advisories. The CVE list, GCVE and the NVD product consultations name products, not the packages
-of an ecosystem: their consultation stays in `freshness` with its date (`perSource`, marked
-`general`), but it checks a package only for C/C++ components, whose lanes they are. A target one
-of whose package groups (its distribution packages, its application packages) has packages never
-checked and none checked (offline, the saved data holds nothing of that distribution's or
-ecosystem's advisories) is **not assessed**: `freshness.notAssessed`, and for an image or a system
-`summary.systems[].state` `not-assessed`. The report (target list, target page, family card), the
-terminal, the text summary, `watch` and its status page never call it clean; a finding it no
-longer shows is not resolved; the one warning names it with the number of packages never checked
-and the remedy. It stays a limit: the report is not incomplete, `--fail-on-incomplete` does not
-fail on it, and `--fail-on` gates on the findings as before.
+Offline the saved data is used as it is, whatever its age, and the report says the date of the oldest
+check: see [Freshness and completeness](#freshness-and-completeness). A package the saved data lacks is
+"not checked" there, with the remedy.
 
 ### Hosted VigieVuln proxy
 
@@ -317,20 +403,19 @@ What the scan prints, and what it does:
   it (within the 45 s budget of each request) or are not sent; the other sources go on. Through the
   hosted proxy the same holds for a source the proxy reports unavailable or rate-limited; the
   key's hourly allowance holds back no other lookup ([codes](#what-the-proxys-answers-mean)).
-- **Saved data at once.** When the cache holds an older answer, the source is asked once; if that
-  fails, the saved answer is used at once, with its date in the report. A proxy answer that holds
-  saved data because its own refresh failed is used as it is, never waited for.
+- **Saved data at once.** When the cache holds an older answer, the source is asked once, within
+  30 s and without retry; if that fails, the saved answer is used at once, with its date in the
+  report. A proxy answer that holds saved data because its own refresh failed is used as it is,
+  never waited for. Without network at all, one line says so and no source is asked again.
 - **Time budgets.** `--timeout 15m` stops all lookups after fifteen minutes of running time (a
   suspended machine does not count); `--source-timeout nvd=5m,freexian=2m` stops one source. The
-  scan goes on with what it has, writes its report marked incomplete and lists the lookups not
-  made, per source. Everything fetched is cached: the next run asks only for the rest.
+  scan goes on with what it has, writes its report and says which units were not checked (cause:
+  time budget). Everything fetched is cached: the next run asks only for the rest.
 - **Sleep.** A request in flight while the machine slept is sent again once on resume.
 - **Progress.** Every 30 s a system scan prints the stage, its running time, the requests done out
   of the total where known, and the lookups of each source so far.
-- **Classification.** A spent time budget is a failure (the report is incomplete). A source left
-  out after failures is reported by the checks that needed it, as before. Saved data used because
-  a refresh failed is a failure; saved data reused under `--reuse-cache` is a limit, stated with
-  its date.
+- **Classification.** A source that does not answer is said by the units it left unchecked
+  ([Freshness and completeness](#freshness-and-completeness)), never as a failure of its own.
 
 ### Watch projects and systems
 
@@ -455,7 +540,7 @@ A template is declarative: name, logo (PNG, JPEG or SVG of 96 KB at most, checke
 (contrast verified), menu style, corner radius, fonts among system stacks, cover page, footer,
 classification, a closed list of brand texts per language, variables, the maintenance and changes
 pages it may hide, and the texts of the alerts (`alerts/`, see [Alerts](#alerts)). No HTML, CSS,
-script or URL; no key that states a result; "What was assessed", the incomplete banner and the
+script or URL; no key that states a result; "What was assessed", the verification badge and banner and the
 disclaimer cannot be hidden. A template that does not validate stops the run before the scan
 (exit 2); the appendix names the template and its fingerprint. Variable values, whether a default or
 `--report-var`, follow the same rules as the texts (no control or direction-override characters),
@@ -508,7 +593,7 @@ fields add what a decision is made on; nothing is removed or re-rated because of
 | --- | --- |
 | `summary.cve.development` | Findings of development dependencies (npm `dev`, Bundler `development`/`test` groups), counted in `total` |
 | `summary.systems[]` | One entry per assessed system (`system scan`, `scan --images`): `artifactTargetId`, `distribution`, `state`, `lifecycle`, `findings`, `gestures`, `runningKernel` |
-| `summary.systems[].state` | `end-of-life` (the release is past its end of life: its tracker no longer records vulnerabilities, so no finding proves nothing), `incomplete` (a failure of VigieVuln), `vulnerable`, `no-known-vulnerability` (in the sources consulted), `not-identified` |
+| `summary.systems[].state` | `end-of-life` (the release is past its end of life: its tracker no longer records vulnerabilities, so no finding proves nothing), `incomplete` (partly checked: some of its units were not checked, or VigieVuln could not read part of it), `not-assessed` (no package of it checked), `vulnerable`, `no-known-vulnerability` (in the sources consulted), `not-identified` |
 | `summary.systems[].lifecycle` | `status` (`eol`, `unsupported`), `product`, `cycle`, `eol` (date), `extendedSupport` (paid support, date), `supportedCycle` and `latest` (the migration target), or `null` |
 | `summary.systems[].findings` | `occurrences` (all findings of the system), `osPackageOccurrences`, `vulnerabilityPackagePairs` (vulnerability × binary package), `vulnerabilitySourcePairs` (vulnerability × source package: what is decided), `sourcePackages`, `kev` (KEV pairs) |
 | `summary.systems[].gestures` | Per gesture, `{vulnerabilities, findings}`: `reboot` (the running kernel is affected and a fixed kernel of its flavour is installed: closed by a reboot onto it), `package-update` (a fixed version is published), `no-fix` (none published), `not-running` (only kernel packages that do not run: an older image, headers). `vulnerabilities` counts vulnerability × source package pairs, `findings` the occurrences |
@@ -627,7 +712,7 @@ sudo vigievuln system watch collect prod-1
 `collect` collects again and runs the same comparison as `check`: it confirms what the update
 resolved and lists what is still open at or above the level. Every check, `show` and every alert
 give the date of the inventory assessed ("inventory collected 2026-12-21 08:14 UTC, 3 days ago").
-When that inventory is older than `--max-age` days (default 30), one reminder alert says so; it is
+When that inventory is older than `--max-age inventory=<n>d` (default 30d), one reminder alert says so; it is
 a limit of what was assessed, not a failure: it is printed with that reminder only, not at every
 check. `/` and images default to `--collect each-check`. A check never collects an entry watched on
 request: before its first collection (`add --no-check`), the check fails with "no inventory collected
@@ -641,18 +726,20 @@ yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects
 | worse | its severity rose to the level or above, or it became known exploited (KEV) |
 | fix available | an open finding at or above the level that had no fixed version now has one |
 | resolved | an alerted finding is gone from a complete check |
-| check failing | the third failed check in a row, or the third check in a row that was not complete (an incomplete check still alerts on its findings), once until a complete check; or a state that was lost (above) |
-| old inventory | the inventory assessed is older than `--max-age` (once per collection) |
+| check failing | the third failed check in a row, or the third check in a row that was partly checked (such a check still alerts on its findings), once until a complete check; or a state that was lost (above) |
+| old inventory | the inventory assessed is older than `--max-age inventory=…` (30 days by default; once per collection) |
 | end of life | a component or target of the entry reached its end of life (once) |
 | end of life soon | its end-of-life date is within the next 90 days (once per date: a date moved later warns again), also for a component still supported or in security-only support that the report does not list as end of life (`eolUpcoming` of `findings.json`) |
 
 `--level kev|critical|high|medium|low` (default `high`) is the minimum severity (`low`: every finding, an unrated one included); a known exploited
 vulnerability (CISA KEV) and a known malicious package alert at every level. A finding is followed
 per target, advisory and package, not per version: an upgrade that leaves the same advisory open
-is not a new alert. The first check records the baseline and alerts nobody. An incomplete check
-(a source that failed, see [exit codes](#exit-codes-and-incomplete-reports)) says what was
-incomplete and resolves nothing; the findings it did not show stay followed, as last observed, until
-a complete check establishes that they are gone. Development dependencies and suppressed findings
+is not a new alert. The first check records the baseline and alerts nobody. A check settles what it
+checked, unit by unit ([Freshness and completeness](#freshness-and-completeness)): a finding gone is
+resolved only when its package was checked this time, against data at least as recent as the check that
+established it; the findings of a package that was not checked stay followed, as last observed. The last
+line of every alert says the verification: "Complete as of … · N packages checked", or what was not
+checked, where and why. Development dependencies and suppressed findings
 do not alert. End of life alerts at every level; an entry checked before these alerts existed records
 the end of life it already has at its next check, without alerting. Lowering the level with `update --level` records the open findings of the last check
 that it brings in as known: they do not alert as new, and `update` says how many ("2 open finding(s)
@@ -691,7 +778,8 @@ each channel escapes its own values (Slack `&<>`, headers on one line); a body t
 its top level (not inverted, not inside another section), `{{#incomplete}}` with a text or value,
 `{{#groups}}` with `{{label}}` and `{{count}}` or the events' `{{id}}`, and for `terminal`
 `{{#unassessed}}` with `{{unassessed}}`; a subject or ntfy title must show `{{headline}}` (which starts with
-"incomplete check" for an incomplete check) or its own `{{#incomplete}}` text; a template whose rendered
+"partly checked" for a check that did not check everything) or its own `{{#incomplete}}` text (`{{text}}`:
+the verification statement; `{{#checked}}{{line}}{{/checked}}`: "Complete as of …"); a template whose rendered
 text does not show them gives way to the default text of that channel. The alert JSON is never templated: it is the
 `vigievuln-watch-alert/1` projection of the delta model (`vigievuln-delta/1`), unchanged.
 
@@ -750,7 +838,7 @@ intervals cron keeps (`1h or 2h`); without systemd, such an interval is refused 
 it runs `system watch check --packages-only`: only os-release and the package databases are read
 again, and their packages replace those of the last full inventory; binaries, applications,
 projects and images keep their last full collection until the next scheduled check. The inventory
-keeps the date of that full collection, which the `--max-age` reminder follows; the package refresh
+keeps the date of that full collection, which the `--max-age inventory=` reminder follows; the package refresh
 is dated apart ("collected 2026-11-02 03:17 UTC, 49 days ago; packages read again 2026-12-21 08:14
 UTC"). Without
 systemd, `hooks on --print` gives the apt (`DPkg::Post-Invoke`), apk (commit hook) and dnf
@@ -759,9 +847,10 @@ systemd, `hooks on --print` gives the apt (`DPkg::Post-Invoke`), apk (commit hoo
 ### Hosted copy
 
 `--hosted` also sends the entry to the hosted service (sign-in required), when its content
-changed since the last check, with the project's revision. Only a complete check sends it: an
-incomplete one (a Docker Engine that did not answer, a part of the collection that failed) would
-drop what it missed, so the service keeps the last complete copy and the check says so. A project sends its fad-deps/2
+changed since the last check, with the project's revision. Only an inventory read whole is sent: one
+with a part that could not be read (a Docker Engine that did not answer, a part of the collection that
+failed) would drop what it missed, so the service keeps the last complete copy and the check says so.
+A source that did not answer does not hold the copy back. A project sends its fad-deps/2
 descriptor: coordinates, versions and scopes, which can reveal private package names; keep them
 off with `--exclude '^(@acme/|com\.acme:)'`, also settable in `watch defaults`. A system
 sends `fad-system/1`: per target its kind (host or image), an image label (`nginx:1.27`, no
@@ -796,16 +885,16 @@ when to retry. An inventory already hosted is always updated.
 | --- | --- |
 | 0 | Nothing new, or another check of the entry was running (skipped). |
 | 1 | Alerts were emitted (a resolved finding is one). |
-| 2 | A check failed or was incomplete, an entry could not be read, an alert or the hosted copy could not be sent (retried at the next check), or another check has held the entry for more than 13 hours of running time (longer than a check can last; counted as a failed check). Wins over 1. |
+| 2 | A check failed or was partly checked, an entry could not be read, an alert or the hosted copy could not be sent (retried at the next check), or another check has held the entry for more than 13 hours of running time (longer than a check can last; counted as a failed check). Wins over 1. |
 
 ### Status file (`vigievuln-watch-status/1`)
 
 After every `check`, `collect`, `add`, `update`, `rm`, `schedule` and `hooks`,
 `status.json` at the root of the watch directory is written again (atomically) with every entry, projects and
 systems together: name, kind, tags, source (a URL without its password), level, collection policy
-(`each-check`, `on-request`, `re-read`), the last check (time, mode, `ok`, `alerts`, `incomplete`
-or `failed` with the reason, report path), for systems the date and age of the inventory assessed
-against `--max-age`, the open findings at or above the level by severity with the KEV and
+(`each-check`, `on-request`, `re-read`), the last check (time, mode, `ok`, `alerts`, `incomplete` (partly checked), `not-assessed`
+or `failed` with the reason, report path, its `verification`: state, date, counts and statement), for systems the date and age of the inventory assessed
+against `--max-age inventory=`, the open findings at or above the level by severity with the KEV and
 fix-available counts, the channels (webhook URLs shortened to their host), the hosted project
 (its last error, and `retryAt` when the service asked to wait),
 failed checks in a row, alerts waiting for delivery, the last 5 alerts (their subject in the entry's
@@ -947,28 +1036,16 @@ as a CVSS rating.
 
 | Option | What it does | Default |
 | --- | --- | --- |
-| `--offline` | No network access; local cache only, missing data reported | off |
-| `--force-update` | Revalidate every source consulted, keeping cached data on failure | off |
-| `--advisory-query-ttl <hours>` | Refresh an advisory lookup after this age (0 to 8760; 0: every scan) | `4` |
-| `--reuse-cache` | Use cached answers whatever their age (within `--max-advisory-age`): only what is not cached is asked. Between the default and `--offline`; the dates are in the report | off |
-| `--max-advisory-age <duration>` | Never use advisory data older than this (`72h`, `30d`), whatever reads it: snapshots and cached answers, fresh, as the fallback of a failed refresh, or offline; see below | — |
-| `--reuse-stable-advisories`, `--no-reuse-stable-advisories`, `--stable-advisory-age-days <days>` | Advisories unchanged for this long are reused as they are; the `--no-` form refreshes them too | reuse, `365` |
-| `-a cve-refresh`, `-a cve-offline` | Download the CVE list again; use the saved one only | — |
-| `-a gcve-offline`, `-a osv-db-refresh`, `-a retire-refresh` | Saved GCVE data only; revalidate OSV lookups; ignore saved retire.js results | off |
+| `--offline` | No network access: the saved data as it is (`--freshness offline`) | off |
+| `--freshness <strategy>` | `online`, `cached`, `offline` or `strict` ([Freshness and completeness](#freshness-and-completeness)) | `online` |
+| `--refresh-after [family\|source=]<duration>` | Ask a source again past this age; `0` always, `never` | 6 h advisories, 24 h signals |
+| `--max-age [family\|source=]<duration>` | A saved check older than this no longer counts (its results stay, dated) | 7 d |
+| `--quiet` | Print only the findings and the verification statement | off |
 | `--export-anonymized <file>` | Write the path-free descriptor and stop | — |
 
-`--max-advisory-age` bounds, by the date each piece was collected: the answers of every provider
-(OSV package/version and repository consultations and advisory details, NVD records and remembered
-absences, the CVE list and its package and product records, GCVE, KEV, EPSS, EUVD, CERT-FR, the
-VigieVuln reviewed advisories, Packagist, RubySec, retire.js signatures, GitHub publisher advisories,
-WPVulnerability and the cached CMS advisory snapshots, NVD product consultations); the
-distribution lanes of `system scan` (bulk OSV snapshot and per-version consultations, Debian security
-tracker history and current candidates, Freexian ELA, tracker and release pages, Red Hat errata and
-OVAL, Azure Linux OVAL, Alpine tracker, NGINX vendor advisories, Wolfi/Chainguard security databases);
-MSRC guides and the Android security bulletins; endoflife.date lifecycle data; CMS snapshot files.
-Online, data older than the bound is asked again and is no fallback when the source fails: a failure.
-Offline it is not used, as if nothing were saved: a limit stated in the freshness warning (above).
-Registry metadata (versions, hashes, licenses) is not advisory data and is not bounded.
+The former `--force-update`, `--advisory-query-ttl`, `--max-advisory-age`, `-a cve-refresh`,
+`-a cve-offline`, `-a gcve-offline`, `-a osv-db-refresh` and `-a retire-refresh` are aliases of these
+for this minor version ([list](#freshness-and-completeness)).
 
 Older spellings still work: `--prepare-offline <file> --output <file>` (`cache prepare`),
 `--import-anonymized <file>` (`scan <descriptor.json>`), `--export-cache`, `--import-cache`,
@@ -992,7 +1069,7 @@ configuration or keys.
 | Option | What it does | Default |
 | --- | --- | --- |
 | `--fail-on <level>` | Exit 1 when a production or embedded finding reaches `low`, `medium`, `high`, `critical`, or is known-exploited (`kev`); `eol`: when a component is past its end of life (a system's release, a runtime, a framework, a CMS; development dependencies and "out of active support" excluded). Levels combine with commas: `high,eol` | `none` |
-| `--fail-on-incomplete [list]` | Exit 2 when a failure left one of these incomplete: `inventory`, `advisories`, `recipes` (Symfony Flex), `sources` | all but `recipes` |
+| `--fail-on-incomplete [list]` | Exit 2 when the report is partly checked for one of these: `inventory`, `advisories`, `recipes` (Symfony Flex), `sources`; the report is written | all but `recipes` |
 | `--baseline <file>`, `--fail-on-new` | Compare with an earlier `findings.json`; exit 1 on a new production CVE | — |
 | `--ignore <file>`, `--vex <file>` | Suppress findings, see [Triage](#triage-with---ignore-and---vex) | — |
 
@@ -1007,7 +1084,7 @@ configuration or keys.
 | `--vigievuln-proxy [fr\|com]` | Older form of `--proxy-cache vigievuln` | — |
 | `--allow-insecure-http` | Allow plain HTTP to the proxy for this run | off |
 | `--retries <n>` | Retries before a source is unavailable, waiting 5+n s each (with no network at all, one retry after 2 s, then every source fails at once) | `5` |
-| `--timeout <duration>` | Stop all lookups after this running time (`90s`, `15m`, `2h`); the report is still written, marked incomplete with what was not done | — |
+| `--timeout <duration>` | Stop all lookups after this running time (`90s`, `15m`, `2h`); the report is still written and says which units were not checked | — |
 | `--source-timeout <source=duration,...>` | Time budget per source, e.g. `nvd=5m,osv=10m`; the names are those of the providers (nvd, nvd-mirror, osv, epss, freexian…), an unknown name is refused | — |
 | `--proxy-rate-limit-wait-ms <ms>` | Longest wait per request when the proxy rate-limits | `45000` |
 | `--repo <eco=url...>` | Extra registry for this scan; repeatable | — |
@@ -1038,13 +1115,13 @@ Options of the CMS and framework plugins; what each detects: [CMS-FRAMEWORKS.md]
 | `--drupal-advisories <file>`, `--prestashop-advisories <file>`, `--typo3-advisories <file>`, `--spip-advisories <file>` | Local snapshot instead of the live query | — |
 | `--drupal-advisories-live [url]`, `--prestashop-advisories-live [url]`, `--typo3-advisories-live [url]`, `--spip-advisories-live [url]` | Live query; with a URL, from a mirror of the same API (online, the official API is queried without the flag) | official |
 | `--wp-checksums <file>`, `--wp-checksums-live [url]`, `--wp-checksums-locale <locale>` | Compare WordPress core files with the official checksums (diagnostics, not CVEs) | off, `en_US` |
-| `--max-advisory-age <duration>` | Refuse snapshots older than this (`72h`, `30d`); also bounds every saved answer, offline too ([what it bounds](#offline--cache-control)) | — |
+| `--max-age <duration>` | A snapshot older than this no longer counts: its results stay, dated, and the report says so ([Freshness and completeness](#freshness-and-completeness)) | — |
 
 An invalid or unreadable snapshot stops the scan with exit 2. Formats: Drupal
 `{ "queriedPackages": [...], "advisories": {...} }` (every package asked, those without
 advisories included); PrestaShop and TYPO3 `{ "advisories": [...] }`; WordPress checksums
 `{ "checksums": { "<file>": "<md5>" }, "version": "...", "locale": "..." }`. For
-`--max-advisory-age`, a snapshot states its date in a top-level `collectedAt` or `generatedAt`, or
+`--max-age`, a snapshot states its date in a top-level `collectedAt` or `generatedAt`, or
 in `"_fadSnapshot": { "collectedAt": "..." }`.
 
 ### Display, help and configuration
@@ -1063,8 +1140,8 @@ in `"_fadSnapshot": { "collectedAt": "..." }`.
 #### `system scan`
 
 Options shared with `scan` keep their meaning: sources, offline and cache, network, outputs,
-gates, `--lang`, `--licenses`, `--exclude-path`, `--timeout`, `--source-timeout`, `--reuse-cache`,
-`--max-advisory-age` and the CMS snapshot files. There is no `-a`; `-d` names sources, as below, and
+gates, `--lang`, `--licenses`, `--exclude-path`, `--timeout`, `--source-timeout`, `--freshness`,
+`--refresh-after`, `--max-age` and the CMS snapshot files. There is no `-a`; `-d` names sources, as below, and
 the `--no-osv`, `--no-nvd`, `--no-kev`, `--no-epss`, `--no-gcve`, `--no-euvd`, `--no-certfr`,
 `--no-eol`, `--no-all-libs` flags remain.
 
@@ -1180,12 +1257,12 @@ vigievuln cache prepare alpine.json --output alpine-cache.tar.gz
 vigievuln cache import alpine-cache.tar.gz                   # offline machine
 vigievuln system scan alpine.json --offline
 
-# Server with containers, gated on incomplete inventories
+# Server with containers, gated on a partly checked report
 sudo vigievuln system collect / --docker --exclude-path srv/data -o /mnt/audit/web01.json
 vigievuln system scan /mnt/audit/web01.json --fail-on high --fail-on-incomplete inventory,sources
 
 # CMS site offline, with a dated Drupal snapshot
-vigievuln scan ./drupal-site --drupal-advisories ./drupal-advisories.json --max-advisory-age 30d --offline
+vigievuln scan ./drupal-site --drupal-advisories ./drupal-advisories.json --max-age 30d --offline
 
 # Monthly audit with history
 vigievuln scan ./proj -o reports/2026-12 -r html,json,xlsx --baseline reports/2026-11/findings.json

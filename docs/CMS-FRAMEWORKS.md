@@ -67,8 +67,9 @@ indirect, attributed to the component that brings it.
    checksums) with the project archive. A Wordfence feed needs a key, used on that machine or
    on the proxy; the key never travels.
 3. Offline: `vigievuln cache import cache.tar.gz`, then `vigievuln scan ./site --offline`.
-   Cached snapshots are used without any flag; an explicit flag wins. A corrupt snapshot, or
-   one older than `--max-advisory-age <duration>`, stops the scan.
+   Cached snapshots are used without any flag; an explicit flag wins. A corrupt snapshot stops
+   the scan; one older than `--max-age <duration>` is still read, its results dated, and the
+   report says its components were not checked ([freshness](USAGE.md#freshness-and-completeness)).
 
 ## Coverage and its current limits
 

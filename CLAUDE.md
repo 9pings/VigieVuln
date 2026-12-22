@@ -26,8 +26,8 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   Microsoft MSRC guides using the full build and installation type. All missing CVEs
   belong to one direct OS component; cumulative updates have a compact table and one
   update action. A clean result names the dates and number of guides read. Guides that
-  could not be read keep the report incomplete; an excluded source or a build the
-  inventory does not establish is stated as not assessed. Nano Server uses the same-build
+  could not be read leave the build not checked (the report partial); an excluded source or a build the
+  inventory does not establish is not checkable. Nano Server uses the same-build
   Server Core product with an explicit approximation notice. Cached guides support offline
   replay; large Windows reports use the normal 100-advisory detail limit. The programs
   recorded in the registry (Programs and Features, .NET Framework, IIS) are direct
@@ -82,7 +82,8 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
 - A `Gemfile` without `Gemfile.lock` is read as text, never executed: only gems pinned to
   one exact version are inventoried, and a `no-lockfile` note states what was read.
 - `watch` / `system watch` (`lib/watch/`) run the ordinary scans in child processes and compare them by
-  target, advisory and package; an incomplete check never resolves a finding. `fad-system/1` sends only
+  target, advisory and package; a finding is resolved unit by unit, only where its package was checked this time
+  against data at least as recent as the check that established it (`lib/findings/diff.js` unitGap). `fad-system/1` sends only
   distribution and packages (`lib/inventory/system-descriptor.js`); the package-only refresh of a host
   re-reads the package databases, never the rest of the filesystem.
 - CycloneDX exports retain each known version for Maven, npm and PyPI coordinate records;
@@ -98,14 +99,19 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
 - Preserve per-version manifest attribution and source evidence when merging findings.
 - Keep dependency discovery, advisory applicability and CVE record enrichment distinct.
 - Retain indeterminate verdicts; missing evidence must not become a clean result or a resolved baseline finding.
-- "Incomplete" means that VigieVuln itself failed: a source that should have answered was unreachable with no
-  current saved data, a refresh or parse failed, a file could not be read, a cap of its own truncated a read, a lane
-  crashed. Only then is a report marked incomplete (`summary.scanReliable` false, banner, chapter 0) and cancelled
-  when a failure leaves no inventory or no assessing source, or under `--fail-on-incomplete`. Limits of the input or
-  of the sources (no lockfile, unknown versions, one source, undecidable records, parts a feed does not cover, EOL
-  trackers, excluded sources, saved data read offline) are stated under "What was assessed", never as incompleteness.
-  Every warning and open check carries `kind: 'failure' | 'limit'` (`lib/scan/reliability.js`, `warningKind`,
-  `checkKind`, `publication`); a new check states its kind.
+- Completeness has one rule (`lib/freshness/`, docs/USAGE.md "Freshness and completeness"): every (source, unit) to
+  check carries the date of its last successful check ("nothing known" is a check); a unit is checked when one of
+  its required sources (`requirements.js`, the matrix) has a check that counts under the run's policy (`policy.js`:
+  strategies online/cached/offline/strict, refresh-after and max-age per family). The report is complete ("Complete
+  as of <date>", the oldest counting check, online or offline) or partial: one statement of how many units were not
+  checked, where and why (`verification.js`, `statement.js`). Age never removes data: it only decides whether a check
+  counts. A source's silence is never a failure by itself (`from-scan.js` settleWarnings: a note); VigieVuln's own
+  failures (unreadable file, crashed lane, required CMS/Windows/Android/product check) make the report partial where
+  they happened. Not checkable units (version unknown, private, no source, excluded, no identity) never do. Lanes do
+  not judge the age of what they read: they read it and pass its date (`onConsulted`, `lib/freshness/record.js`).
+  The report is always written; exit 2 when nothing could be checked, under `--fail-on-incomplete`/`strict` when
+  partial, under `--fail-on kev` when exploitation was not checked. Display caps: 3 terminal lines, 1 badge and at
+  most 1 banner, 2 lines per alert, 1 per status entry; the JSON keeps every unit (`verification.units`).
 - Keep source and image findings separate in executive summaries and charts.
 - Follow [release instructions](docs/RELEASING.md) for packaging and publication.
 

@@ -33,9 +33,17 @@ Options are resolved from the command line, the environment and configuration fi
 4. **Merge and enrich.** `lib/findings/` merges advisories per CVE and component, adds NVD,
    EUVD, EPSS, KEV, GCVE and CERT-FR context, rates, prioritises and attributes each finding
    to the versions, paths and owners that carry it.
-5. **Record what ran.** `lib/scan/` keeps coverage, source health, provenance and the
-   reliability policy that decides whether a report is complete.
-6. **Render and gate.** `lib/reports/` renders every format from one finding model;
+5. **Record what ran.** `lib/scan/` keeps coverage, source health and provenance; every
+   package/version to check is a unit with the dated check of each source
+   (`lib/scan/reliability.js` createDiscoveryCoverage), and the data sets checked whole (KEV,
+   EPSS) are dated in `lib/freshness/record.js`.
+6. **Verify.** `lib/freshness/` decides, from those dates alone, whether the report is complete:
+   `policy.js` (the strategy and the two durations of each family, `decide()`), `requirements.js`
+   (which source checks each kind of unit), `from-scan.js` (a source's silence as a cause, VigieVuln's
+   own failures apart), `verification.js` (the `verification` block of findings.json), `statement.js`
+   (the one statement every output prints), `outcome.js` (the exit code). `lib/cache/policy.js`, which
+   the lanes ask about the age of their saved data, answers from the same policy and never refuses data.
+7. **Render and gate.** `lib/reports/` renders every format from one finding model;
    suppression, baselines and `--fail-on` run on the same model. The HTML report follows the
    pipeline below.
 
@@ -125,10 +133,11 @@ coordinate".
   evidence when findings are merged, deduplicated or compared with a baseline.
 - **Missing evidence is not a clean result.** Undetermined verdicts stay undetermined, in
   reports and in baseline differences.
-- **Failure or limit.** "Incomplete" means VigieVuln or a source it needed failed. Every
-  warning and open check carries `kind: 'failure' | 'limit'` (`lib/scan/reliability.js`);
-  limits of the input or of the sources are stated under "What was assessed". A new check
-  states its kind.
+- **One completeness rule.** A report is partial only when a unit to check has no check that
+  counts from one of its required sources, or VigieVuln itself could not read or do something
+  (`lib/freshness/`). A lane never decides that its data is too old: it reads it and passes its
+  date. A source warning is a note (`kind: 'limit'`) once the verification exists; a new required
+  check that no unit records is listed in `lib/freshness/from-scan.js` (REQUIRED_CHECKS).
 - **One network door.** Every lookup goes through `lib/providers/index.js` (cache, proxy or
   direct). The only exception is the ADB loopback socket
   (`lib/system-inventory/android/adb.js`); the account and project client (`lib/service/`) and the
