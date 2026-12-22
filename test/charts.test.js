@@ -399,22 +399,23 @@ test('mixed image and source charts never count image findings in source scope',
  assert.match(image,/Fix availability/);assert.match(image,/High · 1/);assert.doesNotMatch(image,/Low · 1/);
 });
 
-test('fix availability reads the fixed version and the distribution status, and leaves the rest not established',()=>{
+test('fix availability reads the fixed version and the distribution status: an OS package without either has no published fix; the rest is not established',()=>{
  const {fixState,fixAvailability}=require('../lib/reports/charts');
  const os=(cve)=>({dep:{ecosystem:'system',artifactTargetId:'a'},cve:{severity:'HIGH',...cve}});
  assert.equal(fixState(os({fixVersion:'1.2-3'})),'available');
  for(const state of ['Affected','Fix deferred','No patch available'])assert.equal(fixState(os({fixVersion:null,distributionStatus:{source:'Red Hat',state}})),'pending',state);
  for(const state of ['Will not fix','Out of support scope'])assert.equal(fixState(os({distributionStatus:{source:'Red Hat',state}})),'wontfix',state);
- // No field, or a status the chart does not know: never fixed, never unfixed.
- assert.equal(fixState(os({})),'unknown');assert.equal(fixState(os({fixVersion:null})),'unknown');
- assert.equal(fixState(os({distributionStatus:{state:'Under investigation'}})),'unknown');
+ // An OS package without a fixed version or a status: the distribution's record states it affected, no fix published.
+ assert.equal(fixState(os({})),'pending');assert.equal(fixState(os({fixVersion:null})),'pending');
+ // A status the chart does not know, or sources that disagree on the fix: never fixed, never unfixed.
+ assert.equal(fixState(os({distributionStatus:{state:'Under investigation'}})),'unknown');assert.equal(fixState(os({fixConflict:{sources:['a','b']}})),'unknown');
  // A library: a known fixed version or not established.
  assert.equal(fixState({dep:{ecosystem:'npm'},cve:{fixVersion:'4.17.21'}}),'available');assert.equal(fixState({dep:{ecosystem:'npm'},cve:{}}),'unknown');
  const rows=fixAvailability([os({fixVersion:'1'}),os({severity:'CRITICAL',distributionStatus:{state:'Will not fix'}}),os({}),{dep:{ecosystem:'npm'},cve:{severity:'LOW'}}]);
- assert.deepEqual(rows.map(r=>[r.label,r.value]),[['Fix available',1],['Will not be fixed',1],['Not established',2]]);
- assert.equal(rows[1].segments.critical,1);
+ assert.deepEqual(rows.map(r=>[r.label,r.value]),[['Fix available',1],['No fix published',1],['Will not be fixed',1],['Not established',1]]);
+ assert.equal(rows[2].segments.critical,1);
  const french=fixAvailability([os({fixVersion:'1'}),os({distributionStatus:{state:'Affected'}}),os({distributionStatus:{state:'Will not fix'}}),os({})],require('../lib/reports/i18n').makeT('fr'));
- assert.deepEqual(french.map(r=>r.label),['Correctif disponible','Pas encore de correctif','Ne sera pas corrigée','Non établi']);
+ assert.deepEqual(french.map(r=>[r.label,r.value]),[['Correctif disponible',1],['Aucun correctif publié',2],['Ne sera pas corrigée',1]]);
 });
 
 test('operating-system packages, application libraries and programs are told apart by ecosystem, by severity',()=>{
@@ -523,7 +524,7 @@ test("a host row shows its findings by severity, not a direct/transitive split i
 		{ cve: { id: "CVE-2026-2002", severity: "HIGH" }, dep: { ecosystem: "system", name: "libc6", version: "2", coordKey: "deb:libc6" } }];
 	const html = renderCharts({ hostMatches, hasSourceProject: false }, { interactive: false });
 	assert.doesNotMatch(html, /Direct vs transitive/);
-	assert.match(html, /Findings by severity<\/text><text[^>]*>System CVEs</);
+	assert.match(html, /Findings by severity<\/text><text[^>]*>System CVEs, one per source package</);
 });
 
 /* ---------------- one row per type of audit ---------------- */
@@ -632,7 +633,7 @@ test("a Linux host with several systems shows its findings per system, named as 
 	const html = renderCharts({ hostMatches, systemTargets: [linux, other], targetLabel: a => "label:" + a.id, hasSourceProject: false }, { interactive: false });
 	assert.deepEqual(cardIds(html), ["host-chart-fix", "host-chart-origin", "host-chart-targets", "host-chart-priority"]);
 	assert.match(html, /Findings per system/);assert.match(html, /label:rocky · 2/);assert.match(html, /label:deb · 1/);
-	assert.match(html, /Fix available · 1/);assert.match(html, /No fix yet · 1/);assert.match(html, /Will not be fixed · 1/);
+	assert.match(html, /Fix available · 1/);assert.match(html, /No fix published · 1/);assert.match(html, /Will not be fixed · 1/);
 });
 
 test("a row keeps at most four charts and every chart has a subtitle, in English and in French", () => {

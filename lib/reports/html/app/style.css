@@ -483,6 +483,10 @@ dialog.modal::backdrop { background: rgb(10 12 16 / 0.45); }
 .lane.compact .legend { margin-top: 7px; }
 .lane-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 7px; font-size: 0.88rem; color: var(--ink-2); }
 .lane-facts b { color: var(--ink); }
+.lane-facts.aside { margin-top: 4px; font-size: 0.84rem; }
+.lane-facts.aside a { color: inherit; }
+.cols.one { grid-template-columns: 1fr; }
+code.cmd { display: block; margin-top: 4px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; font: 0.84rem/1.5 var(--font-mono); user-select: all; }
 .lane-eol { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 0.88rem; overflow-wrap: anywhere; }
 .todo-both { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 14px; margin-top: 14px; padding: 10px 16px 8px; }
 .todo-col h3 { font-size: 0.76rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; margin-bottom: 2px; }
