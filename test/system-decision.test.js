@@ -175,3 +175,32 @@ test('a runtime declared in two projects gives each project its migration',()=>{
  const plan=buildRemediationPlan({projectInfo:{src:'/src'},cveMatches:[],eolResults:[e]});
  assert.deepEqual(plan.owners.flatMap(o=>o.changes.map(c=>[c.kind,c.location,c.target])),[['migration','api/.nvmrc','24.12.0'],['migration','web/.nvmrc','24.12.0']]);
 });
+
+test('C2: a userspace package built from the kernel sources (linux-perf) is never "not running"; F14: modules of the running release run', () => {
+ const perf=pkg('linux-perf','6.12.57-1','linux'), modules=pkg('linux-modules-6.12.57+deb13-amd64','6.12.57-1','linux');
+ const list=[m(perf,'CVE-2025-7000',{fixVersion:'6.12.60-1'}),m(modules,'CVE-2025-7000',{fixVersion:'6.12.60-1'})];
+ const p={cveMatches:list,eolResults:[],warnings:[],projectInfo:{artifacts:[artifact('6.12.57+deb13-amd64',{components:[...components,perf,modules]})],src:'(artifact inventory)'}};
+ const s=systemSummary(p);
+ assert.deepEqual(s.finding(list[0]),{sourcePackage:'linux',gesture:'package-update'},'linux-perf: update the package');
+ assert.equal(s.finding(list[1]).gesture,'reboot','modules of the running release: the fixed image is installed, a reboot closes it');
+ // Without a fix: no-fix, still never "not running".
+ const nofix=[m(perf,'CVE-2025-7001')];
+ assert.equal(systemSummary({...p,cveMatches:nofix}).finding(nofix[0]).gesture,'no-fix');
+});
+
+test('F14: Red Hat kernel-core and kernel-modules of the running release are running; SUSE and real-time images are matched', () => {
+ const rk=require('../lib/system-inventory/running-kernel');
+ const rpm=(name,version,extra={})=>({...pkg(name,version,'kernel',{manager:'rpm',packageType:'rpm',architecture:'x86_64'}),...extra});
+ const kernel=rpm('kernel','5.14.0-427.13.1.el9_4'), core=rpm('kernel-core','5.14.0-427.13.1.el9_4'), mods=rpm('kernel-modules','5.14.0-427.13.1.el9_4'), tools=rpm('kernel-tools','5.14.0-427.13.1.el9_4');
+ const list=[m(kernel,'CVE-2025-8000',{fixVersion:'5.14.0-500.el9'}),m(core,'CVE-2025-8000',{fixVersion:'5.14.0-500.el9'}),m(mods,'CVE-2025-8000',{fixVersion:'5.14.0-500.el9'}),m(tools,'CVE-2025-8000',{fixVersion:'5.14.0-500.el9'})];
+ const art={...artifact('5.14.0-427.13.1.el9_4.x86_64'),distribution:{id:'rhel',versionId:'9.4'},components:[kernel,core,mods,tools]};
+ const s=systemSummary({cveMatches:list,eolResults:[],warnings:[],projectInfo:{artifacts:[art]}});
+ assert.deepEqual(list.map(x=>s.finding(x).gesture),['package-update','package-update','package-update','package-update']);
+ assert.equal(s.systems[0].gestures['not-running'].findings,0);
+ // SUSE kernel-default and Red Hat real-time kernel-rt-core: their releases as uname -r prints them.
+ assert.equal(rk.kernelImageRelease({name:'kernel-default',manager:'rpm',version:'6.4.0-150600.23.25.1',architecture:'x86_64'}),'6.4.0-150600.23.25-default');
+ assert.equal(rk.matchRunningKernel([{name:'kernel-default',manager:'rpm',version:'6.4.0-150600.23.25.1',architecture:'x86_64'}],{release:'6.4.0-150600.23.25-default'}).state,'installed');
+ assert.equal(rk.kernelImageRelease({name:'kernel-rt-core',manager:'rpm',version:'5.14.0-427.13.1.el9_4',architecture:'x86_64'}),'5.14.0-427.13.1.el9_4.x86_64+rt');
+ assert.equal(rk.kernelImageRelease({name:'kernel-rt',manager:'rpm',version:'4.18.0-513.5.1.rt7.307.el8_9',architecture:'x86_64'}),'4.18.0-513.5.1.rt7.307.el8_9.x86_64');
+ assert.equal(rk.kernelImageRelease({name:'kernel-tools',manager:'rpm',version:'5.14.0-427.13.1.el9_4',architecture:'x86_64'}),null);
+});
