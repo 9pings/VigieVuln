@@ -14,6 +14,16 @@ const fs = require("fs");
 const path = require("path");
 const originalArgv=process.argv.slice();
 let routedCommand;
+// HTTPS_PROXY / HTTP_PROXY of the environment (NO_PROXY for the exceptions): Node's built-in fetch honours
+// them only with NODE_USE_ENV_PROXY=1 set at process start, so the process re-execs itself with it, before
+// any command runs (the watch, its hosted copy and its alerts included). --proxy <url> has its own re-exec below.
+if (!process.env.__FAD_PROXY_REEXEC__ && !process.env.__FAD_RETIRE__ && process.argv[2] !== '__read-system-disk') {
+	const proxyCache = require("./lib/cache/proxy-cache");
+	if (proxyCache.environmentProxy() && !proxyCache.parseProxyFlag()) {
+		if (proxyCache.runtimeSupportsEnvProxy()) { proxyCache.reexecWithEnvironmentProxy({ argv: originalArgv }); return; }
+		process.stderr.write(`VigieVuln: warning: Node ${process.versions.node} ignores HTTPS_PROXY/HTTP_PROXY for its requests (Node 24 or later honours them); the requests go out directly.\n`);
+	}
+}
 if (process.argv[2] === '__read-system-disk') {
 	require('./lib/artifacts/disk').readDisk(process.argv[3], process.argv[4], {
 		onProgress: progress => fs.writeSync(2,'VIGIEVULN_DISK_PROGRESS '+JSON.stringify(progress)+'\n'),
@@ -889,6 +899,14 @@ const verbose = !!options.verbose;
 // globalThis.fetch, so wrapping it once covers all of them — and a lookup served from the
 // warm cache issues no request at all, which IS the "100% from cache, stay silent" rule.
 const sourceHealth = createSourceHealth();
+// The cancellation, and when the run met no network at all (lib/scan/source-health), a line that says so.
+function cancellationText(reasons, lang) {
+	const text = require('./lib/scan/reliability').cancellation(reasons, lang), down = sourceHealth.networkDown();
+	if (!down) return text;
+	return text + '\n' + (lang === 'fr'
+		? `Pas de réseau : ${down.code} pour ${down.host} (le résolveur de noms ou une route est injoignable) ; les sources n’ont pas été réessayées. Relancer avec le réseau, ou hors ligne (--offline) avec des données enregistrées.`
+		: `No network: ${down.code} for ${down.host} (the name resolver or a route could not be reached); the sources were not retried. Run again with the network, or offline (--offline) with saved data.`);
+}
 // Image registries supply dependency artifacts, while advisory requests retain
 // their configured proxy route. Never send a VigieVuln proxy token to a registry.
 const registryFetch = globalThis.fetch;
@@ -2991,7 +3009,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		: [];
 	const publication = reliability.publication(reportWarnings, { inventoryCount: resolved.size + appState.inventory.length, strict: strictCapabilities });
 	if (!warmingOnly && publication.cancel) {
-		console.error(reliability.cancellation(publication.reasons,options.lang));
+		console.error(cancellationText(publication.reasons,options.lang));
 		process.exitCode=2;
 		return;
 	}
@@ -3006,13 +3024,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		if (!required.length || required.some(x => !known.has(x))) {
 			console.error(chalk.red(`❌  invalid --fail-on-incomplete capabilities: ${raw}`));
 			process.exitCode = 2;
-			console.error(reliability.cancellation([],options.lang));
+			console.error(cancellationText([],options.lang));
 			return;
 		} else if (imageAcquisitionFailed || require("./lib/artifacts/scan").incompleteCapabilities(imageState,required).length || ((required.includes("inventory") || required.includes("sources")) && (mavenDepthLimited || reportWarnings.some(w => (w.type === "dependency-coverage" || w.type === "go-coverage") && reliability.warningKind(w) !== "limit"))) || (required.includes("sources") && (sourceHealth.unreportedOutages(enrichmentRequestKeys).length || sourceHealth.unreportedStale(enrichmentRequestKeys).some(s=>s.blocking) || reportWarnings.some(w => w.affectsCompleteness !== false && reliability.warningKind(w) !== "limit" && (w.type === "source-unavailable" || w.type === "source-stale" || w.type === "osv-coverage" || w.type === "packagist-advisory-data-unknown")))) || (applicationCoverageRequired && !requiredCoverageComplete(appState.coverage, required.filter(x => x !== "sources")))) {
 			ui.section("Coverage gate");
 			console.log(chalk.red(`✗ required scan checks incomplete: ${required.join(", ")}`));
 			process.exitCode = 2;
-			console.error(reliability.cancellation(reportWarnings.filter(w=>w.affectsCompleteness!==false && reliability.warningKind(w)!=='limit'),options.lang));
+			console.error(cancellationText(reportWarnings.filter(w=>w.affectsCompleteness!==false && reliability.warningKind(w)!=='limit'),options.lang));
 			return;
 		}
 	}
@@ -3042,7 +3060,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	if (options.failOnNew && diff?.summary.cve.unassessedAddedProduction) {
 		console.error("Cannot tell whether every current production finding is new: the baseline is incomplete or does not cover them all.");
 		process.exitCode = 2;
-		console.error(reliability.cancellation([],options.lang));
+		console.error(cancellationText([],options.lang));
 		return;
 	}
 	ui.section("Results");

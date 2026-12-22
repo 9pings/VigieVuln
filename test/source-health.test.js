@@ -500,3 +500,33 @@ test('self-hosted proxy announces source retries for transient failures', async 
 	assert.deepEqual(waits,[6000]);
 	assert.deepEqual(notices.map(e=>[e.source,e.code,e.attempt]),[['osv','HTTP 503',1]]);
 });
+
+/* ---------------- no network at all (third review, finding 20) ---------------- */
+
+test("no network at all: the first source tries once more within seconds, then every source fails at once", async () => {
+	const health = createSourceHealth(), sleeps = [];
+	const offline = Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("getaddrinfo EAI_AGAIN registry.npmjs.org"), { code: "EAI_AGAIN" }) });
+	const calls = [];
+	const fetch = async url => { calls.push(String(url)); throw offline; };
+	const guarded = guardedFetch({ health, fetch, sleep: async ms => { sleeps.push(ms); } });
+	await assert.rejects(guarded("https://registry.npmjs.org/lodash"), /fetch failed/);
+	assert.ok(sleeps.reduce((a, b) => a + b, 0) <= 3000, `waited ${sleeps.join('+')} ms before giving up`);
+	await assert.rejects(guarded("https://api.osv.dev/v1/query"), /fetch failed|unreachable/);
+	await assert.rejects(guarded("https://cisa.gov/kev.json"), /fetch failed|unreachable/);
+	assert.ok(sleeps.reduce((a, b) => a + b, 0) <= 3000, "the other sources are not retried");
+	assert.deepEqual(health.degraded().map(e => e.id).sort(), ["kev", "npm", "osv"]);
+	assert.match(health.networkDown().reason, /EAI_AGAIN/);
+});
+
+test("a network that answered once keeps the ordinary retry schedule; a host that alone fails is retried as before", async () => {
+	const health = createSourceHealth(), sleeps = [];
+	const offline = Object.assign(new TypeError("fetch failed"), { cause: { code: "EAI_AGAIN" } });
+	let osvUp = true;
+	const fetch = async url => { if (String(url).includes("osv") && osvUp) return new Response("{}"); throw offline; };
+	const guarded = guardedFetch({ health, fetch, sleep: async ms => { sleeps.push(ms); } });
+	assert.equal((await guarded("https://api.osv.dev/v1/query")).status, 200);
+	osvUp = false;
+	await assert.rejects(guarded("https://registry.npmjs.org/lodash"));
+	assert.deepEqual(sleeps, retryDelaysMs(), "the full schedule: the network answered in this run");
+	assert.equal(health.networkDown(), null);
+});

@@ -1006,12 +1006,21 @@ configuration or keys.
 | `--set-proxy-cache <…>`, `--unset-proxy-cache`, `--set-proxy-cache-token <token>`, `--unset-proxy-cache-token` | Save or remove the proxy, its key | — |
 | `--vigievuln-proxy [fr\|com]` | Older form of `--proxy-cache vigievuln` | — |
 | `--allow-insecure-http` | Allow plain HTTP to the proxy for this run | off |
-| `--retries <n>` | Retries before a source is unavailable, waiting 5+n s each | `5` |
+| `--retries <n>` | Retries before a source is unavailable, waiting 5+n s each (with no network at all, one retry after 2 s, then every source fails at once) | `5` |
 | `--timeout <duration>` | Stop all lookups after this running time (`90s`, `15m`, `2h`); the report is still written, marked incomplete with what was not done | — |
 | `--source-timeout <source=duration,...>` | Time budget per source, e.g. `nvd=5m,osv=10m`; the names are those of the providers (nvd, nvd-mirror, osv, epss, freexian…), an unknown name is refused | — |
 | `--proxy-rate-limit-wait-ms <ms>` | Longest wait per request when the proxy rate-limits | `45000` |
 | `--repo <eco=url...>` | Extra registry for this scan; repeatable | — |
 | `--add-repo <eco> <name> <url>` (`--auth <user:pass>` or `--token <token>`), `--remove-repo <eco> <name>`, `--list-repos` | Save, remove, list registries ([details](#private-registries)) | — |
+
+`HTTPS_PROXY`, `HTTP_PROXY` (either case) and `NO_PROXY` of the environment are honoured as `--proxy` is:
+under Node.js 24 or later the command starts again at once with `NODE_USE_ENV_PROXY=1` (Node's own fetch reads
+them only then), every command included (the watch, its hosted copy and its alerts); the standalone binary
+reads them natively; Node.js 22 ignores them and says so. `NO_PROXY` lists the hosts reached directly
+(comma-separated names, `.example.com` for a domain and its subdomains, `*` for all), as Node and curl read it.
+`--proxy <url>` wins over the environment. With no network at all (the name resolver or a route cannot be
+reached, before any host answered), a source is retried once after 2 seconds, then every source fails at once
+and the scan stops with a line saying so, instead of waiting through each source's retries.
 
 ### Application inventory (experimental)
 
