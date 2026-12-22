@@ -44,3 +44,24 @@ test('C6: findings.json carries them apart, and the watch warns before the date'
 	assert.deepEqual(r.events.map(e => [e.type, e.since]), [['eol-soon', day(24)]]);
 	assert.equal(buildFindings({ cveMatches: [], eolResults: [], projectInfo: { name: 'p' } }).eolUpcoming, undefined, 'absent when there is none');
 });
+
+test('C6: scan writes them into findings.json (a declared runtime, offline, from the saved lifecycle data)', t => {
+	const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawnSync } = require('node:child_process');
+	const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-eol-upcoming-'));
+	t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+	const src = path.join(home, 'src'), out = path.join(home, 'out'), trap = path.join(home, 'offline.cjs');
+	fs.mkdirSync(src); fs.mkdirSync(path.join(home, '.vigie-vuln'));
+	fs.writeFileSync(path.join(src, '.nvmrc'), '20\n');
+	fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0' }));
+	const now = Date.now(), soon = new Date(now + 24 * 86400000).toISOString().slice(0, 10);
+	require('../lib/cache/json').save(path.join(home, '.vigie-vuln'), 'eol-cache.json', { meta: { fetchedAt: now }, fetchedAt: { nodejs: now },
+		entries: { nodejs: [{ cycle: '20', eol: soon, support: '2025-10-20', latest: '20.19.0' }, { cycle: '24', eol: '2028-04-30', support: '2026-10-20', latest: '24.2.0' }] } });
+	require('../lib/cache/db').closeCacheDbs();
+	fs.writeFileSync(trap, `require("node:os").homedir = () => ${JSON.stringify(home)};\nglobalThis.fetch = () => { throw Error("unexpected network"); };\n`);
+	const run = spawnSync(process.execPath, ['--require', trap, path.join(__dirname, '../vigievuln.js'), 'scan', src, '--offline', '-r', 'json', '-o', out],
+		{ encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home, FORCE_COLOR: '0' }, timeout: 90000 });
+	assert.equal(run.status, 0, run.stdout + run.stderr);
+	const doc = JSON.parse(fs.readFileSync(path.join(out, 'findings.json'), 'utf8'));
+	assert.deepEqual(doc.eol, [], 'not an end-of-life finding (no --eol-support)');
+	assert.deepEqual((doc.eolUpcoming || []).map(e => [e.productSlug, e.cycle, e.eol]), [['nodejs', '20', soon]]);
+});

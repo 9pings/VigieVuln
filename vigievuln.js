@@ -2006,11 +2006,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		return `${list.length - u} at end of life${u ? `, ${u} out of active support` : ""}`;
 	};
 	let eolResults = [];
+	// End-of-life dates near of components not reported at end of life: the watch's advance warning (findings.json eolUpcoming).
+	const eolUpcoming = [];
 	let commercialBuildNotes = [];
 	if (willEol) {
 		const st = progress.start("End of life (endoflife.date)");
 		try {
-			eolResults = await outdated.checkEolDeps(resolved, { verbose, offline, eolSupport: !!options.eolSupport });
+			eolResults = await outdated.checkEolDeps(resolved, { verbose, offline, eolSupport: !!options.eolSupport, upcoming: eolUpcoming });
 			st.done(eolSummaryLabel(eolResults));
 		} catch (err) { st.fail(err.message); }
 	}
@@ -2043,7 +2045,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		try {
 			const cycles = {};
 			for (const runtime of new Set(declaredRuntimes.map(d => d.runtime))) cycles[runtime] = await outdated.getEolCycles(runtime, { offline });
-			const found = evaluateRuntimeEol(declaredRuntimes, cycles, { eolSupport: !!options.eolSupport });
+			const found = evaluateRuntimeEol(declaredRuntimes, cycles, { eolSupport: !!options.eolSupport, upcoming: eolUpcoming });
 			eolResults.push(...found);
 			const missing = Object.keys(cycles).filter(r => !cycles[r]);
 			if (missing.length) noteEolUndetermined(missing);
@@ -2942,7 +2944,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		try {
 			const baseDoc = baselineDoc;
 			const { buildFindings } = require("./lib/reports/json-export");
-			const curDoc = buildFindings({ cveMatches, retireMatches, vendoredJsInventory, eolResults, obsoleteResults, outdatedResults, licenseResults,
+			const curDoc = buildFindings({ cveMatches, retireMatches, vendoredJsInventory, eolResults, eolUpcoming, obsoleteResults, outdatedResults, licenseResults,
 				excludedDirs, resolvedDeps: resolved, projectInfo, toolVersion: pkg.version, typosquats,
 				applications: appState.applications, applicationInventory: appState.inventory,
 				applicationRelations, coverage: appState.coverage, warnings: reportWarnings });
@@ -3082,7 +3084,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		try {
 			const { writeFindings } = require("./lib/reports/json-export");
 			await ensureDir(out.json);
-			writeFindings({ cveMatches, retireMatches, vendoredJsInventory, certFindings, hiddenText, eolResults, obsoleteResults,
+			writeFindings({ cveMatches, retireMatches, vendoredJsInventory, certFindings, hiddenText, eolResults, eolUpcoming, obsoleteResults,
 				outdatedResults, licenseResults, excludedDirs, resolvedDeps: resolved, projectInfo, toolVersion: pkg.version,
 				typosquats, diff: jsonDiff, applications: appState.applications, applicationInventory: appState.inventory,
 				applicationRelations, coverage: appState.coverage, warnings: reportWarnings }, out.json);

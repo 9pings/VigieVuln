@@ -602,7 +602,7 @@ yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects
 | check failing | the third failed check in a row, or the third check in a row that was not complete (an incomplete check still alerts on its findings), once until a complete check; or a state that was lost (above) |
 | old inventory | the inventory assessed is older than `--max-age` (once per collection) |
 | end of life | a component or target of the entry reached its end of life (once) |
-| end of life soon | its end-of-life date is within the next 90 days (once per date: a date moved later warns again) |
+| end of life soon | its end-of-life date is within the next 90 days (once per date: a date moved later warns again), also for a component still supported or in security-only support that the report does not list as end of life (`eolUpcoming` of `findings.json`) |
 
 `--level kev|critical|high|medium|low` (default `high`) is the minimum severity; a known exploited
 vulnerability (CISA KEV) and a known malicious package alert at every level. A finding is followed
