@@ -27,6 +27,7 @@ test("suppressed matches are ignored by the gate", () => {
 	assert.equal(evaluateGate(set, "critical").failed, false);
 });
 
-test("unknown level does not fail the build", () => {
-	assert.equal(evaluateGate([M("CRITICAL")], "bogus").failed, false);
+test("an unknown level never passes the build (the CLI refuses it before; here it fails closed)", () => {
+	assert.equal(evaluateGate([M("CRITICAL")], "bogus").failed, true);
+	assert.equal(evaluateGate([], "bogus").failed, true);
 });

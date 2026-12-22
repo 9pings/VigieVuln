@@ -204,3 +204,11 @@ test('F14: Red Hat kernel-core and kernel-modules of the running release are run
  assert.equal(rk.kernelImageRelease({name:'kernel-rt',manager:'rpm',version:'4.18.0-513.5.1.rt7.307.el8_9',architecture:'x86_64'}),'4.18.0-513.5.1.rt7.307.el8_9.x86_64');
  assert.equal(rk.kernelImageRelease({name:'kernel-tools',manager:'rpm',version:'5.14.0-427.13.1.el9_4',architecture:'x86_64'}),null);
 });
+
+test('gate: an unknown level never passes (fail closed); the eol gate reads the development scope like the CVE gate', () => {
+ assert.equal(evaluateGate([], 'hihg').failed, true);
+ const eol=(dep)=>({product:'Spring Framework',cycle:'4.3',status:'eol',dep});
+ assert.equal(evaluateGate([], 'eol', {eolResults:[eol({scope:'test'})]}).failed, false, 'a test-scope component (no isDev) is development');
+ assert.equal(evaluateGate([], 'eol', {eolResults:[eol({scope:'compile'})]}).failed, true);
+ assert.equal(evaluateGate([], 'eol', {eolResults:[eol({scope:'test',isDev:false})]}).failed, true, 'isDev decides when present');
+});
