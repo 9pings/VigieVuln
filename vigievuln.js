@@ -120,8 +120,11 @@ if (process.argv.includes("--completion")) {
 	const shell = process.argv[shellIdx] && !process.argv[shellIdx].startsWith("-")
 		? process.argv[shellIdx]
 		: "bash";
-	const completionPath = path.join(__dirname, "completions", `vigievuln.${shell}`);
+	// The standalone executable embeds the scripts (completions/files.mjs); __dirname is the build machine's there.
+	const embedded = process.versions.bun ? require("./completions/files.mjs").default : null;
+	const completionPath = !/^[a-z]+$/.test(shell) ? null : embedded ? (Object.hasOwn(embedded, shell) ? embedded[shell] : null) : path.join(__dirname, "completions", `vigievuln.${shell}`);
 	try {
+		if (!completionPath) throw new Error("unknown shell");
 		process.stdout.write(fs.readFileSync(completionPath, "utf8"));
 		process.exit(0);
 	} catch (_) {
