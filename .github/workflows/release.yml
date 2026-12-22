@@ -45,6 +45,37 @@ jobs:
           # Offline phase of an air-gapped audit: every codec runs, no advisory data is needed.
           build/linux-x64/vigievuln scan test/fixtures/monorepo-mixed --export-anonymized "$RUNNER_TEMP/deps-smoke.json"
           test -s "$RUNNER_TEMP/deps-smoke.json"
+      - name: smoke-test the Linux binary alone, outside the checkout
+        run: |
+          set -eu
+          # The executable alone, in a container where the checkout does not exist: the build path Bun bakes
+          # into it cannot be read. No network, an empty HOME. A project without dependencies scans offline
+          # to a complete report (scan, then report render, diff, the bundled template and the watch units).
+          smoke="$RUNNER_TEMP/binary-smoke"
+          mkdir -p "$smoke/bin" "$smoke/home" "$smoke/tmp" "$smoke/work/project"
+          cp build/linux-x64/vigievuln "$smoke/bin/"
+          printf '{"name":"smoke","version":"1.0.0"}\n' > "$smoke/work/project/package.json"
+          printf '{"name":"smoke","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"smoke","version":"1.0.0"}}}\n' > "$smoke/work/project/package-lock.json"
+          image=ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+          docker pull -q "$image" > /dev/null
+          vv() { docker run --rm --pull never --network none --user "$(id -u):$(id -g)" -e HOME=/smoke/home -e TMPDIR=/smoke/tmp \
+            -v "$smoke:/smoke" -w /smoke/work "$image" /smoke/bin/vigievuln "$@"; }
+          vv scan project --offline -o out
+          test -s "$smoke/work/out/cve-report.html"
+          test -s "$smoke/work/out/findings.json"
+          vv report render out/findings.json -o rendered.html
+          # The page's script and styles are those its Content-Security-Policy hashes.
+          node -e '
+            const crypto = require("node:crypto"), html = require("node:fs").readFileSync(process.argv[1], "utf8");
+            const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
+            const blocks = [...html.matchAll(/<(script|style)>([\s\S]*?)<\/\1>/g)].map(m => m[2]);
+            if (blocks.length < 3 || blocks.some(b => !csp.includes(crypto.createHash("sha256").update(b).digest("base64")))) process.exit(1);
+          ' "$smoke/work/rendered.html"
+          vv diff out/findings.json out/findings.json > /dev/null
+          vv report templates validate default
+          vv watch schedule 6h --print > "$smoke/schedule.txt"
+          grep -q '^ExecStart=/smoke/bin/vigievuln watch check' "$smoke/schedule.txt"
+          if grep -q 'vigievuln\.js' "$smoke/schedule.txt"; then echo "::error::the units run a script path"; exit 1; fi
       - name: build and test the musl archive on stock Alpine without network access
         run: npm run build:linux:musl
       - name: verify embedded disk reader in both Linux x64 builds

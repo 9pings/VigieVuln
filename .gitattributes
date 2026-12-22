@@ -6,3 +6,13 @@ test/fixtures/redhat/* -text
 # platform, never the CRLF a Windows checkout would write.
 lib/system-inventory/windows/hivex/* -text
 test/fixtures/conancenter/** -text
+# Hashed into the Content-Security-Policy of the pages they are embedded in (lib/reports/assets.js also
+# normalises them when read): LF on every platform.
+lib/reports/html/app/*.js text eol=lf
+lib/reports/html/app/*.css text eol=lf
+lib/reports/status/*.js text eol=lf
+lib/reports/status/*.css text eol=lf
+lib/reports/fleet/*.js text eol=lf
+lib/reports/fleet/*.css text eol=lf
+lib/reports/templates/builtin/**/*.txt text eol=lf
+lib/reports/templates/builtin/**/*.json text eol=lf
