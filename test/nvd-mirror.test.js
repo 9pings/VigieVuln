@@ -61,7 +61,8 @@ test('per-CVE evidence distinguishes cache, offline miss, and a cached confirmed
 	const matches = [available, missing, absent].map(id => ({cve:{id}}));
 	await N.enrichMatches(matches, {offline:true,onProgress:()=>{},fetcher:()=>{throw Error('offline network')}});
 	assert.deepEqual(matches.map(m => m.cve.nvdRecordEvidence), [
-		{status:'available',stale:false}, {status:'unavailable',reason:'offline',stale:false}, {status:'no-match',stale:false},
+		// Offline, a record not saved is a limit of the saved data (lib/cache/policy.js savedDataNote).
+		{status:'available',stale:false}, {status:'unavailable',reason:'offline',stale:false,kind:'limit',savedData:{source:'nvd',state:'missing',fetchedAt:null}}, {status:'no-match',stale:false},
 	]);
 });
 

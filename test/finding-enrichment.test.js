@@ -26,11 +26,12 @@ test('hosted targeted records remain available in offline cache',async t=>{
  const online=[{cve:{id}}],offline=[{cve:{id}}];const a=await enrichEuropeanFindings(online,{cacheDir,fetcher});assert.deepEqual(calls,['euvd','euvd','certfr']);assert.ok(a.coverage.every(x=>x.execution==='completed'));
  providers.configureResourceRoute({proxyUrl:null,hosted:false,fetcher:null});const b=await enrichEuropeanFindings(offline,{cacheDir,offline:true,fetcher:()=>{throw Error('network tripwire')}});assert.deepEqual(offline,online);assert.ok(b.coverage.every(x=>x.execution==='completed'));
 });
+// Offline a saved mapping marked stale is used as it is: the lane is complete, the evidence keeps the mark.
 test('stale and per-CVE unavailable states remain explicit',async t=>{
  const cacheDir=root(t),repo=createCacheRepository(cacheDir),id='CVE-2024-12345',now=Date.now();
  repo.put('catalogue','euvd',{_fetchedAt:now,body:{byCve:{[id]:'EUVD-2024-12'},exploited:{}}},{stale:true});
  const matches=[{cve:{id}}],result=await enrichEuropeanFindings(matches,{cacheDir,offline:true});
- assert.equal(result.coverage.find(x=>x.collector==='euvd').execution,'partial');assert.equal(matches[0].cve.cveEvidence[0].euvdEvidence.stale,true);assert.equal(matches[0].cve.cveEvidence[0].certfrEvidence.status,'unavailable');
+ assert.equal(result.coverage.find(x=>x.collector==='euvd').execution,'completed');assert.equal(matches[0].cve.cveEvidence[0].euvdEvidence.stale,true);assert.equal(matches[0].cve.cveEvidence[0].certfrEvidence.status,'unavailable');
 });
 test('a broken cache does not block independent derived GCVE aliases',async t=>{
  const dir=root(t),bad=path.join(dir,'not-a-directory');fs.writeFileSync(bad,'x');const matches=[{cve:{id:'CVE-2024-12345'}}];
@@ -55,12 +56,13 @@ test('ENISA metadata fills missing CVE context independently of detection and re
  const projected=projectImageCves(online)[0];assert.equal(projected.cve.id,id);assert.equal(projected.cve.score,6.5);assert.equal(projected.cve.description,'ENISA context');assert.deepEqual(projected.cve.euvdDetails.references,['https://example.org/cve']);
  const offline=make();await enrichEuropeanFindings(offline,{cacheDir,offline:true,certfr:false,fetcher:()=>{throw Error('network tripwire')}});assert.deepEqual(offline,online);
 });
+// Offline a detail never saved is a limit of the replay (savedData); the evidence keeps the last failure.
 test('EUVD HTTP blockage is recorded per CVE and explained again offline',async t=>{
  const cacheDir=root(t),repo=createCacheRepository(cacheDir),id='CVE-2024-8096';repo.put('catalogue','euvd',{_fetchedAt:Date.now(),body:{byCve:{[id]:'EUVD-2024-48936'},exploited:{}}});
  const online=[{cve:{id}}],a=await enrichEuropeanFindings(online,{cacheDir,certfr:false,fetcher:async()=>new Response('',{status:403})});
  const warning=a.warnings.find(w=>w.source==='euvd-details');assert.equal(warning.status,403);assert.notEqual(warning.severity,'info');assert.match(warning.message,/HTTP 403/);assert.deepEqual(warning.resources,['EUVD-2024-48936']);
  const saved=repo.get('catalogue','euvd-targeted').value.entries[id].detailsFailure;assert.equal(saved.status,403);assert.ok(saved.attemptedAt);
- const offline=[{cve:{id}}],b=await enrichEuropeanFindings(offline,{cacheDir,offline:true,certfr:false,fetcher:()=>{throw Error('network')}});assert.equal(b.warnings.find(w=>w.source==='euvd-details').status,403);assert.equal(offline[0].cve.cveEvidence[0].euvdDetailsEvidence.failure.status,403);
+ const offline=[{cve:{id}}],b=await enrichEuropeanFindings(offline,{cacheDir,offline:true,certfr:false,fetcher:()=>{throw Error('network')}});const replayed=b.warnings.find(w=>w.source==='euvd-details');assert.equal(replayed.kind,'limit');assert.equal(replayed.savedData.state,'missing');assert.equal(offline[0].cve.cveEvidence[0].euvdDetailsEvidence.failure.status,403);
 });
 test('large EUVD documents fit default budget and explicit smaller budget is identified as internal',async t=>{
  const cacheDir=root(t),repo=createCacheRepository(cacheDir),id='CVE-2024-8096';repo.put('catalogue','euvd',{_fetchedAt:Date.now(),body:{byCve:{[id]:'EUVD-2024-48936'},exploited:{}}});

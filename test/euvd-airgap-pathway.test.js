@@ -13,13 +13,14 @@ test('EUVD mirror HTTP evidence survives cache bundle transfer and offline image
  const offline=[{dep:{artifactTargetId:'image'},cve:{id}}];await enrichEuropeanFindings(offline,{cacheDir:target,offline:true,certfr:false,fetcher:()=>{throw Error('network tripwire')}});assert.equal(calls,2);assert.deepEqual(offline[0].cve.euvdDetails.provenance,evidence);
 });
 
-test('stale mirror detail retains refresh failure as a real warning online and offline',async t=>{
+// Offline the saved detail is used as it is: its refresh failure stays in its provenance, not as a warning.
+test('stale mirror detail retains refresh failure as a real warning online; offline the saved detail is used without one',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-euvd-failure-')),id='CVE-2020-12345';
  t.after(()=>{providers.configureResourceRoute({proxyUrl:null,hosted:false,fetcher:null,store:null,hostedStore:null});require('../lib/cache/db').closeCacheDbs();fs.rmSync(dir,{recursive:true,force:true});});
  const fetcher=async(_url,opts)=>{const q=JSON.parse(opts.body),headers={'x-fad-proxy-fetched-at':'2025-01-01T00:00:00Z'};if(q.type==='vulnerability')return Response.json({id:'EUVD-2020-1',aliases:id,description:'Cached record'},{headers:{...headers,'x-fad-proxy':'stale','x-fad-proxy-reason':'refresh-failed','x-fad-proxy-stale-reason':'upstream-http-503'}});return Response.json({items:[{cve:id,id:'EUVD-2020-1'}]},{headers});};
  providers.configureResourceRoute({proxyUrl:'https://fleet.example',hosted:true,fetcher,store:null,hostedStore:null});
  const online=[{dep:{artifactTargetId:'image'},cve:{id}}],result=await enrichEuropeanFindings(online,{cacheDir:dir,certfr:false,fetcher});const warnings=result.warnings.filter(w=>w.source==='euvd-details' && w.severity!=='info');assert.equal(warnings.length,1);assert.match(warnings[0].message,/upstream-http-503/);assert.equal(warnings[0].status,503);assert.equal(online[0].cve.euvdDetails.provenance.staleReason,'upstream-http-503');
- const offline=[{dep:{artifactTargetId:'image'},cve:{id}}],replay=await enrichEuropeanFindings(offline,{cacheDir:dir,offline:true,certfr:false,fetcher:()=>{throw Error('network')}});assert.equal(offline[0].cve.euvdDetails.provenance.staleReason,'upstream-http-503');assert.equal(replay.warnings.filter(w=>w.source==='euvd-details' && w.severity!=='info').length,1);assert.match(replay.warnings.find(w=>w.source==='euvd-details').message,/upstream-http-503/);
+ const offline=[{dep:{artifactTargetId:'image'},cve:{id}}],replay=await enrichEuropeanFindings(offline,{cacheDir:dir,offline:true,certfr:false,fetcher:()=>{throw Error('network')}});assert.equal(offline[0].cve.euvdDetails.provenance.staleReason,'upstream-http-503');assert.deepEqual(replay.warnings.filter(w=>w.source==='euvd-details'),[]);assert.equal(replay.coverage.find(c=>c.collector==='euvd-details').execution,'completed');
 });
 
 test('--max-advisory-age: saved EUVD records older than the bound are not used offline', async t => {
