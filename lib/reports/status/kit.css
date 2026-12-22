@@ -62,6 +62,7 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .pill.mal { background: var(--mal-bg); color: var(--mal-ink); font-weight: 800; }
 .pill.eol { --pill-bg: var(--eol-bg); background: var(--eol-bg); color: var(--eol-ink); font-weight: 750; }
 .pill.eol.soon { background: var(--eol-soft); color: var(--eol-text); border-color: color-mix(in srgb, var(--eol-bg) 55%, transparent); border-style: dashed; }
+.pill.eol.unsupported { background: transparent; color: var(--eol-text); border-color: color-mix(in srgb, var(--eol-bg) 45%, transparent); border-style: dotted; font-weight: 600; }
 .pill.n { padding: 1px 8px 1px 6px; font-variant-numeric: tabular-nums; }
 .pill.zero { background: transparent; color: var(--ink-3); border: 1.5px solid var(--line); font-weight: 500; box-shadow: none; }
 .pill.zero .g { color: var(--ink-3); opacity: 0.55; }

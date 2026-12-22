@@ -146,7 +146,8 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .pill.kev .g { color: var(--kev-mark); }
 .pill.mal { background: var(--mal-bg); color: var(--mal-ink); font-weight: 800; }
 .pill.eol { --pill-bg: var(--eol-bg); background: var(--eol-bg); color: var(--eol-ink); font-weight: 750; }
-.pill.eol.soon { background: var(--eol-soft); color: var(--eol-text); border-color: color-mix(in srgb, var(--eol-bg) 55%, transparent); border-style: dashed; }
+.pill.eol.soon, .pill.eol.unsupported { background: var(--eol-soft); color: var(--eol-text); border-color: color-mix(in srgb, var(--eol-bg) 55%, transparent); border-style: dashed; }
+.pill.eol.unsupported { border-style: dotted; }
 .pill.n { padding: 1px 8px 1px 6px; font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0; font-size: 0.82rem; }
 .pill.zero { background: transparent; color: var(--ink-3); border: 1.5px solid var(--line); font-weight: 500; box-shadow: none; }
 .pill.zero .g { color: var(--ink-3); opacity: 0.55; }
