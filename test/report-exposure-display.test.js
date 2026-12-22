@@ -132,3 +132,53 @@ test('a lifecycle note is tagged as such, never as a scan-reliability issue', ()
 	assert.equal(reliability.warningKind({ type: 'lifecycle', code: 'distribution-eol', kind: 'limit', message: 'x' }), 'limit');
 	assert.equal(reliability.warningKind({ type: 'lifecycle', code: 'windows-lifecycle-unknown', severity: 'info', affectsCompleteness: false, message: 'x' }), 'limit');
 });
+
+// One reference, three platforms: amd64 and 386 identical, arm64 with one more vulnerability.
+function threePlatforms() {
+	const archs = ['amd64', 'arm64', '386'];
+	const artifacts = archs.map(arch => ({ id: 'oci:' + arch, kind: 'image', distribution: { id: 'debian', versionId: '11', name: 'Debian GNU/Linux 11 (bullseye)' },
+		metadata: { reference: 'nginx:1.24.0', tags: ['nginx:1.24.0'], platform: { os: 'linux', architecture: arch } },
+		imageUpdate: { status: 'current', currentTag: '1.24.0', reference: 'nginx:1.24.0' }, components: [], coverage }));
+	const matches = [];
+	for (const a of artifacts) {
+		matches.push(m(pkg(a.id, 'libc6', '2.31-13', 'glibc'), 'CVE-2026-0100', { fixVersion: '2.31-14', severity: 'CRITICAL', kev: true }),
+			m(pkg(a.id, 'libc-bin', '2.31-13', 'glibc'), 'CVE-2026-0100', { fixVersion: '2.31-14', severity: 'CRITICAL', kev: true }));
+		if (a.id === 'oci:arm64') matches.push(m(pkg(a.id, 'tar', '1.34', 'tar'), 'CVE-2026-0102'));
+	}
+	const payload = { cveMatches: matches, artifacts, projectInfo: { artifacts, src: '(artifact inventory)' }, eolResults: [], warnings: [] };
+	return { payload, doc: buildFindings(payload) };
+}
+
+test('the platforms of one image reference count once: the union of their (CVE, source package) pairs, everywhere the document counts', () => {
+	const { doc } = threePlatforms();
+	assert.equal(doc.summary.cve.total, 2, 'CVE-2026-0100 on glibc once for the image, CVE-2026-0102 of arm64');
+	assert.equal(doc.summary.cve.kev, 1);
+	assert.equal(doc.summary.cve.critical, 1);
+	assert.deepEqual(doc.summary.systems.map(s => s.findings.vulnerabilitySourcePairs), [1, 2, 1], 'each platform keeps its own counts');
+	const { core } = buildReportModel([doc]);
+	assert.deepEqual([core.lanes.system.findings, core.lanes.system.xp, core.lanes.system.units, core.lanes.system.platformGroups], [2, 1, 1, [{ name: 'nginx:1.24.0', n: 3 }]]);
+	assert.deepEqual(core.targets.map(t => [t.findings, (t.same || []).length]), [[1, 2], [2, 0], [1, 2]], 'amd64 and 386 are identical, arm64 is not');
+	for (const row of core.charts.en.filter(r => r.prefix === 'host-' || r.prefix === 'image-')) for (const chart of row.charts)
+		assert.equal(chart.slices.reduce((n, s) => n + s.value, 0), 2, chart.id);
+	const html = visible(require('../lib/reports/html').renderHtml([doc], { lang: 'fr' }).html);
+	assert.match(html, /image nginx:1\.24\.0, 3 plateformes/);
+	assert.match(html, /identique sur 2 plateformes/);
+});
+
+test('watch and diff: one event per vulnerability of the image, naming its platforms', () => {
+	const { compareChecks } = require('../lib/watch/compare');
+	const before = threePlatforms().doc, after = JSON.parse(JSON.stringify(before));
+	// A new critical vulnerability on every platform.
+	const seen = new Set();
+	for (const f of before.cve.filter(f => f.id === 'CVE-2026-0100' && !seen.has(f.dep.artifactTargetId) && seen.add(f.dep.artifactTargetId))) after.cve.push({ ...JSON.parse(JSON.stringify(f)), id: 'CVE-2026-0200', findingId: null, kev: false });
+	const r = compareChecks({ previous: before, current: after, alerted: compareChecks({ current: before, level: 'low', baseline: true }).alerted, level: 'low', complete: true });
+	const news = r.events.filter(e => e.type === 'new');
+	assert.equal(news.length, 1, JSON.stringify(news.map(e => e.target)));
+	assert.deepEqual(news[0].platforms, ['linux/amd64', 'linux/arm64', 'linux/386']);
+	assert.match(news[0].target, /^nginx:1\.24\.0 \(linux\/amd64, linux\/arm64, linux\/386\)$/);
+	const delta = require('../lib/reports/delta').buildDelta(before, after, { level: 'low' });
+	// Without a verification the diff cannot settle an addition: it is not comparable, once for the image.
+	assert.equal(delta.events.length + delta.unassessed.length, 1);
+	assert.deepEqual((delta.events[0] || delta.unassessed[0]).platforms, ['linux/amd64', 'linux/arm64', 'linux/386']);
+	assert.equal(delta.summary.unchanged, 2, 'unchanged findings of the image, not of each platform');
+});

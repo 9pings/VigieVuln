@@ -387,7 +387,10 @@ source`), with the tracker's urgency or no-DSA decision and the kernel role next
 system charts of the report count the same pairs. What is set aside is one line of the report's
 synthesis ("Not counted: …"), never a limit, and the notes are written in English in `findings.json`
 and translated where a report shows them. No system package update is proposed for findings without
-a published fix: without one, the report says there is no update to make.
+a published fix: without one, the report says there is no update to make. The platforms of one image
+reference (a multi-platform tag) are one image: `summary.cve`, the report's synthesis, its charts and the
+watch alerts count each pair once across them (their union), each platform keeping its own counts in
+`summary.systems`.
 
 Measured on a Debian 13 workstation with seven kernel images installed (offline, the same saved
 data): 39 124 occurrences, 7 692 pairs before. The six older images and the 15 packages of their

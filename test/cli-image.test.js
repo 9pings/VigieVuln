@@ -219,7 +219,7 @@ test('an incomplete system scan says so per target, lists its issues and keeps i
  assert.doesNotMatch(p.stdout+p.stderr,/Coverage incomplete|vulnerabilities may be missing/);
  assert.match(shown,/Findings JSON → /,'the report is published');
 });
-test('a multi-platform image shows one block per platform',async t=>{
+test('a multi-platform image counts its vulnerabilities once; a platform with the same findings says so in one line',async t=>{
  const {d,cache}=fixture(t),dir=path.join(d,'layout'),out=path.join(d,'out');
  await seedFinding(cache);
  const crypto=require('node:crypto'),zlib=require('node:zlib');
@@ -234,9 +234,14 @@ test('a multi-platform image shows one block per platform',async t=>{
  const shown=plain(p.stdout);
  assert.match(shown,/input\s+OCI image layout\s+/);
  assert.match(shown,/\[1\/3\] ✓ Inventory — 2 targets/);
+ assert.match(shown,/  \S+  image · 2 platforms  1 vulnerability counted once across its platforms\n/);
  assert.match(shown,/  \S+  image · linux\/amd64\n/);
- assert.match(shown,/  \S+  image · linux\/arm64\n/);
- assert.equal((shown.match(/checked\s+complete as of \d{4}-\d{2}-\d{2} · 1 package checked\n/g)||[]).length,2);
- assert.equal((shown.match(/CVE-2024-12345/g)||[]).length,2,'each platform lists its own finding');
- assert.equal(JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8')).artifacts.length,2);
+ assert.match(shown,/  \S+  image · linux\/arm64  — same findings as linux\/amd64\n/);
+ assert.equal((shown.match(/checked\s+complete as of \d{4}-\d{2}-\d{2} · 1 package checked\n/g)||[]).length,1);
+ assert.equal((shown.match(/CVE-2024-12345/g)||[]).length,1,'the image lists its finding once');
+ assert.match(shown,/Vulnerability analysis — 1 finding/);
+ const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.equal(doc.artifacts.length,2);
+ assert.equal(doc.summary.cve.total,1,'one image, counted once');
+ assert.deepEqual(doc.summary.systems.map(s=>s.findings.vulnerabilitySourcePairs),[1,1],'each platform keeps its own count');
 });
