@@ -47,3 +47,9 @@ test('a short budget still fires on time', async () => {
 	await tick(60);
 	assert.equal(circuits.deadlineSignal().aborted, true);
 });
+
+test('--source-timeout refuses an unknown source name, as -d does', () => {
+	const {parseSourceBudgets} = require('../lib/providers/source-circuit');
+	assert.deepEqual(parseSourceBudgets('nvd=5m,nvd-mirror=2m,freexian=90s,osv=10m'), {nvd: 300000, 'nvd-mirror': 120000, freexian: 90000, osv: 600000});
+	assert.throws(() => parseSourceBudgets('nvdd=5m'), /unknown source "nvdd".*nvd/);
+});
