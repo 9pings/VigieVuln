@@ -191,8 +191,105 @@ test('F16: a creation whose answer was lost is found again, never created twice'
 	await assert.rejects(pushHosted(settings, { session: lost.session, fetcher, onCreating: name => asked.push(name) }));
 	assert.deepEqual(asked, ['project shop']);
 	// The service did create it: the next check updates that one.
-	const s = service({ projects: [{ id: ID, name: 'project shop', revision: 1 }] });
+	const s = service({ projects: [{ id: ID, name: 'project shop', revision: 1, createdAt: Date.now() }] });
 	const next = await pushHosted(settings, { hosted: { creating: { name: 'project shop', at: new Date().toISOString() } }, session: s.session, fetcher: s.fetcher });
 	assert.deepEqual(s.calls.map(c => `${c.method} ${c.path}`), ['GET /v1/projects', `PUT /v1/projects/${ID}`]);
 	assert.deepEqual([next.projectId, next.created, next.recovered], [ID, false, true]);
+});
+
+// Third review, finding 8: the name a creation asked for is not enough to adopt a project.
+const OTHER = '87654321-4321-4321-4321-cba987654321';
+function account({ projects = [], refuse = null, lose = false } = {}) {
+	const calls = [];
+	const fetcher = async (url, init) => {
+		const call = { path: url.replace('https://www.vigievuln.fr', ''), method: init.method, body: init.body ? JSON.parse(init.body) : null };
+		calls.push(call);
+		if (call.path === '/v1/projects' && call.method === 'GET') return Response.json({ projects: projects.map(({ descriptor, ...meta }) => meta) });
+		const one = projects.find(p => call.path === `/v1/projects/${p.id}`);
+		if (one && call.method === 'GET') return Response.json({ project: one });
+		if (one && call.method === 'PUT') return Response.json({ project: { ...one, descriptor: undefined, revision: one.revision + 1 } });
+		if (call.path === '/v1/projects' && call.method === 'POST') {
+			if (refuse) return Response.json({ error: 'project limit reached (1)', code: 'quota_exceeded' }, { status: refuse });
+			const created = { id: ID, name: call.body.name, revision: 1, createdAt: Date.now(), descriptor: call.body.descriptor };
+			projects.push(created);
+			if (lose) throw new Error('socket hang up');
+			return Response.json({ project: created });
+		}
+		throw new Error('unexpected ' + call.method + ' ' + call.path);
+	};
+	return { calls, projects, fetcher, session: async () => ({ token: 'account_session' }) };
+}
+
+test('R8: a definite refusal of the creation says so: the name asked for is not kept to adopt a project later', async t => {
+	const dir = project(t), settings = { kind: 'project', name: 'shop', source: dir, watch: { excludePath: [] } };
+	const s = account({ refuse: 403 });
+	const error = await pushHosted(settings, { session: s.session, fetcher: s.fetcher, onCreating: () => {} }).catch(e => e);
+	assert.equal(error.creationRefused, true);
+	// A reply lost on the way is not a refusal.
+	const lost = account({ lose: true });
+	const unknown = await pushHosted(settings, { session: lost.session, fetcher: lost.fetcher, onCreating: () => {} }).catch(e => e);
+	assert.ok(unknown instanceof Error);
+	assert.equal(unknown.creationRefused, undefined);
+});
+
+test('R8: a project of the same name at revision 1 is adopted only when its creation time and content are the ones asked', async t => {
+	const dir = project(t), settings = { kind: 'project', name: 'shop', source: dir, watch: { excludePath: [] } };
+	let creating = null;
+	const lost = account({ lose: true });
+	await assert.rejects(pushHosted(settings, { session: lost.session, fetcher: lost.fetcher, onCreating: (name, extra) => { creating = { name, at: new Date().toISOString(), ...extra }; } }));
+	assert.ok(creating.content, 'the content asked for is recorded with the name');
+	const mine = lost.projects[0];
+	// Another machine's project: same name, revision 1, other content.
+	const theirs = { id: OTHER, name: 'project shop', revision: 1, createdAt: Date.now(), descriptor: { schema: 'fad-deps/2', deps: [{ ecosystem: 'npm', namespace: '', name: 'other', version: '9.9.9', versions: ['9.9.9'] }] } };
+	const s = account({ projects: [theirs] });
+	const next = await pushHosted(settings, { hosted: { creating }, session: s.session, fetcher: s.fetcher });
+	assert.equal(next.created, true, 'not adopted: a new project is created');
+	assert.ok(!s.calls.some(c => c.method === 'PUT' && c.path === `/v1/projects/${OTHER}`), 'the other machine\'s project is never overwritten');
+	// Same content but created long before the creation asked for: not this one either.
+	const old = account({ projects: [{ ...mine, id: OTHER, createdAt: Date.parse(creating.at) - 2 * 3600000 }] });
+	const again = await pushHosted(settings, { hosted: { creating }, session: old.session, fetcher: old.fetcher });
+	assert.ok(!old.calls.some(c => c.method === 'PUT'), 'not adopted');
+	assert.equal(again.created, true);
+	// The one this entry created: adopted.
+	const found = account({ projects: [mine] });
+	const adopted = await pushHosted(settings, { hosted: { creating }, session: found.session, fetcher: found.fetcher });
+	assert.deepEqual([adopted.projectId, adopted.recovered], [ID, true]);
+});
+
+test('R8: in a check, a refused creation clears the name; a check stopped during the creation keeps its alert', async t => {
+	const store = require('../lib/watch/store'), { checkEntry } = require('../lib/watch/check');
+	const dir = project(t), root = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-hosted-check-'));
+	store.setRoot(path.join(root, 'watch'));
+	t.after(() => { store.setRoot(null); fs.rmSync(root, { recursive: true, force: true }); });
+	const settings = { name: 'shop', kind: 'project', source: dir, sourceType: 'directory', tags: [], watch: { excludePath: [] }, level: 'high', mail: [], command: null,
+		webhook: null, webhookFormat: 'json', hosted: true };
+	store.writeSettings('project', 'shop', settings);
+	const finding = id => ({ id, severity: 'CRITICAL', cvss: 9.8, kev: false, fixVersion: null, references: [], aliases: [], dep: { ecosystem: 'npm', coord: 'demo', version: '1.2.3', scope: 'runtime', isDev: false, provenance: 'lockfile' } });
+	const scan = findings => async (s, { out }) => {
+		const d = { schema: 'fad-findings/1', cve: findings, summary: { scanReliable: true }, warnings: [], coverage: [] };
+		fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'findings.json'), JSON.stringify(d));
+		return { doc: d, inventory: null, incomplete: [], failure: null };
+	};
+	const refused = account({ refuse: 403 });
+	await checkEntry(settings, { notify: false, session: refused.session, injected: { runScan: scan([]), fetcher: refused.fetcher } });
+	assert.equal(store.readState('project', 'shop').hosted.creating, undefined, 'a definite refusal leaves no name to adopt');
+	// Stopped during the creation (a reboot): what is on disk at the moment of the request is all that would
+	// remain. The new finding is either not yet recorded as alerted, or its alert is already queued.
+	const sink = path.join(root, 'receive');
+	fs.writeFileSync(sink, '#!/bin/sh\ncat > /dev/null\n', { mode: 0o755 });
+	store.writeSettings('project', 'shop', { ...settings, command: sink });
+	const notify = require('../lib/watch/notify'), atRequest = [];
+	const service = account({ lose: true });
+	const fetcher = async (url, init) => {
+		if (init.method === 'POST') {
+			const onDisk = store.readState('project', 'shop');
+			atRequest.push({ alerted: Object.values(onDisk.alerted || {}).some(f => f.id === 'CVE-1'), creating: onDisk.hosted?.creating?.name || null,
+				queued: notify.readPending('project', 'shop').some(p => p.alert.events.some(e => e.id === 'CVE-1')) });
+		}
+		return service.fetcher(url, init);
+	};
+	await checkEntry(store.readSettings('project', 'shop'), { session: service.session, injected: { runScan: scan([finding('CVE-1')]), fetcher } });
+	assert.equal(atRequest.length, 1);
+	assert.ok(!atRequest[0].alerted || atRequest[0].queued, `on disk during the creation: CVE-1 alerted ${atRequest[0].alerted}, its alert queued ${atRequest[0].queued}`);
+	assert.equal(atRequest[0].creating, 'project shop', 'the name asked for is on disk before the request');
 });
