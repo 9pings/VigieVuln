@@ -220,7 +220,7 @@ test('source_not_found and not_in_mirror are answers: no retry, no outage, no ci
 		: coded(410, 'source_not_found', {'x-fad-proxy': 'negative'}, 'not found upstream (remembered)'));
 	const {health, circuits, clock} = hosted({fetcher});
 	const gone = await providers.getResource('npm', 'package', {name: 'left-pad-gone'});
-	assert.equal(gone.status, 410);
+	assert.equal(gone.status, 404, 'the 404 the source gave, as every lane reads a direct one');
 	assert.equal(gone.vigievulnFailure.answered, true);
 	const mirror = await providers.getResource('nvd', 'cve-mirror', {id: cve()}, {noSourceRetry: true, retryProxyDenied: false});
 	assert.equal(mirror.vigievulnFailure.class, 'mirror-absent');

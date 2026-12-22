@@ -100,3 +100,19 @@ test('ConanCenter: an absence the proxy remembers (HTTP 410, source_not_found) i
 	const result = await recipe('no-such-recipe', {fetcher, cacheDir: cacheDir()});
 	assert.equal(result.reason, 'conancenter-recipe-missing');
 });
+
+// V9 (1.6.0 review): the lanes that read a 404 as "no such entry" read the proxy's remembered absence the
+// same way, without each lane knowing the proxy's code.
+test('a remembered absence reaches every lane as the 404 a direct lookup gives: OSV record, EUVD, Packagist', async () => {
+	const absent = async () => Response.json({code: 'source_not_found', error: 'not found upstream'}, {status: 410, headers: {'x-fad-proxy': 'negative'}});
+	const health = route({fetcher: absent, hosted: true});
+	for (const [provider, type, params] of [['osv', 'vuln', {id: 'GHSA-xxxx-xxxx-xxxx'}], ['euvd', 'vulnerability', {id: 'EUVD-2024-60010'}], ['packagist', 'package', {name: 'a/b'}]]) {
+		const response = await providers.getResource(provider, type, params);
+		assert.equal(response.status, 404, `${provider} ${type}`);
+		assert.equal(response.vigievulnFailure.class, 'source-not-found');
+	}
+	assert.deepEqual(health.degraded(), [], 'no outage recorded');
+	// A bulk download the proxy no longer relays (410 bulk_unavailable) stays what it is.
+	route({fetcher: async () => Response.json({code: 'bulk_unavailable'}, {status: 410}), hosted: true});
+	assert.equal((await providers.getResource('kev', 'catalog', {})).status, 410);
+});
