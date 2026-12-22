@@ -163,7 +163,8 @@ vigievuln system scan server.tar.gz -o ./server-report
   without entering `node_modules`, `vendor`, `.git` or other package stores. The runtime
   version files of their parent directories, up to `/`, are copied too, never through a
   symbolic link. Directories below `--max-depth` are not searched; the collector says so on
-  stderr and notes their count in `vigievuln-collect.txt`.
+  stderr and notes their count in `vigievuln-collect.txt`; `system scan` of the collected tree
+  then reports the inventory incomplete and says why.
 - A non-empty `rpmdb.sqlite-wal` or `-journal` is copied and reported: an RPM transaction
   was in progress, and `system scan` refuses that database as inconsistent. Collect again
   once no `rpm`, `dnf`, `yum` or `zypper` command runs.
