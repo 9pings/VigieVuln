@@ -95,8 +95,13 @@ test('analyse publishes a host summary with one CVE record; OSV excluded by opti
  assert.ok(!offline.warnings.some(w=>w.code==='package-advisory-coverage'),JSON.stringify(offline.warnings));
  const freshness=offline.warnings.filter(w=>w.code==='saved-data-freshness');
  assert.equal(freshness.length,1);assert.equal(freshness[0].kind,'limit');
- assert.ok(freshness[0].items.some(i=>i.id==='fixture@1.0-1'&&i.detail==='OSV'),JSON.stringify(freshness[0]));
- assert.equal(offline.freshness.partial,1);assert.equal(offline.freshness.checked,1);
+ // The CVE list consulted the package, but it does not cover a Debian package: never checked, and the system is
+ // not assessed (a limit, never "no known vulnerability").
+ assert.ok(freshness[0].items.some(i=>i.id==='fixture@1.0-1'&&/checked only by cveproject, which does not cover dpkg debian 12/.test(i.detail)),JSON.stringify(freshness[0]));
+ assert.equal(offline.freshness.unchecked,1);assert.equal(offline.freshness.checked,0);
+ assert.equal(offline.summary.systems[0].state,'not-assessed');
+ assert.match(freshness[0].message,/non évalué : .* 1 paquet\(s\) de la distribution \(dpkg debian 12\)/);
+ assert.match(strict.stdout,/non évalué|not assessed/);
 });
 
 test('unsupported package managers still block while raw binary identities do not require package advisory coverage',()=>{

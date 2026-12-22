@@ -60,6 +60,22 @@ test('findings are counted by vulnerability and source package, with the gesture
  assert.deepEqual(s.finding(matches[7]),{sourcePackage:'openssl',gesture:'package-update'});
 });
 
+test('a system whose distribution packages no covering source checked is "not assessed", never "no known vulnerability"',()=>{
+ const notAssessed=[{artifactTargetId:T,group:'distribution',packages:7,ecosystems:['dpkg debian 13']}];
+ const clean={...payload(null),cveMatches:[]};
+ const s=systemSummary({...clean,projectInfo:{...clean.projectInfo,freshness:{notAssessed}}});
+ assert.equal(s.systems[0].state,'not-assessed');
+ assert.deepEqual(s.systems[0].notAssessed,[{group:'distribution',packages:7,ecosystems:['dpkg debian 13']}]);
+ // Another target's gap, or findings of its own (from other lanes), decide as before.
+ assert.equal(systemSummary({...clean,projectInfo:{...clean.projectInfo,freshness:{notAssessed:[{...notAssessed[0],artifactTargetId:'other'}]}}}).systems[0].state,'no-known-vulnerability');
+ assert.equal(systemSummary({...payload(null),projectInfo:{...clean.projectInfo,freshness:{notAssessed}}}).systems[0].state,'vulnerable');
+ // The terminal says it on the status line, and not "complete".
+ const lines=[];const row=(k,v)=>lines.push(`${k} ${v}`);
+ terminal.printSystemDecision(s.systems[0],row);
+ assert.match(lines.join('\n').replace(/\x1b\[[0-9;]*m/g,''),/status not assessed — 7 distribution package\(s\) \(dpkg debian 13\) never checked by a source covering them/);
+ assert.doesNotMatch(lines.join('\n'),/no known vulnerability/);
+});
+
 test('without evidence of the running kernel, kernel findings go by their fix and the kernel is unknown',()=>{
  const s=systemSummary(payload(null));
  const [sys]=s.systems;

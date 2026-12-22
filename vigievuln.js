@@ -2771,7 +2771,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// Limits of the input or of the sources are what was assessed, not issues (lib/scan/reliability.js).
 	// Offline, the saved-data statements are one warning (lib/scan/freshness.js), as in the report.
 	{
-		const freshness = require('./lib/scan/freshness'), folded = freshness.fold(scanWarnings, freshness.merge([discoveryCoverage.freshness(), imageState.freshness]), {offline, lang: options.lang});
+		const freshness = require('./lib/scan/freshness'), folded = freshness.fold(scanWarnings, freshness.merge([discoveryCoverage.freshness(), imageState.freshness]), {offline, lang: options.lang, targetName: id => { const artifact = imageState.artifacts.find(a => a.id === id); return artifact ? require('./lib/artifacts/system-report').targetName(artifact) : null; }});
 		terminal.printScanWarnings(folded.warnings);
 		terminal.printFreshness(folded.freshness, options.lang);
 	}
@@ -2917,7 +2917,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// package/version, are one warning, a limit (lib/scan/freshness.js); the table goes to findings.json.
 	{
 		const freshness = require('./lib/scan/freshness');
-		const folded = freshness.fold(reportWarnings, freshness.merge([discoveryCoverage.freshness(), imageState.freshness]), {offline, lang: options.lang});
+		const folded = freshness.fold(reportWarnings, freshness.merge([discoveryCoverage.freshness(), imageState.freshness]), {offline, lang: options.lang, targetName: id => { const artifact = imageState.artifacts.find(a => a.id === id); return artifact ? require('./lib/artifacts/system-report').targetName(artifact) : null; }});
 		reportWarnings.splice(0, reportWarnings.length, ...folded.warnings);
 		projectInfo.freshness = folded.freshness;
 	}

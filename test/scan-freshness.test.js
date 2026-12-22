@@ -91,3 +91,72 @@ test('fold: the threshold is --max-advisory-age when given; nothing to say, no w
 	assert.match(one.message, /plus ancienne vérification au-delà de 24 h \(--max-advisory-age\)/);
 	assert.match(one.message, /le plus ancien le \d{4}-\d\d-\d\d/);
 });
+
+// Checked means checked by a source covering the coordinate's ecosystem: the general lanes (the CVE list,
+// GCVE, NVD product consultations) name products, not the package/versions of a distribution or a language.
+const rpm = (name, version, target = 'img') => ({ecosystem: 'system', manager: 'rpm', packageType: 'rpm', name, version, sourceName: name, artifactTargetId: target,
+	distribution: {id: 'almalinux', versionId: '9'}, coordKey: `artifact:${target}:${name}@${version}`});
+
+test('covers: the general lanes check only C/C++ components; every other source checks its own ecosystem', () => {
+	for (const source of ['cveproject', 'gcve', 'nvd']) {
+		assert.equal(freshness.covers(source, 'system'), false, source);
+		assert.equal(freshness.covers(source, 'npm'), false, source);
+		assert.equal(freshness.covers(source, 'cpp'), true, source);
+	}
+	for (const source of ['osv', 'redhat-errata', 'freexian-tracker', 'azurelinux-oval', 'vigievuln', 'packagist', 'rubysec', 'github-publisher'])
+		assert.equal(freshness.covers(source, 'system') && freshness.covers(source, 'maven'), true, source);
+});
+
+test('offline, distribution packages the CVE list alone consulted are never checked: their target is not assessed, a limit', () => {
+	const coverage = reliability.createDiscoveryCoverage(), now = Date.now();
+	const a = rpm('acl', '2.4.0-2.el9'), b = rpm('bash', '5.1.8-9.el9');
+	for (const dep of [a, b]) coverage.consulted(dep, 'cveproject', undefined, now - DAY);
+	const warnings = coverage.assessAll(deps(a, b), {options: {offline: true}});
+	assert.ok(!warnings.some(w => reliability.warningKind(w) === 'failure'), 'saved data offline: never a failure');
+	const summary = coverage.freshness();
+	assert.deepEqual([summary.checked, summary.unchecked, summary.partial], [0, 2, 0]);
+	assert.equal(summary.oldestCheckAt, null, 'no check of a covering source: no oldest check');
+	assert.equal(summary.perSource.cveproject.checked, 2, 'the consultation stays in the table, with its date');
+	assert.equal(summary.perSource.cveproject.general, true);
+	assert.deepEqual(summary.notAssessed, [{artifactTargetId: 'img', group: 'distribution', packages: 2, ecosystems: ['rpm almalinux 9']}]);
+	assert.match(summary.uncheckedItems[0].detail, /checked only by cveproject, which does not cover rpm almalinux 9/);
+	assert.equal(summary.uncheckedItems[0].name, 'acl');
+	const {warnings: [one]} = freshness.fold([], summary, {offline: true, targetName: id => id === 'img' ? 'almalinux:9' : null});
+	assert.equal(reliability.warningKind(one), 'limit');
+	assert.equal(reliability.publication([one]).incomplete, false, 'not incomplete: --fail-on-incomplete keeps the maintainer rule');
+	assert.match(one.message, /not assessed: almalinux:9 — 2 distribution package\(s\) \(rpm almalinux 9\) never checked by a source covering their ecosystem/);
+	assert.match(one.message, /To check them: an online scan, or `vigievuln cache prepare`/);
+	assert.deepEqual(one.notAssessed.map(t => [t.name, t.packages]), [['almalinux:9', 2]]);
+	const fr = freshness.fold([], summary, {offline: true, lang: 'fr'}).warnings[0];
+	assert.match(fr.message, /non évalué : img — 2 paquet\(s\) de la distribution/);
+});
+
+test('offline, one distribution package checked by its OSV data leaves the target assessed; the others are listed never checked', () => {
+	const coverage = reliability.createDiscoveryCoverage(), a = rpm('acl', '2.4.0-2.el9'), b = rpm('bash', '5.1.8-9.el9');
+	coverage.consulted(a, 'osv', undefined, Date.now() - DAY);
+	coverage.consulted(b, 'cveproject', undefined, Date.now() - DAY);
+	coverage.assessAll(deps(a, b), {options: {offline: true}});
+	const summary = coverage.freshness();
+	assert.deepEqual([summary.checked, summary.unchecked], [1, 1]);
+	assert.deepEqual(summary.notAssessed, []);
+});
+
+test('offline, language packages checked by the CVE list alone are never checked; a C/C++ component the NVD product lane checked is', () => {
+	const coverage = reliability.createDiscoveryCoverage(), a = npm('a', '1.0.0');
+	const cpp = {ecosystem: 'cpp', name: 'zlib', version: '1.3', coordKey: 'cpp:zlib@1.3'};
+	coverage.consulted(a, 'cveproject', undefined, Date.now() - DAY);
+	coverage.consulted(cpp, 'nvd', undefined, Date.now() - DAY);
+	coverage.assessAll(deps(a, cpp), {options: {offline: true}});
+	const summary = coverage.freshness();
+	assert.equal(summary.unchecked, 1);
+	assert.equal(summary.uncheckedItems[0].id, 'a@1.0.0');
+	assert.equal(summary.checked, 1, 'the C/C++ component');
+	// The project's own packages (no target): an application group with one checked package is assessed.
+	assert.deepEqual(summary.notAssessed, []);
+	const only = reliability.createDiscoveryCoverage();
+	only.consulted(a, 'cveproject', undefined, Date.now() - DAY);
+	only.assessAll(deps(a), {options: {offline: true}});
+	assert.deepEqual(only.freshness().notAssessed, [{artifactTargetId: null, group: 'application', packages: 1, ecosystems: ['npm']}]);
+	// merge() (one summary per target) keeps the groups.
+	assert.deepEqual(freshness.merge([only.freshness(), null]).notAssessed, only.freshness().notAssessed);
+});

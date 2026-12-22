@@ -407,3 +407,32 @@ test('F16: a check that only resolves is not an "alerts" check in status.json', 
 	const entryStatus = require('../lib/watch/status').buildStatus().entries.find(e => e.name === 'db');
 	assert.equal(entryStatus.lastCheck.result, 'ok');
 });
+
+test('a check whose target no covering source checked resolves nothing and is "not assessed" in status.json, never "ok"', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a')]) } });
+	// Offline, the saved data held nothing covering the packages: the finding is gone, nothing was checked.
+	const unassessed = async (s, { out }) => {
+		const d = doc([], { freshness: { notAssessed: [{ artifactTargetId: null, group: 'application', packages: 1, ecosystems: ['npm'] }],
+			uncheckedItems: [{ id: 'a@1', name: 'a', version: '1', ecosystem: 'npm' }] } });
+		fs.mkdirSync(out, { recursive: true });
+		fs.writeFileSync(path.join(out, 'findings.json'), JSON.stringify(d));
+		return { doc: d, inventory: null, collectedAt: new Date().toISOString(), incomplete: [], failure: null, log: path.join(out, 'check.log') };
+	};
+	const r = await checkEntry(settings, { notify: false, injected: { runScan: unassessed } });
+	assert.equal(r.complete, true, 'a limit, not incomplete');
+	assert.deepEqual(r.events.map(e => e.type), [], 'not resolved');
+	assert.deepEqual(r.notAssessed, ['project — 1 application package(s) (npm)']);
+	assert.deepEqual(Object.values(store.readState('system', 'db').alerted).map(f => f.id), ['CVE-1'], 'still followed');
+	const entryStatus = require('../lib/watch/status').buildStatus().entries.find(e => e.name === 'db');
+	assert.equal(entryStatus.lastCheck.result, 'not-assessed');
+	assert.match(entryStatus.lastCheck.reason, /^not assessed: project — 1 application package/);
+	// The status page says it, not "up to date".
+	const view = require('../lib/reports/status/view.js');
+	const page = String(view.render({ schema: 'vigievuln-watch-status/1', generatedAt: new Date().toISOString(), entries: [entryStatus] }, { lang: 'en', now: Date.now() }));
+	assert.match(page, /Not assessed/);
+	assert.doesNotMatch(page, /state ok/);
+	// Checked again with the packages covered: now resolved.
+	const back = await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	assert.deepEqual(back.events.map(e => e.type), ['resolved']);
+});

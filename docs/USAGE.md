@@ -236,6 +236,21 @@ than the threshold: `--max-advisory-age` when given, otherwise 7 days. `-a cve-o
 `-a gcve-offline` make that source offline in the same way. Online, a source that should have
 answered and has no usable saved data is still a failure.
 
+Only a source that covers a package's ecosystem checks it: for a dpkg, apk or rpm package, the
+distribution's OSV data (snapshot or per-package consultation) or its own tracker, errata or OVAL
+lanes; for a language package, OSV, the reviewed records, Packagist, RubySec or a publisher's
+advisories. The CVE list, GCVE and the NVD product consultations name products, not the packages
+of an ecosystem: their consultation stays in `freshness` with its date (`perSource`, marked
+`general`), but it checks a package only for C/C++ components, whose lanes they are. A target one
+of whose package groups (its distribution packages, its application packages) has packages never
+checked and none checked (offline, the saved data holds nothing of that distribution's or
+ecosystem's advisories) is **not assessed**: `freshness.notAssessed`, and for an image or a system
+`summary.systems[].state` `not-assessed`. The report (target list, target page, family card), the
+terminal, the text summary, `watch` and its status page never call it clean; a finding it no
+longer shows is not resolved; the one warning names it with the number of packages never checked
+and the remedy. It stays a limit: the report is not incomplete, `--fail-on-incomplete` does not
+fail on it, and `--fail-on` gates on the findings as before.
+
 ### Hosted VigieVuln proxy
 
 Use the hosted VigieVuln service as your single data source, with VigieVuln's reviewed advisories

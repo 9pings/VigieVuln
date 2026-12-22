@@ -140,8 +140,10 @@ test("--no-report still runs the gate (and fails on a high finding)", () => {
 	require("./helpers/incomplete-scan")(res, null, { status: 1 });
 	assert.match(res.stdout, /CVE-2099-0001/, "the HIGH sentinel is matched");
 	assert.match(res.stdout, /--fail-on high: 1 finding\(s\) at or above high/, "gate must fail on the HIGH sentinel");
-	// Offline, the packages no saved answer covers are a limit, in the one freshness warning.
-	assert.match(res.stdout, /\[source-stale\] Saved data: \d+ package\/version\(s\) checked/);
+	// Offline, the packages no saved answer covers are a limit, in the one freshness warning. The CVE list
+	// alone checks none of them: the project is not assessed, said there and after the checks, never clean.
+	assert.match(res.stdout, /\[source-stale\] Saved data: not assessed: the project — \d+ application package\(s\)/);
+	assert.match(res.stdout, /⚠ Not assessed: \d+ application package\(s\)/);
 	fs.rmSync(home, { recursive: true, force: true });
 });
 

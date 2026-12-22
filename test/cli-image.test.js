@@ -178,9 +178,14 @@ test('an incomplete system scan says so per target, lists its issues and keeps i
  store.commit({queries:['system:deb:debian:12','system:deb:debian:*'].map(ecosystem=>({source:'cveproject',ecosystem,name:'specimen',version:'*',ids:[],complete:true,fetchedAt:Date.now()}))});store.close();
  const offlineOnly=run(['system','scan',root,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--report-output',out],d);
  assert.equal(offlineOnly.status,0,offlineOnly.stderr);assert.doesNotMatch(offlineOnly.stderr,/Coverage incomplete/);
- assert.match(plain(offlineOnly.stdout),/\[source-stale\] Saved data: 1 package\/version\(s\) checked, the oldest on \d{4}-\d\d-\d\d; 1 checked by only part of their sources/);
- assert.match(plain(offlineOnly.stdout),/Checks: 1 package\/version\(s\), the oldest checked on \d{4}-\d\d-\d\d \(cveproject /);
- assert.equal(JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8')).freshness.partial,1);
+ // The CVE list alone does not check a Debian package: the system is not assessed, said on its status line.
+ assert.match(plain(offlineOnly.stdout),/\[source-stale\] Saved data: not assessed: \S+ — 1 distribution package\(s\) \(dpkg debian 12\) never checked by a source covering their ecosystem/);
+ assert.match(plain(offlineOnly.stdout),/status\s+not assessed — 1 distribution package\(s\)/);
+ assert.match(plain(offlineOnly.stdout),/assessment\s+not assessed \(a limit of the saved data, not a failure\)/);
+ assert.doesNotMatch(plain(offlineOnly.stdout),/no known vulnerability/);
+ assert.match(plain(offlineOnly.stdout),/Checks: 0 package\/version\(s\); 1 never checked \(cveproject /);
+ const offlineDoc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.equal(offlineDoc.freshness.unchecked,1);assert.equal(offlineDoc.summary.systems[0].state,'not-assessed');
  const scan=require('../lib/artifacts/scan'),snapshot=path.join(d,'inventory.json');
  return scan.acquireInventories(root,{offline:true}).then(targets=>{
  targets[0].coverage.push({artifactTargetId:targets[0].id,capability:'advisories',collector:'osv-application',execution:'failed',result:'indeterminate',reason:'Binary identity unavailable'});

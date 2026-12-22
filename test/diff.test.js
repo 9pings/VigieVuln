@@ -324,3 +324,23 @@ test('diff.js is text: its key separator is written as an escape, not a raw NUL 
 	assert.equal(source.includes(0), false, 'git treats a file with a NUL byte as binary');
 	assert.equal(require('../lib/findings/diff').findingKey({ id: 'CVE-1', dep: { ecosystem: 'npm', coord: 'a', version: '1' } }), 'CVE-1\u0000npm\u0000a\u00001');
 });
+
+test('a finding gone because nothing covering its package checked it is unassessed, never resolved (lib/scan/freshness.js)', () => {
+	const rpmFinding = { id: 'CVE-2026-1', severity: 'HIGH', dep: { ecosystem: 'system', coord: 'openssl-libs', version: '3.0-1', artifactTargetId: 'img' } };
+	const npmFinding = cve('CVE-2026-2', 'lodash', '4.0.0', { ecosystem: 'npm' });
+	const artifacts = [{ id: 'img', kind: 'image', coverage: [] }];
+	const before = { ...doc([rpmFinding, npmFinding]), artifacts };
+	// The image's distribution packages were never checked; the project's lodash is among the never-checked ones.
+	const after = { ...doc([]), artifacts, freshness: { notAssessed: [{ artifactTargetId: 'img', group: 'distribution', packages: 1, ecosystems: ['rpm almalinux 9'] }],
+		uncheckedItems: [{ id: 'lodash@4.0.1', name: 'lodash', version: '4.0.1', ecosystem: 'npm' }] } };
+	const d = diffFindings(before, after);
+	assert.deepStrictEqual(d.cve.removed, []);
+	assert.deepStrictEqual(d.cve.unassessed, [rpmFinding, npmFinding]);
+	// Checked this time (nothing never-checked): the same disappearance is a resolution.
+	const checked = diffFindings({ ...doc([npmFinding]) }, { ...doc([]), freshness: { notAssessed: [], uncheckedItems: [] } });
+	assert.deepStrictEqual(checked.cve.removed, [npmFinding]);
+	// A baseline that never checked a package cannot prove its finding new.
+	const added = diffFindings({ ...doc([]), freshness: { notAssessed: [], uncheckedItems: [{ id: 'lodash@4.0.0', name: 'lodash', ecosystem: 'npm' }] } }, doc([npmFinding]));
+	assert.deepStrictEqual(added.cve.added, []);
+	assert.deepStrictEqual(added.cve.unassessedAdded, [npmFinding]);
+});

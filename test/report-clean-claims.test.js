@@ -35,7 +35,7 @@ test('F5: a finding of a project nested in a CMS instance is counted on the proj
 });
 
 test('F5: a system at end of life or not identified, without findings, is never told clean', () => {
-	for (const [state, expected] of [['end-of-life', /Release at end of life/], ['not-identified', /System not identified/]]) {
+	for (const [state, expected] of [['end-of-life', /Release at end of life/], ['not-identified', /System not identified/], ['not-assessed', /Not assessed: its packages were never checked/]]) {
 		const artifact = { id: 'host:a', kind: 'rootfs', metadata: { source: '/', acquisition: { kind: 'rootfs-directory' } }, distribution: state === 'not-identified' ? null : { id: 'debian', versionId: '10', name: 'Debian 10' }, coverage: [] };
 		const doc = base({ artifacts: [artifact], summary: { scanReliable: true, systems: [{ artifactTargetId: 'host:a', state, gestures: {}, lifecycle: null }] } });
 		const result = renderHtml([doc], { lang: 'en' });
@@ -60,4 +60,32 @@ test('F5: an action keeps the number of its exploited vulnerabilities, beyond th
 	result.context.details = result.details;
 	assert.equal(D.workItem(result.context, a).vulnerabilities.exploited.length, 40, 'the JSON and CSV work item');
 	assert.match(pageOf(result, '#/plan?all=1'), /40 exploited/);
+});
+
+test('a target whose packages no covering source checked is never told clean: target list, target page, family card, text summary', () => {
+	const artifact = { id: 'img:a', kind: 'image', metadata: { source: 'almalinux:9', reference: 'almalinux:9' }, distribution: { id: 'almalinux', versionId: '9', name: 'AlmaLinux 9.9' }, coverage: [] };
+	const notAssessed = [{ artifactTargetId: 'img:a', group: 'distribution', packages: 158, ecosystems: ['rpm almalinux 9'] }];
+	const system = base({ artifacts: [artifact], freshness: { notAssessed }, summary: { scanReliable: true, systems: [{ artifactTargetId: 'img:a', state: 'not-assessed', notAssessed, gestures: {}, lifecycle: null }] } });
+	const project = base({ freshness: { notAssessed: [{ artifactTargetId: null, group: 'application', packages: 3, ecosystems: ['npm'] }] },
+		remediation: { owners: [{ id: 'o-p', kind: 'project', name: 'site', location: '.', parentId: null, changes: [], exceptions: [] }] } });
+	for (const [doc, lane, label] of [[system, 'system', /158 distribution packages \(rpm almalinux 9\)/], [project, 'source', /3 application packages \(npm\)/]]) {
+		for (const lang of ['en', 'fr']) {
+			const result = renderHtml([doc], { lang });
+			const t = result.core.targets.find(x => x.lane === lane);
+			assert.ok(t.notAssessed, lane);
+			assert.equal(result.core.lanes[lane].notAssessed, 1, lane + ': the family counts it');
+			const clean = lang === 'fr' ? /Aucune vulnérabilité connue/ : /No known vulnerability/;
+			for (const hash of ['#/', '#/targets', `#/t/${t.id}/actions`]) {
+				const text = pageOf(result, hash);
+				assert.doesNotMatch(text, clean, `${lane} ${lang} ${hash}`);
+				assert.match(text, lang === 'fr' ? /Non évalué/ : /Not assessed/, `${lane} ${lang} ${hash}`);
+			}
+			if (lang === 'en') assert.match(pageOf(result, '#/targets'), label);
+			if (lang === 'en') assert.match(pageOf(result, '#/'), /Not assessed: 1 target(?!s)/);
+			result.context.details = result.details;
+			const summary = D.summary(result.context, t);
+			assert.doesNotMatch(summary, clean);
+			assert.match(D.summary(result.context, null), lang === 'fr' ? /Non évalué/ : /Not assessed/);
+		}
+	}
 });
