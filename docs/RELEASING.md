@@ -14,7 +14,11 @@ nothing else does:
   `scripts/release-notes.js` takes exactly that section and fails without it), and open a new empty
   `## [Unreleased]` above it only after the release;
 - `CLAUDE.md`: the version named in its first paragraph;
-- `vigievuln --version` prints `<VERSION>`.
+- `tools/bench/runners.js`: the `vigievuln` pin (the bench refuses to run when it differs from `package.json`);
+- `vigievuln --version` prints `<VERSION>`, and `node scripts/release-notes.js <VERSION> CHANGELOG.md /dev/stdout`
+  prints the section: the release workflow runs it on the tag and stops without it.
+
+Never tag a commit where these disagree: the release workflow checks the tag against both package manifests.
 
 ## 2. Build and check
 
