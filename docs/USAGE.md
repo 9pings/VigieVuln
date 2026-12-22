@@ -654,7 +654,13 @@ in its own unit with no network at all (`PrivateNetwork=yes`), a read-only view 
 (`ProtectSystem=strict`, only the watch directory writable), `NoNewPrivileges`, and the check
 follows. With `--images`, the collection still reaches the local Docker Engine socket
 (`/var/run/docker.sock`): a Unix socket in the filesystem is not cut off by `PrivateNetwork=yes`,
-and a read-only mount does not prevent connecting to it. `schedule off` removes what was installed,
+and a read-only mount does not prevent connecting to it. The units run with the account's own home
+(`/root` for system units, whatever `$HOME` the installing shell had): `schedule` refuses when the
+entries are kept under another home (`sudo -E`, or a `sudo` that keeps `$HOME`: use `sudo -H`), says
+so when nothing is watched there yet, and, for system units, refuses a program, CLI or watch
+directory that another account than root owns or can write (a user's nvm Node, a checkout in a home
+directory): root would run code that account can change. The standalone executable schedules itself
+(`ExecStart=/usr/local/bin/vigievuln system watch check …`). `schedule off` removes what was installed,
 also what a failed or interrupted install left (an install that fails removes its units itself);
 `schedule` alone says what is. With `--print`, or when no systemd manager answers (as a user: no
 user manager in this session), the units and a crontab line are printed and nothing is installed:

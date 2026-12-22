@@ -67,3 +67,40 @@ test('systemd is used only when the manager of the scope answers; projects are u
 	assert.equal(schedule.defaultScope('project'), 'user');
 	assert.throws(() => schedule.units('project', '6h', { scope: 'system' }), /user units only/);
 });
+
+test('F1: the standalone executable runs itself, never the build machine script', () => {
+	const { selfCommand, isCompiled, CLI } = require('../lib/watch/runner');
+	// What bun build --compile gives at run time (checked with bun 1.3): argv[1] in the embedded file
+	// system, __filename still the build machine's path.
+	assert.deepEqual(selfCommand({ versions: { bun: '1.3.0' }, argv1: '/$bunfs/root/vigievuln', execPath: '/usr/local/bin/vigievuln' }), ['/usr/local/bin/vigievuln']);
+	assert.equal(isCompiled({ versions: { bun: '1.3.0' }, argv1: 'B:\\~BUN\\root\\vigievuln.exe' }), true);
+	assert.equal(isCompiled({ versions: { bun: '1.3.0' }, argv1: '/home/u/cli/vigievuln.js' }), false);
+	assert.deepEqual(selfCommand({ versions: { node: '22' }, argv1: '/x/vigievuln.js', execPath: '/usr/bin/node' }), ['/usr/bin/node', CLI]);
+	const unit = schedule.units('system', '1d', { scope: 'system', home: '/root', command: ['/usr/local/bin/vigievuln'] }).files['vigievuln-system-watch.service'];
+	assert.match(unit, /^ExecStart=\/usr\/local\/bin\/vigievuln system watch check --quiet --collected$/m);
+});
+
+test('V18/F8: the units look where the entries are, and root runs only root-owned code', () => {
+	const stats = new Map();
+	const stat = p => { if (!stats.has(p)) { const e = new Error('ENOENT'); e.code = 'ENOENT'; throw e; } return stats.get(p); };
+	const dir = (uid, mode = 0o755) => ({ uid, mode: 0o040000 | mode, isDirectory: () => true });
+	const file = (uid, mode = 0o755) => ({ uid, mode: 0o100000 | mode, isDirectory: () => false });
+	// Entries written under the user's HOME (sudo -E) while the unit runs with root's home: refused, said.
+	const elsewhere = schedule.scheduleProblems('system', 'system', { command: ['/bin/sh'], home: '/root', storeRoot: '/home/u/.vigie-vuln/watch', entries: ['web'], stat: () => dir(0) });
+	assert.match(elsewhere.errors.join(), /kept in \/home\/u\/\.vigie-vuln\/watch, but the system units run with HOME=\/root/);
+	// Nothing watched where the unit looks: said, not refused.
+	const empty = schedule.scheduleProblems('project', 'user', { command: ['/bin/sh'], home: '/home/u', storeRoot: '/home/u/.vigie-vuln/watch', entries: [] });
+	assert.deepEqual(empty.errors, []);
+	assert.match(empty.warnings.join(), /no project is watched in \/home\/u\/\.vigie-vuln\/watch yet/);
+	// A root unit running a user's nvm Node and checkout: refused.
+	for (const p of ['/', '/home', '/root', '/root/.vigie-vuln', '/root/.vigie-vuln/watch', '/usr', '/usr/bin', '/usr/bin/node']) stats.set(p, p === '/usr/bin/node' ? file(0) : dir(0, p === '/root' ? 0o700 : 0o755));
+	stats.set('/home/u', dir(1000)); stats.set('/home/u/cli', dir(1000)); stats.set('/home/u/cli/vigievuln.js', file(1000, 0o644)); stats.set('/home/u/cli/lib', dir(1000));
+	const user = schedule.scheduleProblems('system', 'system', { command: ['/usr/bin/node', '/home/u/cli/vigievuln.js'], home: '/root', storeRoot: '/root/.vigie-vuln/watch', entries: ['web'], stat, realpath: p => p });
+	assert.match(user.errors.join(), /\/home\/u\/cli\/vigievuln\.js \(the CLI\) is owned by uid 1000/);
+	// A group- or world-writable directory on the way: refused too.
+	stats.set('/opt', dir(0, 0o777)); stats.set('/opt/vigievuln', file(0));
+	assert.match(schedule.scheduleProblems('system', 'system', { command: ['/opt/vigievuln'], home: '/root', storeRoot: '/root/.vigie-vuln/watch', entries: ['web'], stat, realpath: p => p }).errors.join(), /\/opt \(the program\) is writable by others/);
+	// Root-owned all the way: nothing to say.
+	stats.set('/usr/local', dir(0)); stats.set('/usr/local/bin', dir(0)); stats.set('/usr/local/bin/vigievuln', file(0));
+	assert.deepEqual(schedule.scheduleProblems('system', 'system', { command: ['/usr/local/bin/vigievuln'], home: '/root', storeRoot: '/root/.vigie-vuln/watch', entries: ['web'], stat, realpath: p => p }), { errors: [], warnings: [] });
+});
