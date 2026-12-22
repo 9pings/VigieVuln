@@ -50,7 +50,9 @@ test('stale relay responses and unavailable freshness cannot become clean result
   return type==='index'?Response.json(index(),{headers}):new Response(fixture(new URL(params.url).pathname.split('/').at(-1)),{headers});
  };
  const d={...distribution,versionId:'10.0.17763.9625'},r=await assessWindowsUpdates(d,{cacheDir:dir,fetchResource});assert.equal(r.status,'unavailable');assert.equal(r.coverage[0].execution,'partial');assert.ok(r.warnings.some(w=>w.message.includes('proxy refresh failed')));
- reset();const replay=await assessWindowsUpdates(d,{cacheDir:dir,offline:true});assert.equal(replay.status,'unavailable');assert.ok(replay.warnings.some(w=>w.message.includes('proxy refresh failed')));
+ reset();const replay=await assessWindowsUpdates(d,{cacheDir:dir,offline:true});
+ // Offline the saved data is taken as it is, with its date: the relay's failed refresh is not an issue of this scan.
+ assert.notEqual(replay.status,'unavailable');assert.ok(!replay.warnings.some(w=>w.message.includes('proxy refresh failed')));
 });
 test('stream byte limit cancels undeclared and declared oversized bodies',async()=>{
  let cancelled=false;

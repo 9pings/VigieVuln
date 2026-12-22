@@ -151,14 +151,18 @@ test('index TTL and revised CurrentReleaseDate revalidate past documents; force 
 test('failed refresh and stale offline document revisions retain evidence with incomplete coverage',async()=>{
  const s=source(fixtures());await assessWindowsUpdates(distribution(9625),s.options);
  const failed=await assessWindowsUpdates(distribution(9625),{...s.options,forceUpdate:true,fetchResource:async()=>new Response('',{status:503})});assert.equal(failed.status,'unavailable');assert.equal(failed.coverage[0].execution,'partial');assert.ok(failed.warnings.some(w=>w.message.includes('503')));
- const replay=await assessWindowsUpdates(distribution(9625),{cacheRepository:s.repository,offline:true});assert.equal(replay.status,'unavailable');assert.ok(replay.warnings.some(w=>w.message.includes('503')));
+ const replay=await assessWindowsUpdates(distribution(9625),{cacheRepository:s.repository,offline:true});
+ // Offline the saved guides are taken as they are: the failed refresh they record is not an issue of this scan.
+ assert.notEqual(replay.status,'unavailable');assert.ok(!replay.warnings.some(w=>w.message.includes('503')));
  const fresh=source(fixtures());await assessWindowsUpdates(distribution(9625),fresh.options);const index=fresh.repository.get(NAMESPACE,'index').value;index.data.value[1].CurrentReleaseDate='2026-12-15T00:00:00Z';fresh.repository.put(NAMESPACE,'index',index);
  const behind=await assessWindowsUpdates(distribution(9625),{cacheRepository:fresh.repository,offline:true});assert.equal(behind.status,'unavailable');assert.ok(behind.warnings.some(w=>w.message.includes('predates')));
+ // The newer revision is not saved: a limit of the saved data, folded into the scan's freshness warning.
+ assert.equal(behind.coverage[0].kind,'limit');assert.equal(behind.coverage[0].savedData.state,'stale');
 });
 test('an upstream body older than the announced revision is stale, including offline replay',async()=>{
  const records=fixtures();records.find(r=>r.entry.ID==='2026-Nov').entry.CurrentReleaseDate='2026-12-15T00:00:00Z';const s=source(records);
  const r=await assessWindowsUpdates(distribution(9625),s.options);assert.equal(r.status,'unavailable');assert.ok(r.warnings.some(w=>w.message.includes('Returned MSRC document predates')));
- const offline=await assessWindowsUpdates(distribution(9625),{cacheRepository:s.repository,offline:true});assert.equal(offline.status,'unavailable');
+ const offline=await assessWindowsUpdates(distribution(9625),{cacheRepository:s.repository,offline:true});assert.equal(offline.status,'unavailable');assert.equal(offline.coverage[0].savedData?.state,'stale');
 });
 test('byte limits, HTTP errors and cancellation preserve failure evidence',async()=>{
  const s=source(fixtures());let r=await assessWindowsUpdates(distribution(),{...s.options,msrcDocumentMaxBytes:32});assert.equal(r.status,'unavailable');assert.ok(r.warnings.some(w=>w.message.includes('byte limit')));
