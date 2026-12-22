@@ -350,7 +350,9 @@ are never all listed.
   tools; RPM `kernel-devel`, `kernel-modules` of that version), are no exposure: none of their vulnerabilities is counted, alerted
   or gated. One note says how many occurrences were set aside, and the update advice has one change
   per system, "Remove the older kernels, which do not run", listing the packages
-  (`summary.systems[].runningKernel.notRunningImages`). The findings stay in `findings.json`, flagged
+  (`summary.systems[].runningKernel.notRunningImages`); the HTML report shows it as one Maintenance
+  item, every package with its version and the command that removes them (`apt purge`, `dnf remove`,
+  `apk del`). The findings stay in `findings.json`, flagged
   `suppressionStatus: "kernel-not-running"`. A newer image is the one a reboot takes, never listed
   for removal. Packages of the kernel sources that carry no release (`linux-libc-dev`, `linux-perf`,
   `bpftool`, `usbip`) are userspace and stay counted.
@@ -360,8 +362,8 @@ are never all listed.
 
 **What the distribution dismisses.** A CVE the distribution itself rates as without security impact
 — Debian and Freexian urgency "unimportant", Ubuntu priority "negligible", Red Hat "Will not fix" —
-is not counted, alerted or gated by default: one note gives their number, and `--include-minor`
-shows them. A CVE CISA lists as known exploited (KEV) is always shown, whatever the distribution's
+is not counted, alerted or gated by default: one note per scan gives their number (the systems with
+their own counts under `targets`), and `--include-minor` shows them. A CVE CISA lists as known exploited (KEV) is always shown, whatever the distribution's
 rating. "no-dsa" and "not yet assigned" stay: Debian states them affected, without a published fix.
 Set aside, the findings stay in `findings.json`, flagged `suppressionStatus:
 "distribution-dismissed"`, in the SBOM and the CSAF export.
@@ -372,7 +374,7 @@ a version above every archive version the tracker knows for the release (NVIDIA'
 drivers on Debian) is not judged by an open record without a fixed version: the NVD record's ranges on
 the upstream version decide where they name its product (FreeRDP 3.34.1 from backports is past
 "before 3.32.0": not affected; inside a range: counted). Otherwise the finding is set aside
-(`suppressionStatus` `other-origin-not-affected` / `other-origin-undecided`), said once per system,
+(`suppressionStatus` `other-origin-not-affected` / `other-origin-undecided`), said once per scan,
 never alerted, and the completeness statement is not affected. A KEV entry stays shown; a vendor's
 own feed (nginx.org for its packages) keeps its verdict.
 
@@ -381,7 +383,11 @@ source package are one finding per vulnerability (an OpenSSL CVE on `libssl3` an
 driver CVE on its many binary packages): the headlines, the badges, the terminal and the alerts count
 these pairs (`summary.cve.total`); every occurrence stays in the detail and the JSON
 (`summary.cve.occurrences`, `cve[]`). The terminal lists one line per pair (`+2 package(s) of the same
-source`), with the tracker's urgency or no-DSA decision and the kernel role next to it.
+source`), with the tracker's urgency or no-DSA decision and the kernel role next to it. The image and
+system charts of the report count the same pairs. What is set aside is one line of the report's
+synthesis ("Not counted: …"), never a limit, and the notes are written in English in `findings.json`
+and translated where a report shows them. No system package update is proposed for findings without
+a published fix: without one, the report says there is no update to make.
 
 Measured on a Debian 13 workstation with seven kernel images installed (offline, the same saved
 data): 39 124 occurrences, 7 692 pairs before. The six older images and the 15 packages of their

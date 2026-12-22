@@ -296,11 +296,15 @@ test('same application IDs on two hosts cannot mix component versions or locatio
  assert.deepEqual(plan.owners.filter(o=>o.kind==='application').map(o=>o.changes[0].installed),['1','2']);
 });
 
-test('704 host findings become one package batch; raw advisory risk and absent fixes remain visible',()=>{
+test('704 host findings become one package batch of what has a fix; raw advisory risk and absent fixes remain visible',()=>{
  const a={id:'host',kind:'inventory',metadata:{source:'host',systemApplications:{applications:[],inventory:[],relations:[]}}};
- const cveMatches=Array.from({length:704},(_,i)=>match(dep('package','1','var/lib/dpkg/status',{ecosystem:'system',artifactTargetId:'host'}),'CVE-2099-'+(1000+i),{fixVersion:null}));
+ const cveMatches=Array.from({length:704},(_,i)=>match(dep('package','1','var/lib/dpkg/status',{ecosystem:'system',artifactTargetId:'host'}),'CVE-2099-'+(1000+i),{fixVersion:i%2?'2':null}));
  const plan=buildRemediationPlan({cveMatches,projectInfo:{artifacts:[a]}});reachable({cveMatches},plan);
  assert.deepEqual([plan.summary.directChanges,plan.summary.exceptions,plan.summary.cveCount],[1,1,704]);
+ assert.equal(plan.owners[0].changes[0].cveCount,352,'the update closes what has a published fix');
+ // Nothing has a published fix: there is no update to make, only the exception that says so.
+ const none=buildRemediationPlan({cveMatches:cveMatches.map(m=>({...m,cve:{...m.cve,fixVersion:null}})),projectInfo:{artifacts:[a]}});
+ assert.deepEqual([none.summary.directChanges,none.summary.exceptions,none.owners[0].exceptions[0].reason],[0,1,'no-published-fix-in-evidence']);
  const advisory=buildRemediationPlan({cveMatches:[match(cveMatches[0].dep,'DSA-TEST')],projectInfo:{artifacts:[a]}});
  assert.equal(advisory.summary.cveCount,0);assert.equal(advisory.owners[0].changes[0].worstSeverity,'HIGH');
 });
