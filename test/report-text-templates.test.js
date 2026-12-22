@@ -102,8 +102,9 @@ test('a report template overrides one channel file; a template that would hide t
 	fs.writeFileSync(path.join(dir, 'alerts', 'ntfy.body.txt'), '{{{headline}}}');
 	fs.writeFileSync(path.join(dir, 'alerts', 'script.js'), 'alert(1)');
 	const { errors } = channels.validateAlertTemplates(dir);
-	assert.equal(errors.length, 3, errors.join('\n'));
+	assert.equal(errors.length, 4, errors.join('\n'));
 	assert.ok(errors.some(e => /slack\.en\.txt: must show \{\{#incomplete\}\}/.test(e)));
+	assert.ok(errors.some(e => /slack\.en\.txt: must show \{\{#groups\}\}.* with \{\{label\}\} and \{\{count\}\}/.test(e)), 'a label without its count or events');
 	assert.ok(errors.some(e => /ntfy\.body\.txt: raw output/.test(e)));
 	assert.ok(errors.some(e => /script\.js: not an alert template/.test(e)));
 	assert.throws(() => channels.renderAlert(alert, { templateDir: dir }), /are refused/);
