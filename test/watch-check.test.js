@@ -262,7 +262,8 @@ test('a lock held longer than a check can last fails the check and counts toward
 	for (let i = 1; i <= 3; i++) {
 		r = await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
 		assert.equal(r.status, 'failed');
-		assert.match(r.failure, /another check of this entry has held its lock since .* longer than a check can last/);
+		// V12: its holder lives: never advised away.
+		assert.match(r.failure, /another check of this entry \(pid \d+\) has been running since .* longer than a check can last: it is stuck; stop it$/);
 	}
 	assert.deepEqual(r.events.map(e => e.type), ['check-failing']);
 	assert.equal(store.readState('system', 'db').failures, 3);
@@ -375,4 +376,16 @@ test('the health and state notices read in French', () => {
 	assert.match(noticeText('the last 3 checks were incomplete; the last one: OSV down', 'fr'), /^les 3 dernières vérifications étaient incomplètes\u202F; la dernière\u00A0: OSV down$/);
 	assert.match(noticeText('the last 4 checks were not complete; the last one failed: boom', 'fr'), /n’étaient pas complètes.*a échoué\u00A0: boom/);
 	assert.match(noticeText('the saved state of this entry could not be read (state.json and its copy) and no earlier findings are kept; every finding at the level is alerted as new', 'fr'), /^l’état enregistré/);
+});
+
+test('V12: a lock held across a suspend is busy, not stuck: the time held is monotonic', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	const file = path.join(store.entryDir('system', 'db'), 'lock'), { BUSY_LIMIT_MS } = require('../lib/watch/check');
+	const mono = Number(process.hrtime.bigint() / 1000000n);
+	// Written 14 h ago by the wall clock (the machine slept), one minute ago by the monotonic clock.
+	fs.writeFileSync(file, JSON.stringify({ pid: process.pid, boot: store.bootIdentity(), mono: mono - 60000, heartbeat: 60000, token: 'e'.repeat(32), at: new Date(Date.now() - BUSY_LIMIT_MS - 3600000).toISOString() }));
+	const r = await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	assert.equal(r.status, 'busy');
+	assert.equal(store.readState('system', 'db').failures || 0, 0);
 });

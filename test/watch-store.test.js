@@ -120,3 +120,64 @@ test('history: written whole and renamed; a torn line is skipped with a warning'
 	assert.equal(fs.readFileSync(file, 'utf8'), '{"id":"a"}\n{"id":"c"}\n', 'the torn line is dropped at the next write');
 	assert.deepEqual(fs.readdirSync(store.entryDir('system', 'db')).filter(f => f.endsWith('.tmp')), []);
 });
+
+test('V9: without a process start time, the heartbeat decides: a reused pid is not an owner, a clock step does not kill one', t => {
+	root(t);
+	fs.mkdirSync(path.dirname(lockFile()), { recursive: true });
+	// macOS/Windows: no start time; boot from the uptime, moved 20 minutes by a clock step; renewed a minute ago.
+	const owner = { pid: process.pid, boot: 'at:1000000', heartbeat: 60000, token: 'f'.repeat(32), at: new Date().toISOString() };
+	const now = Date.now();
+	assert.equal(store.ownerAlive({ ...owner, boot: 'at:1001200' }, { heartbeatAt: now - 60000, now }), true, 'a clock step does not make a live owner another boot');
+	// The pid given to another process after a crash: no heartbeat for 20 minutes.
+	assert.equal(store.ownerAlive(owner, { heartbeatAt: now - 20 * 60000, now }), false);
+	// Through lock(): the stale lock is taken over.
+	fs.writeFileSync(lockFile(), JSON.stringify(owner));
+	age(lockFile(), 20 * 60000);
+	const release = store.lock('system', 'db');
+	assert.equal(typeof release, 'function');
+	release();
+});
+
+test('V9: a held lock is renewed (heartbeat) while its owner lives', async t => {
+	root(t);
+	const timers = [];
+	const original = global.setInterval;
+	global.setInterval = (fn, ms) => { const timer = original(fn, 1e9); timers.push({ fn, ms }); return timer; };
+	let release;
+	try { release = store.lock('system', 'db'); } finally { global.setInterval = original; }
+	assert.equal(timers.length, 1); assert.equal(timers[0].ms, store.HEARTBEAT_MS);
+	age(lockFile(), 30 * 60000);
+	timers[0].fn();
+	assert.ok(Date.now() - fs.statSync(lockFile()).mtimeMs < 5000, 'renewed');
+	release();
+});
+
+test('V10: a stale lock replaced while it is being taken over is put back, never removed', t => {
+	root(t);
+	fs.mkdirSync(path.dirname(lockFile()), { recursive: true });
+	fs.writeFileSync(lockFile(), JSON.stringify({ pid: DEAD, token: 'a'.repeat(32) }));
+	age(lockFile(), 10 * 60000);
+	const original = fs.renameSync;
+	// Between the judgement and the claim, the dead owner's lock is replaced by a new owner's.
+	fs.renameSync = (from, to) => {
+		if (String(to).includes('.stale.')) { fs.rmSync(from); fs.writeFileSync(from, JSON.stringify({ pid: process.pid, token: 'n'.repeat(32) })); }
+		return original(from, to);
+	};
+	let got;
+	try { got = store.lock('system', 'db'); } finally { fs.renameSync = original; }
+	assert.equal(got, null, 'not taken');
+	assert.equal(JSON.parse(fs.readFileSync(lockFile(), 'utf8')).token, 'n'.repeat(32), 'the new owner keeps its lock');
+	assert.deepEqual(fs.readdirSync(path.dirname(lockFile())).filter(f => f.includes('.stale.') || f.endsWith('.reclaim')), []);
+});
+
+test('V10: deliver.lock: a dead delivery is taken over at once, a lock being written is not', t => {
+	root(t);
+	const file = path.join(store.entryDir('system', 'db'), 'deliver.lock');
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	fs.writeFileSync(file, '');
+	assert.equal(store.lock('system', 'db', { file: 'deliver.lock', graceMs: 5000, deadGraceMs: 0 }), null, 'empty: being written');
+	fs.writeFileSync(file, JSON.stringify({ pid: DEAD, token: 'b'.repeat(32) }));
+	const release = store.lock('system', 'db', { file: 'deliver.lock', graceMs: 5000, deadGraceMs: 0 });
+	assert.equal(typeof release, 'function', 'its owner is gone');
+	release();
+});

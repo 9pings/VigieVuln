@@ -645,7 +645,12 @@ while delivering (a reboot), keeps the alert pending for the channels that did n
 the next check sends it again (at least once: the alert id is stable), for 30 days at most. Pending
 alerts go oldest first, at most 20 sends per check; a channel that fails is not tried again in that
 check (one timeout per failing channel, not one per alert). Delivery runs after the entry's check
-has released it, one delivery of an entry at a time.
+has released it, one delivery of an entry at a time. One check of an entry runs at a time, and
+`update` and `rm` wait for none: they refuse while a check holds the entry ("a check of <name> is
+running"). A lock whose owner is gone (another boot, a dead process, or, where the start time of a
+process cannot be read (macOS, Windows), a lock its owner stopped renewing for 15 minutes) is taken
+over; the time a lock has been held is counted on the monotonic clock, so a machine that slept is
+not taken for a stuck check, and a stuck check whose process lives is never advised away.
 
 ### Scheduling
 
@@ -734,7 +739,7 @@ when to retry. An inventory already hosted is always updated.
 | --- | --- |
 | 0 | Nothing new, or another check of the entry was running (skipped). |
 | 1 | Alerts were emitted (a resolved finding is one). |
-| 2 | A check failed or was incomplete, an entry could not be read, an alert or the hosted copy could not be sent (retried at the next check), or another check has held the entry for more than 13 hours (longer than a check can last; counted as a failed check). Wins over 1. |
+| 2 | A check failed or was incomplete, an entry could not be read, an alert or the hosted copy could not be sent (retried at the next check), or another check has held the entry for more than 13 hours of running time (longer than a check can last; counted as a failed check). Wins over 1. |
 
 ### Status file (`vigievuln-watch-status/1`)
 

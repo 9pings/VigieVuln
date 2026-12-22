@@ -334,3 +334,24 @@ test('language and report template of an entry: add, update, defaults; a refused
 	assert.equal(await run('project', ['defaults', '--no-status-title'], io), 0);
 	assert.equal(JSON.parse(fs.readFileSync(path.join(store.root(), 'status.json'), 'utf8')).machine.title, os.hostname());
 });
+
+test('V4: watch update and rm wait for a running check: they never write beside it', async t => {
+	const f = await fixture(t);
+	assert.equal(f.run(['system', 'watch', 'add', 'db', f.inventory]).status, 0);
+	const store = require('../lib/watch/store');
+	store.setRoot(path.join(f.home, '.vigie-vuln/watch'));
+	t.after(() => store.setRoot(null));
+	const release = store.lock('system', 'db');
+	assert.equal(typeof release, 'function');
+	try {
+		let r = f.run(['system', 'watch', 'update', 'db', '--level', 'critical']);
+		assert.equal(r.status, 2, out(r)); assert.match(r.stderr, /a check of db is running \(pid \d+\): try again when it ends/);
+		r = f.run(['system', 'watch', 'rm', 'db']);
+		assert.equal(r.status, 2, out(r)); assert.match(r.stderr, /a check of db is running/);
+		assert.ok(store.exists('system', 'db'));
+		assert.equal(store.readSettings('system', 'db').level, 'high');
+	} finally { release(); }
+	assert.equal(f.run(['system', 'watch', 'update', 'db', '--level', 'critical']).status, 0);
+	assert.equal(f.run(['system', 'watch', 'rm', 'db']).status, 0);
+	assert.ok(!store.exists('system', 'db'));
+});
