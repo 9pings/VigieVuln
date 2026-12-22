@@ -174,11 +174,79 @@ test('a check that stops on an error is recorded as a failed check, and the thir
 		if (i === 3) assert.deepEqual(r.events.map(e => e.type), ['check-failing']);
 	}
 	assert.ok(!fs.existsSync(path.join(store.entryDir('system', 'db'), 'lock')), 'the lock is released');
-	// A damaged state file: set aside, said, and the check runs (a new baseline).
+	// A damaged state file: set aside, said, and its copy is read: the check compares, never a silent baseline.
 	fs.writeFileSync(path.join(store.entryDir('system', 'db'), 'state.json'), '{"alerted":');
 	const r = await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a')]) } });
-	assert.equal(r.status, 'baseline');
+	assert.equal(r.status, 'checked');
+	assert.deepEqual(r.events.map(e => e.type), ['new']);
 	assert.match(r.warnings.join('\n'), /state\.json could not be read .* set aside/);
+	assert.match(r.warnings.join('\n'), /its copy state\.json\.bak .* is used/);
+});
+
+test('V2: state and copy both lost: the last findings kept on disk are the base, new ones alert, the loss is said', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a')]) } });
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a')]) } });
+	const dir = store.entryDir('system', 'db');
+	fs.writeFileSync(path.join(dir, 'state.json'), '');
+	fs.writeFileSync(path.join(dir, 'state.json.bak'), '\0\0');
+	let r = await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a'), finding('CVE-2', 'b')]) } });
+	assert.equal(r.status, 'checked');
+	assert.deepEqual(r.events.map(e => [e.type, e.id || e.key]), [['check-failing', 'state-lost'], ['new', 'CVE-2']]);
+	assert.match(r.events[0].message, /could not be read \(state\.json and its copy\); this check was compared with the findings kept on disk/);
+	// Recovered: the next check is an ordinary one.
+	r = await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-2', 'b')]) } });
+	assert.deepEqual(r.events.map(e => [e.type, e.id]), [['resolved', 'CVE-1']]);
+	// Nothing kept on disk either: every finding at the level is new, never a silent baseline.
+	fs.rmSync(path.join(dir, 'data'), { recursive: true, force: true }); fs.rmSync(path.join(dir, 'state.json')); fs.rmSync(path.join(dir, 'state.json.bak'));
+	fs.mkdirSync(path.join(dir, 'report'), { recursive: true }); fs.writeFileSync(path.join(dir, 'report', 'findings.json'), 'damaged');
+	r = await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-2', 'b')]) } });
+	assert.deepEqual(r.events.map(e => [e.type, e.id || e.key]), [['check-failing', 'state-lost'], ['new', 'CVE-2']]);
+	assert.match(r.events[0].message, /no earlier findings are kept; every finding at the level is alerted as new/);
+	// A failed check before the recovery keeps the loss in mind.
+	fs.rmSync(path.join(dir, 'state.json')); fs.rmSync(path.join(dir, 'state.json.bak'));
+	await checkEntry(settings, { notify: false, injected: { runScan: async () => { throw new Error('boom'); } } });
+	r = await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-2', 'b'), finding('CVE-3', 'c')]) } });
+	assert.equal(r.status, 'checked');
+	assert.deepEqual(r.events.map(e => e.type), ['check-failing', 'new']);
+	// A new entry still starts with its silent baseline.
+	const fresh = { ...settings, name: 'fresh' };
+	store.writeSettings('system', 'fresh', fresh);
+	assert.equal((await checkEntry(fresh, { notify: false, injected: { runScan: scan([finding('CVE-9', 'z')]) } })).status, 'baseline');
+});
+
+test('V11: state, history and every watch file are flushed to the disk before and after the rename', t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-sync-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const synced = [], original = fs.fsyncSync;
+	fs.fsyncSync = fd => { synced.push(fs.fstatSync(fd).isDirectory() ? 'dir' : 'file'); return original(fd); };
+	try { store.writeJson(path.join(dir, 'state.json'), { a: 1 }); } finally { fs.fsyncSync = original; }
+	assert.deepEqual(synced, ['file', 'dir']);
+	assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')), { a: 1 });
+	assert.deepEqual(fs.readdirSync(dir), ['state.json'], 'no temporary file left');
+});
+
+test('C1: incomplete checks in a row raise one health alert, keep their findings, and only a complete check resets it', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	const lost = ['OSV: source unavailable (no saved data)'];
+	for (let i = 1; i <= 4; i++) {
+		const r = await checkEntry(settings, { notify: false, injected: { runScan: scan([finding(`CVE-${i}`, 'a')], lost) } });
+		assert.equal(r.complete, false);
+		const types = r.events.map(e => e.type);
+		assert.ok(types.includes('new'), 'its usable findings still alert');
+		assert.equal(types.includes('check-failing'), i === 3, `check ${i}: ${types}`);
+		if (i === 3) assert.match(r.events.find(e => e.type === 'check-failing').message, /^the last 3 checks were incomplete; the last one: OSV: source unavailable/);
+	}
+	// A failed check in the run counts too, and does not alert twice.
+	assert.equal((await checkEntry(settings, { notify: false, injected: { runScan: async () => { throw new Error('boom'); } } })).events.length, 0);
+	assert.equal(store.readState('system', 'db').notComplete, 5);
+	// A complete check ends the run; three more incomplete ones alert again.
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	assert.equal(store.readState('system', 'db').notComplete, 0);
+	const again = [];
+	for (let i = 0; i < 3; i++) again.push(...(await checkEntry(settings, { notify: false, injected: { runScan: scan([], lost) } })).events.map(e => e.type));
+	assert.deepEqual(again, ['check-failing']);
 });
 
 test('a lock held longer than a check can last fails the check and counts toward the alert', async t => {
@@ -300,4 +368,11 @@ test('end of life: an incomplete check forgets nothing, an entry from before the
 	assert.deepEqual(eolEvents({ current, eolAlerted: {}, today: '2026-07-01', baseline: true }).events, []);
 	// Unsupported (security fixes still given) is not an end of life; without a date, a declared end of life is.
 	assert.deepEqual(eolEvents({ current: { eol: [{ product: 'x', eol: '2020-01-01', status: 'unsupported', dep: {} }, { product: 'y', eol: true, dep: {} }] }, today: '2026-07-01' }).events.map(e => [e.type, e.product, e.since]), [['eol', 'y', null]]);
+});
+
+test('the health and state notices read in French', () => {
+	const { noticeText } = require('../lib/reports/text/view');
+	assert.match(noticeText('the last 3 checks were incomplete; the last one: OSV down', 'fr'), /^les 3 dernières vérifications étaient incomplètes\u202F; la dernière\u00A0: OSV down$/);
+	assert.match(noticeText('the last 4 checks were not complete; the last one failed: boom', 'fr'), /n’étaient pas complètes.*a échoué\u00A0: boom/);
+	assert.match(noticeText('the saved state of this entry could not be read (state.json and its copy) and no earlier findings are kept; every finding at the level is alerted as new', 'fr'), /^l’état enregistré/);
 });

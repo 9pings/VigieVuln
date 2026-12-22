@@ -554,7 +554,11 @@ alerts'.
 
 Each entry is checked on its own. A state file that cannot be parsed (`state.json`, a queued alert
 in `pending/`, `defaults.json`, `schedule.json`) is renamed `<file>.damaged-<date>`, said, and read
-as absent (a damaged `state.json` makes the next check a new baseline); an entry whose
+as absent. `state.json` is written with a copy, `state.json.bak` (each flushed to the disk before and
+after its rename): a damaged `state.json` is read from the copy; when both are lost, the next check
+compares with the newest findings kept on disk (the findings at the level in them count as already
+alerted) and its alert says the state was lost, or, with no findings kept either, alerts every
+finding at the level as new: never a silent new baseline. An entry whose
 `settings.json` cannot be read is not checked and says why (exit 2); an error that stops a check (a
 file it cannot write, a full disk) is that entry's failed check, counted toward the alert of three
 failures in a row; the other entries are checked in every case. A line of `history.jsonl` that
@@ -590,7 +594,7 @@ yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects
 | worse | its severity rose to the level or above, or it became known exploited (KEV) |
 | fix available | an open finding at or above the level that had no fixed version now has one |
 | resolved | an alerted finding is gone from a complete check |
-| check failing | the third failed check in a row (once, until a check succeeds) |
+| check failing | the third failed check in a row, or the third check in a row that was not complete (an incomplete check still alerts on its findings), once until a complete check; or a state that was lost (above) |
 | old inventory | the inventory assessed is older than `--max-age` (once per collection) |
 | end of life | a component or target of the entry reached its end of life (once) |
 | end of life soon | its end-of-life date is within the next 90 days (once per date: a date moved later warns again) |
