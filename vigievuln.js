@@ -856,7 +856,7 @@ if (options.imagesOnly) {
 	if (program.getOptionValueSource('reportOutput') !== 'cli') options.reportOutput = "./vigievuln-report-images";
 }
 options.advisoryQueryTtlMs = options.advisoryQueryTtl === undefined ? 4 * 3600 * 1000 : Number(options.advisoryQueryTtl) * 3600 * 1000;
-try { options.maxAdvisoryAgeMs = options.maxAdvisoryAge ? require('./lib/advisories/freshness').parseMaxAge(options.maxAdvisoryAge) : 0; }
+try { options.maxAdvisoryAgeMs = options.maxAdvisoryAge != null && options.maxAdvisoryAge !== false ? require('./lib/advisories/freshness').parseMaxAge(options.maxAdvisoryAge) : 0; }
 catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exit(2); }
 if (options.forceUpdate && (options.offline || options.exportAnonymized || options.prepareProject)) {
 	console.error(chalk.red('❌  --force-update requires an online scan or cache preparation.'));
@@ -947,11 +947,14 @@ function warnIfDegraded(handledKeys = []) {
 
 // Validate --fail-on early: an unrecognised value (typo like "hgih", wrong case)
 // must HARD-FAIL, never silently disable the CI gate.
-if (options.failOn) {
+// An empty value (an unset CI variable: --fail-on "$LEVEL") is refused as well, never read as "no gate".
+if (options.failOn != null) {
 	const { parseFailOn, LEVELS: FAIL_ON_LEVELS } = require("./lib/findings/gate");
 	const levels = parseFailOn(options.failOn);
 	if (!levels) {
-		console.error(chalk.red(`❌  invalid --fail-on "${options.failOn}" — expected one of: ${FAIL_ON_LEVELS.join(", ")} (comma-separated)`));
+		console.error(chalk.red(String(options.failOn).trim() === ""
+			? `❌  --fail-on is empty (an unset variable?): give one of ${FAIL_ON_LEVELS.join(", ")} (comma-separated), or leave the option out`
+			: `❌  invalid --fail-on "${options.failOn}" — expected one of: ${FAIL_ON_LEVELS.join(", ")} (comma-separated)`));
 		process.exit(2);
 	}
 	if (levels.includes("eol") && options.eol === false) {
