@@ -2971,6 +2971,19 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			}];
 		})(),
 	];
+	// The verification of this scan (lib/freshness/verification.js): every unit to check, when and by
+	// which source it was checked, and whether the report is complete.
+	{
+		const targetName = id => { if (!id) return null; const artifact = imageState.artifacts.find(a => a.id === id); return artifact ? require('./lib/artifacts/system-report').targetName(artifact) : null; };
+		projectInfo.verification = require('./lib/freshness/verification').buildVerification({
+			...require('./lib/freshness/from-scan').fromScan({
+				units: [...discoveryCoverage.verificationUnits(), ...(imageState.verificationUnits || [])],
+				scopes: require('./lib/freshness/record').scopes(), warnings: reportWarnings,
+				coverage: [...imageState.artifacts.flatMap(a => a.coverage || []), ...appState.coverage],
+				matches: [...cveMatches, ...retireMatches], records: { unrated: [...(recordSummary.unrated || []), ...(imageState.unrated || [])] },
+				options, offline }),
+			policy: require('./lib/freshness/policy').current(), offline, targetName });
+	}
 	// Offline the saved data is taken as it is: what it lacks, and the date of the oldest check of a
 	// package/version, are one warning, a limit (lib/scan/freshness.js); the table goes to findings.json.
 	{
