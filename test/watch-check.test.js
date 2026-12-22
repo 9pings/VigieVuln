@@ -365,7 +365,14 @@ test('end of life: an incomplete check forgets nothing, an entry from before the
 	const first = eolEvents({ current, eolAlerted: {}, today: '2026-07-01' });
 	assert.equal(first.events.length, 1);
 	assert.deepEqual(eolEvents({ current: { eol: [] }, eolAlerted: first.eolAlerted, today: '2026-07-02', complete: false }).eolAlerted, first.eolAlerted);
-	assert.deepEqual(eolEvents({ current: { eol: [] }, eolAlerted: first.eolAlerted, today: '2026-07-02', complete: true }).eolAlerted, {});
+	// V19: a complete check without end-of-life entries (the eol source excluded, no lifecycle data) forgets nothing:
+	// the end of life is said once, not again when the source is back.
+	const without = eolEvents({ current: { eol: [] }, eolAlerted: first.eolAlerted, today: '2026-07-02', complete: true });
+	assert.deepEqual(without.eolAlerted, first.eolAlerted);
+	assert.deepEqual(eolEvents({ current, eolAlerted: without.eolAlerted, today: '2026-07-03', complete: true }).events, []);
+	// What a check settled is forgotten: the same scope assessed, the component no longer at its end of life.
+	const other = { eol: [{ product: 'nodejs', cycle: '16', eol: '2023-09-11', status: 'eol', dep: { coord: 'nodejs', manifestPaths: [] } }] };
+	assert.deepEqual(Object.keys(eolEvents({ current: other, eolAlerted: first.eolAlerted, today: '2026-07-02', complete: true }).eolAlerted).filter(k => k.includes('debian')), []);
 	assert.deepEqual(eolEvents({ current, eolAlerted: {}, today: '2026-07-01', baseline: true }).events, []);
 	// Unsupported (security fixes still given) is not an end of life; without a date, a declared end of life is.
 	assert.deepEqual(eolEvents({ current: { eol: [{ product: 'x', eol: '2020-01-01', status: 'unsupported', dep: {} }, { product: 'y', eol: true, dep: {} }] }, today: '2026-07-01' }).events.map(e => [e.type, e.product, e.since]), [['eol', 'y', null]]);

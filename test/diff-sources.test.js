@@ -84,3 +84,17 @@ test('F2: a real complete online scan resolves the upgraded package (diff and wa
 	const stillOpen = after.cve.filter(f => f.dep.coord === 'lodash' && ['HIGH', 'CRITICAL'].includes(f.severity)).map(f => f.id).sort();
 	assert.deepStrictEqual(Object.values(second.alerted).filter(a => a.package === 'lodash').map(a => a.id).sort(), stillOpen);
 });
+
+test('V8: end of life reached on a second target is added, not unchanged', () => {
+	const host = (id, source) => ({ id, kind: 'rootfs', metadata: { acquisition: { kind: 'rootfs-directory', source }, hostname: source }, coverage: [] });
+	const eol = target => ({ product: 'Node.js', cycle: '18', eol: '2025-04-30', status: 'eol', dep: { ecosystem: 'runtime', coord: 'nodejs', version: '18.20.0', artifactTargetId: target } });
+	const before = doc([], {}, { artifacts: [host('a1', 'A'), host('b1', 'B')], eol: [eol('a1')] });
+	const after = doc([], {}, { artifacts: [host('a1', 'A'), host('b1', 'B')], eol: [eol('a1'), eol('b1')] });
+	const d = diffFindings(before, after);
+	assert.deepStrictEqual(d.eol.added.map(e => e.dep.artifactTargetId), ['b1']);
+	assert.deepStrictEqual(d.eol.unchanged.map(e => e.dep.artifactTargetId), ['a1']);
+	// A host whose id changed with its packages (paired by role) keeps its end of life unchanged.
+	const moved = doc([], {}, { artifacts: [host('a2', 'A'), host('b1', 'B')], eol: [eol('a2')] });
+	const m = diffFindings(before, moved);
+	assert.deepStrictEqual([m.eol.added.length, m.eol.removed.length, m.eol.unchanged.length], [0, 0, 1]);
+});
