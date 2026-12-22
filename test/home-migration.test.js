@@ -273,7 +273,7 @@ test('another vigievuln migrating: this process waits a little, then reads the o
 	assert.ok(result.postponed.some(p => p.name === 'config' && p.from === path.join(root, 'config.json')));
 	assert.ok(result.postponed.some(p => p.name === 'session' && p.from === path.join(h, '.vigievuln')));
 	assert.ok(result.postponed.some(p => p.name === 'templates' && p.from === path.join(h, '.config', 'vigievuln', 'templates')));
-	assert.match(lines.join('\n'), /another vigievuln is moving them/);
+	assert.match(lines.join('\n'), /another vigievuln \(pid \d+\) is moving them/);
 	assert.ok(exists(root));
 });
 
@@ -379,4 +379,159 @@ test('schedule: units, crontab lines and hooks carry the directories the command
 	const problems = schedule.scheduleProblems('system', 'system', { env: {}, command, home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/home/u/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p }).errors.join();
 	assert.match(problems, /\(the cache directory\) is owned by uid 1000/);
 	assert.match(problems, /root-owned VIGIEVULN_CONFIG_DIR and VIGIEVULN_CACHE_DIR/);
+});
+
+// The 1.6.0 review (V2, V3, V7, V11, V12).
+const linuxOnly = { skip: process.platform !== 'linux' && 'Linux /proc' };
+const deadPid = () => { const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }); return Number(r.stdout); };
+// A child process that runs code (string) and stays until killed; resolves once it printed "ready".
+function holder(t, code) {
+	const { spawn } = require('node:child_process');
+	const child = spawn(process.execPath, ['-e', code + ';process.stdout.write("ready");setInterval(()=>{},1000)'], { stdio: ['ignore', 'pipe', 'inherit'] });
+	t.after(() => child.kill('SIGKILL'));
+	return new Promise((resolve, reject) => { child.stdout.on('data', d => /ready/.test(d) && resolve(child)); child.on('exit', reject); });
+}
+
+test('V2: a ~/.vigie-vuln that is a link is read through, never abandoned, never moved or deleted', posix, t => {
+	const h = home(t), lines = [], target = at(h);
+	const elsewhere = path.join(h, 'big-disk', 'vigie');
+	const real = legacyHome(path.join(h, 'big-disk', 'h'));
+	fs.renameSync(real, elsewhere);
+	fs.symlinkSync(elsewhere, path.join(h, '.vigie-vuln'));
+	const before = snapshot(elsewhere);
+	const result = migrateHome({ ...linux(h), notify: l => lines.push(l) });
+	assert.deepEqual(result.postponed.map(p => p.name).sort(), ['cache', 'config', 'watch']);
+	assert.match(lines.join('\n'), /\.vigie-vuln is a link to .*big-disk\/vigie: its files are not moved and this run reads them there\. To finish the move, move config\.json, watch\/ and templates\/ into .*then remove the link/);
+	assert.deepEqual(snapshot(elsewhere), before, 'nothing moved or deleted in the link target');
+	assert.ok(fs.lstatSync(path.join(h, '.vigie-vuln')).isSymbolicLink());
+	const where = { home: h, env: {}, platform: 'linux' };
+	assert.equal(dirs.configFile(where), path.join(h, '.vigie-vuln', 'config.json'));
+	assert.equal(dirs.watchDir(where), path.join(h, '.vigie-vuln', 'watch'));
+	assert.equal(dirs.getCacheDir(where), path.join(h, '.vigie-vuln'));
+	// The startup neither clears the folder nor uses the new, empty cache.
+	assert.equal(require('../lib/cache/startup').prepareDirectCache({ homeDir: h, env: {}, platform: 'linux' }), path.join(h, '.vigie-vuln'));
+	assert.deepEqual(snapshot(elsewhere), before);
+	assert.ok(!exists(path.join(target.cache, 'cache.sqlite')));
+	// The CLI: the configuration and the watch entries of the link are those used.
+	const r = spawnSync(process.execPath, [CLI, 'watch', 'list'], { cwd: h, encoding: 'utf8', timeout: 60000, env: { PATH: process.env.PATH, HOME: h, NO_COLOR: '1' } });
+	assert.equal(r.status, 0, r.stderr);
+	assert.match(r.stdout, /web/);
+	assert.match(r.stderr, /is a link to/);
+	const shown = spawnSync(process.execPath, [CLI, '--show-config'], { cwd: h, encoding: 'utf8', timeout: 60000, env: { PATH: process.env.PATH, HOME: h, NO_COLOR: '1' } });
+	assert.match(shown.stdout, /\.vigie-vuln\/config\.json/);
+	assert.deepEqual(snapshot(elsewhere), before);
+	// A dangling link: said, nothing read there.
+	const h2 = home(t), lines2 = [];
+	fs.symlinkSync(path.join(h2, 'gone'), path.join(h2, '.vigie-vuln'));
+	assert.deepEqual(migrateHome({ ...linux(h2), notify: l => lines2.push(l) }).postponed, []);
+	assert.match(lines2.join('\n'), /is a link to .*gone, not to a directory: left as it is/);
+});
+
+test('V3: the startup of another command never removes the copy a migration is making', posix, t => {
+	const h = home(t), target = at(h), startup = require('../lib/cache/startup');
+	const live = path.join(target.cache, `cache.sqlite.migrating-${process.pid}-abcd1234`);
+	const dead = path.join(target.cache, `cache.sqlite.migrating-${deadPid()}-0123abcd`);
+	write(path.join(live, 'x'), 'copying'); write(dead, 'leftover');
+	startup.prepareDirectCache({ homeDir: h, env: {}, platform: 'linux' });
+	assert.ok(exists(path.join(live, 'x')), 'the live copy stays');
+	assert.ok(!exists(dead), 'the leftover of a dead process goes');
+});
+
+test('V3: an item postponed while another process moves it is read where it is at each read, never as missing', posix, async t => {
+	const h = home(t), target = at(h), lines = [];
+	const root = legacyHome(h);
+	write(path.join(root, 'config.json'), '{"nvd_api_key":"from-old"}', 0o600);
+	const store = require('../lib/watch/store');
+	// Another vigievuln holds the migration lock (alive, renewing it): this one gives up waiting.
+	const lockPath = path.join(target.config, '.migration.lock');
+	await holder(t, `require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'watch', 'store.js'))}).lockFile(${JSON.stringify(lockPath)},{timer:false})`);
+	const result = migrateHome({ ...linux(h), notify: l => lines.push(l), wait: 300 });
+	assert.ok(result.postponed.some(p => p.name === 'config'));
+	assert.ok(store.readOwner(lockPath)?.pid !== process.pid, 'a live owner is never taken over');
+	const where = { home: h, env: {}, platform: 'linux' }, config = require('../lib/config');
+	assert.equal(config.get('nvd_api_key'), 'from-old');
+	// The other process renames the folder aside, then moves the file to its new place.
+	fs.renameSync(root, path.join(h, '.vigie-vuln.migrating'));
+	assert.equal(dirs.configFile(where), path.join(h, '.vigie-vuln.migrating', 'config.json'));
+	assert.equal(config.get('nvd_api_key'), 'from-old');
+	assert.equal(dirs.getCacheDir(where), path.join(h, '.vigie-vuln.migrating'));
+	fs.mkdirSync(target.config, { recursive: true });
+	fs.renameSync(path.join(h, '.vigie-vuln.migrating', 'config.json'), path.join(target.config, 'config.json'));
+	fs.renameSync(path.join(h, '.vigie-vuln.migrating', 'cache.sqlite'), path.join(h, 'moved.sqlite'));
+	assert.equal(dirs.configFile(where), path.join(target.config, 'config.json'));
+	assert.equal(JSON.parse(read(dirs.configFile(where))).nvd_api_key, 'from-old');
+	assert.equal(dirs.getCacheDir(where), target.cache, 'the cache database gone from the old place: the new one');
+});
+
+test('V7: the migration lock: a live owner is waited for and never taken over; a dead one is; the lock is renewed during copies', posix, async t => {
+	const store = require('../lib/watch/store');
+	// A live owner that stopped renewing its lock (an old mtime): not taken over, not waited for.
+	{
+		const h = home(t), lines = [], target = at(h), lockPath = path.join(target.config, '.migration.lock');
+		legacyHome(h);
+		await holder(t, `require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'watch', 'store.js'))}).lockFile(${JSON.stringify(lockPath)},{timer:false})`);
+		const owner = fs.readFileSync(lockPath, 'utf8'), old = new Date(Date.now() - 20 * 60000);
+		fs.utimesSync(lockPath, old, old);
+		const started = Date.now(), result = migrateHome({ ...linux(h), notify: l => lines.push(l) });
+		assert.ok(Date.now() - started < 5000, 'a silent owner is not waited for');
+		assert.equal(fs.readFileSync(lockPath, 'utf8'), owner, 'never taken over while its owner lives');
+		assert.ok(result.postponed.length && !result.moved.length);
+		assert.match(lines.join('\n'), /another vigievuln \(pid \d+\) is moving them but has not progressed for 20 min/);
+	}
+	// A dead owner, its lock fresh: taken over at once, the migration done.
+	{
+		const h = home(t), target = at(h), lockPath = path.join(target.config, '.migration.lock');
+		legacyHome(h);
+		write(lockPath, JSON.stringify({ pid: deadPid(), boot: store.bootIdentity(), heartbeat: 60000, token: 'x', at: new Date().toISOString() }));
+		const result = migrateHome({ ...linux(h), notify: () => {}, wait: 100 });
+		assert.deepEqual(result.postponed, []);
+		assert.ok(!exists(lockPath) && !exists(path.join(h, '.vigie-vuln')));
+	}
+	// A live owner renewing its lock: waited for, then this process migrates (nothing left half-read).
+	{
+		const h = home(t), lines = [], target = at(h), lockPath = path.join(target.config, '.migration.lock');
+		legacyHome(h);
+		const child = await holder(t, `const r=require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'watch', 'store.js'))}).lockFile(${JSON.stringify(lockPath)},{timer:false});setTimeout(r,1500)`);
+		const result = migrateHome({ ...linux(h), notify: l => lines.push(l) });
+		child.kill();
+		assert.match(lines.join('\n'), /waiting for another vigievuln \(pid \d+\) moving the files/);
+		assert.deepEqual(result.postponed, []);
+		assert.equal(read(path.join(target.config, 'config.json')), '{"nvd_api_key":"k"}');
+	}
+	// The owner renews its lock while it copies (across file systems), chunk by chunk.
+	{
+		const h = home(t), target = at(h), lockPath = path.join(target.config, '.migration.lock');
+		const root = legacyHome(h);
+		fs.writeFileSync(path.join(root, 'cache.sqlite'), Buffer.alloc(3 * (1 << 20) + 5, 7));
+		const exdev = (from, to) => { if (!/\.vigie-vuln\.migrating$/.test(to)) { const e = new Error('EXDEV'); e.code = 'EXDEV'; throw e; } fs.renameSync(from, to); };
+		const renewals = [], utimes = fs.utimesSync;
+		fs.utimesSync = (file, ...rest) => { if (file === lockPath) renewals.push(file); return utimes(file, ...rest); };
+		try { assert.deepEqual(migrateHome({ ...linux(h), notify: () => {}, rename: exdev, beatMs: 0 }).postponed, []); }
+		finally { fs.utimesSync = utimes; }
+		assert.ok(renewals.length >= 6, `renewed ${renewals.length} times`);
+		assert.equal(fs.statSync(path.join(target.cache, 'cache.sqlite')).size, 3 * (1 << 20) + 5);
+	}
+});
+
+test('V11: two set-asides of one item within a second keep both', posix, t => {
+	const h = home(t), target = at(h);
+	write(path.join(target.config, 'config.json'), '{"new":1}');
+	for (const v of ['a', 'b']) { write(path.join(h, '.vigie-vuln', 'config.json'), `{"old":"${v}"}`); migrateHome({ ...linux(h), notify: () => {} }); }
+	const asides = fs.readdirSync(target.config).filter(n => n.startsWith('config.json.from-vigie-vuln-'));
+	assert.equal(asides.length, 2, asides.join());
+	assert.deepEqual(asides.map(n => read(path.join(target.config, n))).sort(), ['{"old":"a"}', '{"old":"b"}']);
+});
+
+test('V12: a process with the old cache open (a vigievuln 1.5 scan) postpones the move', linuxOnly, async t => {
+	const h = home(t), lines = [];
+	const root = legacyHome(h);
+	const child = await holder(t, `require('fs').openSync(${JSON.stringify(path.join(root, 'cache.sqlite'))},'r')`);
+	const result = migrateHome({ ...linux(h), notify: l => lines.push(l) });
+	assert.match(lines.join('\n'), new RegExp(`stay there for now: a process \\(pid ${child.pid}\\) has its cache open`));
+	assert.ok(result.postponed.some(p => p.name === 'cache') && exists(path.join(root, 'cache.sqlite')));
+	child.kill('SIGKILL');
+	await new Promise(resolve => child.on('exit', resolve));
+	dirs.resetPostponed();
+	assert.deepEqual(migrateHome({ ...linux(h), notify: () => {} }).postponed, []);
+	assert.ok(!exists(root));
 });
