@@ -2029,6 +2029,14 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 
 	// 2c. Declared runtimes (endoflife.date ruby / nodejs / python). Findings, never dependencies.
+	// A runtime without lifecycle data (none, even cached) has no established end of life: a limit
+	// stated in the report, and a --fail-on eol gate that cannot pass (exit 2, as system scan).
+	const eolUndetermined = [];
+	const noteEolUndetermined = (runtimes, why) => {
+		eolUndetermined.push(...runtimes);
+		scanWarnings.push({type:'source-unavailable', capability:'sources', source:'eol', kind:'limit', severity:'info', affectsCompleteness:false,
+			message:`End of life: no lifecycle data for ${runtimes.join(', ')} (endoflife.date${offline ? ', offline cache' : ''}${why ? `: ${why}` : ''}); the end of life of the declared runtime is not established.`});
+	};
 	if (declaredRuntimes.length) {
 		const { evaluateRuntimeEol } = require("./lib/maintenance/runtime-versions");
 		const st = progress.start("Declared runtimes (endoflife.date)");
@@ -2038,8 +2046,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const found = evaluateRuntimeEol(declaredRuntimes, cycles, { eolSupport: !!options.eolSupport });
 			eolResults.push(...found);
 			const missing = Object.keys(cycles).filter(r => !cycles[r]);
+			if (missing.length) noteEolUndetermined(missing);
 			st.done([found.length ? eolSummaryLabel(found) : "supported or undetermined", missing.length ? `no lifecycle data for ${missing.join(", ")}` : null].filter(Boolean).join(", "));
-		} catch (err) { st.fail(err.message); }
+		} catch (err) { st.fail(err.message); noteEolUndetermined([...new Set(declaredRuntimes.map(d => d.runtime))], err.message); }
 	}
 
 	// License findings accumulate from each registry pass (same fetched metadata)
@@ -3149,7 +3158,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const gate = (options.failOn && options.failOn !== "none")
 			? evaluateGate([...prodActive, ...embeddedActive], options.failOn, { eolResults })
 			: { failed: false, reason: "" };
-		if (gate.failed || maliciousActive.length || newProd > 0) {
+		// --fail-on eol cannot pass when the end of life of a declared runtime was not established.
+		const eolGateOpen = !gate.failed && !maliciousActive.length && !newProd && String(options.failOn || '').split(',').map(s => s.trim()).includes('eol') && eolUndetermined.length > 0;
+		if (eolGateOpen) {
+			ui.section("Gate");
+			console.log(chalk.yellow(`⚠ --fail-on eol: the end of life of ${[...new Set(eolUndetermined)].join(', ')} could not be established (no lifecycle data); the gate cannot pass.`));
+			process.exitCode = 2;
+		} else if (gate.failed || maliciousActive.length || newProd > 0) {
 			ui.section("Gate");
 			if (maliciousActive.length) console.log(chalk.red.bold(`✗ ${ui.count(maliciousActive.length, "known malicious package")} detected: always blocks`));
 			if (gate.failed) console.log(chalk.red(`✗ --fail-on ${options.failOn}: ${gate.reason}`));
