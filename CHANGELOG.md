@@ -78,6 +78,7 @@
 - End of life ahead: a component still supported, or in security-only support without `--eol-support`, whose end-of-life date is within 90 days is kept in `findings.json` apart from the findings (`eolUpcoming`: never an end-of-life finding, never in `--fail-on eol`), so that a watch sends its "end of life soon" alert in advance (it never could: those dates were dropped with the cycle).
 - Shell completion offers `--timeout`, `--source-timeout`, `--reuse-cache`, `--report-template`, `--report-var`, `--report-url`, `--report-html-legacy` and `--images-only` (bash: every option of `scan` and `system scan`, checked by a test).
 - The changes of two documents (`report render --baseline`, the changes chapter): a document that does not say it is complete (another tool's, a hand-made one, without `summary.scanReliable`) settles nothing, no "resolved" and no "new" from it; near end-of-life dates (`eolUpcoming`) are listed as "end of life soon" as the watch alerts them.
+- Copied AI prompts: an advisory identifier or fixed version that does not have the shape of one (a feed could carry a sentence there) is quoted as code, so it never reads as an instruction to the agent.
 
 ## [1.5.1] — 2026-12-15
 
