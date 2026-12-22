@@ -621,7 +621,7 @@ Where alerts go (`add`, `update`, and `defaults` for new entries):
 | Option | What it does |
 | --- | --- |
 | `--mail <address...>` | Plain-text e-mail through a sendmail-compatible program (`watch defaults --sendmail <program>`, default `/usr/sbin/sendmail`; `--mail-from <address>`). No SMTP credentials in VigieVuln. Subject: `[VigieVuln] prod-1: 2 alerts (█ 1 critical, ☢︎ 1 KEV)`, RFC 2047 encoded. |
-| `--command <program>` | Runs the program, without a shell, with the alert JSON on standard input and `VIGIEVULN_WATCH_NAME`, `VIGIEVULN_WATCH_KIND`, `VIGIEVULN_WATCH_ALERTS`, `VIGIEVULN_WATCH_MAX_SEVERITY` set; 60 s at most. |
+| `--command <program>` | Runs the program, without a shell, with the alert JSON on standard input and `VIGIEVULN_WATCH_NAME`, `VIGIEVULN_WATCH_KIND`, `VIGIEVULN_WATCH_ALERTS`, `VIGIEVULN_WATCH_MAX_SEVERITY` set; 60 s at most (SIGTERM, then SIGKILL 5 s later). |
 | `--webhook <url>`, `--webhook-format json\|slack\|ntfy` | POSTs the alert JSON, a Slack message (`{"text": …}`) or an ntfy notification (text with `Title`, `Priority` high for KEV or critical, `Tags`). HTTPS only (plain HTTP to this machine only), 15 s, never redirected to another host. |
 | `--hosted` | Also monitored by the hosted service, which e-mails you itself (see below). |
 | `--exclude <regex>` | With `--hosted`: packages whose name matches are not sent (internal packages). A project matches `namespace:name` (or the name alone), a system the package or its source package. |

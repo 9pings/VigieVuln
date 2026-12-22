@@ -72,6 +72,7 @@
 - Report templates: a variable value (default or `--report-var`) carrying control or direction-override characters is refused, and length limits apply to the filled text; a malformed `template.json` is reported, not a crash; the fingerprint covers the favicon and the alert texts. An alert template must show the check state, the events and (terminal) the entries not comparable at its top level; at render, a template whose text does not show them gives way to the default text of the channel.
 - Fleet view: each host is compared through its own target; container images found on a host are left out of the host comparison (distribution, versions, vulnerabilities, end of life) and the view says how many.
 - Report: a project nested in a CMS instance carries the findings its own changes address; a system at end of life or not identified is not told "no known vulnerability"; an action keeps all its exploited identifiers (counts, JSON, CSV).
+- Watch: a `--command` program (or sendmail) that ignores SIGTERM at the end of its 60 s gets SIGKILL 5 s later (the delivery waited for it for ever); `watch <dir> --name <n>`, the form of 1.5, is answered with the new one (`watch add <n> <dir>`) instead of "unknown command"; `--quiet` no longer prints at every check the packages the hosted copy leaves out.
 
 ## [1.5.1] — 2026-12-15
 

@@ -168,3 +168,16 @@ test('an entry\'s language and report template choose the texts of its alerts, o
 	assert.match(gone.fallback, /not found/);
 	assert.deepEqual(notify.textOptions(settings), { lang: 'en' });
 });
+
+test('F16: a --command program that ignores SIGTERM is killed after the grace period', async t => {
+	const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-notify-kill-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const program = path.join(dir, 'stubborn');
+	fs.writeFileSync(program, '#!/bin/sh\ntrap "" TERM\ncat > /dev/null\nwhile true; do sleep 1; done\n', { mode: 0o755 });
+	const started = Date.now();
+	const r = await require('../lib/watch/notify').run(program, [], { input: '{}', env: process.env, timeout: 300, graceMs: 300 });
+	assert.equal(r.ok, false);
+	assert.match(r.error, /no answer within 0\.3 s|SIGKILL/);
+	assert.ok(Date.now() - started < 5000, 'not held for ever');
+});

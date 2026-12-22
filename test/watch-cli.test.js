@@ -88,8 +88,9 @@ test('system watch: baseline, fix available, resolved; mail and command receive 
 	const status = () => JSON.parse(fs.readFileSync(path.join(f.home, '.vigie-vuln/watch/status.json'), 'utf8'));
 	const db = status().entries[0];
 	assert.equal(status().schema, 'vigievuln-watch-status/1');
+	// The last check only resolved: not an "alerts" check (F16).
 	assert.deepEqual([db.name, db.kind, db.tags, db.level, db.collect, db.lastCheck.result, db.open.total, db.collection.ageDays, db.lastAlerts.map(a => a.types[0])],
-		['db', 'system', ['prod'], 'critical', 're-read', 'alerts', 0, 0, ['resolved', 'fix-available']]);
+		['db', 'system', ['prod'], 'critical', 're-read', 'ok', 0, 0, ['resolved', 'fix-available']]);
 	assert.equal(f.run(['system', 'watch', 'rm', '--tag', 'prod']).status, 0);
 	assert.match(f.run(['system', 'watch', 'list']).stdout, /No system is watched/);
 	assert.deepEqual(status().entries, []);
@@ -354,4 +355,23 @@ test('V4: watch update and rm wait for a running check: they never write beside 
 	assert.equal(f.run(['system', 'watch', 'update', 'db', '--level', 'critical']).status, 0);
 	assert.equal(f.run(['system', 'watch', 'rm', 'db']).status, 0);
 	assert.ok(!store.exists('system', 'db'));
+});
+
+test('F16: the form of 1.5 (watch <dir> --name) is answered with the new one', async t => {
+	const f = await fixture(t);
+	const r = f.run(['watch', f.root, '--name', 'shop']);
+	assert.equal(r.status, 2, out(r));
+	assert.match(r.stderr, new RegExp(`Watching takes a name now: vigievuln watch add shop ${f.root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+});
+
+test('F16: --quiet does not repeat at every check what the hosted copy leaves out', () => {
+	const { reportCheck } = require('../lib/cli-watch');
+	const said = [], io = { log: s => said.push(s), warn: s => said.push(s) };
+	const r = { name: 'db', kind: 'system', status: 'checked', complete: true, events: [], incomplete: [], warnings: [], deliveries: { delivered: [], failed: [], deferred: [], dropped: 0 },
+		hosted: { pushed: false, leftOut: [{ target: 'host', count: 3, reason: 'RPM versions with ^' }] } };
+	reportCheck(r, { name: 'db', kind: 'system', level: 'high' }, { quiet: true }, io);
+	assert.ok(!said.some(s => /not sent to the hosted service/.test(s)), said.join('\n'));
+	said.length = 0;
+	reportCheck(r, { name: 'db', kind: 'system', level: 'high' }, {}, io);
+	assert.ok(said.some(s => /not sent to the hosted service: host: 3 packages, RPM versions with \^/.test(s)), said.join('\n'));
 });
