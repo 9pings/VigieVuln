@@ -181,3 +181,25 @@ test('a template file for every language (<channel>.txt) wins over the bundled l
 	fs.writeFileSync(path.join(dir, 'alerts', 'mail.body.en.txt'), 'EN {{entry.name}}{{#incomplete}} INCOMPLETE{{/incomplete}}\n{{#groups}}{{label}}: {{count}}\n{{/groups}}');
 	assert.doesNotMatch(channels.renderAlert(alert, { lang: 'fr', templateDir: dir }).text, /^EN /);
 });
+
+test('R20: the subject and the ntfy title of an incomplete check say so, a template cannot leave it out', t => {
+	const resolvedOnly = alertOf([event(1, { type: 'resolved' })], { complete: false, incomplete: ['NVD unreachable'] });
+	const failing = alertOf([{ type: 'check-failing', key: 'check-failing', message: 'the last 3 checks were incomplete; the last one: NVD unreachable' }], { complete: false, incomplete: ['NVD unreachable'] });
+	for (const alert of [resolvedOnly, failing]) {
+		const en = channels.renderAlert(alert, { lang: 'en' }), fr = channels.renderAlert(alert, { lang: 'fr' });
+		assert.match(en.subject, /incomplete check/i, en.subject); assert.match(en.ntfy.title, /incomplete check/i);
+		assert.match(fr.subject, /vérification incomplète/i, fr.subject); assert.match(fr.ntfy.title, /vérification incomplète/i);
+	}
+	assert.doesNotMatch(channels.renderAlert(alertOf([event(1)]), { lang: 'en' }).subject, /incomplete/i, 'a complete check: nothing added');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-alert-subject-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	fs.mkdirSync(path.join(dir, 'alerts'));
+	fs.writeFileSync(path.join(dir, 'alerts', 'mail.subject.txt'), 'ACME {{entry.name}}: {{alertsLine}}');
+	assert.ok(channels.validateAlertTemplates(dir).errors.some(e => /mail\.subject\.txt: must show/.test(e)));
+	fs.writeFileSync(path.join(dir, 'alerts', 'mail.subject.txt'), 'ACME {{entry.name}}: {{headline}}');
+	assert.deepEqual(channels.validateAlertTemplates(dir).errors, []);
+	assert.match(channels.renderAlert(resolvedOnly, { lang: 'en', templateDir: dir }).subject, /^ACME prod-1: incomplete check/);
+	fs.writeFileSync(path.join(dir, 'alerts', 'mail.subject.txt'), '{{#incomplete}}[INCOMPLETE] {{/incomplete}}ACME {{entry.name}}: {{alertsLine}}');
+	assert.deepEqual(channels.validateAlertTemplates(dir).errors, []);
+	assert.match(channels.renderAlert(resolvedOnly, { lang: 'en', templateDir: dir }).subject, /^\[INCOMPLETE\] ACME/);
+});

@@ -690,8 +690,9 @@ bundled texts): `{{x}}`, `{{#x}}…{{/x}}`, `{{^x}}…{{/x}}` and nothing else;
 each channel escapes its own values (Slack `&<>`, headers on one line); a body template must show, at
 its top level (not inverted, not inside another section), `{{#incomplete}}` with a text or value,
 `{{#groups}}` with `{{label}}` and `{{count}}` or the events' `{{id}}`, and for `terminal`
-`{{#unassessed}}` with `{{unassessed}}`; a template whose rendered text does not show them gives way
-to the default text of that channel. The alert JSON is never templated: it is the
+`{{#unassessed}}` with `{{unassessed}}`; a subject or ntfy title must show `{{headline}}` (which starts with
+"incomplete check" for an incomplete check) or its own `{{#incomplete}}` text; a template whose rendered
+text does not show them gives way to the default text of that channel. The alert JSON is never templated: it is the
 `vigievuln-watch-alert/1` projection of the delta model (`vigievuln-delta/1`), unchanged.
 
 `update` takes `--no-mail`, `--no-command`, `--no-webhook`, `--no-hosted`, `--no-exclude`. Without any channel,
