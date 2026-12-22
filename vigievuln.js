@@ -2894,7 +2894,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 	const reportWarnings = [
 		...triageWarnings,
-		...sourceHealth.unreportedOutages([...enrichmentRequestKeys,...scanWarnings.flatMap(w=>w.requestKeys||[])]).map(s => ({type:"source-unavailable",count:1,
+		// An advisory or enrichment source this run asked and that did not answer, no other warning saying it:
+		// a failure (CLAUDE.md), as --fail-on-incomplete and sourceFailed() read it, so that summary.scanReliable
+		// and the banner agree. The registries and the other sources keep their reading (measured: a registry's
+		// metadata decides no vulnerability).
+		...sourceHealth.unreportedOutages([...enrichmentRequestKeys,...scanWarnings.flatMap(w=>w.requestKeys||[])]).map(s => ({type:"source-unavailable",
+			...(['osv','nvd','epss','kev','euvd','certfr','cve','githubApi','wordfence','wpvulnerability','drupalAdvisories'].includes(s.id) ? {kind:"failure",source:s.id} : {}),count:1,
 			message:`${s.id}: requested source data could not be retrieved (${s.codes.join(", ") || "no response"}).${s.remedy ? ` Remedy: ${s.remedy}.` : ''}`})),
 		...require('./lib/scan/network-run').budgetWarnings(networkRun.circuits, networkRun.settings),
 		...sourceHealth.unreportedStale([...enrichmentRequestKeys,...scanWarnings.flatMap(w=>w.requestKeys||[])]).map(s => ({ type:"source-stale", count:1,...(!s.blocking?{severity:'info'}:{}),...(s.refreshFailure?{refreshFailure:s.refreshFailure}:{}),
