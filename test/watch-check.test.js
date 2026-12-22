@@ -396,3 +396,14 @@ test('V12: a lock held across a suspend is busy, not stuck: the time held is mon
 	assert.equal(r.status, 'busy');
 	assert.equal(store.readState('system', 'db').failures || 0, 0);
 });
+
+test('F16: a check that only resolves is not an "alerts" check in status.json', async t => {
+	const { settings } = entry(t);
+	await checkEntry(settings, { notify: false, injected: { runScan: scan([finding('CVE-1', 'a')]) } });
+	const r = await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });
+	assert.deepEqual(r.events.map(e => e.type), ['resolved']);
+	const state = store.readState('system', 'db');
+	assert.equal(state.lastCheck.alerts, 0); assert.equal(state.lastCheck.resolved, 1);
+	const entryStatus = require('../lib/watch/status').buildStatus().entries.find(e => e.name === 'db');
+	assert.equal(entryStatus.lastCheck.result, 'ok');
+});

@@ -140,3 +140,25 @@ test('status.json names the machine, the next scheduled check when known, and ea
 	assert.match(fs.readFileSync(written.find(f => f.endsWith('status.html')), 'utf8'), /<h1>veille-prod<\/h1>/);
 	assert.equal(JSON.parse(fs.readFileSync(written.find(f => f.endsWith('status.json')), 'utf8')).machine.title, 'veille-prod');
 });
+
+test('C5: the server keeps one parsed copy per entry and document, whatever the number of checks', t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-serve-cache-'));
+	store.setRoot(path.join(dir, 'watch'));
+	t.after(() => { store.setRoot(null); fs.rmSync(dir, { recursive: true, force: true }); });
+	const serveModule = require('../lib/watch/serve');
+	const entry = { kind: 'system', name: 'db' };
+	store.writeSettings('system', 'db', { name: 'db', kind: 'system', source: '/srv/db', sourceType: 'image', tags: [], level: 'high' });
+	for (let i = 0; i < 3; i++) {
+		// Each check: a new generation directory, named by the state.
+		const generation = store.newGeneration(), data = path.join(store.entryDir('system', 'db'), 'data', generation);
+		fs.mkdirSync(data, { recursive: true });
+		fs.writeFileSync(path.join(data, 'findings.json'), JSON.stringify({ schema: 'fad-findings/1', cve: [], n: i }));
+		store.writeState('system', 'db', { generation, lastResult: { at: new Date().toISOString(), complete: true } });
+		assert.equal(serveModule.findingsOf(entry).n, i);
+	}
+	assert.deepEqual(serveModule.cacheSlots().filter(s => s.startsWith('system/db/')), ['system/db/findings.json']);
+	// An entry no longer watched is dropped at the next status.
+	store.remove('system', 'db');
+	serveModule.statusDocument();
+	assert.deepEqual(serveModule.cacheSlots().filter(s => s.startsWith('system/db/')), []);
+});
