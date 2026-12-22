@@ -1,5 +1,5 @@
 *[{{brand.name}}] {{entry.name}} : {{headline}}*
-{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · ❗ vérification incomplète, rien n’est annoncé comme résolu : {{reasons}}{{/incomplete}}
+{{summaryLine}} · vérifié le {{checkedAt}}{{#incomplete}} · ❗ {{text}}{{/incomplete}}
 {{#collection}}
 Inventaire {{text}}
 {{/collection}}

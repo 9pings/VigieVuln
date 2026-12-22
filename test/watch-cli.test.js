@@ -24,6 +24,8 @@ async function fixture(t) {
 	const seed = async fixed => {
 		const store = require('../lib/advisories/store').openAdvisoryStore({ cacheDir: cache });
 		store.commit({ coverages: [{ source: 'cveproject', ecosystem: '*', complete: true, fetchedAt: Date.now() }] }); store.close();
+		// A saved CISA KEV catalogue (empty): offline, the exploitation of the CVE found is checked (lib/freshness/requirements.js).
+		require('../lib/cache/repository').createCacheRepository(cache).put('catalogue', 'kev', { _fetchedAt: Date.now(), body: require('../lib/providers/kev/enrich').indexKevCatalog({ vulnerabilities: [] }) });
 		await require('../lib/system-inventory').importSystemAdvisories([{ id: 'DEBIAN-CVE-2026-0001', aliases: ['CVE-2026-0001'],
 			severity: [{ type: 'CVSS_V3', score: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' }],
 			affected: [{ package: { ecosystem: 'Debian:12', name: 'specimen-src' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, ...(fixed ? [{ fixed: '1.0-2' }] : [])] }] }] }],
@@ -183,9 +185,11 @@ test('names, options and sources are validated; projects are added, updated and 
 	assert.equal(r.status, 0, out(r));
 	const settings = JSON.parse(fs.readFileSync(path.join(f.entry('projects', 'shop'), 'settings.json'), 'utf8'));
 	assert.deepEqual([settings.webhook, settings.tags, settings.watch], [null, ['team-a'], { excludePath: ['vendor/**'], ignoreTest: true }]);
-	// Offline without a prepared cache the scan is cancelled: the check fails, says why, exits 2.
+	// Offline without a prepared cache the scan still writes its report, with no package checked: the check is not
+	// a failure, it says what was not checked and why, announces nothing resolved, and exits 2.
 	r = f.run(['watch', 'check', 'shop'], { VIGIEVULN_ENV: '--offline' });
-	assert.equal(r.status, 2, out(r)); assert.match(r.stderr, /shop: check failed: the scan ended with exit code 2/);
+	assert.equal(r.status, 2, out(r)); assert.doesNotMatch(out(r), /check failed/);
+	assert.match(r.stderr, /shop: Not checked: 1 of 1 package \(npm\) — not in the saved data — nothing is announced resolved for them/);
 	assert.equal(f.run(['watch', 'check', '--packages-only']).status, 2, 'package databases belong to systems');
 	assert.equal(f.run(['system', 'watch', 'add', 'img', f.inventory, '--images']).status, 2, '--images is for this host');
 	// A hosted project is attached only by its id, on request.
@@ -374,4 +378,28 @@ test('F16: --quiet does not repeat at every check what the hosted copy leaves ou
 	said.length = 0;
 	reportCheck(r, { name: 'db', kind: 'system', level: 'high' }, {}, io);
 	assert.ok(said.some(s => /not sent to the hosted service: host: 3 packages, RPM versions with \^/.test(s)), said.join('\n'));
+});
+
+test('watch freshness options: the strategy and durations are stored and shown; --max-age inventory= sets the reminder in days', async t => {
+	const f = await fixture(t);
+	let r = f.run(['system', 'watch', 'add', 'db', f.inventory, '--no-check', '--freshness', 'strict', '--refresh-after', 'nvd=24h', '--max-age', 'inventory=60d,advisories=14d']);
+	assert.equal(r.status, 0, out(r));
+	const settings = () => JSON.parse(fs.readFileSync(path.join(f.entry('systems', 'db'), 'settings.json'), 'utf8')).watch;
+	assert.deepEqual([settings().maxAgeDays, settings().freshness], [60, { preset: 'strict', refreshAfter: ['nvd=24h'], maxAge: ['advisories=14d'] }]);
+	r = f.run(['system', 'watch', 'show', 'db']);
+	assert.match(r.stdout, /Freshness:\s+strict --refresh-after nvd=24h --max-age advisories=14d/);
+	assert.match(r.stdout, /reminder after 60 days/);
+	// A unit is mandatory; the inventory reminder is for systems, in whole days.
+	for (const args of [['--max-age', '60'], ['--max-age', 'inventory=12h'], ['--refresh-after', '6']]) {
+		r = f.run(['system', 'watch', 'update', 'db', ...args]);
+		assert.equal(r.status, 2, `${args.join(' ')}: ${out(r)}`);
+	}
+	assert.equal(settings().maxAgeDays, 60, 'a refused option changes nothing');
+	const src = path.join(f.home, 'shop'); fs.mkdirSync(src); fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'shop' }));
+	r = f.run(['watch', 'add', 'shop', src, '--no-check', '--max-age', 'inventory=60d']);
+	assert.equal(r.status, 2, out(r)); assert.match(out(r), /--max-age inventory=… concerns the inventory of a system watch/);
+	// --no-freshness returns to the default strategy and durations.
+	r = f.run(['system', 'watch', 'update', 'db', '--no-freshness']);
+	assert.equal(r.status, 0, out(r)); assert.equal(settings().freshness, undefined); assert.equal(settings().maxAgeDays, 60);
+	assert.match(f.run(['system', 'watch', 'show', 'db']).stdout, /Freshness:\s+online \(the default durations\)/);
 });

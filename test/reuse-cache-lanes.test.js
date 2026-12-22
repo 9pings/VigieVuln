@@ -1,7 +1,9 @@
 'use strict';
-// --reuse-cache (the 1.6.0 review, V8): a lane that judges the lifetime of its own saved data uses it past
-// that lifetime, within --max-advisory-age, and asks the source nothing; without the option it asks
-// again. Each lane below has saved data two days old, past its lifetime (4 to 24 hours).
+// The cached strategy (--freshness cached; the unreleased --reuse-cache is gone, and
+// setRefreshPolicy({noRefresh: true}) installs this strategy): a lane that judges the lifetime of its own
+// saved data uses it past that lifetime, within the run's max-age (advisories 7 d), and asks the source
+// nothing; the online strategy asks again. Each lane below has saved data two days old, past its lifetime
+// (4 to 24 hours). Past the max-age, the cached strategy asks again too: such a check would not count.
 const root = require('./helpers/isolated-cache')('reuse-cache-lanes');
 const {test, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,7 +19,10 @@ let serial = 0;
 const dir = name => fs.mkdtempSync(path.join(root, `${name}-${++serial}-`));
 // A fetcher that counts and fails: the lane falls back to its saved data, if it uses it at all.
 const counting = () => { const f = async () => { f.calls++; throw Error('network'); }; f.calls = 0; return f; };
-const reuse = () => policy.setRefreshPolicy({noRefresh: true});
+const reuse = () => {
+	policy.setRefreshPolicy({noRefresh: true});
+	assert.equal(require('../lib/freshness/policy').current().preset, 'cached');
+};
 function backdate(cacheDir, namespace, match, at) {
 	const repo = createCacheRepository(cacheDir);
 	for (const [key, entry] of [...repo.entries(namespace)]) {
@@ -27,7 +32,7 @@ function backdate(cacheDir, namespace, match, at) {
 	}
 }
 
-test('RubySec: a saved database past its lifetime is used under --reuse-cache, asked again without', async () => {
+test('RubySec: a saved database past its lifetime is used under the cached strategy, asked again without', async () => {
 	const ruby = require('../lib/providers/rubysec/advisories');
 	const cacheDir = dir('rubysec');
 	const rack = {gem: 'rack', id: 'CVE-2099-0001', aliases: [], file: 'gems/rack/CVE-2099-0001.yml', title: 'F', description: 'F', url: null, date: '2099-01-01', score: 7.5, patched: ['>= 2.0.0'], unaffected: [], related: []};
@@ -42,7 +47,7 @@ test('RubySec: a saved database past its lifetime is used under --reuse-cache, a
 	assert.equal(fetcher.calls, 0);
 });
 
-test('Alpine tracker: saved entries past their lifetime are used under --reuse-cache', async () => {
+test('Alpine tracker: saved entries past their lifetime are used under the cached strategy', async () => {
 	const {assessAlpineTracker} = require('../lib/providers/alpine/tracker');
 	const ALPINE = 'https://security.alpinelinux.org', cacheDir = dir('alpine');
 	const apk = [{manager: 'apk', name: 'zlib', sourceName: 'zlib', sourceVersion: '1.3.1-r0'}], alpine = {id: 'alpine', versionId: '3.19.1'};
@@ -57,7 +62,7 @@ test('Alpine tracker: saved entries past their lifetime are used under --reuse-c
 	assert.equal(result.coverage.execution, 'completed');
 });
 
-test('Android bulletins: a saved feed past its lifetime is used under --reuse-cache, not reported unestablished', async () => {
+test('Android bulletins: a saved feed past its lifetime is used under the cached strategy, not reported unestablished', async () => {
 	const {assessAndroidUpdates} = require('../lib/providers/android');
 	const {NAMESPACE} = require('../lib/providers/android/data');
 	const feed = () => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/android/sdk34-june2025.json'), 'utf8'));
@@ -77,7 +82,7 @@ test('Android bulletins: a saved feed past its lifetime is used under --reuse-ca
 const rocky = {id: 'rocky', versionId: '9.3', name: 'Rocky Linux 9.3'};
 const rpm = {manager: 'rpm', name: 'bar', version: '1.0', release: '1.el9', sourceName: 'bar', sourceVersion: '1.0-1.el9'};
 
-test('Red Hat OVAL and errata, Azure Linux OVAL: saved data past its lifetime is used under --reuse-cache', async () => {
+test('Red Hat OVAL and errata, Azure Linux OVAL: saved data past its lifetime is used under the cached strategy', async () => {
 	const {assessRedHatUnfixed} = require('../lib/providers/redhat/unfixed');
 	const {assessRedHatErrata} = require('../lib/providers/redhat/errata');
 	const {assessAzureLinuxOval} = require('../lib/providers/azurelinux/assess');
@@ -104,13 +109,13 @@ test('Red Hat OVAL and errata, Azure Linux OVAL: saved data past its lifetime is
 			assert.ok(without.calls + global > 0, `${name}: past its lifetime, asked again by default`);
 			reuse(); global = 0;
 			const fetcher = counting(), result = await run(fetcher);
-			assert.equal(fetcher.calls + global, 0, `${name}: asked under --reuse-cache`);
+			assert.equal(fetcher.calls + global, 0, `${name}: asked under the cached strategy`);
 			assert.ok(!(result.warnings || []).some(w => w.type === 'source-unavailable'), `${name}: ${JSON.stringify(result.warnings)}`);
 		} finally { globalThis.fetch = globalFetch; policy.setRefreshPolicy({}); }
 	}
 });
 
-test('NGINX advisories and Debian current candidates: saved data past its lifetime is used under --reuse-cache', async () => {
+test('NGINX advisories and Debian current candidates: saved data past its lifetime is used under the cached strategy', async () => {
 	const {assessNginxAdvisories} = require('../lib/providers/nginx/advisories');
 	const historical = require('../lib/providers/debian/historical'), current = require('../lib/providers/debian/current');
 	const repository = createCacheRepository(dir('nginx-debian'));
@@ -135,7 +140,7 @@ test('NGINX advisories and Debian current candidates: saved data past its lifeti
 	assert.equal(d.observations.length, 1);
 });
 
-test('OSV per-package consultations past their lifetime are used under --reuse-cache, and count as checked', async t => {
+test('OSV per-package consultations past their lifetime are used under the cached strategy, and count as checked', async t => {
 	const dep = require('../lib/inventory/dep-record').makeDepRecord({ecosystem: 'npm', name: 'example', version: '1.0.0'});
 	const {queryBatch} = require('../lib/providers/osv/query');
 	const saved = () => {
@@ -153,4 +158,18 @@ test('OSV per-package consultations past their lifetime are used under --reuse-c
 	await queryBatch([dep], {store: saved(), fetcher, onConsulted: (d, source, version, at) => consulted.push([source, at])});
 	assert.equal(calls, 0);
 	assert.deepEqual(consulted, [['osv', OLD]], 'checked, with the date of the saved consultation');
+});
+
+test('the cached strategy asks again what is past the max-age, and uses it if the source does not answer', async () => {
+	const ruby = require('../lib/providers/rubysec/advisories');
+	const cacheDir = dir('rubysec-old'), at = Date.now() - 10 * DAY;
+	const rack = {gem: 'rack', id: 'CVE-2099-0001', aliases: [], file: 'gems/rack/CVE-2099-0001.yml', title: 'F', description: 'F', url: null, date: '2099-01-01', score: 7.5, patched: ['>= 2.0.0'], unaffected: [], related: []};
+	createCacheRepository(cacheDir).put('rubysec', 'advisory-db', {format: 1, fetchedAt: at, count: 1, gems: {rack: [rack]}}, {fetchedAt: at});
+	const gems = new Map([['ruby:rack', {ecosystem: 'ruby', name: 'rack', version: '1.0.0', coordKey: 'ruby:rack'}]]);
+	reuse();
+	const fetcher = counting(), consulted = [];
+	const found = await ruby.queryRubyAdvisories(gems, {cacheDir, fetcher, onConsulted: (d, source, version, fetchedAt) => consulted.push(fetchedAt)});
+	assert.equal(fetcher.calls, 1, 'ten days old: past the 7-day max-age, asked again');
+	assert.equal(found.length, 1, 'the failed refresh falls back to the saved database');
+	assert.deepEqual(consulted, [at], 'dated: the verification says it is past the max-age');
 });

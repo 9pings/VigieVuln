@@ -48,10 +48,15 @@ test('proxy offline scan reads an imported advisory from its isolated cache with
   encoding:'utf8', timeout:30000, env:{...process.env, NODE_OPTIONS:`--require=${hook}`}
  });
  assert.doesNotMatch(child.stderr + child.stdout,/NETWORK_ATTEMPT/);
- // Only OSV is seeded: offline, the missing second source is a limit of the saved data, in the one
- // freshness warning; the imported advisory is read from the proxy-scoped cache and matched.
+ // Only OSV is seeded: offline, the imported advisory is read from the proxy-scoped cache and matched, and
+ // the package is checked by that saved consultation. The KEV catalogue is not in the saved data: the
+ // exploitation of the CVE found is not checked, the one gap of a partial report (exit 0).
  assert.equal(child.status,0,child.stdout+child.stderr);
- const doc=JSON.parse(fs.readFileSync(report,'utf8'));assert.equal(doc.summary.scanReliable,true);
+ const doc=JSON.parse(fs.readFileSync(report,'utf8'));
  assert.deepEqual(doc.cve.map(c=>c.id),['CVE-2024-12345']);
- assert.ok(doc.warnings.some(w=>w.code==='saved-data-freshness'&&w.kind==='limit'&&w.items.some(i=>i.id==='lodash@4.17.20'&&i.detail==='a second advisory source')),JSON.stringify(doc.warnings));
+ assert.deepEqual(doc.verification.units.map(u=>[u.id,u.state,u.by]),[['lodash@4.17.20','verified','osv']]);
+ assert.deepEqual(doc.verification.unverified.map(g=>[g.unit,g.aspect,g.cause,g.source,g.items]),[['cve','exploitation','not-saved','kev',['CVE-2024-12345']]]);
+ assert.equal(doc.summary.scanReliable,false);
+ assert.match(child.stdout,/⚠ Exploitation not checked for 1 CVE — not in the saved data — the rest stands/);
+ assert.ok(!doc.warnings.some(w=>w.code==='saved-data-freshness'),JSON.stringify(doc.warnings));
 });

@@ -81,16 +81,29 @@ globalThis.fetch = async (url, init) => {
 	return { root, cache, report, run, scan, warmOsv, presence, savePresence };
 }
 
+// The packages a report lists as private (absent from every registry asked).
+const privateIds = doc => (doc.warnings || []).filter(w => w.type === 'private-libs').flatMap(w => w.items.map(i => i.id));
+// The advisory sources are all turned off by `flags`: the package is "not checkable" (source excluded by
+// option), which never makes a report partial; the report is written and the run exits 0.
+const excludedOnly = (result, doc) => {
+	assert.equal(result.status, 0, result.stdout + result.stderr);
+	assert.equal(doc.verification.state, 'complete', JSON.stringify(doc.verification));
+	assert.equal(doc.verification.coordinates.total, 0);
+	assert.ok(doc.verification.notCheckable.some(n => n.reason === 'excluded' && n.items.includes(`${key}@2.0.18`)), JSON.stringify(doc.verification.notCheckable));
+};
+
 for (const mode of ["unreachable", "503", "mixed"]) {
 	test(`CLI: ${mode} cannot poison the next offline scan with false private packages`, t => {
 		const s = scenario(t);
 		const online = s.scan(mode);
-		assert.equal(online.status, 2, online.stdout + online.stderr);
-		require("./helpers/cancelled-scan")(online,[s.report]);
+		excludedOnly(online, read(s.report));
+		// No registry gave a reliable absence: the package is never called private, nor remembered as absent.
+		assert.ok(!privateIds(read(s.report)).some(id => id.startsWith(key)), JSON.stringify(read(s.report).warnings));
 		assert.equal(s.presence().entries[key], undefined);
 		const offline = s.scan();
-		assert.equal(offline.status, 2, offline.stdout + offline.stderr);
-		assert.equal(fs.existsSync(s.report),false);
+		excludedOnly(offline, read(s.report));
+		assert.ok(!privateIds(read(s.report)).some(id => id.startsWith(key)), JSON.stringify(read(s.report).warnings));
+		assert.equal(s.presence().entries[key], undefined);
 	});
 }
 
@@ -100,9 +113,9 @@ test("CLI: legacy false entries are removed offline without discarding known pos
 		meta: { fetchedAt: Date.now() }, entries: { [key]: false, "other:public": true },
 	});
 	const result = s.scan();
-	assert.equal(result.status, 2, result.stdout + result.stderr);
+	excludedOnly(result, read(s.report));
 	assert.deepEqual(s.presence().entries, { "other:public": true });
-	assert.equal(fs.existsSync(s.report),false);
+	assert.ok(!privateIds(read(s.report)).some(id => id.startsWith(key)), JSON.stringify(read(s.report).warnings));
 });
 
 test("CLI: descriptor import warms presence; an archive merge cannot revive an unrelated legacy false", t => {
@@ -122,9 +135,9 @@ test("CLI: descriptor import warms presence; an archive merge cannot revive an u
 	});
 	assert.equal(s.run(["--import-cache", archive]).status, 0);
 	const offline = s.scan();
-	assert.equal(offline.status, 2, offline.stdout + offline.stderr);
+	excludedOnly(offline, read(s.report));
 	assert.deepEqual(s.presence().entries, { [key]: true, "local:public": true });
-	assert.equal(fs.existsSync(s.report),false);
+	assert.ok(!privateIds(read(s.report)).some(id => id.startsWith(key)), JSON.stringify(read(s.report).warnings));
 });
 
 test("CLI: an absence warning does not suppress OSV findings or the fail-on gate", t => {
@@ -147,31 +160,39 @@ for (const mode of ["osv-503", "osv-truncated", "unreachable"]) {
 		const before = store.getQuery({ source: 'osv', ecosystem: 'Maven', name: key, version: '2.0.18' });
 		const osvFlags = flags.filter(f => f !== "--no-osv");
 		const online = s.scan(mode, [], osvFlags);
-		// Online, the failed OSV refresh leaves the only package without any consulted
-		// source (CVEProject is offline-only here): fatal gap, still cancelled.
-		assert.equal(online.status, 2, online.stdout + online.stderr);
-		assert.equal(fs.existsSync(s.report),false);
-		assert.match(online.stderr,/OSV/);
-		assert.match(online.stderr,/Scan cancelled[\s\S]*org\.slf4j:slf4j-api@2\.0\.18 — OSV \+ a second advisory source/);
+		// Online, OSV does not answer but its saved check (48 hours old) is within the advisories max-age
+		// (7 days): the package stays checked, dated by that check; the silence is a limit, never a failure.
+		const unitOf = doc => doc.verification.units.find(u => u.id === `${key}@2.0.18`);
+		const checkedFromSave = (result, status = 0) => {
+			assert.equal(result.status, status, result.stdout + result.stderr);
+			const doc = read(s.report);
+			assert.equal(doc.verification.state, 'complete', JSON.stringify(doc.verification));
+			assert.equal(doc.summary.scanReliable, true);
+			assert.equal(doc.verification.asOf, new Date(stamp).toISOString());
+			assert.deepEqual(unitOf(doc), { ...unitOf(doc), state: 'verified', by: 'osv', at: new Date(stamp).toISOString() });
+			assert.equal(unitOf(doc).checks.osv, new Date(stamp).toISOString());
+			assert.deepEqual(doc.cve.map(c => c.id), [id], 'the saved finding is kept');
+			assert.match(result.stdout, new RegExp(`Complete as of ${new Date(stamp).toISOString().slice(0, 10)} · 1 package checked`));
+			return doc;
+		};
+		const doc0 = checkedFromSave(online);
+		assert.equal(doc0.verification.sources.find(r => r.id === 'osv').notAnswered, 'source-unreachable', JSON.stringify(doc0.verification.sources));
+		assert.ok(doc0.warnings.some(w => w.type === 'source-unavailable' && w.kind === 'limit' && /^OSV/.test(w.message)), JSON.stringify(doc0.warnings));
+		assert.doesNotMatch(online.stdout + online.stderr, /Scan cancelled|Coverage incomplete/);
 		const strict = s.scan(mode, ["--fail-on-incomplete", "sources"], osvFlags);
-		assert.equal(strict.status, 2, strict.stdout + strict.stderr);
-		assert.equal(fs.existsSync(s.report),false);
+		checkedFromSave(strict);
 		assert.deepEqual(store.getQuery({ source: 'osv', ecosystem: 'Maven', name: key, version: '2.0.18' }), before);
 		const proof = store.getQuery({ source: 'osv', ecosystem: 'Maven', name: key, version: '2.0.18' });
 		assert.equal(proof.fetchedAt, stamp, 'a failed network refresh cannot mint a fresh consultation');
 		assert.equal(proof.fresh, false);
-		// Offline, the preserved (stale) OSV consultation is replayed as it is: the cached finding is kept and
-		// the --fail-on high gate fires; the missing second source is a limit of the saved data.
+		// Offline, the preserved OSV consultation is replayed as it is: the cached finding is kept, the
+		// --fail-on high gate fires, and the report is complete as of that consultation (offline, saved
+		// data counts whatever its age; a second advisory source is no longer required).
 		const offline = s.scan("offline", ["--fail-on", "high"], osvFlags);
-		assert.equal(offline.status, 1, offline.stdout + offline.stderr);
-		const doc = JSON.parse(fs.readFileSync(s.report, "utf8"));
-		assert.equal(doc.summary.scanReliable, true);
-		assert.deepEqual(doc.cve.map(c => c.id), [id]);
-		// Without --max-advisory-age, the age of a saved consultation is context, not an alert.
-		assert.ok(!doc.warnings.some(w => w.type === "source-stale" && w.code !== "saved-data-freshness"), JSON.stringify(doc.warnings));
+		const doc = checkedFromSave(offline, 1);
+		// The age of a saved consultation is context (a dated provenance notice), not an alert.
+		assert.deepEqual(doc.warnings, [], JSON.stringify(doc.warnings));
 		assert.ok(doc.provenance.notices.some(w => w.type === "cache-freshness" && w.source === "osv" && w.oldestFetchedAt === new Date(stamp).toISOString()), JSON.stringify(doc.provenance));
-		assert.ok(doc.warnings.some(w => w.code === "saved-data-freshness" && w.kind === "limit" && w.items.some(i => i.id === "org.slf4j:slf4j-api@2.0.18" && i.detail === "a second advisory source")), JSON.stringify(doc.warnings));
-		assert.equal(doc.freshness.coordinates.find(c => c.id === "org.slf4j:slf4j-api@2.0.18").checks.osv, new Date(stamp).toISOString());
 	});
 }
 
@@ -180,7 +201,13 @@ test('CLI rejects a corrupt SQLite advisory body instead of reporting a clean sc
  store.db.prepare('UPDATE advisory_records SET envelope_deflate=? WHERE source=? AND id=?').run(
   Buffer.from('corrupt'),'osv','FAD-CORRUPTION-SENTINEL');
  const result=s.scan('offline',['--fail-on-incomplete','sources'],flags.filter(f=>f!=='--no-osv'));
- assert.notEqual(result.status,0,'corrupted advisory must not pass as a clean scan');
+ assert.equal(result.status,2,'corrupted advisory must not pass as a clean scan: '+result.stdout+result.stderr);
+ // The report is written and says the package was not checked; nothing of the corrupt body is reported.
+ const doc=read(s.report);
+ assert.equal(doc.verification.state,'partial');
+ assert.equal(doc.verification.nothingChecked,true);
+ assert.deepEqual(doc.verification.unverified.map(g=>[g.unit,g.count,g.items]),[['package',1,[`${key}@2.0.18`]]]);
+ assert.ok(!doc.cve.some(c=>c.id==='FAD-CORRUPTION-SENTINEL'));
 });
 
 test("CLI: anonymized export strips unrelated Maven properties and retains a custom dependency version pin", t => {
@@ -211,28 +238,49 @@ test("CLI: --fail-on kev still fails offline with a catalogue older than 24 hour
 	const before = repo.get('catalogue','kev');
 	const result = s.scan("offline", ["--fail-on", "kev"],
 		flags.filter(f => !["--no-osv", "--no-kev"].includes(f)));
-	// Offline the saved data is all there is: the missing second source is a limit, in the one freshness
-	// warning; the 72-hour-old KEV catalogue is used as it is and the kev gate fails the run (exit 1).
+	// Offline the saved data counts whatever its age: the 72-hour-old KEV catalogue is used as it is, the
+	// exploitation of the CVE found is checked, and the kev gate fails the run (exit 1, not 2).
 	assert.equal(result.status, 1, result.stdout + result.stderr);
 	const doc = JSON.parse(require("node:fs").readFileSync(s.report, "utf8"));
 	assert.equal(doc.summary.scanReliable, true);
+	assert.equal(doc.verification.state, 'complete', JSON.stringify(doc.verification));
+	assert.deepEqual(doc.verification.exploitation, { required: 1, verified: 1 });
+	assert.equal(doc.verification.sources.find(r => r.id === 'kev').asOf, new Date(stamp).toISOString());
 	assert.match(result.stdout, /--fail-on kev: 1 known-exploited \(CISA KEV\) finding/);
 	assert.ok(doc.cve.some(c => c.id === id && c.kev === true), JSON.stringify(doc.cve));
-	assert.ok(doc.warnings.some(w => w.code === "saved-data-freshness" && w.kind === "limit" && w.partial === 1), JSON.stringify(doc.warnings));
+	assert.ok(!doc.warnings.some(w => w.code === "saved-data-freshness"), JSON.stringify(doc.warnings));
 	assert.deepEqual(repo.get('catalogue','kev'), before);
 });
 
+// What VigieVuln could not read is a failure of its own: the report is written, partial, with one
+// "check not done" group naming the cause; --fail-on-incomplete inventory turns it into exit 2.
+function partlyRead(s, result, pattern) {
+ const log=result.stdout+result.stderr;
+ assert.doesNotMatch(log,/Scan cancelled|Scan annulé/);
+ assert.match(result.stdout,/⚠ 1 check not done — could not be read — the rest stands/);
+ const doc=read(s.report);
+ assert.equal(doc.verification.state,'partial');
+ assert.equal(doc.summary.scanReliable,false);
+ const failure=doc.verification.unverified.find(g=>g.unit==='check'&&g.cause==='unreadable');
+ assert.ok(failure&&failure.items.some(i=>pattern.test(i)),JSON.stringify(doc.verification.unverified));
+ assert.ok(doc.warnings.some(w=>w.kind==='failure'&&w.type==='dependency-coverage'&&pattern.test(w.message)),JSON.stringify(doc.warnings));
+ return doc;
+}
 test('CLI offline signals a missing transitive POM and strict completeness fails', t => {
  const s=scenario(t), enabled=flags.filter(f=>f!=='--no-transitive');
- for(const category of ['inventory','sources']) {
+ // An unresolved POM is a gap of the inventory: --fail-on-incomplete inventory exits 2, sources does not
+ // (no advisory source failed); both write the same partial report.
+ for(const [category,status] of [['inventory',2],['sources',0]]) {
   const result=s.scan('offline',['--fail-on-incomplete',category],enabled);
-  assert.equal(result.status,2,result.stdout+result.stderr);
-  assert.match(require('./helpers/cancelled-scan')(result,[s.report]),/POM/);
+  assert.equal(result.status,status,result.stdout+result.stderr);
+  partlyRead(s,result,/POM\(s\) could not be resolved/);
+  if(status===2) assert.match(result.stderr,/Exit code 2: partly checked/);
  }
  require('../lib/providers/maven/cache').write(s.cache('poms-cache','org.slf4j__slf4j-api__2.0.18.pom'),'<project><modelVersion>4.0.0</modelVersion><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>2.0.18</version></project>');
- const complete=s.scan('offline',[],enabled);
- assert.equal(complete.status,2,complete.stdout+complete.stderr);
- assert.doesNotMatch(complete.stderr,/POM\(s\) could not be resolved/);
+ const complete=s.scan('offline',['--fail-on-incomplete','inventory'],enabled);
+ assert.equal(complete.status,0,complete.stdout+complete.stderr);
+ assert.doesNotMatch(complete.stdout+complete.stderr,/POM\(s\) could not be resolved/);
+ assert.equal(read(s.report).verification.state,'complete',JSON.stringify(read(s.report).verification.unverified));
 });
 
 test('CLI warns and fails strict inventory on colliding Maven classifiers', t => {
@@ -243,7 +291,11 @@ test('CLI warns and fails strict inventory on colliding Maven classifiers', t =>
  '</dependencies></project>');
  const result=s.scan('offline',['--fail-on-incomplete','inventory']);
  assert.equal(result.status,2,result.stdout+result.stderr);
- assert.match(require('./helpers/cancelled-scan')(result,[s.report]),/classifiers/);
+ partlyRead(s,result,/classifiers/);
+ // Without the option the same partial report is written and the run exits 0.
+ const plain=s.scan('offline');
+ assert.equal(plain.status,0,plain.stdout+plain.stderr);
+ partlyRead(s,plain,/classifiers/);
 });
 
 test('a module of the scanned project is never a missing or private package, even when no repository publishes it', t => {

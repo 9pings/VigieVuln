@@ -73,29 +73,41 @@ test('cold npm scans retain confirmed findings across a partial OSV outage and r
   assert.equal(compared.code,1,compared.log);
   assert.deepEqual(compared.report.diff.cve.added.map(c=>c.id),['CVE-2024-34567']);
   const partial=run('partial','partial',['--fail-on','high','--report-html','--report-xlsx','--report-doc','--report-sbom','--report-csaf','--report-sarif']);
-  // A partial OSV outage (one advisory detail answers 503) no longer cancels: every
-  // requested report is published, marked incomplete, with the confirmed finding kept
-  // and the gap named; the --fail-on high gate still fires on that finding (exit 1).
+  // A partial OSV outage (one advisory detail answers 503) never cancels: every requested report is
+  // published, with the confirmed finding kept and the gap named. OSV did not give a complete answer for
+  // the only package, so nothing at all could be checked: exit 2, which wins over the --fail-on high gate
+  // (still run and printed).
   const published=path.join(root,'partial','out');
   assert.deepEqual(fs.readdirSync(published).sort(),['SHA256SUMS','csaf-vex.json','cve-report.doc','cve-report.html','fad.sarif','findings.json','findings.xlsx','sbom.cdx.json']);
-  require('./helpers/incomplete-scan')({status:partial.code,output:partial.log},path.join(published,'findings.json'),{status:1});
+  const notChecked=(r,strictRun=false)=>{
+    assert.equal(r.code,2,r.log);
+    assert.doesNotMatch(r.log,/Scan cancelled|Coverage incomplete/);
+    assert.match(r.log,new RegExp(`Exit code 2: no package could be checked${strictRun?'; partly checked':'\\.'}`));
+    assert.match(r.log,/⚠ Not checked: 1 of 1 package \(npm\) — OSV did not answer — an absence of findings proves nothing for them/);
+    const v=r.report.verification;
+    assert.equal(v.state,'partial');assert.equal(v.nothingChecked,true);assert.equal(r.report.summary.scanReliable,false);
+    assert.deepEqual(v.unverified.map(g=>[g.unit,g.cause,g.source,g.items]),[['package','source-unreachable','osv',['widget@1.0.0']]]);
+    assert.deepEqual(r.report.cve.map(c=>c.id),['CVE-2024-12345']);
+    assert.deepEqual(r.report.cve,first.report.cve.filter(c=>c.id==='CVE-2024-12345'));
+    assert.ok(r.report.warnings.some(w=>w.type==='source-unavailable'&&w.kind==='limit'&&/CVE-2024-23456: HTTP 503/.test(w.message)),JSON.stringify(r.report.warnings));
+    assert.ok(!r.report.warnings.some(w=>w.code==='package-advisory-coverage'),JSON.stringify(r.report.warnings));
+  };
+  notChecked(partial);
   assert.match(partial.log,/▸ Results/);
   assert.match(partial.log,/--fail-on high: 1 finding/);
-  assert.deepEqual(partial.report.cve.map(c=>c.id),['CVE-2024-12345']);
-  assert.deepEqual(partial.report.cve,first.report.cve.filter(c=>c.id==='CVE-2024-12345'));
-  assert.ok(partial.report.warnings.some(w=>w.type==='source-unavailable'&&/CVE-2024-23456: HTTP 503/.test(w.message)),JSON.stringify(partial.report.warnings));
-  assert.ok(partial.report.warnings.some(w=>w.code==='package-advisory-coverage'&&w.fatal===false&&w.items.some(i=>i.id==='widget@1.0.0'&&i.detail==='OSV')),JSON.stringify(partial.report.warnings));
   assert.match(fs.readFileSync(path.join(published,'cve-report.html'),'utf8').replace(/<script[\s\S]*?<\/script>/g,''),/class="banner fail" role="alert"/);
-  // --fail-on-incomplete sources still cancels the same scenario without publishing.
+  // --fail-on-incomplete sources: the same report is written, the exit code names both reasons.
   const partialStrict=run('partial','partial-strict',strict);
-  assert.equal(partialStrict.code,2,partialStrict.log);
-  assert.match(partialStrict.log,/Scan cancelled/);
-  assert.equal(partialStrict.report,null);
-  assert.deepEqual(fs.existsSync(path.join(root,'partial-strict','out'))?fs.readdirSync(path.join(root,'partial-strict','out')):[],[]);
+  notChecked(partialStrict,true);
   const limited=run('limited','retry',strict);
-  assert.equal(limited.code,2,limited.log);
+  // A registry that cannot answer (HTTP 429 beyond the time budget) leaves the deprecation unknown: a limit
+  // note, never a failure: the advisories were checked, the report is complete and written (exit 0).
+  assert.equal(limited.code,0,limited.log);
   assert.match(limited.log,/npm registry.*HTTP 429.*3600s.*budget/);
-  assert.equal(limited.report,null);
+  assert.equal(limited.report.verification.state,'complete');
+  assert.deepEqual(limited.report.obsolete,[]);
+  assert.ok(limited.report.warnings.some(w=>w.type==='source-unavailable'&&w.kind==='limit'&&/^npm: .*HTTP 429/.test(w.message)),JSON.stringify(limited.report.warnings));
+  // The failure is not saved as an answer: the next scan asks the registry again and finds the deprecation.
   const recovered=run('ok','retry',strict);
   assert.equal(recovered.code,0,recovered.log);
   assert.deepEqual(recovered.report.obsolete,first.report.obsolete);

@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {assessInventories,systemDep,incompleteCapabilities}=require('../lib/artifacts/scan');
+const {assessInventories,systemDep}=require('../lib/artifacts/scan');
 const {prepareNativeSources}=require('../lib/advisories/native-source-prepare');
 function fixture(t){
  const cacheDir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-diagnostics-'));
@@ -36,11 +36,20 @@ test('undecidable native comparison remains indeterminate without a source retri
  assert.equal(result.artifacts[0].coverage.find(c=>c.collector==='native-comparisons').affectsAssessment,true);
  assert.ok(result.notices.some(w=>/undecidable/.test(w.message)));assert.ok(!result.warnings.some(w=>/undecidable|native-comparisons/.test(w.message)));
 });
-test('excluded OSV cannot satisfy mandatory discovery coverage',async t=>{
+test('excluded OSV cannot satisfy mandatory discovery coverage: the package is not checkable, never checked',async t=>{
  const {cacheDir}=fixture(t),distribution={id:'debian',versionId:'12'},pkg={manager:'dpkg',name:'demo',version:'1-1',sourceName:'demo',sourceVersion:'1-1',architecture:'amd64'};
  const target={id:'image',kind:'rootfs',metadata:{},distribution,packages:[pkg],deps:[systemDep(pkg,'image',distribution)],warnings:[],coverage:[]};
  const result=await assessInventories([target],{cacheDir,offline:true,osv:false,disableCveProject:true,disableGcve:true,enrich:[]});
- assert.ok(result.warnings.some(w=>w.code==='package-advisory-coverage'));assert.ok(incompleteCapabilities(result,['advisories','sources']).length);
+ // The unit says it (lib/freshness/verification.js), no discovery warning: OSV, the one source of a Debian package,
+ // is excluded by the options, so the package is not checkable (excluded): never counted as checked, never a gap.
+ assert.ok(!result.warnings.some(w=>/^package-advisory-/.test(w.code||'')));
+ const [unit]=result.verificationUnits;
+ assert.equal(result.verificationUnits.length,1);assert.equal(unit.id,'demo@1-1');assert.equal(unit.kind,'system');assert.deepEqual(unit.checks,{});assert.equal(unit.exempt,'excluded');
+ const verification=require('../lib/freshness/verification').buildVerification({...require('../lib/freshness/from-scan').fromScan({units:result.verificationUnits,warnings:result.warnings,
+  coverage:result.artifacts.flatMap(a=>a.coverage||[]),options:{osv:false},offline:true}),offline:true});
+ assert.deepEqual(verification.coordinates,{total:0,verified:0,unverified:0,notCheckable:1});
+ assert.deepEqual(verification.notCheckable.map(g=>[g.reason,g.count]),[['excluded',1]]);
+ assert.equal(verification.units[0].state,'not-checkable');
  assert.equal(result.artifacts[0].coverage.find(c=>c.collector==='system-osv').execution,'not-applicable');
 });
 test('OS-owned archive notice leaves alerts only after its installed package was assessed',async t=>{

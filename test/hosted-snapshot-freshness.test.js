@@ -191,7 +191,7 @@ test('non-hosted Retire preserves its existing local cache behavior', () => {
 	`);
 });
 
-test('hosted Drupal/Retire distinguish confirmed refresh failures from normal revalidation', () => {
+test('hosted Drupal/Retire distinguish confirmed refresh failures (a note, the report written) from normal revalidation', () => {
 	const home = temp();
 	try {
 		const src = path.join(home, 'source');
@@ -227,10 +227,21 @@ test('hosted Drupal/Retire distinguish confirmed refresh failures from normal re
 				'--no-eol', '--no-binaries', '--no-jars', '--no-certs', '--no-packagist-audit', '--app-plugins', 'drupal', '--scan-context', 'component',
 				'--report-html', '--report-json', '-o', output, '--fail-on-incomplete', 'sources'];
 			const run = spawnSync(process.execPath, args, { env: { ...env, VV_STALE: mode }, encoding: 'utf8', timeout: 20000 });
-			assert.equal(run.status, mode==='refresh-failed' ? 2 : 0, `${run.error || ''}\n${run.stderr}\n${run.stdout}`);
+			assert.equal(run.status, 0, `${run.error || ''}\n${run.stderr}\n${run.stdout}`);
 			if(mode==='refresh-failed'){
-				const log=require('./helpers/cancelled-scan')(run,[path.join(output,'findings.json'),path.join(output,'cve-report.html')]);
-				for(const source of ['drupal','retire'])assert.match(log,new RegExp(source,'i'));
+				// A confirmed refresh failure no longer cancels the scan: the report is written, and the relay's
+				// saved data (48 h old, within the 7-day max-age) is used and dated; its failure is one note per source.
+				const report=JSON.parse(fs.readFileSync(path.join(output,'findings.json')));
+				for(const source of ['drupal','retire']){
+					const note=report.warnings.filter(w=>w.type==='source-stale'&&w.message.startsWith(source+':'));
+					assert.equal(note.length,1,source);
+					assert.equal(note[0].kind,'limit');
+					assert.match(note[0].message,/refresh failed/);
+					assert.ok(note[0].message.includes(OLD),'the date of the data used');
+				}
+				assert.equal(report.verification.state,'complete','a source that did not refresh is no failure by itself');
+				assert.equal(report.summary.complete,true);
+				assert.equal(report.summary.vendoredJs,1,'the saved signatures still found the vendored library');
 			}else{
 				const report=JSON.parse(fs.readFileSync(path.join(output,'findings.json')));
 				assert.deepEqual(report.warnings.filter(w=>w.type==='source-stale'),[]);

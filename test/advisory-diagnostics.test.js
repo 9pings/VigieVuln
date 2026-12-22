@@ -56,7 +56,14 @@ test('CLI reports undecidable npm evidence once without an unavailable-source or
  const hook=path.join(dir,'hook.cjs');fs.writeFileSync(hook,"require('node:os').homedir=()=>__dirname;globalThis.fetch=()=>{throw Error('network forbidden')};");
  const out=path.join(dir,'report');
  const run=spawnSync(process.execPath,['--require',hook,path.resolve('vigievuln.js'),'scan',src,'--offline','--ecosystem','npm','-d','osv,nvd,eol,epss,kev,euvd,certfr,retire,transitive,all-libs,gcve','--no-binaries','--no-certs','--report-json','--fail-on-incomplete','sources','-o',out],{cwd:dir,encoding:'utf8',timeout:20000});
- assert.equal(run.status,2,run.stdout+run.stderr);
- const log=require('./helpers/cancelled-scan')(run,[path.join(out,'findings.json')]);
- assert.match(log,/OSV/);
+ // OSV excluded by -d osv: the npm package is not checkable (source excluded by option), which never makes the report
+ // partial, even under --fail-on-incomplete sources; the undecidable CVE record is said once, as a note, and is no finding.
+ assert.equal(run.status,0,run.stdout+run.stderr);
+ const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.equal(doc.summary.scanReliable,true);assert.equal(doc.verification.state,'complete');
+ assert.deepEqual(doc.verification.notCheckable,[{reason:'excluded',count:1,items:['demo@1.0.0']}]);
+ assert.deepEqual(doc.warnings,[],'no unavailable-source warning');assert.equal(doc.cve.length,0);
+ const evidence=(doc.provenance?.notices||doc.notices||[]).filter(n=>n.type==='advisory-evidence');
+ assert.equal(evidence.length,1);assert.deepEqual(evidence[0].items.map(x=>x.id),['CVE-2024-12345 · demo@1.0.0']);
+ assert.match(run.stdout,/Not checkable: 1 \(source excluded by option 1\)/);
 });

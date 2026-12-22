@@ -4,9 +4,14 @@ const { execFileSync } = require("child_process");
 const fs = require("fs"); const os = require("os"); const path = require("path");
 const CLI = path.join(__dirname, "..", "vigievuln.js");
 
+// An offline scan of the fixture with an empty cache: nothing is saved, so no package could be checked. The
+// scan runs to its end (no cancellation) and exits 2 for that reason alone.
 function runPartial(args,env){
  let failure;try{run(args,env)}catch(error){failure=error}
- assert.equal(failure?.status,2);assert.match(failure.stderr,/Scan cancelled/);return failure.stdout+failure.stderr;
+ assert.equal(failure?.status,2);assert.doesNotMatch(failure.stderr,/Scan cancelled/);
+ assert.match(failure.stderr,/Exit code 2: no package could be checked\./);
+ assert.match(failure.stdout,/Not checked: 3 of 3 packages \(Maven\) — not in the saved data/);
+ return failure.stdout+failure.stderr;
 }
 function run(args, env = {}) {
 	return execFileSync("node", [CLI, ...args], { env: { ...process.env, ...env }, encoding: "utf8" });
@@ -51,7 +56,8 @@ test("--config JSON file supplies the source + options", () => {
 	const cfgPath = path.join(home, "fad.json");
 	fs.writeFileSync(cfgPath, JSON.stringify({ source: src, report: false, offline: true }));
 	const out = runPartial(["--config", cfgPath], { HOME: home, USERPROFILE: home, FORCE_COLOR: "0" });
-	assert.match(out, /Scan cancelled/i);
+	assert.match(out, /source\s+\S*fixtures[\\/]simple/);
+	assert.match(out, /mode\s+offline/);
 	fs.rmSync(home, { recursive: true, force: true });
 });
 

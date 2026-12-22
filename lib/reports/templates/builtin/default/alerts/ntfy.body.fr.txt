@@ -1,6 +1,6 @@
 {{summaryLine}}.
 {{#incomplete}}
-Vérification incomplète : rien n’est annoncé comme résolu.
+{{text}}
 {{/incomplete}}
 {{#eol}}
 {{eolTag}} {{product}} : fin de vie {{#soon}}le{{/soon}}{{^soon}}depuis le{{/soon}} {{since}}

@@ -1,6 +1,6 @@
 {{summaryLine}}.
 {{#incomplete}}
-Incomplete check: nothing is reported resolved.
+{{text}}
 {{/incomplete}}
 {{#eol}}
 {{eolTag}} {{product}}: end of life {{#soon}}on{{/soon}}{{^soon}}since{{/soon}} {{since}}

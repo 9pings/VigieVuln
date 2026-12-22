@@ -38,12 +38,25 @@ globalThis.fetch=blocked;for(const p of ['node:http','node:https'])for(const m o
 			"--no-gcve", "--no-euvd", "--no-certfr", "--no-epss", "--no-kev", "--report-json", report, "--report-sbom", sbom, "--report-html", path.join(root, `${name}.html`)],
 		{ encoding: "utf8", timeout: 30000, cwd: root, env: { ...process.env, VV_GRADLE_TEST_HOME: home, VV_GRADLE_TEST_CALLS: calls, NO_COLOR: "1", FAD_CHECKER_ENV: "", VIGIEVULN_ENV: "" } });
 		assert.ifError(result.error);
-		assert.equal(result.status, 2, result.stdout + result.stderr);
+		// Every advisory source is off: the packages are not checkable (source excluded by option), which
+		// never makes the report partial; the reports are written and the run exits 0.
+		assert.equal(result.status, 0, result.stdout + result.stderr);
 		assert.equal(fs.existsSync(calls), false, "offline scan never tries network access");
-		return require('./helpers/cancelled-scan')(result,[report,sbom,path.join(root,name+'.html')]);
+		for (const file of [report, sbom, path.join(root, name + ".html")]) assert.ok(fs.existsSync(file), file);
+		const doc = JSON.parse(fs.readFileSync(report, "utf8"));
+		assert.equal(doc.verification.state, "complete", JSON.stringify(doc.verification.unverified));
+		return doc;
 	};
-	assert.doesNotMatch(run("gradle"),/\[unresolved-versions\]/);
+	const unitsOf = doc => doc.verification.units.map(u => `${u.id}:${u.reason}`).sort();
+	const unresolved = doc => doc.warnings.filter(w => w.type === "unresolved-versions");
+	// The Spring BOM and the POM graph give both Gradle dependencies their version.
+	const gradle = run("gradle");
+	assert.deepEqual(unitsOf(gradle), ["example:child@2.0:excluded", "example:starter@1.0:excluded"]);
+	assert.deepEqual(unresolved(gradle), []);
+	// The Gradle plugin's BOM does not leak into a Maven module: its versionless dependency stays unresolved.
 	fs.mkdirSync(path.join(src, "maven"));
 	fs.writeFileSync(path.join(src, "maven", "pom.xml"), pom("example", "unrelated", "1.0", "<dependencies><dependency><groupId>example</groupId><artifactId>starter</artifactId></dependency></dependencies>"));
-	assert.match(run("mixed"),/version/i);
+	const mixed = run("mixed");
+	assert.deepEqual(unitsOf(mixed), ["example:child@2.0:excluded", "example:starter@1.0:excluded", "example:starter@?:version-unknown"]);
+	assert.deepEqual(unresolved(mixed).map(w => [w.kind, w.items.map(i => i.id)]), [["limit", ["example:starter (no version resolved)"]]]);
 });

@@ -127,9 +127,16 @@ test('collect preserves paths and replays CVEs on a separate auditor without ini
   fs.writeFileSync(feed, JSON.stringify({[uuid]:{id:uuid,cve:'CVE-2025-19999',title:'Fixture',software:[{
     type:'core',slug:'wordpress',affected_versions:{exact:{from_version:'6.6.2',to_version:'6.6.2',from_inclusive:true,to_inclusive:true}},
     patched_versions:['6.6.3']}],references:[]}}));
-  await assert.rejects(exec(process.execPath,[cli,'system','scan','--offline','--wordfence-feed',feed,'--lang','fr',output,'--report-output',path.join(dir,'reports')],
-    {cwd:dir,env:{...process.env,HOME:auditor,USERPROFILE:auditor}}),{code:2});
-  assert.equal(fs.existsSync(path.join(dir,'reports','findings.json')),false);
+  // Nothing in the auditor's saved data checks a package: the report is still written, it says so, and the exit is 2.
+  const audit=await exec(process.execPath,[cli,'system','scan','--offline','--wordfence-feed',feed,'--lang','fr',output,'--report-output',path.join(dir,'reports')],
+    {cwd:dir,env:{...process.env,HOME:auditor,USERPROFILE:auditor}}).then(()=>assert.fail('exit 0'),e=>e);
+  assert.equal(audit.code,2,audit.stdout+audit.stderr);
+  assert.match(audit.stderr+audit.stdout,/Code de sortie 2.*aucun paquet n’a pu être vérifié/);
+  const replayed=JSON.parse(fs.readFileSync(path.join(dir,'reports','findings.json'),'utf8'));
+  assert.deepEqual(replayed.cve.map(f=>f.id).sort(),['CVE-2025-10001','CVE-2025-19999'],'the CVEs are replayed from the collected evidence');
+  assert.equal(replayed.verification.nothingChecked,true);assert.equal(replayed.summary.scanReliable,false);
+  assert.deepEqual(replayed.verification.coordinates,{total:11,verified:0,unverified:11,notCheckable:0});
+  assert.ok(replayed.verification.unverified.filter(g=>g.unit==='package').every(g=>g.cause==='not-saved'));
 });
 
 test('Docker cache and local archive are inspected locally, deduplicated and linked to the declaration', {skip:process.platform==='win32'}, async t => {

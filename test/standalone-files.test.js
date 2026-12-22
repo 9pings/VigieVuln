@@ -34,7 +34,7 @@ test('F16: the completion scripts offer the options of 1.6 (bash: every scan and
 	const bash = fs.readFileSync(path.join(root, 'completions', 'vigievuln.bash'), 'utf8'), zsh = fs.readFileSync(path.join(root, 'completions', 'vigievuln.zsh'), 'utf8');
 	const words = new Set(bash.match(/opts="([^"]*)"/)[1].split(/\s+/));
 	assert.deepEqual([...options].filter(o => !words.has(o)), []);
-	for (const o of ['--timeout', '--source-timeout', '--reuse-cache', '--report-template', '--report-var', '--report-url', '--report-html-legacy']) assert.ok(zsh.includes(`'${o}[`), o);
+	for (const o of ['--timeout', '--source-timeout', '--freshness', '--refresh-after', '--max-age', '--report-template', '--report-var', '--report-url', '--report-html-legacy']) assert.ok(zsh.includes(`'${o}[`), o);
 });
 
 // V1 (1.6.0 review): every module and data file the executable needs is named by a literal require() or

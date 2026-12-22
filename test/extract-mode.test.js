@@ -44,7 +44,14 @@ test("-t with an explicit --report-* flag still runs the scan and writes that re
 	assert.equal(res.status, 2, res.stderr);
 	assert.ok(fs.existsSync(path.join(target, "pom.xml")));
 	assert.match(res.stdout, /Vulnerability database update/, "scan requested explicitly");
-	require("./helpers/cancelled-scan")(res,[out]);
+	// The report asked for is written. Offline on an empty cache no package could be checked: the
+	// report says so, and the run exits 2.
+	assert.doesNotMatch(res.stdout + res.stderr, /Scan cancelled|Scan annulé/);
+	assert.match(res.stderr, /Exit code 2: no package could be checked/);
+	const doc = JSON.parse(fs.readFileSync(out, "utf8"));
+	assert.equal(doc.verification.nothingChecked, true);
+	assert.deepEqual(doc.verification.unverified.filter(g => g.unit === "package").map(g => [g.cause, g.count]), [["not-saved", 3]]);
+	assert.match(res.stdout, /⚠ Not checked: 3 of 3 packages \(Maven\) — not in the saved data/);
 	fs.rmSync(root, { recursive: true, force: true });
 });
 

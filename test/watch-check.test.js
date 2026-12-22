@@ -40,7 +40,7 @@ test('an incomplete check never replaces the hosted copy', async t => {
 	r = await checkEntry(settings, { notify: false, injected: { runScan: scan([], ['the Docker Engine did not answer']), pushHosted } });
 	assert.equal(r.complete, false);
 	assert.equal(pushes.length, 1, 'a partial inventory is not sent');
-	assert.equal(r.hosted.pushed, false); assert.match(r.hosted.skipped, /incomplete/);
+	assert.equal(r.hosted.pushed, false); assert.match(r.hosted.skipped, /could not be read whole/);
 	const state = store.readState('system', 'db');
 	assert.deepEqual([state.hosted.revision, state.hosted.digest], [1, 'd1'], 'the last hosted copy is kept');
 	assert.ok(state.hosted.skippedAt);
@@ -430,7 +430,7 @@ test('a check whose target no covering source checked resolves nothing and is "n
 	// The status page says it, not "up to date".
 	const view = require('../lib/reports/status/view.js');
 	const page = String(view.render({ schema: 'vigievuln-watch-status/1', generatedAt: new Date().toISOString(), entries: [entryStatus] }, { lang: 'en', now: Date.now() }));
-	assert.match(page, /Not assessed/);
+	assert.match(page, /No package checked/);
 	assert.doesNotMatch(page, /state ok/);
 	// Checked again with the packages covered: now resolved.
 	const back = await checkEntry(settings, { notify: false, injected: { runScan: scan([]) } });

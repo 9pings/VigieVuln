@@ -120,7 +120,13 @@ test('the corpus builds every scan type, offline, and both renderers accept each
 	await t.test('incomplete scan', () => {
 		const doc = docOf('incomplete');
 		assert.equal(doc.summary.scanReliable, false);
-		assert.ok(doc.cve.length >= 1 && doc.warnings.some(w => w.kind === 'failure'));
+		// The verification says it (lib/freshness/verification.js): the Alpine image's package, absent from the saved data, is not checked;
+		// the Debian image stands, with its finding.
+		assert.equal(doc.verification.state, 'partial');
+		assert.deepEqual(doc.verification.coordinates, { total: 2, verified: 1, unverified: 1, notCheckable: 0 });
+		assert.deepEqual(doc.verification.unverified.map(g => [g.unit, g.cause, g.items]), [['package', 'not-saved', ['zlib@1.3.1-r0']]]);
+		assert.deepEqual(doc.verification.targets.map(t => t.state), ['complete', 'none']);
+		assert.ok(doc.cve.length >= 1);
 	});
 
 	await t.test('baseline and changes', () => {

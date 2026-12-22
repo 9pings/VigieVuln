@@ -1,6 +1,6 @@
 Differential audit  {{entry.name}}
-  baseline: {{baselineAt}}{{#baselineIncomplete}} (incomplete){{/baselineIncomplete}}{{#files}}  {{baseline}}{{/files}}
-  current:  {{checkedAt}}{{#incomplete}} (incomplete: {{reasons}}){{/incomplete}}{{#files}}  {{current}}{{/files}}
+  baseline: {{baselineAt}}{{#baselineIncomplete}} (partly checked){{/baselineIncomplete}}{{#files}}  {{baseline}}{{/files}}
+  current:  {{checkedAt}}{{#incomplete}} ({{text}}){{/incomplete}}{{#files}}  {{current}}{{/files}}
 
   New                   {{counts.new}}
   Worse                 {{counts.worse}}

@@ -550,16 +550,21 @@ program
 	.option("--exclude-path <glob...>", "leave sub-paths out of the walk (gitignore-style glob, relative to the scanned directory); repeatable")
 	.option("--no-default-excludes", "walk everything, including node_modules/vendor/target/…")
 	.option("--verbose", "print more detail while scanning")   // -v is the version flag; verbose is long-form only
-	.option("--force-update", "revalidate all consulted online sources, retaining cached data on failure")
-	.option("--reuse-stable-advisories", "reuse cached individual advisories unchanged for at least the configured age", true)
-	.option("--no-reuse-stable-advisories", "refresh older individual advisories using normal cache lifetimes")
-	.option("--stable-advisory-age-days <days>", "minimum unchanged advisory age for reuse (default: 365)", Number)
+	// Freshness: one strategy and two durations (lib/freshness/options.js); the former options are aliases for one minor version.
+	.option("--freshness <strategy>", "online (default), cached, offline or strict: how saved data is used and when a report is complete (table below)")
+	.option("--refresh-after <[family|source=]duration>", "ask a source again past this age: 90s, 30m, 6h, 7d, 0 (always) or never; e.g. nvd=24h (repeatable)", (v, p) => [...(p || []), v])
+	.option("--max-age <[family|source=]duration>", "a saved check older than this no longer counts (its results stay, dated); e.g. 30d, kev=72h (repeatable)", (v, p) => [...(p || []), v])
+	.option("--quiet", "print only the findings and the verification statement")
+	.addOption(new (require("commander").Option)("--force-update", "former name of --refresh-after 0").hideHelp())
+	.addOption(new (require("commander").Option)("--reuse-stable-advisories", "ignored: a record unchanged for a year is reused by the freshness policy").default(true).hideHelp())
+	.addOption(new (require("commander").Option)("--no-reuse-stable-advisories", "ignored").hideHelp())
+	.addOption(new (require("commander").Option)("--stable-advisory-age-days <days>", "ignored").argParser(Number).hideHelp())
 	// Defaults: report + transitive + allLibs all ON. Use --no-* to disable.
 	.option("--no-report", "write no output file; the scan, the terminal summary and the --fail-on gate still run (CI gate)")
 	.option("--no-transitive", "skip transitive dependency resolution")
 	.option("--no-all-libs", "skip the registry queries: newer versions (outdated check) and presence on Maven Central")
 	.option("--no-osv", "skip OSV.dev, the aggregated open-source advisory database")
-	.option("--advisory-query-ttl <hours>", "hours before refreshing advisory consultations (0–8760; default 4; 0 always refreshes)")
+	.addOption(new (require("commander").Option)("--advisory-query-ttl <hours>", "former name of --refresh-after advisories=<hours>h").hideHelp())
 	.option("--no-ruby-advisories", "skip the Ruby advisory database for RubyGems dependencies (rubysec/ruby-advisory-db, the data `bundler-audit` reads: advisories OSV does not carry)")
 	.option("--no-packagist-audit", "skip the Packagist security advisories for Composer dependencies (the data `composer audit` queries: CVEs that OSV carries without Composer coordinates)")
 	.option("--no-nvd", "skip NIST NVD enrichment of matched CVEs")
@@ -569,7 +574,7 @@ program
 	.option("--no-kev", "skip CISA KEV (known-exploited) enrichment")
 	.option("--no-euvd", "skip ENISA EUVD enrichment (EUVD ID and ENISA catalogue of exploited vulnerabilities)")
 	.option("--no-gcve", "skip independent GCVE advisory collection and matching")
-	.option("--gcve-offline", "use the local GCVE index without refreshing it")
+	.addOption(new (require("commander").Option)("--gcve-offline", "former name of --refresh-after gcve=never").hideHelp())
 	.option("--no-certfr", "skip CERT-FR (ANSSI) advisory references")
 	// Output family: each --report-<type> takes an OPTIONAL path (omit → default name
 	// under --report-output). With NO --report-* flag at all, HTML + findings JSON are written
@@ -588,15 +593,14 @@ program
 	.option("--fail-on <level>", "exit 1 when a production finding reaches <level>: low, medium, high, critical, kev (known exploited) or none, or eol for an end-of-life runtime or framework; combine with commas", "none")
 	.option("--baseline <file>", "compare this scan with a previous findings.json (adds the changes chapter)")
 	.option("--fail-on-new", "exit 1 when a production CVE finding is new since --baseline")
-	.option("--fail-on-incomplete [capabilities]", "exit 2 when a check is incomplete for these capabilities: inventory, advisories, recipes, sources (default: inventory,advisories,sources)")
+	.option("--fail-on-incomplete [capabilities]", "exit 2 when the report is partly checked for these capabilities: inventory, advisories, recipes, sources (default: inventory,advisories,sources); the report is written")
 	.option("--no-checksums", "don't write a SHA256SUMS integrity manifest alongside the report files")
 	.option("--ignore <file>", "triage file: CVE IDs and coordinate globs to suppress")
 	.option("--vex <file>", "read a CSAF VEX document and suppress what it marks not affected or fixed")
 	.option("--licenses", "detect licenses and check the copyleft policy (off by default)")
-	.option("--offline", "no network: use cached CVE/OSV/NVD/EPSS/KEV/POM data only")
-	.option("--timeout <duration>", "stop network lookups after this running time (90s, 15m, 2h); the report is still written, marked incomplete with what was not done")
+	.option("--offline", "no network: the saved data, as it is (= --freshness offline)")
+	.option("--timeout <duration>", "stop network lookups after this running time (90s, 15m, 2h); the report is still written and says what was not checked")
 	.option("--source-timeout <source=duration,...>", "time budget per source, e.g. nvd=5m,osv=10m; a spent budget stops that source only")
-	.option("--reuse-cache", "use cached answers whatever their age (within --max-advisory-age); ask sources only for what is not cached")
 	.option("--no-nvd-mirror", "do not fall back to the fkie-cad/nvd-json-data-feeds mirror when NVD does not answer")
 	.option("--retries <n>", "retries before a data source is marked unavailable, waiting 5+n s each; 0 for none", "5")
 	.option("--proxy-cache <url|vigievuln|default>", "shared data-source cache or official VigieVuln proxy")
@@ -623,16 +627,16 @@ program
 	.option("--force", "allow replacing a non-empty --target directory; with --import-cache --replace, skip the backup")
 	.option("-o, --report-output <dir>", "report output directory", "./vigievuln-report")
 	.option("--ignore-test", "leave test-scoped dependencies out of the report")
-	.option("--cve-refresh", "download the CVE database again")
-	.option("--cve-offline", "use the cached CVE index only (no download)")
+	.addOption(new (require("commander").Option)("--cve-refresh", "former name of --refresh-after cveproject=0").hideHelp())
+	.addOption(new (require("commander").Option)("--cve-offline", "former name of --refresh-after cveproject=never").hideHelp())
 	.option("--osv-db", "enable matching against locally stored OSV advisories")
 	.option("--no-osv-db", "skip range matching against locally stored OSV advisories")
-	.option("--osv-db-refresh", "revalidate OSV package/version queries online")
+	.addOption(new (require("commander").Option)("--osv-db-refresh", "former name of --refresh-after osv=0").hideHelp())
 	.option("--snyk", "run Snyk on the cleaned POMs and merge its findings into the report (requires --target)")
 	.option("--typosquat", "flag npm and PyPI dependencies whose name is one edit away from a popular package (heuristic typosquat/slopsquat detection)")
 	.option("--no-retire", "skip the retire.js scan of vendored JavaScript")
 	.option("--no-vendored-js-inventory", "list only the vulnerable vendored JavaScript libraries, not every one identified")
-	.option("--retire-refresh", "ignore the retire.js cache and scan again")
+	.addOption(new (require("commander").Option)("--retire-refresh", "former name of --refresh-after retire=0").hideHelp())
 	.option("--transitive-depth <n>", "maximum depth of transitive resolution", "20")
 	.option("--ecosystem <list>", "auto, all, or a comma-separated list of codec IDs", "auto")
 	.option("--app-plugins <list>", "auto, none, all, or a comma-separated list of bundled application plugins", "auto")
@@ -655,7 +659,7 @@ program
 	.option("--wp-checksums <file>", "local api.wordpress.org core checksums JSON snapshot to compare the WordPress core files against")
 	.option("--wp-checksums-live [url]", "fetch the official api.wordpress.org core checksums live and compare the WordPress core files; divergences are diagnostics, not CVEs")
 	.option("--wp-checksums-locale <locale>", "locale of the WordPress distribution checksums reference", "en_US")
-	.option("--max-advisory-age <duration>", "reject advisory snapshots older than this (e.g. 72h, 30d); the snapshot must declare its collection date")
+	.addOption(new (require("commander").Option)("--max-advisory-age <duration>", "former name of --max-age").hideHelp())
 	.option("--no-maven", "skip the Maven codec")
 	.option("--no-gradle", "skip the Gradle codec")
 	.option("--no-npm", "skip the npm codec")
@@ -696,10 +700,11 @@ program.addHelpText("after", `
   -d  eol nvd nvd-mirror osv packagist-audit ruby-advisories epss kev euvd gcve certfr retire transitive all-libs checksums
       osv-db report vendored-js-inventory default-excludes
       maven gradle npm yarn nuget composer pypi go ruby cargo cpp js jars binaries certs hidden-text images
-  -a  images licenses eol-support typosquat snyk osv-db nvd-cpe-match cve-refresh
-      cve-offline gcve-offline osv-db-refresh retire-refresh
+  -a  images licenses eol-support typosquat snyk osv-db nvd-cpe-match
   e.g.  vigievuln scan . -d nvd,epss,certs -a licenses,typosquat -o ./audit
-  --help-all lists the individual flags these replace.  Full guide: docs/USAGE.md`);
+  --help-all lists the individual flags these replace.  Full guide: docs/USAGE.md
+
+${require("./lib/freshness/options").HELP}`);
 // -d / -a fold thirty-six boolean flags into two lists. The flags still WORK — hiding them
 // costs nothing and breaks no existing script, whereas removing them would break every one
 // in the wild to achieve the same one-screen help. --help-all shows them.
@@ -708,7 +713,7 @@ if (!process.argv.includes("--help-all")) {
 	const { ADMIN_FLAGS, REPORTS } = require("./lib/cli-groups");
 	const folded = new Set([...foldedFlags(), ...ADMIN_FLAGS, ...REPORTS.map(r => `--report-${r}`),
 		"--images", "--report-template", "--report-var", "--report-url", "--report-html-legacy", "--image-retire", "--no-image-retire", "--image-platform", "--reuse-stable-advisories", "--no-reuse-stable-advisories", "--stable-advisory-age-days", "--proxy-rate-limit-wait-ms",
-		"--source", "--list-app-plugins", "--scan-context", "--private-component", "--public-component", "--wordfence-live", "--wordfence-feed", "--drupal-advisories", "--wordfence-feed-url", "--drupal-advisories-live", "--prestashop-advisories", "--prestashop-advisories-live", "--typo3-advisories", "--typo3-advisories-live", "--spip-advisories", "--spip-advisories-live", "--wp-checksums", "--wp-checksums-live", "--wp-checksums-locale", "--max-advisory-age", "--source-timeout", "--reuse-cache", "--vigievuln-proxy", "--fail-on-incomplete", "--proxy-cache-token", "--advisory-query-ttl", "--prepare-offline", "--output"]);
+		"--source", "--list-app-plugins", "--scan-context", "--private-component", "--public-component", "--wordfence-live", "--wordfence-feed", "--drupal-advisories", "--wordfence-feed-url", "--drupal-advisories-live", "--prestashop-advisories", "--prestashop-advisories-live", "--typo3-advisories", "--typo3-advisories-live", "--spip-advisories", "--spip-advisories-live", "--wp-checksums", "--wp-checksums-live", "--wp-checksums-locale", "--source-timeout", "--vigievuln-proxy", "--fail-on-incomplete", "--proxy-cache-token", "--prepare-offline", "--output"]);
 	for (const opt of program.options) if (folded.has(opt.long)) opt.hidden = true;
 } else {
 	process.argv = process.argv.map(a => a === "--help-all" ? "--help" : a);
@@ -847,10 +852,6 @@ if (options.offline && options.snyk) {
 	console.error(chalk.red('❌  --snyk requires network access and cannot be combined with --offline.'));
 	process.exit(1);
 }
-if (options.advisoryQueryTtl !== undefined && (!/^(?:0|[1-9]\d*)$/.test(String(options.advisoryQueryTtl)) || Number(options.advisoryQueryTtl) > 8760)) {
-	console.error(chalk.red('❌  --advisory-query-ttl must be an integer from 0 to 8760 hours.'));
-	process.exit(2);
-}
 if (options.imagePlatform && (() => { try { require('./lib/images/registry').parsePlatform(options.imagePlatform); return false; } catch { return true; } })()) {
 	console.error(chalk.red('❌  --image-platform must be os/architecture[/variant] or os(osversion)/architecture[/variant].'));
 	process.exit(2);
@@ -865,18 +866,18 @@ if (options.imagesOnly) {
 	options.hiddenText = false;
 	if (program.getOptionValueSource('reportOutput') !== 'cli') options.reportOutput = "./vigievuln-report-images";
 }
-options.advisoryQueryTtlMs = options.advisoryQueryTtl === undefined ? 4 * 3600 * 1000 : Number(options.advisoryQueryTtl) * 3600 * 1000;
-try { options.maxAdvisoryAgeMs = options.maxAdvisoryAge != null && options.maxAdvisoryAge !== false ? require('./lib/advisories/freshness').parseMaxAge(options.maxAdvisoryAge) : 0; }
-catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exit(2); }
+// The freshness policy of the run: --freshness, --refresh-after, --max-age, the configuration's
+// `freshness` section and the options they replace (lib/freshness/options.js).
 if (options.forceUpdate && (options.offline || options.exportAnonymized || options.prepareProject)) {
 	console.error(chalk.red('❌  --force-update requires an online scan or cache preparation.'));
 	process.exit(2);
 }
-require('./lib/cache/policy').setForceUpdate(!!options.forceUpdate);
-if (options.stableAdvisoryAgeDays !== undefined && (!Number.isSafeInteger(options.stableAdvisoryAgeDays) || options.stableAdvisoryAgeDays < 1 || options.stableAdvisoryAgeDays > 36500)) {
-	console.error(chalk.red('❌  --stable-advisory-age-days must be an integer from 1 to 36500.'));
-	process.exit(2);
-}
+try { ({ policy: options.freshnessPolicy, notices: options.freshnessNotices } = require('./lib/freshness/options').policyFromOptions(options)); }
+catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exit(2); }
+// The lanes' lifetime of saved consultations follows the policy; no lane bounds what it reads.
+options.advisoryQueryTtlMs = require('./lib/freshness/options').laneTtl(options.freshnessPolicy);
+options.maxAdvisoryAgeMs = 0;
+for (const [key, value] of Object.entries(require('./lib/freshness/options').laneFlags(options.freshnessPolicy))) if (value) options[key] = true;
 let profileWarnings = [], profileNotices = [];
 try {
 	const explicit = name => program.getOptionValueSource(name) === 'cli' || (name === 'osvDb' && String(options.activate || '').split(',').includes('osv-db'));
@@ -2495,14 +2496,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		}
 	}
 
-	for (const warning of scanWarnings.slice(advisoryWarningStart)) {
-		if (warning.severity !== 'info' && warning.affectsCompleteness !== false && reliability.warningKind(warning) !== 'limit' &&
-			['source-unavailable','source-stale','osv-coverage'].includes(warning.type)) warning.reliabilityFailure=true;
-	}
+	// Every package/version to check, with the dated checks of each source (lib/freshness/verification.js).
 	scanWarnings.push(...discoveryCoverage.assessAll(resolved,{store:cveStore,options,
-		nativeSources:matchedNativeSources,completeSources:completeDiscoverySources,reviewed:reviewedMatched,
-		// Offline, a source without saved data may be the second source a package lacks: said as such (partial).
-		sourceFailure:scanWarnings.some(reliability.sourceFailed) || (offline && scanWarnings.some(require('./lib/scan/freshness').savedDataWarning)),...privateDiscovery}));
+		nativeSources:matchedNativeSources,completeSources:completeDiscoverySources,reviewed:reviewedMatched,...privateDiscovery}));
 	// 4e. EPSS — exploit-prediction percentile for each matched CVE (FIRST.org).
 	if (willEpss) {
 		const st = progress.start("EPSS (FIRST.org)");
@@ -2821,13 +2817,9 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	if (recordSummary.warning) scanWarnings.push(recordSummary.warning);
 	sourceConsultations.push(recordSummary.coverage);
 	{ const split=require('./lib/scan/diagnostics').partitionDiagnostics(scanWarnings); scanWarnings=split.warnings; scanNotices.push(...split.notices); }
-	// Limits of the input or of the sources are what was assessed, not issues (lib/scan/reliability.js).
-	// Offline, the saved-data statements are one warning (lib/scan/freshness.js), as in the report.
-	{
-		const freshness = require('./lib/scan/freshness'), folded = freshness.fold(scanWarnings, freshness.merge([discoveryCoverage.freshness(), imageState.freshness]), {offline, lang: options.lang, targetName: id => { const artifact = imageState.artifacts.find(a => a.id === id); return artifact ? require('./lib/artifacts/system-report').targetName(artifact) : null; }});
-		terminal.printScanWarnings(folded.warnings);
-		terminal.printFreshness(folded.freshness, options.lang);
-	}
+	// What was assessed: the notes on the input and the sources (lib/scan/reliability.js); a source's silence
+	// is no note of its own here, the verification says what it left unchecked at the end.
+	if (!options.quiet) terminal.printScanWarnings(require('./lib/freshness/from-scan').settleWarnings(scanWarnings, {offline}).filter(w => !require('./lib/freshness/from-scan').warningRole(w, offline).role));
 
 	// License assessment — Maven licenses come (network-free) from cached POMs;
 	// the registry passes already filled licenseFindings for the other ecosystems.
@@ -2917,7 +2909,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	if (imageAcquisitionFailed) scanWarnings.push(reliability.coverageWarning('A requested image could not be acquired or assessed.'));
 	for (const c of appState.coverage.filter(reliability.incompleteCheck)) {
 		const reason=appState.diagnostics.find(d=>d.applicationId===c.applicationId && d.code===c.diagnostic)?.message;
-		scanWarnings.push(reliability.coverageWarning(`Incomplete ${c.capability} check for ${c.applicationId} (${c.sourceId || c.diagnostic || c.execution}).${reason ? ' '+reason : ''}`));
+		// The check itself is the verification's (lib/freshness/from-scan.js checkRole): its warning says it, once.
+		scanWarnings.push(reliability.coverageWarning(`Incomplete ${c.capability} check for ${c.applicationId} (${c.sourceId || c.diagnostic || c.execution}).${reason ? ' '+reason : ''}`, {check: true, collector: c.collector || c.sourceId, applicationId: c.applicationId}));
 	}
 	const reportWarnings = [
 		...triageWarnings,
@@ -2984,13 +2977,13 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				options, offline }),
 			policy: require('./lib/freshness/policy').current(), offline, targetName });
 	}
-	// Offline the saved data is taken as it is: what it lacks, and the date of the oldest check of a
-	// package/version, are one warning, a limit (lib/scan/freshness.js); the table goes to findings.json.
+	// The verification decides completeness: a source's silence is a note, VigieVuln's own failures stay failures
+	// (lib/freshness/from-scan.js settleWarnings). The checked-coordinates table stays in findings.json.
 	{
 		const freshness = require('./lib/scan/freshness');
-		const folded = freshness.fold(reportWarnings, freshness.merge([discoveryCoverage.freshness(), imageState.freshness]), {offline, lang: options.lang, targetName: id => { const artifact = imageState.artifacts.find(a => a.id === id); return artifact ? require('./lib/artifacts/system-report').targetName(artifact) : null; }});
-		reportWarnings.splice(0, reportWarnings.length, ...folded.warnings);
-		projectInfo.freshness = folded.freshness;
+		reportWarnings.splice(0, reportWarnings.length, ...require('./lib/freshness/from-scan').settleWarnings(reportWarnings, {offline,
+			coverage: [...imageState.artifacts.flatMap(a => a.coverage || []), ...appState.coverage]}));
+		projectInfo.freshness = {mode: offline ? 'offline' : 'online', ...(freshness.merge([discoveryCoverage.freshness(), imageState.freshness]) || freshness.summarize([]))};
 	}
 	// Freshness is provenance, not a source outage. Keep the evidence in JSON
 	// and scan context, without classifying normal provenance as failed work.
@@ -3012,41 +3005,20 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 
 	const warmingOnly=options.importAnonymized && options.report===false && (!options.failOn || options.failOn==='none') && !options.failOnNew;
-	// A scan that a failure of VigieVuln or of a source left incomplete publishes its report
-	// marked incomplete (chapter 0 lists every failure, summary.scanReliable is false). A limit
-	// of the input or of the sources is information on what was assessed, never incompleteness
-	// (lib/scan/reliability.js). The scan is cancelled only when nothing reliable can be shown,
-	// or when --fail-on-incomplete requires a capability a failure left incomplete.
-	const strictCapabilities = options.failOnIncomplete
-		? (options.failOnIncomplete === true ? "inventory,advisories,sources" : String(options.failOnIncomplete)).split(",").map(x => x.trim()).filter(Boolean)
-		: [];
-	const publication = reliability.publication(reportWarnings, { inventoryCount: resolved.size + appState.inventory.length, strict: strictCapabilities });
+	// The report is always written (lib/freshness/outcome.js): a partial verification says what was not checked;
+	// exit 2 when nothing could be checked, or when --fail-on-incomplete, the strict strategy or --fail-on kev
+	// asks for what was not. The scan is cancelled only when a failure left no inventory at all.
+	let strictCapabilities;
+	try { strictCapabilities = require('./lib/freshness/outcome').requiredCapabilities(options.failOnIncomplete); }
+	catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exitCode = 2; console.error(cancellationText([], options.lang)); return; }
+	const publication = reliability.publication(reportWarnings, { inventoryCount: resolved.size + appState.inventory.length });
 	if (!warmingOnly && publication.cancel) {
 		console.error(cancellationText(publication.reasons,options.lang));
 		process.exitCode=2;
 		return;
 	}
-	if (options.failOnIncomplete) {
-		const { requiredCoverageComplete } = require("./lib/scan/coverage");
-		const raw = options.failOnIncomplete === true ? "inventory,advisories,sources" : String(options.failOnIncomplete);
-		const required = [...new Set(raw.split(",").map(x => x.trim()).filter(Boolean))];
-		const known = new Set(["inventory", "advisories", "recipes", "sources"]);
-		// Application (CMS/framework) coverage is required when an application was inventoried or
-		// explicitly requested. A project without one has no application check to complete.
-		const applicationCoverageRequired = appState.coverage.length > 0 || !["auto", "none"].includes(String(options.appPlugins || "auto"));
-		if (!required.length || required.some(x => !known.has(x))) {
-			console.error(chalk.red(`❌  invalid --fail-on-incomplete capabilities: ${raw}`));
-			process.exitCode = 2;
-			console.error(cancellationText([],options.lang));
-			return;
-		} else if (imageAcquisitionFailed || require("./lib/artifacts/scan").incompleteCapabilities(imageState,required).length || ((required.includes("inventory") || required.includes("sources")) && (mavenDepthLimited || reportWarnings.some(w => (w.type === "dependency-coverage" || w.type === "go-coverage") && reliability.warningKind(w) !== "limit"))) || (required.includes("sources") && (sourceHealth.unreportedOutages(enrichmentRequestKeys).length || sourceHealth.unreportedStale(enrichmentRequestKeys).some(s=>s.blocking) || reportWarnings.some(w => w.affectsCompleteness !== false && reliability.warningKind(w) !== "limit" && (w.type === "source-unavailable" || w.type === "source-stale" || w.type === "osv-coverage" || w.type === "packagist-advisory-data-unknown")))) || (applicationCoverageRequired && !requiredCoverageComplete(appState.coverage, required.filter(x => x !== "sources")))) {
-			ui.section("Coverage gate");
-			console.log(chalk.red(`✗ required scan checks incomplete: ${required.join(", ")}`));
-			process.exitCode = 2;
-			console.error(cancellationText(reportWarnings.filter(w=>w.affectsCompleteness!==false && reliability.warningKind(w)!=='limit'),options.lang));
-			return;
-		}
-	}
+	const verificationOutcome = warmingOnly ? { exit2: false, reasons: [] }
+		: require('./lib/freshness/outcome').outcome(projectInfo.verification, { required: strictCapabilities, failOn: options.failOn });
 
 	// Differential audit vs --baseline: build the current findings doc once, diff it
 	// against the prior export → a `diff` block for the report + JSON export, and a
@@ -3238,6 +3210,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		} catch (err) { ui.warn(`checksum manifest skipped: ${err.message}`); }
 	}
 
+	// The verification, in three lines at most (lib/freshness/statement.js), before the files written.
+	terminal.printVerification(projectInfo.verification, options.lang);
 	if (wrote.length) {
 		terminal.printOutput(wrote);
 	} else if (options.report === false) {
@@ -3257,7 +3231,6 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		console.log();
 	}
 
-	if (publication.incomplete) console.error(chalk.yellow("\n  ⚠ " + reliability.incompleteNotice(publication.blockers, options.lang)));
 
 	// CI gating — set a non-zero exit code (after all reports/exports are written)
 	// when a production finding meets the --fail-on threshold, OR (--fail-on-new) when
@@ -3287,6 +3260,10 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		} else if (verbose) {
 			ui.info(chalk.dim(`gate: no blocking finding`));
 		}
+	}
+	if (verificationOutcome.exit2) {
+		console.error(chalk.yellow(require('./lib/freshness/outcome').exitLine(verificationOutcome, options.lang)));
+		process.exitCode = 2;
 	}
 	if (exportFailed) process.exitCode = 2;
 	return {imageReferences:imageState.references,cveIds:[...new Set(cveMatches.map(m=>m.cve?.id).filter(id=>/^CVE-\d{4}-\d{4,7}$/.test(id||'')))]};

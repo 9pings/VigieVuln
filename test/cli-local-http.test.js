@@ -13,6 +13,19 @@ function run(args,root,env={}) {
   child.on('error',reject);child.on('close',status=>resolve({status,stdout,stderr}));
  });
 }
+// OSV answered through the anonymous proxy: lodash is checked, and that suffices (a second advisory
+// source is no longer required): the report is complete, the run exits 0.
+function checkedByOsv(scan,report){
+ assert.equal(scan.status,0,scan.stdout+scan.stderr);
+ assert.doesNotMatch(scan.stdout+scan.stderr,/Coverage incomplete|Scan cancelled/);
+ const doc=JSON.parse(fs.readFileSync(report,'utf8'));
+ assert.equal(doc.verification.state,'complete',JSON.stringify(doc.verification.unverified));
+ assert.equal(doc.summary.scanReliable,true);
+ assert.deepEqual(doc.verification.units.map(u=>[u.id,u.state,u.by]),[['lodash@4.17.20','verified','osv']]);
+ assert.ok(!doc.warnings.some(w=>w.code==='package-advisory-coverage'),JSON.stringify(doc.warnings));
+ assert.match(scan.stdout,/✓ Complete as of \d{4}-\d{2}-\d{2} · 1 package checked/);
+ return doc;
+}
 test('anonymous HTTP setup, seed and online scan require consent and never send an inherited key',async t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-http-flow-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -58,12 +71,9 @@ test('anonymous HTTP setup, seed and online scan require consent and never send 
  const project=path.join(root,'project');fs.mkdirSync(project);fs.writeFileSync(path.join(project,'package.json'),JSON.stringify({name:'fixture',version:'1.0.0',dependencies:{lodash:'4.17.20'}}));
  const report=path.join(root,'report.json');
  const scan=await run(['scan',project,'--advisory-query-ttl','0','--no-gcve','--no-euvd','--no-certfr','--no-nvd','--no-epss','--no-eol','--no-kev','--no-retire','--no-all-libs','--no-transitive','--report-json',report],root);
- // The anonymous proxy serves OSV but no second advisory source: the scan publishes
- // its report marked incomplete, with the OSV finding and the coverage gap listed.
  assert.ok(hits.some(x=>x.path==='/v1/resource'));
- const {doc}=require('./helpers/incomplete-scan')(scan,report);
+ const doc=checkedByOsv(scan,report);
  assert.ok(doc.cve.some(c=>c.id==='CVE-2024-12345'),JSON.stringify(doc.cve));
- assert.ok(doc.warnings.some(w=>w.code==='package-advisory-coverage'&&w.items.some(i=>i.id==='lodash@4.17.20')),JSON.stringify(doc.warnings));
  assert.ok(hits.every(x=>!x.authorization && !x.token),'no stored credential is transmitted to anonymous server');
  const before=hits.length;
  const other=await run(['scan',project,'--proxy-cache',`http://localhost:${server.address().port}`],root);
@@ -114,7 +124,6 @@ test('explicit login records anonymous mode without changing the saved key; stat
  const report=path.join(root,'report.json');
  const scan=await run(['scan',project,'--advisory-query-ttl','0','--no-gcve','--no-euvd','--no-certfr','--no-nvd','--no-epss','--no-eol','--no-kev','--no-retire','--no-all-libs','--no-transitive','--report-json',report],root);
  assert.ok(hits.some(x=>x.url==='/v1/resource'));assert.ok(hits.every(x=>!x.authorization && !x.token));
- // OSV answered through the anonymous proxy, no second source did: published, marked incomplete.
- const {doc}=require('./helpers/incomplete-scan')(scan,report);
- assert.ok(doc.warnings.some(w=>w.code==='package-advisory-coverage'&&w.items.some(i=>i.id==='lodash@4.17.20'&&i.detail==='a second advisory source')),JSON.stringify(doc.warnings));
+ const doc=checkedByOsv(scan,report);
+ assert.deepEqual(doc.cve,[]);
 });

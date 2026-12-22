@@ -1,9 +1,10 @@
 'use strict';
-// --max-advisory-age bounds the saved data of the CVE list (local list, native records, relay rows), of
-// GCVE, of the NVD product consultations and of endoflife.date as every other saved answer: offline or
-// as the fallback of a failed refresh, data older than the bound is not used (as if nothing were saved,
-// and the lane says why); online, data within its TTL but older than the bound is asked again. Offline, the lane's
-// statement is a limit carrying `savedData` (folded into the scan's one freshness warning).
+// --max-advisory-age (now an alias of --max-age) no longer sets aside the saved data of the CVE list (local
+// list, native records, relay rows), of GCVE, of the NVD product consultations or of endoflife.date: offline
+// or as the fallback of a failed refresh, the saved data is read whatever its age and carries its date, so
+// that the verification judges whether the check counts (lib/freshness/verification.js). Online, data within
+// a lane's own TTL but past the run's max-age is asked again: its check would not count. Offline, a lane with
+// nothing saved still says so (kind 'limit', savedData state 'missing').
 const root = require('./helpers/isolated-cache')('max-age-lanes-b');
 const {test, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
@@ -23,15 +24,9 @@ globalThis.fetch = async () => { throw Error('network'); };
 const HOUR = 3600000, DAY = 24 * HOUR, realNow = Date.now;
 let shift = 0;
 Date.now = () => realNow() + shift;
-const BOUND = {maxAgeMs: HOUR}, TOO_OLD = /older than --max-advisory-age/;
-// Offline, a refusal is a limit with its saved data: source, state 'too-old' and the date of what was refused.
-function offlineRefusal(item, source) {
-	assert.equal(item.kind, 'limit');
-	assert.equal(item.savedData?.source, source);
-	assert.equal(item.savedData.state, 'too-old');
-	assert.ok(Math.abs(item.savedData.fetchedAt - realNow()) < 120000, 'the date of the refused data');
-	return true;
-}
+const BOUND = {maxAgeMs: HOUR};
+// The date a lane states for data saved at the start of the test (the clock is then shifted).
+const savedNow = at => assert.ok(Math.abs(at - realNow()) < 120000, `the date of the saved data (${at})`);
 afterEach(() => { shift = 0; policy.setRefreshPolicy({}); });
 
 let serial = 0;
@@ -59,41 +54,48 @@ async function localList(cacheDir, raws) {
 
 // ---- CVE list: the local list -----------------------------------------------------------------------------------
 
-test('CVE list: offline, a local list older than --max-advisory-age is not used', async () => {
+test('CVE list: offline, a local list older than --max-advisory-age is still read, with its date', async () => {
 	const cacheDir = dir();
 	await localList(cacheDir, [log4j]);
 	shift = 300 * DAY;
 	assert.equal((await download.ensureCveIndex({cacheDir, offline: true})).meta.releaseTag, 'fixture', 'without a bound, the saved list is read offline');
 	policy.setRefreshPolicy(BOUND);
-	await assert.rejects(download.ensureCveIndex({cacheDir, offline: true}), error => TOO_OLD.test(error.message) && offlineRefusal(error, 'cveproject'));
+	const list = await download.ensureCveIndex({cacheDir, offline: true});
+	assert.equal(list.meta.releaseTag, 'fixture', 'the bound does not set the saved list aside');
+	savedNow(download.cveIndexDate(list.meta));
+	assert.equal(download.cveIndexTooOld(cacheDir), null);
+	await assert.rejects(download.ensureCveIndex({cacheDir: dir(), offline: true}), error => error.kind === 'limit' && error.savedData?.state === 'missing');
 });
 
-test('CVE list: online, a list within its TTL but older than --max-advisory-age is downloaded again, and a failed download is no fallback', async () => {
+test('CVE list: online, a list within its TTL but older than --max-advisory-age is downloaded again', async () => {
 	const cacheDir = dir();
 	await localList(cacheDir, [log4j]);
 	shift = 2 * DAY;
 	assert.equal(download.isCveIndexFresh(30 * 24, cacheDir), true);
 	assert.equal((await download.ensureCveIndex({cacheDir, ttlMs: 30 * DAY})).meta.releaseTag, 'fixture', 'within its TTL, the list is used without asking');
 	policy.setRefreshPolicy(BOUND);
-	assert.equal(download.isCveIndexFresh(30 * 24, cacheDir), false, 'a TTL longer than the bound kept the list');
-	await assert.rejects(download.ensureCveIndex({cacheDir, ttlMs: 30 * DAY}), /network|HTTP|fetch/);
+	assert.equal(download.isCveIndexFresh(30 * 24, cacheDir), false, 'a TTL longer than the max-age does not keep the list online');
+	await assert.rejects(download.ensureCveIndex({cacheDir, ttlMs: 30 * DAY}), /network|HTTP|fetch/, 'the list is downloaded again');
+	assert.equal((await download.ensureCveIndex({cacheDir, offline: true})).meta.releaseTag, 'fixture', 'and the saved list stays for a run that reads it');
 });
 
-test('CVE list Maven lane: offline or after a failed refresh, an old list and old records are no answer, and the lane says why', async () => {
+test('CVE list Maven lane: offline or after a failed refresh, an old list is still read and dated', async () => {
 	// The Maven lane reads the default cache directory: the isolated root.
 	await localList(root, [log4j]);
 	const scanner = require('../lib/codecs/maven.codec').nativeScanners.find(s => s.kind === 'cve');
 	shift = 300 * DAY;
 	const offline = await scanner.scan(mavenDeps, {offline: true});
 	assert.ok(offline.matches.some(m => m.cve.id === 'CVE-2021-44228'), 'without a bound, the saved list is read offline');
-	assert.ok(Math.abs(offline.meta.fetchedAt - realNow()) < 120000, 'the lane gives the date of the data it read');
+	savedNow(offline.meta.fetchedAt);
 	policy.setRefreshPolicy(BOUND);
-	await assert.rejects(scanner.scan(mavenDeps, {offline: true}), error => TOO_OLD.test(error.message) && offlineRefusal(error, 'cveproject'));
-	await assert.rejects(scanner.scan(mavenDeps, {queryTtlMs: 365 * DAY}), error => TOO_OLD.test(error.message) && !error.savedData,
-		'a failed refresh fell back to data older than the bound (online, it stays a failure)');
+	for (const options of [{offline: true}, {queryTtlMs: 365 * DAY}]) {
+		const bounded = await scanner.scan(mavenDeps, options);
+		assert.ok(bounded.matches.some(m => m.cve.id === 'CVE-2021-44228'), 'the saved list still answers');
+		savedNow(bounded.meta.fetchedAt);
+	}
 });
 
-test('CVE list: native and projected records older than --max-advisory-age are not matched', async () => {
+test('CVE list: native and projected records older than --max-advisory-age are still matched', async () => {
 	const store = openAdvisoryStore({cacheDir: dir()});
 	try {
 		const at = Date.now();
@@ -101,19 +103,15 @@ test('CVE list: native and projected records older than --max-advisory-age are n
 			native.projectedCveEnvelope(download.extractMavenRelevantCve(log4j), at)]});
 		shift = 300 * DAY;
 		const npm = new Map([[npmDep.coordKey, npmDep]]);
-		assert.equal(native.matchCveStore(mavenDeps, store).matches.length, 1);
-		assert.equal(matchNativePackages(goDeps, store, {sources: ['cveproject']}).matches.length, 1);
-		assert.equal(native.matchNativeNpmCves(npm, store).matches.length, 1);
+		const counts = () => [native.matchCveStore(mavenDeps, store).matches.length, matchNativePackages(goDeps, store, {sources: ['cveproject']}).matches.length,
+			native.matchNativeNpmCves(npm, store).matches.length];
+		assert.deepEqual(counts(), [1, 1, 1]);
 		policy.setRefreshPolicy(BOUND);
-		assert.equal(native.matchCveStore(mavenDeps, store).matches.length, 0);
-		assert.equal(matchNativePackages(goDeps, store, {sources: ['cveproject']}).matches.length, 0);
-		assert.equal(native.matchNativeNpmCves(npm, store).matches.length, 0);
-		shift = 0;
-		assert.equal(matchNativePackages(goDeps, store, {sources: ['cveproject']}).matches.length, 1, 'a record within the bound is matched');
+		assert.deepEqual(counts(), [1, 1, 1], 'the bound does not set saved records aside');
 	} finally { store.close(); }
 });
 
-test('CVE list: the native source preparation reports saved records older than --max-advisory-age as missing, and asks again online', async () => {
+test('CVE list: the native source preparation reads saved records older than --max-advisory-age, dated, and asks again online', async () => {
 	const {prepareNativeSources} = require('../lib/advisories/native-source-prepare');
 	const cacheDir = dir(), store = openAdvisoryStore({cacheDir});
 	try {
@@ -123,15 +121,19 @@ test('CVE list: the native source preparation reports saved records older than -
 		assert.equal(before.issue, null, 'offline without a bound, the saved records are read');
 		policy.setRefreshPolicy(BOUND);
 		const offline = (await prepareNativeSources(goDeps, {cacheDir, store, offline: true, nativeSources: ['cveproject']})).coverage[0];
-		assert.equal(offline.issue, 'missing-source');
-		assert.match(offline.reason, TOO_OLD);
-		offlineRefusal(offline, 'cveproject');
+		assert.equal(offline.issue, null, 'offline, the saved records are read whatever their age');
+		assert.equal(offline.status, before.status, 'as without the bound');
+		savedNow(offline.fetchedAt);
+		assert.equal(offline.savedData, undefined);
 		let asked = 0;
 		const failing = {cveproject: async () => { asked++; throw Error('HTTP 503'); }};
 		const online = await prepareNativeSources(goDeps, {cacheDir, store, nativeSources: ['cveproject'], advisoryQueryTtlMs: 365 * DAY, nativeSourceAdapters: failing});
-		assert.equal(asked, 1, 'a TTL longer than the bound kept the saved records');
-		assert.equal(online.coverage[0].status, 'missing', 'a failed refresh fell back to records older than the bound');
-		assert.match(online.coverage[0].reason, TOO_OLD);
+		assert.equal(asked, 1, 'a TTL longer than the max-age does not keep the saved records online');
+		assert.equal(online.coverage[0].issue, 'refresh-failed');
+		assert.notEqual(online.coverage[0].status, 'missing', 'the failed refresh falls back to the saved records');
+		savedNow(online.coverage[0].fetchedAt);
+		assert.match(online.coverage[0].reason, /HTTP 503/);
+		assert.doesNotMatch(online.coverage[0].reason, /max-advisory-age/);
 		assert.equal(online.coverage[0].savedData, undefined, 'online, a failed refresh stays what it is');
 	} finally { store.close(); }
 });
@@ -152,10 +154,11 @@ test('CVE list: the package and npm relays ask again for consultations older tha
 		policy.setRefreshPolicy(BOUND);
 		await assert.rejects(refreshPackageCves(goDeps, store, {ttlMs: 30 * DAY, getResource: never}), /asked/);
 		await assert.rejects(refreshNpmCves(npm, store, {ttlMs: 30 * DAY, getResource: never}), /asked/);
+		assert.equal(matchNativePackages(goDeps, store, {sources: ['cveproject']}).matches.length, 1, 'the saved records stay usable after the failed refresh');
 	} finally { store.close(); }
 });
 
-test('CVE list: the record metric of a finding is not read from a record older than --max-advisory-age', async () => {
+test('CVE list: the record metric of a finding is read from a saved record whatever its age', async () => {
 	const cacheDir = dir(), id = 'CVE-2099-20001';
 	const store = openAdvisoryStore({cacheDir});
 	store.commit({records: [{source: 'cveproject', fetchedAt: Date.now(), document: {dataType: 'CVE_RECORD', cveMetadata: {cveId: id, state: 'PUBLISHED'},
@@ -170,7 +173,8 @@ test('CVE list: the record metric of a finding is not read from a record older t
 	policy.setRefreshPolicy(BOUND);
 	const after = finding();
 	await completeCveDescriptions([after], {cacheDir, offline: true, nvd: false, enrich: []});
-	assert.equal(after.cve.score, null);
+	assert.equal(after.cve.score, 7.8, 'the bound does not set the record aside');
+	assert.equal(after.cve.severity, 'HIGH');
 });
 
 // ---- CVE list: the record lane of catalogued products ------------------------------------------------------------
@@ -178,18 +182,23 @@ test('CVE list: the record metric of a finding is not read from a record older t
 const productFixtures = path.join(__dirname, 'fixtures', 'product-records');
 const productRecords = () => fs.readdirSync(productFixtures).map(name => JSON.parse(fs.readFileSync(path.join(productFixtures, name), 'utf8')));
 
-test('CVE record lane: a local list older than --max-advisory-age is missing, with the reason', async () => {
+test('CVE record lane: a local list older than --max-advisory-age is read offline with its date, and refreshed online', async () => {
 	const cacheDir = dir(), node = catalog.get('node');
 	await localList(cacheDir, productRecords());
-	shift = 300 * DAY;
+	shift = 2 * DAY;
 	assert.equal(records.localListState(cacheDir, node, {offline: true}).state, 'complete');
+	assert.equal(records.localListState(cacheDir, node, {advisoryQueryTtlMs: 30 * DAY}).state, 'complete', 'online, within its TTL');
 	policy.setRefreshPolicy(BOUND);
-	for (const offline of [true, false]) {
-		const state = records.localListState(cacheDir, node, {offline});
-		assert.equal(state.state, 'missing', 'missing: an online scan refreshes it, an offline one reports it as a missing list');
-		assert.match(state.reason, TOO_OLD);
-		if (offline) offlineRefusal(state, 'cveproject'); else assert.equal(state.savedData, undefined);
-	}
+	const offline = records.localListState(cacheDir, node, {offline: true});
+	assert.equal(offline.state, 'complete', 'offline, the list is read whatever its age');
+	savedNow(offline.fetchedAt);
+	assert.equal(offline.savedData, undefined);
+	const online = records.localListState(cacheDir, node, {advisoryQueryTtlMs: 30 * DAY});
+	assert.equal(online.state, 'stale', 'online, a TTL longer than the max-age does not keep it: the scan refreshes it, and reads it if that fails');
+	savedNow(online.fetchedAt);
+	const missing = records.localListState(dir(), node, {offline: true});
+	assert.equal(missing.state, 'missing');
+	assert.equal(missing.savedData?.state, 'missing');
 });
 
 test('CVE record lane: rows of a relay older than --max-advisory-age are asked again', async () => {
@@ -209,14 +218,16 @@ test('CVE record lane: rows of a relay older than --max-advisory-age are asked a
 	assert.equal(asked, first);
 	assert.equal(records.localListState(cacheDir, node, {offline: true}).state, 'complete');
 	policy.setRefreshPolicy(BOUND);
-	assert.equal(records.localListState(cacheDir, node, {offline: true}).state, 'missing');
+	const offline = records.localListState(cacheDir, node, {offline: true});
+	assert.equal(offline.state, 'complete', 'offline, the saved rows are read whatever their age');
+	savedNow(offline.fetchedAt);
 	await importProductRecordsFromRelay([node], {cacheDir, getResource, ttlMs: 30 * DAY});
-	assert.ok(asked > first, 'rows within their TTL but older than the bound were not asked again');
+	assert.ok(asked > first, 'rows within their TTL but older than the max-age are asked again');
 });
 
 // ---- NVD product consultations ------------------------------------------------------------------------------------
 
-test('NVD product consultation: a saved answer older than --max-advisory-age is no answer, offline or after a failed refresh', async () => {
+test('NVD product consultation: a saved answer older than --max-advisory-age is still used and dated, offline or after a failed refresh', async () => {
 	const {consultProduct} = require('../lib/artifacts/product-advisories');
 	const cacheDir = dir(), request = {ns: 'max-age-products', cpe: 'cpe:2.3:a:example:demo:*:*:*:*:*:*:*:*', version: '1.0.0', scheme: null};
 	const answer = async () => ({body: {vulnerabilities: []}, observed: () => ({fetchedAt: Date.now(), stale: false})});
@@ -224,14 +235,20 @@ test('NVD product consultation: a saved answer older than --max-advisory-age is 
 	shift = 300 * DAY;
 	assert.ok((await consultProduct({...request, read: answer}, {cacheDir, offline: true})).saved, 'without a bound, the saved answer is read offline');
 	policy.setRefreshPolicy(BOUND);
-	await assert.rejects(consultProduct({...request, read: answer}, {cacheDir, offline: true}), error => TOO_OLD.test(error.message) && offlineRefusal(error, 'nvd'));
-	await assert.rejects(consultProduct({...request, read: async () => { throw Error('HTTP 503'); }}, {cacheDir}),
-		error => /HTTP 503/.test(error.message) && TOO_OLD.test(error.message) && !error.savedData);
+	const offline = await consultProduct({...request, read: answer}, {cacheDir, offline: true});
+	savedNow(offline.saved.fetchedAt);
+	assert.equal(offline.error, undefined);
+	let asked = 0;
+	const failed = await consultProduct({...request, read: async () => { asked++; throw Error('HTTP 503'); }}, {cacheDir});
+	assert.equal(asked, 1, 'online, the old answer is asked again');
+	savedNow(failed.saved.fetchedAt);
+	assert.equal(failed.error, 'HTTP 503', 'the failed refresh is stated and the saved answer kept');
+	await assert.rejects(consultProduct({...request, read: answer}, {cacheDir: dir(), offline: true}), error => error.kind === 'limit' && error.savedData?.state === 'missing');
 });
 
 // ---- endoflife.date -----------------------------------------------------------------------------------------------
 
-test('endoflife.date: a saved lifecycle older than --max-advisory-age is not used, offline or after a failed refresh, and is kept', async () => {
+test('endoflife.date: a saved lifecycle older than --max-advisory-age is still used, offline or after a failed refresh', async () => {
 	const {fetchEndoflife} = require('../lib/maintenance/outdated');
 	const NOW = realNow(), cycles = [{cycle: '5.4', eol: '2020-01-01'}];
 	const cache = () => ({meta: {fetchedAt: NOW - 30 * DAY}, entries: {symfony: cycles}, fetchedAt: {symfony: NOW - 30 * DAY}});
@@ -239,13 +256,14 @@ test('endoflife.date: a saved lifecycle older than --max-advisory-age is not use
 	policy.setRefreshPolicy({maxAgeMs: DAY});
 	const refused = [];
 	const onTooOld = (product, reason) => refused.push([product, reason]);
-	assert.equal(await fetchEndoflife('symfony', cache(), {now: NOW, offline: true, onTooOld}), null);
+	assert.deepEqual(await fetchEndoflife('symfony', cache(), {now: NOW, offline: true, onTooOld}), cycles);
 	const failing = cache();
-	assert.equal(await fetchEndoflife('symfony', failing, {now: NOW, onTooOld, fetcher: async () => { throw Error('ENETUNREACH'); }}), null);
-	assert.deepEqual(failing.entries.symfony, cycles, 'the saved lifecycle is kept for a run that may use it');
-	assert.equal(refused.length, 2);
-	assert.equal(refused[0][0], 'symfony');
-	assert.match(refused[0][1], TOO_OLD);
+	let asked = 0;
+	assert.deepEqual(await fetchEndoflife('symfony', failing, {now: NOW, onTooOld, fetcher: async () => { asked++; throw Error('ENETUNREACH'); }}), cycles, 'a failed refresh falls back to the saved lifecycle');
+	assert.equal(asked, 1);
+	assert.deepEqual(failing.entries.symfony, cycles, 'the saved lifecycle is kept');
+	assert.equal(failing.fetchedAt.symfony, NOW - 30 * DAY, 'with its own date: the failed refresh does not make it look current');
+	assert.deepEqual(refused, [], 'nothing is refused for its age');
 });
 
 // ---- GCVE ---------------------------------------------------------------------------------------------------------
@@ -253,7 +271,7 @@ test('endoflife.date: a saved lifecycle older than --max-advisory-age is not use
 const gcveRaw = {cveMetadata: {vulnId: 'GCVE-1-max-age', state: 'PUBLISHED', dateUpdated: '2026-01-01T00:00:00Z'}, containers: {cna: {affected: [{packageURL: 'pkg:npm/gcve-test', versions: [{version: '1.0.0', status: 'affected'}]}], x_gcve: [{vulnId: 'GCVE-1-max-age', recordType: 'advisory'}]}}};
 const gcveDep = makeDepRecord({ecosystem: 'npm', name: 'gcve-test', version: '1.0.0'});
 
-test('GCVE: native records older than --max-advisory-age are not matched', async () => {
+test('GCVE: native records older than --max-advisory-age are still matched', async () => {
 	const {buildGcveIndex} = require('../lib/providers/gcve/local-index');
 	const store = openAdvisoryStore({cacheDir: dir()});
 	try {
@@ -261,26 +279,26 @@ test('GCVE: native records older than --max-advisory-age are not matched', async
 		await native.importGcveIndex(store, index);
 		shift = 300 * DAY;
 		const deps = new Map([[gcveDep.coordKey, gcveDep]]);
-		assert.equal(native.matchGcveStore(deps, store).matches.length, 1);
-		assert.equal(matchNativePackages(deps, store, {sources: ['gcve']}).matches.length, 1);
+		const counts = () => [native.matchGcveStore(deps, store).matches.length, matchNativePackages(deps, store, {sources: ['gcve']}).matches.length];
+		assert.deepEqual(counts(), [1, 1]);
 		policy.setRefreshPolicy(BOUND);
-		assert.equal(native.matchGcveStore(deps, store).matches.length, 0);
-		assert.equal(matchNativePackages(deps, store, {sources: ['gcve']}).matches.length, 0);
+		assert.deepEqual(counts(), [1, 1], 'the bound does not set saved records aside');
 	} finally { store.close(); }
 });
 
-test('GCVE: a saved index older than --max-advisory-age is dated and refused, offline', async () => {
+test('GCVE: a saved index older than --max-advisory-age is dated and still read offline', async () => {
 	const {buildGcveIndex, writeGcveIndex, gcveIndexDate, gcveTooOld} = require('../lib/providers/gcve/local-index');
 	const {updateGcveIndex} = require('../lib/providers/gcve/feed');
 	const cacheDir = dir(), file = path.join(cacheDir, 'gcve-data', 'index.json');
 	const index = buildGcveIndex([{gna: 1, sourceUrl: 'https://example.org/feed', collectedAt: new Date().toISOString(), complete: true, records: [gcveRaw]}]);
 	writeGcveIndex(file, index);
 	shift = 300 * DAY;
-	assert.ok(Math.abs(gcveIndexDate(index) - realNow()) < 120000);
+	savedNow(gcveIndexDate(index));
 	assert.equal(gcveTooOld(gcveIndexDate(index)), null, 'without a bound, any date');
 	assert.ok((await updateGcveIndex({cacheFile: file, offline: true})).index, 'without a bound, the saved index is read offline');
 	policy.setRefreshPolicy(BOUND);
-	assert.match(gcveTooOld(gcveIndexDate(index)), TOO_OLD);
-	assert.match(gcveTooOld(null), /undated/);
-	await assert.rejects(updateGcveIndex({cacheFile: file, offline: true}), error => TOO_OLD.test(error.message) && offlineRefusal(error, 'gcve'));
+	assert.equal(gcveTooOld(gcveIndexDate(index)), null, 'nothing is too old any more');
+	const offline = await updateGcveIndex({cacheFile: file, offline: true});
+	assert.ok(offline.index, 'the saved index is read whatever its age');
+	savedNow(gcveIndexDate(offline.index));
 });

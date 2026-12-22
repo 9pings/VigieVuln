@@ -218,7 +218,7 @@ test('automatic legacy cache stays usable offline with warning and zero network'
 	assert.equal(fs.readFileSync(f.file, 'utf8'), f.original);
 });
 
-test('legacy false-clean reproduction produces stale warnings in actual CLI JSON and HTML without external network', t => {
+test('legacy false-clean reproduction: the CLI writes a partial JSON and HTML report with the stale warning, without external network', t => {
 	const f = legacyFixture(t);
 	const cache = path.join(f.dir, '.vigie-vuln', 'advisory-snapshots');
 	fs.mkdirSync(cache, { recursive: true });
@@ -245,8 +245,18 @@ test('legacy false-clean reproduction produces stale warnings in actual CLI JSON
 		env: { ...process.env, HOME: f.dir, USERPROFILE: f.dir, VIGIEVULN_PROXY_CACHE_TOKEN: 'test-key',
 			VIGIEVULN_ENV: '', FAD_CHECKER_ENV: '', NODE_OPTIONS: `--require=${hook}`, FORCE_COLOR: '0' } });
 	assert.equal(run.status, 2, `${run.error || ''}\n${run.stderr}\n${run.stdout}`);
-	const log=require('./helpers/cancelled-scan')(run,[path.join(output,'findings.json'),path.join(output,'cve-report.html')]);
-	assert.match(log,/wordfence/i);
+	// The scan is no longer cancelled: the report is written, and partial (exit 2 under --fail-on-incomplete):
+	// the required WordPress advisories check could not be established from a stale snapshot.
+	assert.doesNotMatch(run.stdout + run.stderr, /Scan cancelled|Scan annulé/);
+	assert.ok(fs.existsSync(path.join(output, 'cve-report.html')));
+	const report=JSON.parse(fs.readFileSync(path.join(output,'findings.json'),'utf8'));
+	assert.equal(report.verification.state, 'partial');
+	assert.equal(report.summary.complete, false);
+	const stale = report.warnings.find(w => w.code === 'CMS_ADVISORY_STALE');
+	assert.ok(stale, JSON.stringify(report.warnings));
+	assert.equal(stale.kind, 'failure');
+	assert.match(stale.message, /Wordfence snapshot is stale.*HTTP 410/);
+	assert.ok(report.verification.unverified.some(g => g.unit === 'check' && g.items.some(i => /Wordfence/.test(i))), 'the verification names the check left open');
 	const calls = fs.readFileSync(callsFile, 'utf8').trim().split('\n').map(JSON.parse);
 	assert.equal(calls.length, 1, JSON.stringify(calls));
 	assert.equal(calls[0].provider, 'wordfence');

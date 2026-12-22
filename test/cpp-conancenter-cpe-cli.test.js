@@ -78,11 +78,17 @@ test('the scan reports ConanCenter packages assessed by NVD product, merged with
 	assert.deepEqual(report.provenance.notices.filter(w => /OSV was not asked by repository .* assessed by product name and version against NVD/.test(w.message)).map(w => w.component).sort(), ['hiredis', 'openssl', 'zlib']);
 	// The others keep the reason the online scan gave them: ConanCenter has no recipe under that name.
 	for (const name of ['gtest', 'libjpeg']) assert.ok(report.warnings.some(w => w.component === name && w.reason === 'conancenter-recipe-missing' && w.severity !== 'info'));
-	assert.ok(!report.warnings.some(w => w.code === 'package-advisory-coverage'), 'no source that should have answered is missing');
-	// Each package still requires OSV and a second source; the ones without are listed with their reason.
-	const coverage = report.warnings.find(w => w.code === 'package-advisory-sources');
-	assert.equal(coverage.assessed, 8);
-	assert.equal(coverage.unassessed, 4);
+	// Verification: the components of the table are checked by the CVE records' own affected entries; the
+	// four without an identity a source knows are not checkable, which never makes the report partial.
+	const v = report.verification;
+	assert.equal(v.state, 'complete', JSON.stringify(v.unverified));
+	assert.deepEqual(v.coordinates, { total: 4, verified: 4, unverified: 0, notCheckable: 4 });
+	assert.deepEqual(v.units.filter(u => u.state === 'verified').map(u => `${u.id}:${u.by}`).sort(),
+		['expat@2.4.8:cveproject', 'hiredis@1.0.0:cveproject', 'openssl@1.1.1t:cveproject', 'zlib@1.2.11:cveproject']);
+	assert.deepEqual(v.units.filter(u => u.state === 'not-checkable').map(u => `${u.id}:${u.reason}`).sort(),
+		['expat@2.4.8:no-identity', 'gtest@1.10.0:no-identity', 'libjpeg@9f:no-identity', 'zlib@cci.20200101:no-identity']);
+	assert.match(run.stdout, /✓ Complete as of \d{4}-\d{2}-\d{2} · 4 packages checked/);
+	assert.match(run.stdout, /· Not checkable: 4 \(no identity a source knows 4\)/);
 
 	// NVD excluded by configuration: the CVE record lane and the repository lane still assess.
 	const excluded = scan(home, ['--no-nvd']);
@@ -93,12 +99,22 @@ test('the scan reports ConanCenter packages assessed by NVD product, merged with
 	assert.ok(excluded.report.warnings.some(w => w.component === 'hiredis' && w.reason === 'conancenter-patched-source-applicability-unknown' && w.severity !== 'info'));
 });
 
-test('a cold offline scan still cancels: no lane assessed anything', () => {
+test('a cold offline scan writes its report, says nothing was checked, and exits 2', () => {
 	const { run, log, report } = scan(path.join(root, 'cold'));
 	assert.equal(run.status, 2, log);
-	assert.equal(report, null);
-	assert.match(log, /Scan cancelled/);
-	assert.match(log, /conancenter-product-cached-consultation-unavailable/);
+	assert.doesNotMatch(log, /Scan cancelled/);
+	assert.match(run.stderr, /Exit code 2: no package could be checked/);
+	const v = report.verification;
+	assert.equal(v.state, 'partial');
+	assert.equal(v.nothingChecked, true);
+	assert.deepEqual(v.coordinates, { total: 7, verified: 0, unverified: 7, notCheckable: 1 });
+	const packages = v.unverified.filter(g => g.unit === 'package');
+	assert.deepEqual(packages.map(g => [g.cause, g.count]), [['not-saved', 7]]);
+	// The product lane's own gap stays named: no saved NVD consultation, no clean verdict.
+	assert.ok(v.unverified.some(g => g.unit === 'check' && g.items.some(i => /conancenter-product-cached-consultation-unavailable/.test(i))), JSON.stringify(v.unverified));
+	assert.ok(report.warnings.some(w => w.reason === 'conancenter-product-cached-consultation-unavailable' && w.kind === 'failure'));
+	assert.deepEqual(report.cve, []);
+	assert.match(run.stdout, /⚠ Not checked: 7 of 7 packages \(cpp\) — not in the saved data/);
 });
 
 test('the bundled relay accepts the ConanCenter catalog of nvd/image-product and nothing wider', () => {

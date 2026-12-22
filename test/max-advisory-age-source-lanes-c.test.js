@@ -1,8 +1,9 @@
 'use strict';
-// --max-advisory-age on the remaining advisory lanes: online, saved data older than the bound is asked
-// again; offline (or after a failed refresh) it is not used, as if nothing were saved. Offline that is a
-// limit stated with its date (kind 'limit', savedData); online, no usable data stays a failure. Saved data
-// used offline, whatever its age, carries no warning about it.
+// --max-advisory-age (now an alias of --max-age) on the remaining advisory lanes: online, saved data
+// past the run's max-age is asked again, whatever the lane's own TTL; offline, or after a failed refresh,
+// it is used as it is and carries its date, so that the verification judges whether the check counts
+// (lib/freshness/verification.js). Offline, nothing saved is still a limit (kind 'limit', savedData
+// state 'missing'). Saved data used offline, whatever its age, carries no warning about it.
 const root = require('./helpers/isolated-cache')('max-age-lanes-c');
 const {test, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,17 +16,11 @@ const {openAdvisoryStore} = require('../lib/advisories/store');
 
 const DAY = 864e5;
 afterEach(() => { policy.setRefreshPolicy({}); configureResourceRoute({proxyUrl: null, hosted: false, token: null, store: null, hostedStore: null, health: null, fetcher: null}); });
-const day = at => new Date(at).toISOString().slice(0, 10);
 let serial = 0;
 const cacheDir = () => fs.mkdtempSync(path.join(root, `c${++serial}-`));
 function withClock(offset, fn) { const real = Date.now; Date.now = () => real() + offset; return Promise.resolve().then(fn).finally(() => { Date.now = real; }); }
-function assertTooOld(w, source, at) {
-	assert.ok(w, 'no warning states why the saved data was not used');
-	assert.equal(reliability.warningKind(w), 'limit');
-	assert.equal(w.savedData.source, source);
-	assert.equal(w.savedData.state, 'too-old');
-	assert.equal(w.savedData.fetchedAt, at);
-	assert.match(w.message, new RegExp(`\\(${day(at)}\\): older than --max-advisory-age, not used`));
+function assertNoAgeRefusal(r) {
+	assert.ok(!(r.warnings || r.diagnostics || []).some(w => w.savedData || /max-advisory-age/.test(w.message || '')), 'nothing is refused for its age');
 }
 
 // ---- OSV repository consultations (C/C++ declared sources), lib/providers/osv/repository-query.js
@@ -45,39 +40,43 @@ function cpp() {
 
 test('OSV repository: online, a consultation within its TTL but older than --max-advisory-age is asked again', async t => {
 	const s = cpp(); t.after(() => s.store.close());
-	await withClock(-10 * DAY, () => s.run());
+	await withClock(-2 * DAY, () => s.run());
 	assert.equal(s.calls() > 0, true);
 	const before = s.calls();
 	await s.run();
-	assert.equal(s.calls(), before, 'without the bound, a consultation within --advisory-query-ttl is reused');
+	assert.equal(s.calls(), before, 'without the bound, a consultation within --advisory-query-ttl and the default max-age (7d) is reused');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
 	const r = await s.run();
-	assert.ok(s.calls() > before, 'a consultation saved 10 days ago was reused under --max-advisory-age 1d');
+	assert.ok(s.calls() > before, 'a consultation saved 2 days ago was reused under --max-advisory-age 1d');
 	assert.equal(r.matches.length, 1);
+	assert.ok(Date.now() - r.consulted.at(-1)[3] < 60000, 'the new consultation carries its own date');
 });
 
-test('OSV repository offline: a saved consultation is used without age warning; older than --max-advisory-age it is not used, a dated limit', async t => {
+test('OSV repository offline: a saved consultation is used without age warning, whatever the bound, with its date', async t => {
 	const s = cpp(); t.after(() => s.store.close());
 	const at = await withClock(-10 * DAY, async () => { await s.run(); return Date.now(); });
 	const used = await s.run({offline: true, fetcher: () => assert.fail('offline network')});
 	assert.equal(used.matches.length, 1);
 	assert.deepEqual(used.warnings.filter(w => w.type === 'source-stale'), [], 'saved data used offline carries no age warning');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	const refused = await s.run({offline: true, fetcher: () => assert.fail('offline network')});
-	assert.equal(refused.matches.length, 0, 'a consultation older than the bound was used offline');
-	assert.deepEqual(refused.consulted, []);
-	assertTooOld(refused.warnings.find(w => w.savedData), 'osv', s.store.getQuery(require('../lib/providers/osv/repository-query').queryTuple('repository-tag', {repository, tag: 'v1.2.11'})).fetchedAt);
-	assert.ok(Math.abs(refused.warnings.find(w => w.savedData).savedData.fetchedAt - at) < 60000);
+	const bounded = await s.run({offline: true, fetcher: () => assert.fail('offline network')});
+	assert.equal(bounded.matches.length, 1, 'the consultation saved 10 days ago is still used offline');
+	assertNoAgeRefusal(bounded);
+	assert.ok(bounded.consulted.length > 0);
+	assert.ok(bounded.consulted.every(c => Math.abs(c[3] - at) < 60000), 'consulted with the date of the saved consultation');
 });
 
-test('OSV repository online: after a failed refresh, a consultation older than the bound is not used and stays a failure', async t => {
+test('OSV repository online: after a failed refresh, a consultation older than the bound is still the answer, dated', async t => {
 	const s = cpp(); t.after(() => s.store.close());
-	await withClock(-10 * DAY, () => s.run());
+	const at = await withClock(-10 * DAY, async () => { await s.run(); return Date.now(); });
 	policy.setRefreshPolicy({maxAgeMs: DAY});
+	const before = s.calls();
 	const r = await s.run({fetcher: async () => new Response('', {status: 503})});
-	assert.equal(r.matches.length, 0);
-	assert.ok(r.warnings.some(w => reliability.warningKind(w) !== 'limit' && w.type === 'source-unavailable'));
-	assert.equal(r.warnings.some(w => w.savedData), false, 'online, no usable data is a failure, not a saved-data limit');
+	assert.equal(r.matches.length, 1, 'the saved consultation still answers');
+	assert.ok(r.warnings.some(w => w.type === 'source-unavailable' && /HTTP 503|503/.test(w.message)), 'the failed refresh is stated');
+	assertNoAgeRefusal(r);
+	assert.equal(s.calls(), before, 'the counting fetcher was replaced');
+	assert.ok(Math.abs(s.store.getQuery(require('../lib/providers/osv/repository-query').queryTuple('repository-tag', {repository, tag: 'v1.2.11'})).fetchedAt - at) < 60000, 'the saved consultation keeps its date');
 });
 
 // ---- Packagist security advisories, lib/providers/packagist/audit.js
@@ -87,40 +86,45 @@ const ADV = [{advisoryId: 'PKSA-test-1', packageName: 'twig/twig', title: 'Fixtu
 function composerDeps() { const d = makeDepRecord({ecosystem: 'composer', namespace: 'twig', name: 'twig', version: '3.10.0'}); return new Map([[d.coordKey, d]]); }
 function savePackagist(dir, at) { require('../lib/cache/repository').createCacheRepository(dir).put('packagist-audit', 'twig/twig', {_schema: 2, _fetchedAt: at, body: ADV}); }
 
-test('Packagist offline: saved advisories are used without age warning, older than --max-advisory-age they are not, a dated limit', async () => {
+test('Packagist offline: saved advisories are used without age warning, whatever the bound, with their date', async () => {
 	const dir = cacheDir(), at = Date.now() - 10 * DAY;
 	savePackagist(dir, at);
-	const run = async () => { const warnings = [], unknown = [], consulted = []; const matches = await queryPackagistAudit(composerDeps(), {offline: true, cacheDir: dir, fetcher: () => assert.fail('network'), onWarning: w => warnings.push(w), onUnknown: n => unknown.push(...n), onConsulted: (...a) => consulted.push(a)}); return {matches, warnings, unknown, consulted}; };
+	const run = async (d = dir) => { const warnings = [], unknown = [], consulted = []; const matches = await queryPackagistAudit(composerDeps(), {offline: true, cacheDir: d, fetcher: () => assert.fail('network'), onWarning: w => warnings.push(w), onUnknown: n => unknown.push(...n), onConsulted: (...a) => consulted.push(a)}); return {matches, warnings, unknown, consulted}; };
 	const used = await run();
 	assert.equal(used.matches.length, 1);
 	assert.deepEqual(used.warnings, []);
 	assert.equal(used.consulted[0][3], at, 'the date of the data used is passed to onConsulted');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	const refused = await run();
-	assert.equal(refused.matches.length, 0, 'advisories saved 10 days ago were used under --max-advisory-age 1d');
-	assert.deepEqual(refused.unknown, ['twig/twig']);
-	assert.deepEqual(refused.consulted, []);
-	assertTooOld(refused.warnings.find(w => w.savedData), 'packagist', at);
+	const bounded = await run();
+	assert.equal(bounded.matches.length, 1, 'advisories saved 10 days ago are still used');
+	assert.deepEqual(bounded.warnings, []);
+	assert.deepEqual(bounded.unknown, []);
+	assert.equal(bounded.consulted[0][3], at, 'with their date, for the verification to judge');
+	const none = await run(cacheDir());
+	assert.deepEqual(none.unknown, ['twig/twig'], 'nothing saved: the package is not checked');
+	assert.deepEqual(none.consulted, []);
 });
 
-test('Packagist online: after a failed refresh, saved advisories older than the bound are no fallback, a failure', async () => {
+test('Packagist online: after a failed refresh, saved advisories older than the bound are the fallback, dated', async () => {
 	const dir = cacheDir(), at = Date.now() - 10 * DAY;
 	savePackagist(dir, at);
-	const run = async () => { const warnings = []; const matches = await queryPackagistAudit(composerDeps(), {cacheDir: dir, fetcher: async () => new Response('', {status: 503}), onWarning: w => warnings.push(w)}); return {matches, warnings}; };
+	let asked = 0;
+	const run = async () => { const warnings = [], consulted = []; const matches = await queryPackagistAudit(composerDeps(), {cacheDir: dir, fetcher: async () => { asked++; return new Response('', {status: 503}); }, onWarning: w => warnings.push(w), onConsulted: (...a) => consulted.push(a)}); return {matches, warnings, consulted}; };
 	assert.equal((await run()).matches.length, 1, 'without the bound, saved advisories are the fallback of a failed refresh');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
+	const before = asked;
 	const r = await run();
-	assert.equal(r.matches.length, 0);
-	assert.ok(r.warnings.some(w => w.type === 'source-unavailable' && reliability.warningKind(w) !== 'limit'));
-	assert.ok(r.warnings.some(w => new RegExp(`\\(${day(at)}\\): older than --max-advisory-age`).test(w.message)), 'the reason is stated');
-	assert.equal(r.warnings.some(w => w.kind === 'limit'), false);
+	assert.ok(asked > before, 'the old advisories are asked again');
+	assert.equal(r.matches.length, 1, 'and still answer when the refresh fails');
+	assert.equal(r.consulted[0][3], at);
+	assertNoAgeRefusal(r);
 });
 
 // ---- VigieVuln reviewed advisories, lib/providers/vigievuln/advisories.js
 test('reviewed advisories: online, a consultation within its TTL but older than --max-advisory-age is asked again', async t => {
 	const {refreshReviewed} = require('../lib/providers/vigievuln/advisories');
 	const store = openAdvisoryStore({cacheDir: cacheDir()}); t.after(() => store.close());
-	store.commit({queries: [{source: 'vigievuln', ecosystem: 'npm', name: 'left-pad', version: '*', ids: [], fetchedAt: Date.now() - 10 * DAY, complete: true, provenance: {transport: 'vigievuln-proxy'}}]});
+	store.commit({queries: [{source: 'vigievuln', ecosystem: 'npm', name: 'left-pad', version: '*', ids: [], fetchedAt: Date.now() - 2 * DAY, complete: true, provenance: {transport: 'vigievuln-proxy'}}]});
 	const resolved = new Map([['npm:left-pad', {ecosystem: 'npm', name: 'left-pad', version: '1.0.0'}]]);
 	let asked = 0;
 	const getResource = async () => { asked++; return Response.json({complete: true, records: []}, {headers: {'x-fad-proxy-fetched-at': new Date().toISOString()}}); };
@@ -131,7 +135,7 @@ test('reviewed advisories: online, a consultation within its TTL but older than 
 });
 
 // ---- CMS advisory snapshots cached by an earlier live scan, lib/applications/plugins/runner.js
-test('CMS offline: a cached advisory snapshot older than --max-advisory-age is not used, a dated limit; the scan goes on', async () => {
+test('CMS offline: a cached advisory snapshot older than --max-advisory-age is still used, dated; the scan goes on', async () => {
 	const composer = require('../lib/codecs/composer.codec'), drupal = require('../lib/applications/plugins/drupal');
 	const {runApplicationPlugins} = require('../lib/applications/plugins/runner');
 	const snapshots = path.join(cacheDir(), 'advisory-snapshots'), at = Date.parse('2026-09-24T08:00:00.000Z');
@@ -140,21 +144,19 @@ test('CMS offline: a cached advisory snapshot older than --max-advisory-age is n
 		advisories: {'drupal/core': [{advisoryId: 'SA-CORE-2099-001', packageName: 'drupal/core', title: 'Fixture', link: '', cve: null, affectedVersions: '>=10.3.0 <10.3.2'}]},
 		_fadSnapshot: {collectedAt: new Date(at).toISOString(), completeness: 'tool-fetched', sourceUrl: 'https://packages.drupal.org/8/security-advisories'}}));
 	const src = path.join(__dirname, 'fixtures', 'drupal-custom'), {deps} = await composer.collect(src);
-	const run = maxAdvisoryAgeMs => runApplicationPlugins(src, {plugins: [drupal], selection: 'drupal', resolvedDeps: deps, activeCodecIds: ['composer'], offline: true, advisoryCacheDir: snapshots, maxAdvisoryAgeMs, now: at + 10 * DAY});
-	assert.equal((await run(0)).findings.length, 1, 'without the bound, the cached snapshot is used offline');
+	// The CLI no longer passes a lane bound (vigievuln.js sets maxAdvisoryAgeMs to 0): the run's policy applies.
+	const run = () => runApplicationPlugins(src, {plugins: [drupal], selection: 'drupal', resolvedDeps: deps, activeCodecIds: ['composer'], offline: true, advisoryCacheDir: snapshots, maxAdvisoryAgeMs: 0, now: at + 10 * DAY});
+	assert.equal((await run()).findings.length, 1, 'without the bound, the cached snapshot is used offline');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	const r = await run(DAY);
-	assert.equal(r.findings.length, 0, 'a snapshot collected 10 days ago was used under --max-advisory-age 1d');
-	const note = r.diagnostics.find(d => d.savedData);
-	assert.ok(note, JSON.stringify(r.diagnostics));
-	assert.equal(note.kind, 'limit');
-	assert.deepEqual(note.savedData, {source: 'drupal', state: 'too-old', fetchedAt: at});
-	assert.match(note.message, /\(2026-09-24\): older than --max-advisory-age, not used/);
-	assert.ok(r.coverage.filter(c => c.capability === 'advisories').every(c => reliability.checkKind(c) !== 'failure'), 'nothing saved is no failure offline');
+	const r = await run();
+	assert.equal(r.findings.length, 1, 'the snapshot collected 10 days ago is still used');
+	assertNoAgeRefusal(r);
+	assert.ok(r.coverage.filter(c => c.capability === 'advisories').every(c => reliability.checkKind(c) !== 'failure'));
+	assert.ok(JSON.stringify(r.coverage).includes('2026-09-24'), 'the date of the snapshot is stated');
 });
 
 // ---- WPVulnerability answers cached per component, lib/providers/wpvulnerability/assess.js
-test('WPVulnerability: online an answer older than --max-advisory-age is asked again; offline it is not used, a dated limit', async () => {
+test('WPVulnerability: online an answer older than --max-advisory-age is asked again; offline it is used, dated', async () => {
 	const {assess} = require('../lib/providers/wpvulnerability/assess');
 	const core = {id: 'wp:core', applicationId: 'wp', kind: 'core', version: '6.6.2', visibility: 'public'};
 	const answer = {error: 0, message: null, updated: '1795693948', data: {core: '6.6.2', name: 'WordPress', vulnerability: [{uuid: 'u1', operator: {min_version: null, min_operator: null, max_version: '6.6.3', max_operator: 'lt', unfixed: '0'},
@@ -168,7 +170,7 @@ test('WPVulnerability: online an answer older than --max-advisory-age is asked a
 	await assess([core], {advisoryCacheDir, snapshotCache: new Map(), fetchImpl, now: later});
 	assert.equal(asked, 1, 'without the bound, an answer within its 4-hour lifetime is reused');
 	policy.setRefreshPolicy({maxAgeMs: 3600000});
-	await assess([core], {advisoryCacheDir, snapshotCache: new Map(), fetchImpl, now: later, maxAdvisoryAgeMs: 3600000});
+	await assess([core], {advisoryCacheDir, snapshotCache: new Map(), fetchImpl, now: later});
 	assert.equal(asked, 2, 'an answer saved 2 hours ago was reused under --max-advisory-age 1h');
 	policy.setRefreshPolicy({});
 	const offline = extra => assess([core], {advisoryCacheDir, snapshotCache: new Map(), offline: true, fetchImpl: () => assert.fail('network'), ...extra});
@@ -176,11 +178,12 @@ test('WPVulnerability: online an answer older than --max-advisory-age is asked a
 	assert.equal(used.findings.length, 1, 'offline, a saved answer past its lifetime is used as it is');
 	assert.deepEqual(used.diagnostics, []);
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	const refused = await offline({now: Date.now() + 5 * DAY, maxAdvisoryAgeMs: DAY});
-	assert.equal(refused.findings.length, 0);
-	assert.equal(reliability.checkKind(refused.coverage[0]), 'limit');
-	assert.equal(refused.coverage[0].savedData.state, 'too-old');
-	assert.match(refused.diagnostics[0].message, /: older than --max-advisory-age, not used/);
+	const bounded = await offline({now: Date.now() + 5 * DAY});
+	assert.equal(bounded.findings.length, 1, 'offline, the answer is used whatever the bound');
+	assert.deepEqual(bounded.diagnostics, []);
+	assert.equal(bounded.coverage[0].execution, 'completed');
+	assert.equal(bounded.coverage[0].savedData, undefined);
+	assert.ok(Math.abs(Date.parse(bounded.coverage[0].sourceSnapshot.collectedAt) - Date.now()) < 60000, 'the check carries the date of the saved answer');
 	const none = await assess([core], {advisoryCacheDir: path.join(cacheDir(), 'none'), snapshotCache: new Map(), offline: true});
 	assert.equal(reliability.checkKind(none.coverage[0]), 'limit', 'offline, nothing saved is a limit');
 	assert.equal(none.coverage[0].savedData.state, 'missing');
@@ -191,7 +194,7 @@ const goDep = {ecosystem: 'go', name: 'github.com/acme/tool', version: '1.0.0', 
 const goSnapshot = {advisories: [{ghsa_id: 'GHSA-aaaa-bbbb-cccc', cve_id: 'CVE-2025-11111', severity: 'high', vulnerabilities: [{package: {ecosystem: 'go', name: 'github.com/acme/tool'}, vulnerable_version_range: '< 1.2.0', patched_versions: '1.2.0'}]}]};
 function savePublisher(dir, at, stale = false) { require('../lib/cache/repository').createCacheRepository(dir).put('publisher-go-advisories', 'acme/tool', goSnapshot, {fetchedAt: at, stale}); }
 
-test('GitHub publisher (Go) offline: saved advisories are used without age warning; older than --max-advisory-age they are not, a dated limit', async () => {
+test('GitHub publisher (Go) offline: saved advisories are used without age warning, whatever the bound, with their date', async () => {
 	const {assessGoPublisherAdvisories} = require('../lib/artifacts/go-publisher-advisories');
 	const dir = cacheDir(), at = Date.now() - 10 * DAY;
 	savePublisher(dir, at, true);
@@ -202,16 +205,17 @@ test('GitHub publisher (Go) offline: saved advisories are used without age warni
 	assert.equal(used.coverage[0].execution, 'completed');
 	assert.equal(used.consulted[0][2], at, 'the date of the data used is passed to onPackageConsulted');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	const refused = await run();
-	assert.equal(refused.matches.length, 0);
-	assertTooOld(refused.warnings[0], 'github-publisher', at);
-	assert.equal(reliability.checkKind(refused.coverage[0]), 'limit');
+	const bounded = await run();
+	assert.equal(bounded.matches.length, 1, 'advisories saved 10 days ago are still used');
+	assert.deepEqual(bounded.warnings, []);
+	assert.equal(bounded.coverage[0].execution, 'completed');
+	assert.equal(bounded.consulted[0][2], at);
 	const none = await assessGoPublisherAdvisories([goDep], {cacheDir: cacheDir(), offline: true});
 	assert.equal(none.warnings[0].savedData.state, 'missing');
 	assert.equal(reliability.warningKind(none.warnings[0]), 'limit');
 });
 
-test('GitHub publisher (Go) online: after a failed refresh, saved advisories older than the bound are no fallback, a failure', async () => {
+test('GitHub publisher (Go) online: after a failed refresh, saved advisories older than the bound are the fallback, dated', async () => {
 	const {assessGoPublisherAdvisories} = require('../lib/artifacts/go-publisher-advisories');
 	const dir = cacheDir(), at = Date.now() - 10 * DAY;
 	savePublisher(dir, at);
@@ -220,8 +224,7 @@ test('GitHub publisher (Go) online: after a failed refresh, saved advisories old
 	savePublisher(dir, at);
 	policy.setRefreshPolicy({maxAgeMs: DAY});
 	const r = await assessGoPublisherAdvisories([goDep], {cacheDir: dir, fetcher});
-	assert.equal(r.matches.length, 0);
-	assert.notEqual(reliability.warningKind(r.warnings[0]), 'limit');
-	assert.equal(r.warnings[0].savedData, undefined);
-	assert.match(r.warnings[0].message, /: older than --max-advisory-age, not used/);
+	assert.equal(r.matches.length, 1, 'the saved advisories still answer');
+	assertNoAgeRefusal(r);
+	assert.ok(r.warnings.some(w => /HTTP 503/.test(w.message)), 'the failed refresh is stated');
 });

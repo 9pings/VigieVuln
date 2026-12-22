@@ -27,8 +27,13 @@ test('rootfs uses offline scoped advisory snapshots and package ownership',async
  assert.ok(!repeated.warnings.some(w=>['nvd','euvd','euvd-details'].includes(w.source)));
  const missing=await assessInventories(targets,{offline:true,cacheDir:path.join(work,'empty')});
  // Offline with nothing saved for any package: the missing snapshot is a limit of the saved data (savedData),
- // and nothing at all could be checked, which is still a failure (no assessing source).
- assert.ok(incompleteCapabilities(missing).some(x=>x.capability==='sources'));assert.ok(missing.warnings.some(x=>/No offline system advisory/.test(x.message)&&x.savedData?.state==='missing'));
+ // and nothing at all could be checked: the verification says so (exit 2, lib/freshness/outcome.js), every unit not saved.
+ assert.ok(missing.warnings.some(x=>/No offline system advisory/.test(x.message)&&x.savedData?.state==='missing'));
+ const coverage=missing.artifacts.flatMap(a=>a.coverage||[]),{fromScan}=require('../lib/freshness/from-scan');
+ const verification=require('../lib/freshness/verification').buildVerification({...fromScan({units:missing.verificationUnits,warnings:missing.warnings,coverage,matches:missing.cveMatches,offline:true}),offline:true});
+ assert.equal(verification.state,'partial');assert.equal(verification.nothingChecked,true);
+ assert.deepEqual(verification.units.map(u=>[u.id,u.state,u.cause]).sort(),[['libfoo@1.0-1','unverified','not-saved']],'the npm package the OS package owns is assessed with it');
+ assert.equal(require('../lib/freshness/outcome').outcome(verification,{}).exit2,true);
 });
 test('system package coordinates retain distinct architectures and versions',()=>{
  const {systemDep}=require('../lib/artifacts/scan'),distribution={id:'debian',versionId:'12'},pkg={name:'libfoo',manager:'dpkg',version:'1-1',architecture:'amd64',manifestPath:'/var/lib/dpkg/status'};

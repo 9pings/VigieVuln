@@ -42,11 +42,16 @@ for(const native of [false,true,'legacy']) test(`CLI finds an isolated release f
   const result=spawnSync(process.execPath,['--require',preload,path.join(__dirname,'../vigievuln.js'),'scan',src,...flags,...(offline?['--offline']:['--advisory-query-ttl','0']),'--report-json',report,...extra],{cwd:root,encoding:'utf8',timeout:15000,env:{...process.env,VV_NVD_TEST_HOME:home,VV_NVD_TEST_CALLS:calls,VV_NVD_TEST_OFFLINE:offline?'1':'0',VV_NVD_TEST_ABSENT:absent?'1':'0',VIGIEVULN_ENV:'',FAD_CHECKER_ENV:''}});
   assert.ifError(result.error);
   if(missing){
-   // The package-bound NVD record is gone from the offline cache: the report is published
-   // marked incomplete and names the unavailable record instead of reporting a clean result.
-   const {log,doc}=require('./helpers/incomplete-scan')(result,report);
-   assert.match(log,/NVD:.*package-bound/);
-   assert.ok(doc.warnings.some(w=>w.type==='source-unavailable'&&/NVD: 1 package-bound CVE record\(s\) unavailable/.test(w.message)),JSON.stringify(doc.warnings));
+   // The package-bound NVD record is gone from the offline cache. NVD is complementary for a Maven
+   // package (OSV checks it): its absence is one limit note naming the unavailable record, never a gap;
+   // the report is complete, as of the OSV check, and the release is not reported vulnerable by NVD.
+   assert.equal(result.status,0,result.stdout+result.stderr);
+   const doc=JSON.parse(fs.readFileSync(report));
+   assert.equal(doc.verification.state,'complete');
+   assert.deepEqual(doc.verification.units.map(u=>[u.id,u.state,u.by]),[[`${coord}@${version}`,'verified','osv']]);
+   assert.match(result.stdout,/✓ Complete as of \d{4}-\d{2}-\d{2} · 1 package checked/);
+   assert.ok(doc.warnings.some(w=>w.type==='source-unavailable'&&w.kind==='limit'&&/NVD: 1 package-bound CVE record\(s\) unavailable/.test(w.message)),JSON.stringify(doc.warnings));
+   assert.deepEqual(doc.cve.filter(c=>!c.suppressed&&!c.cpeFiltered),[]);
    return;
   }
   assert.equal(result.status,0,result.stdout+result.stderr);

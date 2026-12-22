@@ -18,7 +18,6 @@ const imageFlags=[...flags,'--images'];
 // as for any Debian release. The fixture's fetch refuses them; they are the only requests allowed beside the registry.
 const DISTRIBUTION_TRACKERS=/^https:\/\/(?:endoflife\.date\/api\/debian\.json|deb\.freexian\.com\/|security-tracker\.debian\.org\/)/;
 const cancelled=require('./helpers/cancelled-scan');
-const incomplete=require('./helpers/incomplete-scan');
 const { cacheDirOf } = require('./helpers/home-dirs');
 const ok=r=>assert.equal(r.status,0,r.stdout+'\n'+r.stderr);
 
@@ -27,17 +26,19 @@ test('source image descriptor prepares cache online and replays real project off
  let result=run(['scan',src,'--export-anonymized',descriptor,...imageFlags],isolated,true);ok(result);assert.deepEqual(result.calls,[]);
  const doc=JSON.parse(fs.readFileSync(descriptor));assert.ok(doc.imageReferences.some(x=>x.reference==='example.test/team/demo:1'));assert.ok(doc.imageReferences.every(x=>!String(x.reference).includes('private-local')&&!String(x.reference).includes('$')));
  const cacheDir=cacheDirOf(online);fs.mkdirSync(cacheDir,{recursive:true});await require('../lib/system-inventory').importSystemAdvisories([{id:'DEBIAN-CVE-X',aliases:['CVE-2024-12345'],affected:[{package:{ecosystem:'Debian:12',name:'foo',purl:'pkg:deb/debian/foo?arch=source'},ranges:[{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'1.0-2'}]}]}]}],{distribution:{id:'debian',versionId:'12'},cacheDir,complete:true});require('../lib/cache/db').closeCacheDbs();
- // Only the distribution advisories are seeded: online the report is marked incomplete (no second source
- // for the image package); offline that gap is a limit of the saved data, in the one freshness warning.
- // The offline replay must reproduce the online image finding from the prepared cache.
- const gap=doc=>doc.warnings.some(w=>w.code==='package-advisory-coverage'&&w.fatal===false&&w.items.some(i=>i.id==='foo@1.0-1'&&i.detail==='a second advisory source'));
- const savedGap=doc=>doc.summary.scanReliable===true&&doc.warnings.some(w=>w.code==='saved-data-freshness'&&w.kind==='limit'&&w.items.some(i=>i.id==='foo@1.0-1'&&i.detail==='a second advisory source'));
- result=run(['scan',src,'--report-json',report,...imageFlags],online);const live=incomplete(result,report).doc;assert.match(result.stdout,/Image inventories: 1 image/);assert.match(result.stdout,/Image vulnerability analysis: 1 image/);assert.ok(result.calls.some(x=>x.includes('example.test')));assert.ok(result.calls.every(x=>x.includes('example.test')||DISTRIBUTION_TRACKERS.test(x)),result.calls.join(' '));
- assert.deepEqual(live.cve.map(c=>c.id),['CVE-2024-12345']);assert.equal(live.artifacts.length,1);assert.ok(gap(live),JSON.stringify(live.warnings));
+ // Only the distribution advisories are seeded: the image package is checked by them (one required source
+ // suffices, lib/freshness/requirements.js), online and, from the prepared cache, offline; the distribution trackers
+ // the fixture refuses are complementary: notes, never a gap. The offline replay reproduces the online image finding.
+ const checked=doc=>doc.summary.scanReliable===true&&doc.verification.state==='complete'&&
+  JSON.stringify(doc.verification.units.map(u=>[u.id,u.state,u.by]))===JSON.stringify([['libfoo@1.0-1','verified','osv']]);
+ result=run(['scan',src,'--report-json',report,...imageFlags],online);ok(result);const live=JSON.parse(fs.readFileSync(report,'utf8'));assert.match(result.stdout,/Image inventories: 1 image/);assert.match(result.stdout,/Image vulnerability analysis: 1 image/);assert.ok(result.calls.some(x=>x.includes('example.test')));assert.ok(result.calls.every(x=>x.includes('example.test')||DISTRIBUTION_TRACKERS.test(x)),result.calls.join(' '));
+ assert.deepEqual(live.cve.map(c=>c.id),['CVE-2024-12345']);assert.equal(live.artifacts.length,1);assert.ok(checked(live),JSON.stringify(live.verification));
+ assert.match(result.stdout,/Complete as of \d{4}-\d{2}-\d{2} · 1 package checked/);
+ assert.ok(live.warnings.filter(w=>/^(?:debian-security-tracker-history|freexian-ela|freexian-tracker):/.test(w.message||'')).every(w=>w.kind==='limit'),'a silent tracker is a note');
  result=run(['cache','prepare',descriptor,'--output',bundle,...imageFlags],online);ok(result);assert.ok(fs.existsSync(bundle));assert.ok(result.calls.some(url=>url.includes('/manifests/')));assert.ok(!result.calls.some(url=>url.includes('/blobs/')),'cache prepare reuses the unchanged image inventory');
  result=run(['--import-cache',bundle],offline,true);ok(result);assert.deepEqual(result.calls,[]);
  result=run(['scan',src,'--offline','--report-json',replay,...imageFlags],offline,true);ok(result);const replayed=JSON.parse(fs.readFileSync(replay,'utf8'));assert.deepEqual(result.calls,[]);
- assert.deepEqual(replayed.cve.map(c=>c.id),live.cve.map(c=>c.id));assert.equal(replayed.artifacts.length,1);assert.ok(savedGap(replayed),JSON.stringify(replayed.warnings));
+ assert.deepEqual(replayed.cve.map(c=>c.id),live.cve.map(c=>c.id));assert.equal(replayed.artifacts.length,1);assert.ok(checked(replayed),JSON.stringify(replayed.verification));
 });
 
 test('images are disabled by default and respect explicit flags, groups and configuration',async t=>{
@@ -66,10 +67,14 @@ test('cache prepare rejects an unavailable image and never writes an incomplete 
 test('standalone registry CLI reports mutable references in JSON and French HTML, including offline replay',async t=>{
  const {dir,run}=await fixture(t),home=path.join(dir,'home'),cache=cacheDirOf(home),out=path.join(dir,'registry-report');
  const args=['system','scan','example.test/team/demo:1','--registry','--retries','0','--platform','linux/amd64','--cache-dir',cache,'--no-osv','--no-distro-advisories','--no-gcve','--enrich','none','--lang','fr','--report-output',out];
- cancelled(run(args,home),[path.join(out,'findings.json')]);
+ // Every source of the image's package is excluded by the options: the package is not checkable, which never makes
+ // the report partial (lib/freshness/verification.js); the report is written online and offline, mutable references included.
+ ok(run(args,home));
  for(const offline of [false,true]){
-  if(offline){const result=run([...args,'--offline'],home,true);cancelled(result);assert.deepEqual(result.calls,[]);}
-  assert.equal(fs.existsSync(path.join(out,'findings.json')),false);
-  assert.equal(fs.existsSync(path.join(out,'cve-report.html')),false);
+  if(offline){const result=run([...args,'--offline'],home,true);ok(result);assert.deepEqual(result.calls,[]);assert.match(result.stdout,/Non vérifiables : 1 \(source exclue par option 1\)/);}
+  const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));assert.equal(doc.warnings.filter(w=>w.type==='image-unpinned').length,1);
+  assert.equal(doc.warnings.find(w=>w.type==='image-unpinned').items[0].reference,'example.test/team/demo:1');
+  assert.equal(doc.verification.state,'complete');assert.deepEqual(doc.verification.notCheckable.map(g=>[g.reason,g.items]),[['excluded',['libfoo@1.0-1']]]);
+  const html=fs.readFileSync(path.join(out,'cve-report.html'),'utf8');assert.match(html,/<html lang="fr"/);assert.match(html,/sans digest/);assert.match(html,/example\.test\/team\/demo:1/);
  }
 });

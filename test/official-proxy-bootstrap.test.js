@@ -19,9 +19,13 @@ test('proxy-only scan creates an official proxy key from an existing account ses
  const report=path.join(root,'findings.json');
  const result=spawnSync(process.execPath,[cli,'scan',project,'--no-gcve','--no-euvd','--no-certfr','--no-nvd','--no-epss','--no-eol','--no-kev','--no-retire','--no-all-libs','--no-transitive','--report-json',report],{env,encoding:'utf8',timeout:30000});
  assert.match(result.stderr,/Proxy key created/);
- // The proxy answers OSV only; the scan publishes its report marked incomplete.
- const {doc}=require('./helpers/incomplete-scan')(result,report);
- assert.ok(doc.warnings.some(w=>w.code==='package-advisory-coverage'&&w.items.some(i=>i.id==='lodash@4.17.20'&&i.detail==='a second advisory source')),JSON.stringify(doc.warnings));
+ // The proxy answers OSV: the only package is checked (OSV suffices for a language package), the report complete.
+ assert.equal(result.status,0,result.stdout+result.stderr);
+ const doc=JSON.parse(fs.readFileSync(report,'utf8'));
+ assert.equal(doc.verification.state,'complete',JSON.stringify(doc.verification.unverified));
+ assert.deepEqual(doc.verification.units.map(u=>[u.id,u.state,u.by]),[['lodash@4.17.20','verified','osv']]);
+ assert.ok(!doc.warnings.some(w=>w.code==='package-advisory-coverage'),JSON.stringify(doc.warnings));
+ assert.match(result.stdout,/✓ Complete as of \d{4}-\d\d-\d\d · 1 package checked/);
  const records=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse);
  assert.ok(records.some(x=>x.url==='https://www.vigievuln.fr/v1/accounts/me' && x.auth==='Bearer session_token'));
  assert.ok(records.some(x=>x.url==='https://www.vigievuln.fr/v1/accounts/proxy-keys' && x.method==='POST'));

@@ -83,7 +83,7 @@ test('a Google error after Central 404 never becomes confirmed POM absence',asyn
  assert.equal(absent.length,0);
 });
 
-for(const status of [404,503])test(`CLI POM ${status} after repository fanout: confirmed absence alerts; unavailable source cancels`,t=>{
+for(const status of [404,503])test(`CLI POM ${status} after repository fanout: confirmed absence alerts; an unavailable source is never an absence`,t=>{
  const dir=temp(t),src=path.join(dir,'src'),hook=path.join(dir,'hook.cjs'),out=path.join(dir,'out');fs.mkdirSync(src);
  fs.writeFileSync(path.join(src,'pom.xml'),'<project><modelVersion>4.0.0</modelVersion><groupId>example</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>private.example</groupId><artifactId>library</artifactId><version>1.0</version></dependency></dependencies></project>');
  fs.writeFileSync(hook,`globalThis.fetch=async url=>{
@@ -103,14 +103,19 @@ for(const status of [404,503])test(`CLI POM ${status} after repository fanout: c
   assert.equal(report.summary.scanReliable,true);assert.ok(report.warnings.some(w=>w.type==='private-libs'&&w.items.some(i=>i.id==='private.example:library:1.0')));
   const replay=run(['--offline']);assert.equal(replay.status,0,replay.stdout+'\n'+replay.stderr);
  }else{
-  // Every advisory source is unreachable in this fixture (the hook rejects them), so no
-  // source assessed the only package: the scan is still cancelled (fatal coverage gap).
+  // Every advisory source is unreachable in this fixture (the hook rejects them), so no source checked
+  // the only package: the report is written, says nothing could be checked, and the run exits 2.
   assert.equal(result.status,2,result.stdout+'\n'+result.stderr);
-  assert.match(result.stderr,/Scan cancelled/);
-  assert.match(result.stderr,/Advisory discovery is incomplete for 1 package\/version\(s\)[\s\S]*private\.example:library@1\.0 — OSV \+ a second advisory source/);
+  assert.doesNotMatch(result.stdout+result.stderr,/Scan cancelled/);
+  assert.match(result.stderr,/Exit code 2: no package could be checked/);
+  const report=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));
+  assert.equal(report.verification.nothingChecked,true);
+  assert.deepEqual(report.verification.unverified.filter(g=>g.unit==='package').map(g=>[g.cause,g.items]),[['source-unreachable',['private.example:library@1.0']]]);
   // The unresolved POM is reported as a dependency-coverage gap, never as a confirmed absence.
-  assert.match(result.stdout,/\[dependency-coverage\] 1 Maven POM\(s\) could not be resolved[^\n]*\n\s*· private\.example:library:1\.0/);
+  assert.ok(report.warnings.some(w=>w.type==='dependency-coverage'&&w.kind==='failure'&&/1 Maven POM\(s\) could not be resolved/.test(w.message)&&w.items.some(i=>i.id==='private.example:library:1.0')),JSON.stringify(report.warnings));
+  assert.match(result.stdout,/⚠ Not checked: 1 of 1 package \(Maven\) — OSV did not answer · 1 check not done — could not be read/);
   assert.doesNotMatch(result.stdout+result.stderr,/absent from all configured registries/);
-  assert.equal(fs.existsSync(path.join(out,'findings.json')),false);
+  assert.ok(!report.warnings.some(w=>w.type==='private-libs'),JSON.stringify(report.warnings));
+  assert.ok(report.verification.unverified.some(g=>g.unit==='check'&&g.items.some(i=>/1 Maven POM\(s\) could not be resolved/.test(i))),JSON.stringify(report.verification.unverified));
  }
 });

@@ -35,7 +35,7 @@ test('F5: a finding of a project nested in a CMS instance is counted on the proj
 });
 
 test('F5: a system at end of life or not identified, without findings, is never told clean', () => {
-	for (const [state, expected] of [['end-of-life', /Release at end of life/], ['not-identified', /System not identified/], ['not-assessed', /Not assessed: its packages were never checked/]]) {
+	for (const [state, expected] of [['end-of-life', /Release at end of life/], ['not-identified', /System not identified/], ['not-assessed', /No package checked: an absence of findings proves nothing/]]) {
 		const artifact = { id: 'host:a', kind: 'rootfs', metadata: { source: '/', acquisition: { kind: 'rootfs-directory' } }, distribution: state === 'not-identified' ? null : { id: 'debian', versionId: '10', name: 'Debian 10' }, coverage: [] };
 		const doc = base({ artifacts: [artifact], summary: { scanReliable: true, systems: [{ artifactTargetId: 'host:a', state, gestures: {}, lifecycle: null }] } });
 		const result = renderHtml([doc], { lang: 'en' });
@@ -68,7 +68,13 @@ test('a target whose packages no covering source checked is never told clean: ta
 	const system = base({ artifacts: [artifact], freshness: { notAssessed }, summary: { scanReliable: true, systems: [{ artifactTargetId: 'img:a', state: 'not-assessed', notAssessed, gestures: {}, lifecycle: null }] } });
 	const project = base({ freshness: { notAssessed: [{ artifactTargetId: null, group: 'application', packages: 3, ecosystems: ['npm'] }] },
 		remediation: { owners: [{ id: 'o-p', kind: 'project', name: 'site', location: '.', parentId: null, changes: [], exceptions: [] }] } });
-	for (const [doc, lane, label] of [[system, 'system', /158 distribution packages \(rpm almalinux 9\)/], [project, 'source', /3 application packages \(npm\)/]]) {
+	// The same system as the verification of a current report says it (lib/freshness/verification.js): no unit checked.
+	const verification = { schema: 'vigievuln-verification/1', state: 'partial', asOf: null, coordinates: { total: 158, verified: 0, unverified: 158, notCheckable: 0 }, nothingChecked: true,
+		unverified: [{ unit: 'package', cause: 'not-saved', source: 'osv', scope: 'rpm almalinux 9', artifactTargetId: 'img:a', count: 158, items: [], targets: ['almalinux:9'] }],
+		complementaryNotDone: [], notCheckable: [], sources: [], units: [],
+		targets: [{ id: 'img:a', name: 'almalinux:9', state: 'none', asOf: null, total: 158, verified: 0, unverified: 158, notCheckable: 0 }] };
+	const verified = base({ artifacts: [artifact], verification, summary: { scanReliable: false, complete: false, systems: [{ artifactTargetId: 'img:a', state: 'not-assessed', gestures: {}, lifecycle: null }] } });
+	for (const [doc, lane, label] of [[system, 'system', /158 distribution packages \(rpm almalinux 9\)/], [verified, 'system', /158 distribution packages \(rpm almalinux 9\)/], [project, 'source', /3 application packages \(npm\)/]]) {
 		for (const lang of ['en', 'fr']) {
 			const result = renderHtml([doc], { lang });
 			const t = result.core.targets.find(x => x.lane === lane);
@@ -78,14 +84,14 @@ test('a target whose packages no covering source checked is never told clean: ta
 			for (const hash of ['#/', '#/targets', `#/t/${t.id}/actions`]) {
 				const text = pageOf(result, hash);
 				assert.doesNotMatch(text, clean, `${lane} ${lang} ${hash}`);
-				assert.match(text, lang === 'fr' ? /Non évalué/ : /Not assessed/, `${lane} ${lang} ${hash}`);
+				assert.match(text, lang === 'fr' ? /Aucun paquet vérifié/ : /No package checked/, `${lane} ${lang} ${hash}`);
 			}
 			if (lang === 'en') assert.match(pageOf(result, '#/targets'), label);
-			if (lang === 'en') assert.match(pageOf(result, '#/'), /Not assessed: 1 target(?!s)/);
+			if (lang === 'en') assert.match(pageOf(result, '#/'), /No package checked: 1 target(?!s)/);
 			result.context.details = result.details;
 			const summary = D.summary(result.context, t);
 			assert.doesNotMatch(summary, clean);
-			assert.match(D.summary(result.context, null), lang === 'fr' ? /Non évalué/ : /Not assessed/);
+			assert.match(D.summary(result.context, null), lang === 'fr' ? /Aucun paquet vérifié/ : /No package checked/);
 		}
 	}
 });

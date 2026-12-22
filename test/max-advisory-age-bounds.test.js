@@ -1,7 +1,8 @@
 'use strict';
-// --max-advisory-age bounds every cached answer: fresh, used as a fallback, read offline, or a
-// stable record reused past its lifetime. Offline, saved data older than the bound is no usable
-// answer: the lookup is left as if nothing were saved, never used as current or undated.
+// --max-advisory-age (now an alias of --max-age) no longer sets any cached answer aside: read offline
+// or used as the fallback of a failed refresh, saved data is used whatever its age and keeps its date
+// (the verification judges whether its check counts). Online, the user's limit still makes the source
+// asked again, a stable record reused past its lifetime included.
 const root = require('./helpers/isolated-cache')('max-advisory-age');
 const {test, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,14 +28,18 @@ afterEach(() => {
 	policy.setRefreshPolicy({});
 });
 
-test('offline: an answer within its lifetime but older than --max-advisory-age is not used', async () => {
+test('offline: an answer within its lifetime but older than --max-advisory-age is still served, dated', async () => {
 	policy.setRefreshPolicy({maxAgeMs: HOUR});
-	await assert.rejects(offlineKev(storeWith(2 * HOUR)), /older than --max-advisory-age|no cached/);
+	const response = await offlineKev(storeWith(2 * HOUR));
+	assert.ok(response.ok);
+	assert.ok(Math.abs(Date.parse(response.headers.get('x-fad-proxy-fetched-at')) - (Date.now() - 2 * HOUR)) < 60000, 'with the date of the saved answer');
 });
 
-test('offline: an answer past its lifetime and older than --max-advisory-age is not used as stale data either', async () => {
+test('offline: an answer past its lifetime and older than --max-advisory-age is served as dated stale data', async () => {
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	await assert.rejects(offlineKev(storeWith(10 * DAY)), /older than --max-advisory-age|no cached/);
+	const response = await offlineKev(storeWith(10 * DAY));
+	assert.equal(response.headers.get('x-fad-proxy'), 'stale');
+	assert.ok(Math.abs(Date.parse(response.headers.get('x-fad-proxy-fetched-at')) - (Date.now() - 10 * DAY)) < 60000);
 });
 
 test('offline: an answer past its lifetime within --max-advisory-age is served as dated stale data', async () => {
@@ -64,7 +69,7 @@ test('NVD: a stable record is not reused online past --max-advisory-age', () => 
 	assert.equal(nvd.readCache(id, false, dir), null, 'a stable record fetched 30 days ago is used under --max-advisory-age 1d');
 });
 
-test('NVD offline: records and absences older than --max-advisory-age are no usable answer', async () => {
+test('NVD offline: records and absences older than --max-advisory-age are still used', async () => {
 	const dir = fs.mkdtempSync(path.join(root, 'nvd-offline-'));
 	const id = 'CVE-2020-55502', absent = 'CVE-2020-55503', body = {id, published: '2020-01-01', modified: '2021-01-01', description: 'old', cwes: ['CWE-79']};
 	nvd.writeCache(id, body, Date.now() - 30 * DAY, dir);
@@ -72,14 +77,13 @@ test('NVD offline: records and absences older than --max-advisory-age are no usa
 	assert.deepEqual(nvd.readCache(id, true, dir), body);
 	assert.equal(nvd.hasCachedAbsence(absent, {cacheDir: dir, offline: true}), true);
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	assert.equal(nvd.readCache(id, true, dir), null);
-	assert.equal(nvd.hasCachedAbsence(absent, {cacheDir: dir, offline: true}), false);
-	const evidence = [], absences = [];
+	assert.deepEqual(nvd.readCache(id, true, dir), body, 'the bound does not set the record aside');
+	assert.equal(nvd.hasCachedAbsence(absent, {cacheDir: dir, offline: true}), true, 'nor the remembered absence');
+	const absences = [];
 	const matches = [{cve: {id, severity: 'UNKNOWN'}}, {cve: {id: absent, severity: 'UNKNOWN'}}];
-	await nvd.enrichMatches(matches, {offline: true, cacheDir: dir, onProgress() {}, onAbsent: x => absences.push(x), onRecordEvidence: (x, e) => evidence.push([x, e])});
-	assert.equal(matches[0].cve.description, undefined, 'a record older than the bound enriched the finding');
-	assert.deepEqual(absences, []);
-	for (const [, e] of evidence) { assert.equal(e.status, 'unavailable'); assert.match(e.reason, /offline/); }
+	await nvd.enrichMatches(matches, {offline: true, cacheDir: dir, onProgress() {}, onAbsent: x => absences.push(x)});
+	assert.equal(matches[0].cve.description, 'old', 'the saved record enriches the finding');
+	assert.ok(absences.some(x => (x?.cve?.id || x?.id || x) === absent || JSON.stringify(x).includes(absent)), 'the saved absence is stated');
 });
 
 test('OSV: a stable advisory detail is fetched again past --max-advisory-age', async t => {
@@ -107,7 +111,7 @@ test('OSV: a stable advisory detail is fetched again past --max-advisory-age', a
 	assert.equal(details, 2, 'a stable detail fetched 30 days ago was reused under --max-advisory-age 1d');
 });
 
-test('KEV and EPSS offline: saved observations older than --max-advisory-age are no answer, and their lanes say so', async () => {
+test('KEV and EPSS offline: saved observations older than --max-advisory-age are still used, with their date', async () => {
 	const dir = fs.mkdtempSync(path.join(root, 'kev-epss-'));
 	const repo = require('../lib/cache/repository').createCacheRepository(dir);
 	const id = 'CVE-2024-55510', at = Date.now() - 10 * DAY;
@@ -119,13 +123,20 @@ test('KEV and EPSS offline: saved observations older than --max-advisory-age are
 	assert.equal(before.m.kev, true);
 	assert.equal(before.m.epssPercentile, 0.9);
 	policy.setRefreshPolicy({maxAgeMs: DAY});
+	const record = require('../lib/freshness/record');
+	record.begin();
 	const {m, r} = await run();
-	assert.equal(m.kev, undefined, 'a KEV catalogue saved 10 days ago was used under --max-advisory-age 1d');
-	assert.equal(m.epssPercentile, undefined, 'EPSS scores saved 10 days ago were used under --max-advisory-age 1d');
-	for (const source of ['kev', 'epss']) assert.notEqual(r.coverage.find(c => c.collector === source).execution, 'completed', `${source} reported complete from data it refused`);
+	assert.equal(m.kev, true, 'the KEV catalogue saved 10 days ago is still used');
+	assert.equal(m.epssPercentile, 0.9, 'the EPSS scores saved 10 days ago are still used');
+	for (const source of ['kev', 'epss']) {
+		const check = r.coverage.find(c => c.collector === source);
+		assert.equal(check.execution, before.r.coverage.find(c => c.collector === source).execution, `${source}: as without the bound`);
+		assert.equal(check.savedData, undefined);
+	}
+	assert.equal(record.scopes().find(x => x.source === 'kev')?.at, at, 'the KEV check is recorded with the date of the saved catalogue, for the verification');
 });
 
-test('MSRC: a saved index older than --max-advisory-age is no answer offline and no fallback online', async () => {
+test('MSRC: a saved index older than --max-advisory-age is still read offline, and the fallback of a failed refresh', async () => {
 	const {createSource, NAMESPACE} = require('../lib/providers/msrc/data');
 	const data = new Map(), repository = {get: (ns, key) => data.get(`${ns}:${key}`), put(ns, key, value) { data.set(`${ns}:${key}`, {value: structuredClone(value)}); }, delete: (ns, key) => data.delete(`${ns}:${key}`)};
 	const entry = {ID: '2026-Nov', Alias: '2026-Nov', DocumentTitle: 'November', InitialReleaseDate: '2026-11-10T08:00:00Z', CurrentReleaseDate: '2026-11-10T08:00:00Z', CvrfUrl: 'https://api.msrc.microsoft.com/cvrf/v3.0/cvrf/2026-Nov'};
@@ -133,8 +144,12 @@ test('MSRC: a saved index older than --max-advisory-age is no answer offline and
 	assert.ok((await createSource({cacheRepository: repository, offline: true}).index()).data, 'without a bound, the saved index is read offline');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
 	const offline = await createSource({cacheRepository: repository, offline: true}).index();
-	assert.equal(offline.data, null);
-	assert.ok(offline.issues.some(i => /max-advisory-age/.test(i)));
-	const online = await createSource({cacheRepository: repository, fetchResource: async () => new Response('', {status: 503})}).index();
-	assert.equal(online.data, null, 'an index older than the bound was the fallback of a failed refresh');
+	assert.ok(offline.data, 'the bound does not set the saved index aside');
+	assert.ok(!offline.issues.some(i => /max-advisory-age/.test(i)));
+	assert.equal(offline.savedData, undefined);
+	let asked = 0;
+	const online = await createSource({cacheRepository: repository, fetchResource: async () => { asked++; return new Response('', {status: 503}); }}).index();
+	assert.equal(asked, 1, 'online, the old index is asked again');
+	assert.ok(online.data, 'and the saved index is the fallback of the failed refresh');
+	assert.ok(online.issues.some(i => /503/.test(i)), 'the failed refresh is stated');
 });

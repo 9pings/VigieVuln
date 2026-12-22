@@ -19,6 +19,13 @@ test('source CLI finds and enriches a native GCVE with US sources excluded and n
  const preload=path.join(root,'preload.cjs'),calls=path.join(root,'network'),report=path.join(root,'findings.json');
  fs.writeFileSync(preload,`require('node:os').homedir=()=>process.env.VV_EU_TEST_HOME;globalThis.fetch=async()=>{require('node:fs').writeFileSync(process.env.VV_EU_TEST_CALLS,'unexpected');throw Error('network forbidden')};`);
  const result=spawnSync(process.execPath,['--require',preload,path.join(__dirname,'../vigievuln.js'),'scan',src,'--offline','--source-profile','eu','--no-eol','--no-retire','--no-all-libs','--no-binaries','--no-certs','--report-json',report],{cwd:root,encoding:'utf8',timeout:20000,env:{PATH:process.env.PATH,HOME:home,USERPROFILE:home,FORCE_COLOR:'0',VV_EU_TEST_HOME:home,VV_EU_TEST_CALLS:calls}});
- assert.ifError(result.error);assert.equal(result.status,2,result.stdout+result.stderr);assert.equal(fs.existsSync(calls),false);
- const log=require('./helpers/cancelled-scan')(result,[report]);assert.match(log,/OSV/);
+ // The eu profile excludes OSV: the package is not checkable (source excluded), never partial; the report is
+ // written with the native GCVE finding, rated by EUVD.
+ assert.ifError(result.error);assert.equal(result.status,0,result.stdout+result.stderr);assert.equal(fs.existsSync(calls),false);
+ const doc=JSON.parse(fs.readFileSync(report,'utf8'));
+ const finding=doc.cve.find(c=>c.id===cve);
+ assert.ok(finding,JSON.stringify(doc.cve));assert.equal(finding.severity,'MEDIUM');
+ assert.equal(doc.verification.state,'complete');
+ assert.ok(doc.verification.notCheckable.some(n=>n.reason==='excluded'&&n.items.includes('demo@1.0.0')),JSON.stringify(doc.verification.notCheckable));
+ assert.match(result.stdout,/MEDIUM +CVE-2025-12345 +npm:demo:1\.0\.0/);
 });

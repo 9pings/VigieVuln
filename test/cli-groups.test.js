@@ -15,7 +15,10 @@ test("--help fits a screen; --help-all still lists everything", () => {
 	// an opt-in switch. Those are two lists, not thirty-six decisions.
 	const short = help(["--help"]).split("\n");
 	const all = help(["--help-all"]).split("\n");
-	assert.ok(short.length <= 65, `--help is ${short.length} lines`);
+	// 65 lines, plus the table of the freshness strategies the maintainer had --help reproduce (1.6.0).
+	assert.ok(short.length <= 80, `--help is ${short.length} lines`);
+	assert.match(short.join("\n"), /^Freshness \(--freshness\):$/m, "--help reproduces the table of the freshness strategies");
+	for (const s of ["online", "cached", "offline", "strict"]) assert.match(short.join("\n"), new RegExp(`^  ${s} +(yes|no) `, "m"), `strategy ${s} in the table`);
 	assert.ok(all.length > short.length + 20, `--help-all (${all.length}) must show much more than --help (${short.length})`);
 	for (const f of ["-d, --disable", "-a, --activate", "-r, --report", "-o, --report-output"]) {
 		assert.ok(short.join("\n").includes(f), `${f} must be visible`);

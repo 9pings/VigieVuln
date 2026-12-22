@@ -6,7 +6,7 @@
 Inventory {{text}}.
 {{/collection}}
 {{#incomplete}}
-This check is incomplete: {{reasons}}. Nothing is reported resolved from it.
+{{text}}
 {{/incomplete}}
 {{#eol}}
 {{eolTag}} {{product}}: {{#soon}}end of life on {{since}}{{/soon}}{{^soon}}end of life since {{since}}{{/soon}}{{#moveTo}} — move to {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
@@ -45,6 +45,10 @@ This check is incomplete: {{reasons}}. Nothing is reported resolved from it.
 
 Entries not comparable: {{unassessed}}. One of the two audits cannot tell: they are counted neither new nor resolved.
 {{/unassessed}}
+{{#checked}}
+
+{{line}}
+{{/checked}}
 {{#report}}
 
 Report: {{report}}

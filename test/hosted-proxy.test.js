@@ -207,13 +207,16 @@ test('hosted OSV database options perform only package lookups and never downloa
   const findings=path.join(home,'vigievuln-report','findings.json');fs.rmSync(findings,{force:true});
   const r=spawnSync(process.execPath,[path.join(__dirname,'../vigievuln.js'),'scan',project,'--proxy-cache','default',...isolatedFlags,...flags],{cwd:home,env,encoding:'utf8',timeout:15000});
   // OSV and the reviewed advisories both answer through the hosted proxy, consulted during
-  // this run (`--advisory-query-ttl 0` asks for new consultations, which then count). With
-  // -a cve-offline the saved CVE list is all there is: its absence is a limit, in the one
-  // freshness warning, and the report is complete.
+  // this run (`--advisory-query-ttl 0` asks for new consultations). OSV checks the package: the report
+  // is complete; with -a cve-offline the saved CVE list is all there is, and its absence is one
+  // complementary note, never a gap.
   assert.equal(r.status,0,r.stdout+r.stderr);
   const report=JSON.parse(fs.readFileSync(findings,'utf8'));assert.equal(report.summary.scanReliable,true);
-  assert.ok(report.warnings.some(w=>w.code==='saved-data-freshness'&&w.kind==='limit'&&w.items.some(i=>i.id==='cveproject')),JSON.stringify(report.warnings));
-  assert.ok(!report.warnings.some(w=>w.code==='package-advisory-coverage'||(w.type==='source-stale'&&w.code!=='saved-data-freshness')),JSON.stringify(report.warnings));
+  assert.equal(report.verification.state,'complete',JSON.stringify(report.verification.unverified));
+  assert.deepEqual(report.verification.units.map(u=>[u.id,u.state,u.by]),[['org.example:widget@1.0','verified','osv']]);
+  assert.deepEqual(report.verification.complementaryNotDone.map(c=>c.source),['cveproject']);
+  assert.match(r.stdout,/✓ Complete as of \d{4}-\d{2}-\d{2} · 1 package checked/);
+  assert.ok(!report.warnings.some(w=>w.code==='package-advisory-coverage'||w.code==='saved-data-freshness'||w.type==='source-stale'),JSON.stringify(report.warnings));
   const requests=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse);
   assert.ok(requests.some(c=>c.body&&JSON.parse(c.body).provider==='osv'));
   assert.ok(requests.every(c=>!c.url.includes('storage.googleapis.com')));
@@ -233,7 +236,7 @@ test('hosted online lookups cannot be bypassed by an explicitly supplied local s
   } finally {configureResourceRoute({proxyUrl:null,hosted:false,token:null,fetcher:null});}
 });
 
-test('hosted cache reuses only proxy-confirmed data for at most four hours and warns on stale fallback', async () => {
+test('hosted cache reuses only proxy-confirmed data within the refresh-after of the policy and warns on stale fallback', async () => {
   const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
   const {configureResourceRoute,getResource}=require('../lib/providers');
   const {createCacheStore}=require('../lib/cache/proxy-cache');
@@ -251,7 +254,9 @@ test('hosted cache reuses only proxy-confirmed data for at most four hours and w
     const key=require('../lib/providers').providerKey('epss','scores',params,{});
     const entry=store.get(key);
     assert.ok(entry.ttlMs<=4*3600000);
-    require('../lib/cache/db').getCacheDb(dir).prepare('UPDATE resources SET fetched_at=? WHERE key=?').run(Date.now()-4*3600000-1,'serve-cache:'+key);
+    // Past the refresh-after of the run's freshness policy (advisories 6 h, signals 24 h), the proxy is asked
+    // again; when it fails, the saved answer is served as it is, marked stale (never erased for its age).
+    require('../lib/cache/db').getCacheDb(dir).prepare('UPDATE resources SET fetched_at=? WHERE key=?').run(Date.now()-24*3600000-1,'serve-cache:'+key);
     fail=true;
     // Avoid delayed production retry behavior in this deterministic test.
     const result=await getResource('epss','scores',params,{noSourceRetry:true,retryProxyDenied:false});
@@ -321,15 +326,34 @@ test('a hosted scan writes stale source warnings in HTML and JSON and supports a
     // This checks reporting after exhaustion; retry timing has dedicated throttle tests.
     const args=[path.join(__dirname,'../vigievuln.js'),'scan',project,'--proxy-cache','default','--retries','0','--proxy-rate-limit-wait-ms','0','--no-transitive','--no-all-libs','--no-osv','--no-nvd','--no-epss','--no-kev','--no-euvd','--no-certfr','--no-eol','--no-binaries','--no-jars','--no-certs','--report-html','--report-json','-o',out,'--fail-on-incomplete','sources'];
     const r=spawnSync(process.execPath,args,{env,encoding:'utf8',timeout:20000});
-    assert.equal(r.status,2,r.stderr+'\n'+r.stdout);
+    // The proxy serves its saved answers marked stale (refresh failed): they are used, dated, and each is a
+    // limit note of the JSON and the HTML. OSV is excluded by option, so the package is not checkable: the
+    // report is complete and even --fail-on-incomplete sources exits 0.
+    assert.equal(r.status,0,r.stderr+'\n'+r.stdout);
     assert.match(r.stdout,/proxy\s+https:\/\/api\.vigievuln\.fr/);
-    assert.match(require('./helpers/cancelled-scan')(r,[path.join(out,'cve-report.html'),path.join(out,'findings.json')]),/stale|freshness/i);
-    const missingOut=path.join(home,'missing');
-    const missingArgs=args.slice(0,-2);missingArgs[missingArgs.indexOf('-o')+1]=missingOut;
-    missingArgs.push('--no-reuse-stable-advisories');
-    const missing=spawnSync(process.execPath,missingArgs,{env:{...env,VV_MISSING:'1'},encoding:'utf8',timeout:20000});
-    assert.equal(missing.status,2,missing.stderr+'\n'+missing.stdout);
-    require('./helpers/cancelled-scan')(missing,[path.join(missingOut,'findings.json')]);
+    assert.doesNotMatch(r.stdout+r.stderr,/Scan cancelled|Coverage incomplete/);
+    const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+    assert.equal(doc.verification.state,'complete');
+    assert.deepEqual(doc.verification.notCheckable.map(n=>[n.reason,n.items]),[['excluded',['org.example:demo@1.0']]]);
+    const stale=doc.warnings.filter(w=>w.type==='source-stale');
+    assert.ok(stale.length&&stale.every(w=>w.kind==='limit'),JSON.stringify(doc.warnings));
+    assert.ok(stale.some(w=>/cached data from 2026-10-27T10:00:00\.000Z was used/.test(w.message)),JSON.stringify(stale));
+    assert.match(fs.readFileSync(path.join(out,'cve-report.html'),'utf8'),/cached data from 2026-10-27/);
+    // Nothing saved and the proxy answers 503: the retire.js signatures could not be had (a required check of
+    // VigieVuln's own), so the report is partial; --fail-on-incomplete sources makes that exit 2. Both write it.
+    for(const gate of [false,true]){
+      const missingOut=path.join(home,gate?'missing-gate':'missing');
+      const missingArgs=args.slice(0,-2);missingArgs[missingArgs.indexOf('-o')+1]=missingOut;
+      missingArgs.push('--no-reuse-stable-advisories',...(gate?['--fail-on-incomplete','sources']:[]));
+      const missing=spawnSync(process.execPath,missingArgs,{env:{...env,VV_MISSING:'1'},encoding:'utf8',timeout:20000});
+      assert.equal(missing.status,gate?2:0,missing.stderr+'\n'+missing.stdout);
+      if(gate)assert.match(missing.stderr,/Exit code 2: partly checked/);
+      const partial=JSON.parse(fs.readFileSync(path.join(missingOut,'findings.json'),'utf8'));
+      assert.equal(partial.verification.state,'partial');
+      assert.deepEqual(partial.verification.unverified.map(g=>[g.unit,g.cause,g.source]),[['check','source-unreachable','retire']]);
+      assert.match(missing.stdout,/⚠ 1 check not done — retire\.js did not answer — the rest stands/);
+      assert.ok(partial.warnings.filter(w=>w.type==='source-unavailable').every(w=>w.kind==='limit'),JSON.stringify(partial.warnings));
+    }
   } finally {fs.rmSync(home,{recursive:true,force:true})}
 });
 
@@ -393,8 +417,11 @@ test('official proxy key fetches VV partial ranges without OSV and reuses them o
  const flags=['--cve-offline','--no-osv','--no-gcve','--no-transitive','--no-all-libs','--no-nvd','--no-euvd','--no-certfr','--no-epss','--no-kev','--no-eol','--no-retire','--no-binaries','--no-jars','--no-certs','--retries','0'];
  const run=(name,extra=[],runEnv=env)=>spawnSync(process.execPath,[path.join(__dirname,'../vigievuln.js'),'scan',project,'--proxy-cache','default',...flags,'--report-json',path.join(home,name),...extra],{env:runEnv,encoding:'utf8',timeout:20000});
  // The reviewed advisories answered for the package: the scan is published and carries their finding.
- // OSV is excluded by option and -a cve-offline finds no saved CVE list: limits, so the report is complete.
- const published=name=>{const report=JSON.parse(fs.readFileSync(path.join(home,name)));assert.ok(report.cve.some(x=>x.id==='CVE-2026-103387'&&x.aliases.includes('VV:CVE-2026-103387')),name);assert.equal(report.summary.scanReliable,true,name);assert.ok(report.warnings.some(w=>w.code==='saved-data-freshness'),name);};
+ // OSV is excluded by option: the package is not checkable (the reviewed advisories are complementary), so the
+ // report is complete; KEV is excluded too (exploitation not checkable); -a cve-offline finds no saved CVE list, no gap either.
+ const published=name=>{const report=JSON.parse(fs.readFileSync(path.join(home,name)));assert.ok(report.cve.some(x=>x.id==='CVE-2026-103387'&&x.aliases.includes('VV:CVE-2026-103387')),name);assert.equal(report.summary.scanReliable,true,name);
+  assert.equal(report.verification.state,'complete',name);assert.deepEqual(report.verification.notCheckable.map(n=>[n.reason,n.aspect,n.items]),[['excluded',undefined,['uri-js@4.4.1']],['excluded','exploitation',['CVE-2026-103387']]],name);
+  assert.ok(!report.warnings.some(w=>w.code==='saved-data-freshness'),name);};
  const online=run('online.json');assert.equal(online.status,0,online.stdout+online.stderr);published('online.json');
  const requests=fs.readFileSync(calls,'utf8').trim().split('\n').map(JSON.parse),resource=requests.find(x=>x.body&&JSON.parse(x.body).provider==='vigievuln');assert.equal(resource.token,'test-key');
  const savedEnv={...env,VIGIEVULN_PROXY_CACHE_TOKEN:'',FAD_PROXY_CACHE_TOKEN:''};

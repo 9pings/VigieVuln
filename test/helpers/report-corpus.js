@@ -60,8 +60,13 @@ const osvRecord = (id, cve, ecosystem, name, fixed, o = {}) => ({ schema_version
 	...o.record });
 // A system scan's payload, as lib/cli-image.js builds it.
 function systemPayload(result, name, { offline = true, extra = {} } = {}) {
+	// The verification and the settled warnings, as lib/cli-image.js builds them from the same scan.
+	const coverage = [...result.artifacts.flatMap(a => a.coverage || []), ...(result.coverage || [])], fromScan = req('freshness/from-scan');
+	const verification = req('freshness/verification').buildVerification({ ...fromScan.fromScan({ units: result.verificationUnits || [], warnings: result.warnings, coverage,
+		matches: result.cveMatches, records: result.recordSummary, options: { enrich: [] }, offline }), offline });
+	result = { ...result, verification, warnings: fromScan.settleWarnings(result.warnings, { offline, coverage }) };
 	return { ...result, toolVersion: '1.6.0', locale: 'en',
-		projectInfo: { name, src: '(artifact inventory)', toolVersion: '1.6.0', generatedAt: GENERATED, artifacts: result.artifacts,
+		projectInfo: { name, src: '(artifact inventory)', toolVersion: '1.6.0', generatedAt: GENERATED, artifacts: result.artifacts, verification: result.verification,
 			provenance: { mode: offline ? 'offline' : 'online', notices: result.notices || [],
 				configuration: { licenses: false, osv: true, nvd: true, epss: true, kev: true, gcve: false, failOn: 'high' },
 				dataSources: inventoryDataSources(result.artifacts) }, ...extra } };

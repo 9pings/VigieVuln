@@ -6,7 +6,7 @@
 Inventaire {{text}}.
 {{/collection}}
 {{#incomplete}}
-Cette vérification est incomplète : {{reasons}}. Rien n’est donc annoncé comme résolu.
+{{text}}
 {{/incomplete}}
 {{#eol}}
 {{eolTag}} {{product}} : {{#soon}}fin de vie le {{since}}{{/soon}}{{^soon}}fin de vie depuis le {{since}}{{/soon}}{{#moveTo}} — passer à {{moveTo}}{{/moveTo}}{{#target}} ({{target}}){{/target}}
@@ -45,6 +45,10 @@ Cette vérification est incomplète : {{reasons}}. Rien n’est donc annoncé co
 
 Entrées non comparables : {{unassessed}}. L’un des deux audits ne permet pas de trancher : elles ne sont comptées ni nouvelles ni résolues.
 {{/unassessed}}
+{{#checked}}
+
+{{line}}
+{{/checked}}
 {{#report}}
 
 Rapport : {{report}}

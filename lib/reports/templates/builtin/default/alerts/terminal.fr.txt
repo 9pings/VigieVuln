@@ -1,6 +1,6 @@
 Audit différentiel  {{entry.name}}
-  référence : {{baselineAt}}{{#baselineIncomplete}} (incomplet){{/baselineIncomplete}}{{#files}}  {{baseline}}{{/files}}
-  actuel    : {{checkedAt}}{{#incomplete}} (incomplet : {{reasons}}){{/incomplete}}{{#files}}  {{current}}{{/files}}
+  référence : {{baselineAt}}{{#baselineIncomplete}} (vérifiée en partie){{/baselineIncomplete}}{{#files}}  {{baseline}}{{/files}}
+  actuel    : {{checkedAt}}{{#incomplete}} ({{text}}){{/incomplete}}{{#files}}  {{current}}{{/files}}
 
   Nouvelles             {{counts.new}}
   Aggravées             {{counts.worse}}

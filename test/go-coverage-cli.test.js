@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const CLI = path.resolve(__dirname, '../vigievuln.js');
 
-test('Go unresolved inventory fails inventory and sources gates after exporting unchanged findings', t => {
+test('Go unresolved module graph is stated as a limit of the input, under every gate, and the report is written', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-go-coverage-cli-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const project = path.join(root, 'project'), home = path.join(root, 'home');
@@ -36,10 +36,26 @@ globalThis.fetch = async () => { require('node:fs').writeFileSync(process.env.VV
     });
     assert.ifError(result.error);
     assert.equal(fs.existsSync(calls), false, 'offline test must not attempt network');
-    return require('./helpers/cancelled-scan')(result,[report]);
+    // Every advisory source is off: the Go module is not checkable (source excluded by option), which never
+    // makes a report partial. The report is written and the run exits 0, gate or not.
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const doc = JSON.parse(fs.readFileSync(report, 'utf8'));
+    assert.equal(doc.verification.state, 'complete', JSON.stringify(doc.verification.unverified));
+    assert.deepEqual(doc.verification.notCheckable.map(n => [n.reason, n.items]), [['excluded', ['example.org/lib@1.0.0']]]);
+    return { log: result.stdout + result.stderr, go: doc.warnings.filter(w => w.type === 'go-coverage') };
   };
+  // A Go 1.14 manifest does not establish the pruned module graph: stated as a limit of the input (go.sum
+  // records checksums), on the terminal and in the report, never as a failure.
   setManifest('1.14');
-  for(const category of [null,'inventory','sources']) assert.match(run(category),/go-coverage|go.sum.*version/i);
+  for(const category of [null,'inventory','sources']) {
+    const { log, go } = run(category);
+    assert.match(log, /Go module graph was not resolved/);
+    assert.deepEqual(go.map(w => [w.reason, w.kind]), [['module-graph-not-resolved', 'limit']]);
+  }
   setManifest('1.21');
-  for(const category of ['inventory','sources']) assert.doesNotMatch(run(category),/\[go-coverage\]/);
+  for(const category of ['inventory','sources']) {
+    const { log, go } = run(category);
+    assert.doesNotMatch(log, /Go module graph was not resolved/);
+    assert.deepEqual(go, []);
+  }
 });

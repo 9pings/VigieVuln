@@ -68,9 +68,27 @@ test('every channel, in French and English, with the marks of the severity scale
 	assert.match(ascii.subject, /^[\x20-\x7e]+$/);
 	// An incomplete check says so in every channel, and never announces anything resolved from it.
 	const incomplete = channels.renderAlert(alertOf([event(1)], { complete: false, incomplete: ['NVD unreachable'] }), { lang: 'en' });
-	assert.match(incomplete.text, /This check is incomplete: NVD unreachable\. Nothing is reported resolved from it\./);
-	assert.match(incomplete.slack.text, /incomplete check/);
-	assert.match(incomplete.ntfy.body, /Incomplete check/);
+	assert.match(incomplete.text, /Partly checked: NVD unreachable; nothing is announced resolved for what was not checked\./);
+	assert.match(incomplete.slack.text, /❗ Partly checked: NVD unreachable/);
+	assert.match(incomplete.ntfy.body, /Partly checked: NVD unreachable; nothing is announced resolved/);
+	assert.match(incomplete.subject, /partly checked/);
+	const fr = channels.renderAlert(alertOf([event(1)], { complete: false, incomplete: ['NVD injoignable'] }), { lang: 'fr' });
+	assert.match(fr.text, /Vérifié en partie : NVD injoignable ; rien n’est annoncé résolu pour ce qui n’a pas été vérifié\./);
+	assert.match(fr.ntfy.body, /Vérifié en partie : NVD injoignable/);
+	// With the check's verification: its one statement, the not-checked line where the reasons were, the checked line after the events.
+	const { buildVerification } = require('../lib/freshness/verification');
+	const at = Date.parse('2026-12-21T08:00:00.000Z');
+	const unit = (name, checks) => ({ id: `${name}@1.0`, kind: 'system', ecosystem: 'system', name, version: '1.0', checks });
+	const verification = buildVerification({ units: [unit('a', { osv: at }), unit('b', {})], events: [{ source: 'osv', cause: 'source-unreachable' }], now: at });
+	const stated = channels.renderAlert(alertOf([event(1)], { complete: false, verification }), { lang: 'en' });
+	assert.match(stated.subject, /partly checked/);
+	assert.match(stated.text, /\nNot checked: 1 of 2 packages \(system\) — OSV did not answer — nothing is announced resolved for them/);
+	assert.match(stated.text, /\n\nChecked as of 2026-12-21: 1 of 2 packages\n/);
+	assert.match(stated.slack.text, /❗ Not checked: 1 of 2 packages/);
+	const done = buildVerification({ units: [unit('a', { osv: at })], now: at });
+	const whole = channels.renderAlert(alertOf([event(1)], { complete: true, verification: done }), { lang: 'fr' });
+	assert.match(whole.text, /\n\nComplet au 2026-12-21 · 1 paquet vérifié\n/);
+	assert.doesNotMatch(whole.subject, /en partie/);
 });
 
 test('per-channel truncation: 20 events per group by mail, 6 on Slack, 3 on ntfy, then the count of the rest', () => {
@@ -187,10 +205,10 @@ test('R20: the subject and the ntfy title of an incomplete check say so, a templ
 	const failing = alertOf([{ type: 'check-failing', key: 'check-failing', message: 'the last 3 checks were incomplete; the last one: NVD unreachable' }], { complete: false, incomplete: ['NVD unreachable'] });
 	for (const alert of [resolvedOnly, failing]) {
 		const en = channels.renderAlert(alert, { lang: 'en' }), fr = channels.renderAlert(alert, { lang: 'fr' });
-		assert.match(en.subject, /incomplete check/i, en.subject); assert.match(en.ntfy.title, /incomplete check/i);
-		assert.match(fr.subject, /vérification incomplète/i, fr.subject); assert.match(fr.ntfy.title, /vérification incomplète/i);
+		assert.match(en.subject, /partly checked/i, en.subject); assert.match(en.ntfy.title, /partly checked/i);
+		assert.match(fr.subject, /vérifié en partie/i, fr.subject); assert.match(fr.ntfy.title, /vérifié en partie/i);
 	}
-	assert.doesNotMatch(channels.renderAlert(alertOf([event(1)]), { lang: 'en' }).subject, /incomplete/i, 'a complete check: nothing added');
+	assert.doesNotMatch(channels.renderAlert(alertOf([event(1)]), { lang: 'en' }).subject, /partly checked|incomplete/i, 'a complete check: nothing added');
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-alert-subject-'));
 	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 	fs.mkdirSync(path.join(dir, 'alerts'));
@@ -198,7 +216,7 @@ test('R20: the subject and the ntfy title of an incomplete check say so, a templ
 	assert.ok(channels.validateAlertTemplates(dir).errors.some(e => /mail\.subject\.txt: must show/.test(e)));
 	fs.writeFileSync(path.join(dir, 'alerts', 'mail.subject.txt'), 'ACME {{entry.name}}: {{headline}}');
 	assert.deepEqual(channels.validateAlertTemplates(dir).errors, []);
-	assert.match(channels.renderAlert(resolvedOnly, { lang: 'en', templateDir: dir }).subject, /^ACME prod-1: incomplete check/);
+	assert.match(channels.renderAlert(resolvedOnly, { lang: 'en', templateDir: dir }).subject, /^ACME prod-1: partly checked/);
 	fs.writeFileSync(path.join(dir, 'alerts', 'mail.subject.txt'), '{{#incomplete}}[INCOMPLETE] {{/incomplete}}ACME {{entry.name}}: {{alertsLine}}');
 	assert.deepEqual(channels.validateAlertTemplates(dir).errors, []);
 	assert.match(channels.renderAlert(resolvedOnly, { lang: 'en', templateDir: dir }).subject, /^\[INCOMPLETE\] ACME/);

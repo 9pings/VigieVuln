@@ -99,8 +99,8 @@ test("invalid --fail-on hard-fails instead of disabling the gate", () => {
 	assert.match(res.stderr, /invalid --fail-on/i);
 });
 
-// HERMETIC: an empty temp HOME, so no advisory source can assess anything offline and the
-// scan is cancelled (code 2) on every machine. Read from this machine's real ~/.vigie-vuln,
+// HERMETIC: an empty temp HOME, so no advisory source can check anything offline: nothing at all could be
+// checked and the run exits 2 on every machine (the report, when asked for, is still written). Read from this machine's real ~/.vigie-vuln,
 // the outcome followed whatever the cache held that day (0 once it was warm).
 const emptyHome = () => { const home = fs.mkdtempSync(path.join(os.tmpdir(), "fad-home-")); return { home, env: { ...process.env, HOME: home, USERPROFILE: home, FORCE_COLOR: "0" } }; };
 
@@ -109,7 +109,7 @@ test("a valid --fail-on level is accepted", () => {
 	const { home, env } = emptyHome();
 	const res = run(["scan", src, "--offline", "--no-report", "--fail-on", "none"], { env });
 	assert.doesNotMatch(res.stderr, /invalid --fail-on/i);
-	assert.equal(res.status, 2, "no cached advisory source: the scan is cancelled, not refused for its option");
+	assert.equal(res.status, 2, "no cached advisory source: nothing could be checked (exit 2), not refused for its option");
 	fs.rmSync(home, { recursive: true, force: true });
 });
 
@@ -135,15 +135,15 @@ test("--no-report still runs the gate (and fails on a high finding)", () => {
 	const src = path.join(__dirname, "fixtures", "polyglot");
 	const res = run(["scan", src, "--offline", "--no-report", "--fail-on", "high"],
 		{ env: { ...process.env, HOME: home, USERPROFILE: home } });
-	// The offline polyglot scan has coverage gaps: it is not cancelled any more, so the
-	// gate runs and its exit code (1) wins over the incomplete notice.
-	require("./helpers/incomplete-scan")(res, null, { status: 1 });
+	// The gate runs and fails on the HIGH sentinel; offline, no package is in the saved data, so nothing at
+	// all could be checked and exit 2 wins over the gate's 1.
+	assert.equal(res.status, 2, res.stdout + res.stderr);
+	assert.match(res.stderr, /Exit code 2: no package could be checked/);
 	assert.match(res.stdout, /CVE-2099-0001/, "the HIGH sentinel is matched");
-	assert.match(res.stdout, /--fail-on high: 1 finding\(s\) at or above high/, "gate must fail on the HIGH sentinel");
-	// Offline, the packages no saved answer covers are a limit, in the one freshness warning. The CVE list
-	// alone checks none of them: the project is not assessed, said there and after the checks, never clean.
-	assert.match(res.stdout, /\[source-stale\] Saved data: not assessed: the project — \d+ application package\(s\)/);
-	assert.match(res.stdout, /⚠ Not assessed: \d+ application package\(s\)/);
+	assert.match(res.stdout, /✗ --fail-on high: 1 finding\(s\) at or above high/, "gate must fail on the HIGH sentinel");
+	// Offline, the packages no saved answer covers are not checked: said once, after the checks, never clean.
+	assert.match(res.stdout, /⚠ Not checked: (\d+) of \1 packages \([^)]*\) — not in the saved data/);
+	assert.match(res.stdout, /--no-report: no files written/);
 	fs.rmSync(home, { recursive: true, force: true });
 });
 

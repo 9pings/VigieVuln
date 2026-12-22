@@ -82,6 +82,17 @@ test('native product-only CVE remains uncertain without a package binding',async
  assert.equal(matchCveStore(deps,store,null).matches.length,0);
 });
 
+// OSV is turned off (-d osv) and GCVE is complementary for npm: the package is not checkable (source excluded by
+// option), the report is complete and written, the GCVE finding is kept. → the findings document.
+function gcveReport(run,out,id){
+ assert.equal(run.status,0,run.stdout+run.stderr);
+ assert.doesNotMatch(run.stdout+run.stderr,/Scan cancelled|Coverage incomplete/);
+ const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.equal(doc.verification.state,'complete');
+ assert.deepEqual(doc.verification.notCheckable.map(n=>[n.reason,n.items]),[['excluded',['gcve-test@1.0.0']]]);
+ assert.ok(doc.cve.some(c=>c.id===id),JSON.stringify(doc.cve.map(c=>c.id)));
+ return doc;
+}
 test('offline CLI reads GCVE from journal without a legacy GCVE index',async t=>{
  const {spawnSync}=require('node:child_process');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-gcve-journal-cli-'));t.after(()=>removeFixture(root));
@@ -94,7 +105,7 @@ test('offline CLI reads GCVE from journal without a legacy GCVE index',async t=>
  assert.equal(store.getSourceCoverage('gcve','*').complete,false);
  const args=[path.join(__dirname,'../vigievuln.js'),'scan',src,'--ecosystem','npm','--offline','-d','osv,nvd,eol,epss,kev,euvd,certfr,retire,transitive,all-libs','--no-binaries','--no-certs','--report-json','-o',out];
  const run=spawnSync(process.execPath,args,{cwd:root,env:{PATH:process.env.PATH,HOME:home,USERPROFILE:home,FORCE_COLOR:'0'},encoding:'utf8',timeout:30000});
- assert.equal(run.status,2,run.stdout+run.stderr);const log=require('./helpers/cancelled-scan')(run,[path.join(out,'findings.json')]);assert.doesNotMatch(log,/no GCVE advisory data/);
+ gcveReport(run,out,'GCVE-1-test-cli');assert.doesNotMatch(run.stdout+run.stderr,/no GCVE advisory data/);
 });
 
 test('CVEProject proxy projection replays offline as partial and native rejection supersedes it',async t=>{
@@ -110,7 +121,7 @@ test('CVEProject proxy projection replays offline as partial and native rejectio
  assert.equal(matchCveStore(deps,store).matches.length,0);
 });
 
-test('zero advisory TTL retries stale GCVE online and retains cached findings on failure',async t=>{
+test('zero advisory TTL asks GCVE again online and retains cached findings on failure',async t=>{
  const {spawnSync}=require('node:child_process');
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'vv-gcve-zero-'));t.after(()=>removeFixture(root));
  const home=path.join(root,'home'),src=path.join(root,'src'),out=path.join(root,'out');fs.mkdirSync(home);fs.mkdirSync(src);
@@ -122,8 +133,10 @@ test('zero advisory TTL retries stale GCVE online and retains cached findings on
  fs.writeFileSync(hook,`globalThis.fetch=async u=>{require('fs').appendFileSync(${JSON.stringify(marker)},String(u)+'\\n');return new Response('',{status:503})}`);
  const args=['--require',hook,path.join(__dirname,'../vigievuln.js'),'scan',src,'--ecosystem','npm','--retries','0','--source-profile','eu','--advisory-query-ttl','0','-d','osv,nvd,eol,epss,kev,euvd,certfr,retire,transitive,all-libs','--no-binaries','--no-certs','--report-json','-o',out];
  const run=spawnSync(process.execPath,args,{cwd:root,env:{PATH:process.env.PATH,HOME:home,USERPROFILE:home,FORCE_COLOR:'0'},encoding:'utf8',timeout:30000});
- assert.equal(run.status,2,run.stdout+run.stderr);assert.match(fs.readFileSync(marker,'utf8'),/gcve\.eu/);
- assert.match(require('./helpers/cancelled-scan')(run,[path.join(out,'findings.json')]),/GCVE refresh failed/);
+ // GCVE is asked again (refresh-after 0); it fails, and the saved index is kept and used: its finding stays.
+ assert.match(fs.readFileSync(marker,'utf8'),/gcve\.eu/);
+ const doc=gcveReport(run,out,'GCVE-1-test-zero');
+ assert.ok(doc.warnings.some(w=>w.kind==='limit'&&/GCVE refresh failed: .*previous index retained/.test(w.message)),JSON.stringify(doc.warnings));
 });
 
 test('CVEProject TTL uses cached index until expiry and zero forces refresh',t=>{
@@ -250,7 +263,9 @@ test('--gcve-offline uses stale local GCVE data during an online scan without re
  const index=buildGcveIndex([{gna:1,sourceUrl:'https://example.org/feed',collectedAt:at,complete:true,records:[raw]}]);index.directory={verified:true,notCollected:0};const store=openAdvisoryStore({cacheDir:cache});await importGcveIndex(store,index);store.close();require('../lib/cache/repository').createCacheRepository(cache).put('catalogue','gcve',index,{fetchedAt:Date.parse(at)});
  const hook=path.join(root,'network.cjs'),marker=path.join(root,'network');fs.writeFileSync(hook,`globalThis.fetch=async u=>{require('node:fs').appendFileSync(${JSON.stringify(marker)},String(u)+'\\n');return new Response('',{status:503})}`);
  const args=['--require',hook,path.join(__dirname,'../vigievuln.js'),'scan',src,'--ecosystem','npm','--retries','0','--source-profile','eu','--gcve-offline','--advisory-query-ttl','0','-d','osv,nvd,eol,epss,kev,euvd,certfr,retire,transitive,all-libs','--no-binaries','--no-certs','--report-json','-o',out];
- const r=spawnSync(process.execPath,args,{cwd:root,env:{PATH:process.env.PATH,HOME:home,USERPROFILE:home,FORCE_COLOR:'0'},encoding:'utf8',timeout:30000});assert.equal(r.status,2,r.stdout+r.stderr);
- require('./helpers/cancelled-scan')(r,[path.join(out,'findings.json')]);
+ const r=spawnSync(process.execPath,args,{cwd:root,env:{PATH:process.env.PATH,HOME:home,USERPROFILE:home,FORCE_COLOR:'0'},encoding:'utf8',timeout:30000});
+ // GCVE is never asked again (the alias of --refresh-after gcve=never): its day-old saved index is used.
+ assert.match(r.stderr,/-a gcve-offline becomes --refresh-after gcve=never/);
+ gcveReport(r,out,'GCVE-1-stale-fixture');
  if(fs.existsSync(marker))assert.doesNotMatch(fs.readFileSync(marker,'utf8'),/gcve\.eu|vulnerability\.circl\.lu/);
 });

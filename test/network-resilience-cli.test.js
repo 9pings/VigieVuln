@@ -1,6 +1,7 @@
 'use strict';
 // The command-line side of the network budgets and switches: `--timeout` still writes the
 // report, `-d` leaves out one source, Freexian through a proxy is not retried twice over.
+// Removed and invalid freshness options are refused.
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,7 +22,7 @@ function launch(args, home, extraEnv = {}) {
 	});
 }
 
-test('system scan --timeout writes the report, marked incomplete with what was not done, when a source is too slow', async t => {
+test('system scan --timeout writes the report, saying what was not done, when a required source is too slow', async t => {
 	const d = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-timeout-'));
 	t.after(() => fs.rmSync(d, {recursive: true, force: true}));
 	const sbom = path.join(d, 'npm.cdx.json');
@@ -31,13 +32,8 @@ test('system scan --timeout writes the report, marked incomplete with what was n
 		let bytes = ''; req.on('data', c => bytes += c);
 		req.on('end', () => {
 			let body; try { body = JSON.parse(bytes); } catch { res.writeHead(400).end(); return; }
-			const json = value => { res.writeHead(200, {'content-type': 'application/json', 'x-fad-proxy-fetched-at': new Date().toISOString()}); res.end(JSON.stringify(value)); };
-			// OSV answers at once: left-pad 1.3.0 has one advisory, so the CVE is enriched afterwards.
-			if (body.provider === 'osv' && body.type === 'packages') return json({results: body.params.queries.map(q => q.name === 'left-pad' ? {vulns: [{id: 'GHSA-test-0001', modified: '2024-01-01T00:00:00Z'}]} : {})});
-			if (body.provider === 'osv' && body.type === 'vuln') return json({id: 'GHSA-test-0001', aliases: ['CVE-2099-0001'], modified: '2024-01-01T00:00:00Z', published: '2024-01-01T00:00:00Z', summary: 'test advisory',
-				affected: [{package: {ecosystem: 'npm', name: 'left-pad'}, ranges: [{type: 'SEMVER', events: [{introduced: '0'}, {fixed: '1.3.1'}]}]}]});
-			if (body.provider !== 'epss') { res.writeHead(404).end(); return; }
-			// EPSS answers far too late for the budget.
+			if (body.provider !== 'osv') { res.writeHead(404).end(); return; }
+			// OSV, the one required source of an npm package, answers far too late for the budget.
 			const timer = setTimeout(() => { timers.delete(timer); if (!res.destroyed) res.writeHead(404).end(); }, 8000);
 			timers.add(timer);
 		});
@@ -46,15 +42,24 @@ test('system scan --timeout writes the report, marked incomplete with what was n
 	t.after(() => { for (const timer of timers) clearTimeout(timer); server.closeAllConnections?.(); return new Promise(r => server.close(r)); });
 	const url = `http://127.0.0.1:${server.address().port}`, cfg = path.join(d, 'config.json'), out = path.join(d, 'report');
 	fs.writeFileSync(cfg, JSON.stringify({sourceProfile: 'proxy', proxyCache: url}));
-	const run = await launch(['system', 'scan', sbom, '--sbom', '--config', cfg, '--allow-insecure-http', '--cache-dir', path.join(d, 'cache'), '--enrich', 'epss',
+	const run = await launch(['system', 'scan', sbom, '--sbom', '--config', cfg, '--allow-insecure-http', '--cache-dir', path.join(d, 'cache'),
 		'--timeout', '3s', '-r', 'json', '-o', out], d);
-	const doc = require('./helpers/incomplete-scan')(run, path.join(out, 'findings.json')).doc;
+	// Nothing at all could be checked: the report is written all the same, and the exit code is 2.
+	assert.equal(run.status, 2, run.output);
+	assert.match(run.output, /Exit code 2: no package could be checked/);
+	assert.doesNotMatch(run.output, /Scan cancelled|Scan annulé/);
 	assert.ok(run.seconds < 8, `the scan stopped at its budget (${run.seconds.toFixed(1)} s)`);
 	assert.match(run.output, /Time budget: the scan time budget \(--timeout 3s\) is spent/);
+	const doc = JSON.parse(fs.readFileSync(path.join(out, 'findings.json'), 'utf8'));
+	assert.equal(doc.verification.state, 'partial');
+	assert.equal(doc.verification.nothingChecked, true);
+	assert.equal(doc.summary.complete, false);
+	const unit = doc.verification.units.find(u => u.id === 'left-pad@1.3.0');
+	assert.deepEqual([unit.state, unit.cause], ['unverified', 'time-budget'], JSON.stringify(doc.verification.units));
+	assert.match(run.output, /Not checked: 1 of 1 package .*time budget spent/);
 	const budget = doc.warnings.find(w => w.reason === 'time-budget');
 	assert.ok(budget, JSON.stringify(doc.warnings));
-	assert.equal(budget.kind, 'failure');
-	assert.match(budget.message, /lookup\(s\) were not made \((?:[a-z]+ \d+, )*epss \d+/);
+	assert.match(budget.message, /lookup\(s\) were not made \((?:[a-z]+ \d+, )*osv \d+/);
 });
 
 test('system scan refuses an unknown -d source and invalid durations', async t => {
@@ -68,9 +73,16 @@ test('system scan refuses an unknown -d source and invalid durations', async t =
 	const duration = await launch(['system', 'scan', sbom, '--sbom', '--no-report', '--timeout', 'soon'], d);
 	assert.notEqual(duration.status, 0);
 	assert.match(duration.output, /--timeout expects a duration/);
-	const both = await launch(['scan', d, '--reuse-cache', '--force-update', '--no-report'], d);
+	const unit = await launch(['system', 'scan', sbom, '--sbom', '--offline', '--no-report', '--max-age', '30'], d);
+	assert.notEqual(unit.status, 0);
+	assert.match(unit.output, /--max-age: "30" is not a duration: write it with its unit/);
+	// --reuse-cache was never released: it is gone (the cached strategy is --freshness cached).
+	const removed = await launch(['scan', d, '--reuse-cache', '--no-report'], d);
+	assert.notEqual(removed.status, 0);
+	assert.match(removed.output, /unknown option '--reuse-cache'/);
+	const both = await launch(['scan', d, '--offline', '--force-update', '--no-report'], d);
 	assert.notEqual(both.status, 0);
-	assert.match(both.output, /--reuse-cache and --force-update contradict/);
+	assert.match(both.output, /--force-update requires an online scan/);
 });
 
 test('-d freexian leaves out the Freexian consultations only, as a limit', async () => {

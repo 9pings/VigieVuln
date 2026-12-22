@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 
 for (const hosted of [true, false]) {
   for (const strict of [null, 'advisories', 'sources']) {
-    test(`CLI Wordfence 503 ${strict ? 'cancels publication' : 'publishes an incomplete report'}: hosted=${hosted}, strict=${strict}`, t => {
+    test(`CLI Wordfence 503 publishes a partial report${strict ? ' and exits 2' : ''}: hosted=${hosted}, strict=${strict}`, t => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-source-outage-'));
       t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
       const src = path.join(dir, 'source');
@@ -40,25 +40,27 @@ for (const hosted of [true, false]) {
         ...(hosted ? {VIGIEVULN_PROXY_CACHE_TOKEN:'fixture-proxy-token'} : {WORDFENCE_API_KEY:'fixture-wordfence-key'}) };
       const run = spawnSync(process.execPath, args, { env, cwd:dir, encoding:'utf8', timeout:30000 });
       assert.match(fs.readFileSync(path.join(dir, 'requests'), 'utf8'), /wordfence/);
-      assert.match(run.stdout+run.stderr,/wordfence.*503/is);
-      // The Wordfence outage names the failed WordPress advisory check on stderr in both outcomes.
-      assert.match(run.stderr,/Incomplete advisories check for wordpress:.*\(wordfence-v3\).*HTTP 503/);
-      if (strict) {
-        // --fail-on-incomplete advisories|sources keeps the strict behaviour.
-        assert.equal(run.status, 2, `${run.error || ''}\n${run.stdout}\n${run.stderr}`);
-        assert.match(run.stderr,/Scan cancelled/);
-        assert.deepEqual(fs.existsSync(out)?fs.readdirSync(out):[],[]);
-      } else {
-        const { doc } = require('./helpers/incomplete-scan')(run, path.join(out, 'findings.json'));
-        assert.deepEqual(fs.readdirSync(out).sort(),['SHA256SUMS','cve-report.html','findings.json']);
-        assert.ok(doc.warnings.some(w => w.type === 'scan-reliability' && /Incomplete advisories check for wordpress:.*\(wordfence-v3\).*HTTP 503/.test(w.message)), JSON.stringify(doc.warnings));
-        assert.match(fs.readFileSync(path.join(out, 'cve-report.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g,''), /class="banner fail" role="alert"/);
-      }
+      // The report is always written: the failed WordPress advisory check (a required CMS check, VigieVuln's
+      // own gap) makes it partial; --fail-on-incomplete advisories|sources turns that into exit 2.
+      const log = `${run.error || ''}\n${run.stdout}\n${run.stderr}`;
+      assert.equal(run.status, strict ? 2 : 0, log);
+      assert.doesNotMatch(log, /Scan cancelled|Coverage incomplete/);
+      if (strict) assert.match(run.stderr, /Exit code 2: partly checked/);
+      assert.deepEqual(fs.readdirSync(out).sort(),['SHA256SUMS','cve-report.html','findings.json']);
+      assert.match(run.stdout, /Sources unavailable: wordfence/);
+      assert.match(run.stdout, /⚠ \d+ checks? not done/);
+      const doc = JSON.parse(fs.readFileSync(path.join(out, 'findings.json'), 'utf8'));
+      assert.equal(doc.verification.state, 'partial');
+      assert.equal(doc.summary.scanReliable, false);
+      assert.ok(doc.verification.unverified.some(g => g.unit === 'check' && g.items.some(i => /wordpress:.*Wordfence (v3 feed|projection) request failed with HTTP 503/.test(i))), JSON.stringify(doc.verification.unverified));
+      // The Wordfence outage names the failed WordPress advisory check in the report.
+      assert.ok(doc.warnings.some(w => w.type === 'scan-reliability' && w.kind === 'failure' && /Incomplete advisories check for wordpress:.*\(wordfence-v3\).*HTTP 503/.test(w.message)), JSON.stringify(doc.warnings));
+      assert.match(fs.readFileSync(path.join(out, 'cve-report.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g,''), /class="banner fail" role="alert"/);
     });
   }
 }
 
-for (const strict of [false, true]) test(`CLI Packagist 503 cancels publication, strict=${strict}`, t => {
+for (const strict of [false, true]) test(`CLI Packagist 503 with OSV off: nothing checked, the report is written, exit 2, strict=${strict}`, t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-packagist-outage-'));
   t.after(() => fs.rmSync(dir, {recursive:true,force:true}));
   const src = path.join(dir,'source'); fs.mkdirSync(src);
@@ -73,12 +75,16 @@ for (const strict of [false, true]) test(`CLI Packagist 503 cancels publication,
     '--retries','0','--report-html','--report-json','-o',out];
   if(strict) args.push('--fail-on-incomplete','sources');
   const run=spawnSync(process.execPath,args,{cwd:dir,env:{PATH:process.env.PATH,FORCE_COLOR:'0'},encoding:'utf8',timeout:30000});
-  // OSV is disabled (-d osv) and every other source answers 503: no advisory source
-  // assessed the only package, so the scan is still cancelled with or without the gate.
+  // OSV is disabled (-d osv) and every other source answers 503: no source checked the only package.
+  // The report is written and says so; nothing at all could be checked, so the run exits 2 with or without the gate.
   assert.equal(run.status,2,run.stdout+run.stderr);
-  assert.match(run.stderr,/Scan cancelled/);
-  assert.match(run.stderr,/Advisory discovery is incomplete for 1 package\/version\(s\)[\s\S]*monolog\/monolog@1\.0\.0 — OSV \+ a second advisory source/);
-  // The cancellation names the decisive gap first; the Packagist outage is named in the scan issues too.
-  assert.match(run.stdout+run.stderr,/Packagist.*503/i);
-  assert.deepEqual(fs.existsSync(out)?fs.readdirSync(out):[],[]);
+  assert.doesNotMatch(run.stdout+run.stderr,/Scan cancelled/);
+  assert.match(run.stderr,/Exit code 2: no package could be checked/);
+  assert.match(run.stdout,/Not checked: 1 of 1 package \(Packagist\) — Packagist advisories did not answer — an absence of findings proves nothing for them/);
+  assert.deepEqual(fs.readdirSync(out).sort(),['SHA256SUMS','cve-report.html','findings.json']);
+  const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+  assert.equal(doc.verification.nothingChecked,true);
+  assert.deepEqual(doc.verification.unverified.map(g=>[g.unit,g.cause,g.source,g.items]),[['package','source-unreachable','packagist',['monolog/monolog@1.0.0']]]);
+  // The Packagist outage is a limit note of the report, never a failure by itself.
+  assert.ok(doc.warnings.some(w=>/^Packagist.*503/.test(w.message)&&w.kind==='limit'),JSON.stringify(doc.warnings));
 });

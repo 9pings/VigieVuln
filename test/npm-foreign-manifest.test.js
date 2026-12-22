@@ -35,14 +35,22 @@ test('private classification is scoped to ecosystem, target and version; public 
  const dep={...privateDep,version:'2.0.0',versions:['1.0.0','2.0.0']},coverage=createDiscoveryCoverage(),deps=new Map([['internal',dep]]);
  const options={privateDeps:[privateDep]};
  assert.deepEqual(coverage.publicDependencies(deps,options).get('internal').versions,['2.0.0']);
- const gap=coverage.assess(deps,options);assert.equal(gap.count,1);assert.equal(gap.items[0].id,'internal@2.0.0');
- assert.equal(coverage.assess(new Map([['internal',privateDep]]),options),null);
- assert.ok(coverage.assess(new Map([['image',{...privateDep,artifactTargetId:'image'}]]),options));
- assert.ok(coverage.assess(new Map([['python',{...privateDep,ecosystem:'pypi'}]]),options));
+ // The units of the verification: a private version is not checkable (reason private), the others are to check.
+ const units=(map,opts)=>{const c=createDiscoveryCoverage();assert.deepEqual(c.assessAll(map,opts),[]);return c.verificationUnits().map(u=>[u.id,u.exempt||null]);};
+ assert.deepEqual(units(deps,options),[['internal@1.0.0','private'],['internal@2.0.0',null]]);
+ assert.deepEqual(units(new Map([['internal',privateDep]]),options),[['internal@1.0.0','private']]);
+ assert.deepEqual(units(new Map([['image',{...privateDep,artifactTargetId:'image'}]]),options),[['internal@1.0.0',null]]);
+ assert.deepEqual(units(new Map([['python',{...privateDep,ecosystem:'pypi'}]]),options),[['internal@1.0.0',null]]);
  assert.deepEqual(dep.versions,['1.0.0','2.0.0']);
  const maven={ecosystem:'maven',groupId:'internal',artifactId:'library',version:'1.0',versions:['1.0','2.0']};
- assert.equal(coverage.assess(new Map([['maven',maven]]),{privateMavenIds:['internal:library']}),null);
- assert.equal(coverage.assess(new Map([['maven',maven]]),{privateMavenIds:['internal:library:1.0']}).items[0].id,'internal:library@2.0');
+ assert.deepEqual(units(new Map([['maven',maven]]),{privateMavenIds:['internal:library']}),[['internal:library@1.0','private'],['internal:library@2.0','private']]);
+ assert.deepEqual(units(new Map([['maven',maven]]),{privateMavenIds:['internal:library:1.0']}),[['internal:library@1.0','private'],['internal:library@2.0',null]]);
+ // A private unit never makes a report partial; the public version left unchecked does.
+ const {buildVerification}=require('../lib/freshness/verification');
+ const c=createDiscoveryCoverage();c.assessAll(deps,options);
+ const v=buildVerification({units:c.verificationUnits()});
+ assert.deepEqual(v.notCheckable.map(n=>[n.reason,n.items]),[['private',['internal@1.0.0']]]);
+ assert.deepEqual(v.unverified.map(g=>g.items),[['internal@2.0.0']]);
 });
 
 for(const status of [404,410,405,429])test(`CLI registry HTTP ${status}: only confirmed absence is private and nonblocking`,t=>{
@@ -74,7 +82,15 @@ for(const status of [404,410,405,429])test(`CLI registry HTTP ${status}: only co
     assert.ok(doc.cve.some(c=>c.id==='CVE-2025-12345'),'private classification must retain available advisory evidence');
    }
  }else{
+   // A refusal or a rate limit is no confirmed absence: the package is not called private. OSV and the
+   // registry did not answer, so nothing could be checked: the report is written and the run exits 2.
    assert.equal(result.status,2,result.stdout+'\n'+result.stderr);
-   assert.match(result.stderr,/Scan cancelled/);assert.equal(fs.existsSync(path.join(out,'findings.json')),false);
+   assert.doesNotMatch(result.stdout+result.stderr,/Scan cancelled/);
+   assert.match(result.stderr,/Exit code 2: no package could be checked\./);
+   const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json')));
+   assert.ok(!doc.warnings.some(w=>w.type==='private-libs'),JSON.stringify(doc.warnings));
+   assert.equal(doc.verification.nothingChecked,true);
+   assert.deepEqual(doc.verification.unverified.map(g=>[g.unit,g.source,g.items]),[['package','osv',[name+'@1.0.0']]]);
+   assert.deepEqual(doc.verification.notCheckable,[]);
  }
 });

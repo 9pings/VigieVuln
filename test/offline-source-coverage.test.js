@@ -5,7 +5,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-for (const ecosystem of ['maven', 'npm']) test(`offline ${ecosystem} missing advisory source fails the sources gate`, t => {
+// Maven with OSV excluded by option: the package is not checkable (no other source checks it), which never
+// makes the report partial, even under the sources gate. npm offline with nothing saved: the package is not
+// checked (not in the saved data); nothing at all could be checked, so the run exits 2. Both write the report.
+for (const ecosystem of ['maven', 'npm']) test(`offline ${ecosystem}: ${ecosystem === 'maven' ? 'OSV excluded is not checkable' : 'missing saved data is not checked'} under the sources gate`, t => {
  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-offline-sources-'));
  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
  const src = path.join(dir, 'src'); fs.mkdirSync(src);
@@ -16,16 +19,23 @@ for (const ecosystem of ['maven', 'npm']) test(`offline ${ecosystem} missing adv
  const args = ['--require', hook, path.join(__dirname, '../vigievuln.js'), 'scan', src, '--ecosystem', ecosystem, '--offline', '-d', 'nvd,eol,epss,kev,euvd,certfr,retire,transitive,all-libs,gcve', '--no-binaries', '--no-certs', '--report-json', '-o', output, '--fail-on-incomplete', 'sources'];
  if (ecosystem === 'maven') args.push('--no-osv');
  const run = spawnSync(process.execPath, args, {cwd:dir, env:{PATH:process.env.PATH, FORCE_COLOR:'0'}, encoding:'utf8', timeout:30000});
- assert.equal(run.status, 2, run.stdout + run.stderr);
- assert.match(run.stderr,/Scan cancelled/);
- // No source assessed the only package (fatal gap): the cancellation lists that gap. Offline the
- // missing saved data is named once, in the freshness warning on stdout (lib/scan/freshness.js).
- assert.match(run.stderr,/Advisory discovery is incomplete for 1 package\/version\(s\)[\s\S]*— OSV \+ a second advisory source/);
- assert.match(run.stdout+run.stderr,ecosystem==='maven'?/\[source-stale\] Saved data: [^\n]*saved data missing or set aside for [^\n]*cveproject/:/\[source-stale\] Saved data: [^\n]*saved data missing or set aside for [^\n]*osv/);
- assert.deepEqual(fs.existsSync(output)?fs.readdirSync(output):[],[]);
+ assert.doesNotMatch(run.stdout+run.stderr,/Scan cancelled|Coverage incomplete/);
+ const doc = JSON.parse(fs.readFileSync(path.join(output, 'findings.json'), 'utf8'));
+ if (ecosystem === 'maven') {
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.equal(doc.verification.state, 'complete');
+  assert.deepEqual(doc.verification.notCheckable.map(n => [n.reason, n.items]), [['excluded', ['org.example:lib@1.0']]]);
+  assert.match(run.stdout, /· Not checkable: 1 \(source excluded by option 1\)/);
+ } else {
+  assert.equal(run.status, 2, run.stdout + run.stderr);
+  assert.match(run.stderr, /Exit code 2: no package could be checked; partly checked/);
+  assert.equal(doc.verification.nothingChecked, true);
+  assert.deepEqual(doc.verification.unverified.map(g => [g.unit, g.cause, g.source, g.items]), [['package', 'not-saved', 'osv', ['example@1.0.0']]]);
+  assert.match(run.stdout, /Not checked: 1 of 1 package \(npm\) — not in the saved data/);
+ }
 });
 
-test('Packagist missing package evidence fails the sources gate online and offline', t => {
+test('Packagist without the package in its answer leaves it not checked, online and offline; the report is written, exit 2', t => {
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-packagist-coverage-'));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const project=path.join(dir,'project');
@@ -44,11 +54,15 @@ test('Packagist missing package evidence fails the sources gate online and offli
    '-d','osv,nvd,euvd,eol,epss,kev,certfr,retire,transitive,all-libs,gcve','--cve-offline','--no-binaries','--no-certs',
    '--report-json','-o',out,'--fail-on-incomplete','sources',...(mode==='offline'?['--offline']:[])];
   const run=spawnSync(process.execPath,args,{cwd:home,env:{HOME:home,USERPROFILE:home,PATH:process.env.PATH},encoding:'utf8',timeout:10000});
+  // OSV is turned off and Packagist's answer does not hold the package: not checked (Packagist did not answer
+  // for it online; not in the saved data offline). Nothing could be checked: exit 2, with the gate's reason too.
   assert.equal(run.status,2,run.stdout+run.stderr);
-  assert.match(run.stderr,/Scan cancelled[\s\S]*example\/widget@1\.0\.0 — OSV \+ a second advisory source/);
-  // The missing Packagist evidence is named in the scan issues on stdout; offline, in the one freshness warning.
-  assert.match(run.stdout+run.stderr,mode==='online'?/\[packagist-advisory-data-unknown\] No Packagist advisory data was available for 1 Composer package\(s\): example\/widget/
-   :/\[source-stale\] Saved data: [^\n]*saved data missing or set aside for [^\n]*packagist/);
-  assert.deepEqual(fs.existsSync(out)?fs.readdirSync(out):[],[]);
+  assert.doesNotMatch(run.stdout+run.stderr,/Scan cancelled/);
+  assert.match(run.stderr,/Exit code 2: no package could be checked; partly checked/);
+  const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+  assert.deepEqual(doc.verification.unverified.map(g=>[g.unit,g.cause,g.source,g.items]),[['package',mode==='online'?'source-unreachable':'not-saved','packagist',['example/widget@1.0.0']]]);
+  assert.match(run.stdout,mode==='online'?/Not checked: 1 of 1 package \(Packagist\) — Packagist advisories did not answer/:/Not checked: 1 of 1 package \(Packagist\) — not in the saved data/);
+  // Online, the missing Packagist evidence is also a limit note of the report.
+  if(mode==='online')assert.ok(doc.warnings.some(w=>w.type==='packagist-advisory-data-unknown'&&w.kind==='limit'&&/example\/widget/.test(w.message)),JSON.stringify(doc.warnings));
  }
 });

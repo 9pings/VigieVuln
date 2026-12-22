@@ -57,7 +57,8 @@ test('a host not checked completely keeps the fleet incomplete for it; an old in
 	const d = deriveFleet(fleet);
 	assert.equal(d.H[3].stale, true); assert.equal(d.H[0].stale, false);
 	const html = View.render(fleet, { name: '', query: {} }, { lang: 'en' }).toString();
-	assert.match(html, /Incomplete fleet: 2 hosts could not be checked completely/);
+	assert.match(html, /Fleet partly checked: 2 hosts could not be checked entirely\.<\/b>Nothing is reported resolved for these hosts\./);
+	assert.match(html, /web-02<\/span> — Debian tracker unreachable/);
 	assert.match(html, /SSH refused/);
 	assert.match(View.render(fleet, { name: 'hosts', query: {} }, { lang: 'fr' }).toString(), /collecte en échec/);
 });

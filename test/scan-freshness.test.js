@@ -1,7 +1,8 @@
 'use strict';
 // Offline the saved data is taken as it is: no source warns about the age of what it read. The scan
 // keeps a table of the package/version coordinates it checked, with the date of the data each source
-// answered from, and says once (a limit) what was never checked and how old the oldest check is.
+// answered from, and records the units the verification judges (lib/freshness/verification.js): what
+// was never checked, and what is past the run's max-age (--max-advisory-age is an alias of --max-age).
 require('./helpers/isolated-cache')('scan-freshness');
 const {test, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,7 +11,11 @@ const reliability = require('../lib/scan/reliability');
 const freshness = require('../lib/scan/freshness');
 
 const DAY = 86400000;
-afterEach(() => policy.setRefreshPolicy({}));
+const fpolicy = require('../lib/freshness/policy');
+afterEach(() => { policy.setRefreshPolicy({}); fpolicy.install(null); });
+// The verification of the units a discovery table recorded (lib/freshness/verification.js).
+const verify = (coverage, offline) => require('../lib/freshness/verification').buildVerification({
+	...require('../lib/freshness/from-scan').fromScan({units: coverage.verificationUnits(), offline}), policy: fpolicy.current(), offline});
 const npm = (name, version) => ({ecosystem: 'npm', name, version, coordKey: `npm:${name}@${version}`});
 const deps = (...list) => new Map(list.map(d => [d.coordKey, d]));
 
@@ -42,17 +47,22 @@ test('offline, a version no saved answer covers is a limit in the freshness tabl
 	const summary = coverage.freshness();
 	assert.deepEqual([summary.checked, summary.unchecked, summary.partial], [2, 1, 0], 'OSV alone is the one source that exists for b: nothing missing');
 	assert.equal(summary.uncheckedItems[0].id, 'c@3.0.0');
-	// Online, the same gaps are failures of the sources that should have answered.
+	// Online, the same gap is no warning either: the verification says c was not checked, and why.
 	const online = reliability.createDiscoveryCoverage();
-	online.consulted(a, 'osv');
-	assert.ok(online.assessAll(deps(a, c), {options: {}}).some(w => reliability.warningKind(w) === 'failure'));
+	online.consulted(a, 'osv', undefined, Date.now());
+	assert.deepEqual(online.assessAll(deps(a, c), {options: {}}), []);
+	const v = verify(online, false);
+	assert.equal(v.state, 'partial');
+	assert.deepEqual(v.units.map(u => [u.id, u.state, u.cause || null]), [['a@1.0.0', 'verified', null], ['c@3.0.0', 'unverified', 'source-unreachable']]);
 });
 
-test('offline, nothing checked at all is still nothing reliable to show', () => {
+test('offline, nothing checked at all is still nothing reliable to show: the verification says so', () => {
 	const coverage = reliability.createDiscoveryCoverage();
-	const [warning] = coverage.assessAll(deps(npm('a', '1.0.0')), {options: {offline: true}});
-	assert.equal(warning.fatal, true);
-	assert.equal(reliability.warningKind(warning), 'failure');
+	assert.deepEqual(coverage.assessAll(deps(npm('a', '1.0.0')), {options: {offline: true}}), [], 'no warning of its own');
+	const v = verify(coverage, true);
+	assert.equal(v.state, 'partial');
+	assert.equal(v.nothingChecked, true, 'exit 2 (lib/freshness/outcome.js)');
+	assert.equal(v.units[0].cause, 'not-saved');
 });
 
 test('fold: saved-data statements become one limit warning, with the oldest date and the remedy', () => {
@@ -80,16 +90,21 @@ test('fold: saved-data statements become one limit warning, with the oldest date
 	assert.equal(block.threshold.from, 'default');
 });
 
-test('fold: the threshold is --max-advisory-age when given; nothing to say, no warning', () => {
-	const coverage = reliability.createDiscoveryCoverage(), a = npm('a', '1.0.0');
-	coverage.consulted(a, 'osv', undefined, Date.now() - 2 * DAY);
-	coverage.consulted(a, 'cveproject', undefined, Date.now() - 2 * DAY);
+test('--max-advisory-age: a check older than the limit is past it in the verification, not a fold warning', () => {
+	const coverage = reliability.createDiscoveryCoverage(), a = npm('a', '1.0.0'), at = Date.now() - 2 * DAY;
+	coverage.consulted(a, 'osv', undefined, at);
+	coverage.consulted(a, 'cveproject', undefined, at);
 	coverage.assessAll(deps(a), {options: {offline: true}});
 	assert.equal(freshness.fold([], coverage.freshness(), {offline: true}).warnings.length, 0, 'two days old, under the 7-day default');
-	policy.setRefreshPolicy({maxAgeMs: DAY});
-	const [one] = freshness.fold([], coverage.freshness(), {offline: true, lang: 'fr'}).warnings;
-	assert.match(one.message, /plus ancienne vérification au-delà de 24 h \(--max-advisory-age\)/);
-	assert.match(one.message, /le plus ancien le \d{4}-\d\d-\d\d/);
+	assert.equal(verify(coverage, true).state, 'complete');
+	// --offline --max-advisory-age 1d (an alias of --max-age 1d).
+	fpolicy.install(fpolicy.resolve({preset: 'offline', maxAge: '1d'}));
+	assert.equal(freshness.fold([], coverage.freshness(), {offline: true, lang: 'fr'}).warnings.length, 0, 'the fold no longer judges the age');
+	const v = verify(coverage, true);
+	assert.equal(v.state, 'partial');
+	assert.equal(v.nothingChecked, false);
+	assert.deepEqual([v.units[0].state, v.units[0].cause, v.units[0].lastCheckAt], ['unverified', 'expired', new Date(at).toISOString()]);
+	assert.ok(v.unverified.some(g => g.cause === 'expired' && g.limit === '24h' && g.explicit === true && g.since === new Date(at).toISOString()));
 });
 
 // Checked means checked by a source covering the coordinate's ecosystem: the general lanes (the CVE list,

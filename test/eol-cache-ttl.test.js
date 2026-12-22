@@ -1,6 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { fetchEndoflife, normalizeEolCache, EOL_CACHE_MAX_AGE_MS } = require("../lib/maintenance/outdated");
+const { fetchEndoflife, normalizeEolCache } = require("../lib/maintenance/outdated");
+// endoflife.date is lifecycle data: asked again after the family's refresh-after (7 days, lib/freshness/policy.js).
+const REFRESH_AFTER = require("../lib/freshness/policy").FAMILIES.lifecycle.refreshAfter;
 
 // Pure, in-memory: an injected `fetcher` (never the network) and a fixed clock.
 const DAY = 24 * 3600 * 1000;
@@ -20,7 +22,7 @@ function throwingFetcher() {
 }
 const cacheWith = (entry, ageMs) => ({ meta: { fetchedAt: NOW - ageMs }, entries: { symfony: entry }, fetchedAt: { symfony: NOW - ageMs } });
 
-test("online: a STALE entry (older than 4 h) is refetched and restamped", async () => {
+test("online: a STALE entry (older than the lifecycle refresh-after, 7 d) is refetched and restamped", async () => {
 	const cache = cacheWith(OLD, 8 * DAY);
 	const f = fetcherReturning(NEW);
 	const r = await fetchEndoflife("symfony", cache, { now: NOW, fetcher: f });
@@ -40,11 +42,12 @@ test("online: a FRESH entry is served from cache, no network, no restamp", async
 	assert.equal(cache.fetchedAt.symfony, NOW - 3 * 3600000);
 });
 
-test("TTL boundary: exactly 4 h is stale, 4 h minus 1 ms is fresh", async () => {
-	const stale = cacheWith(OLD, EOL_CACHE_MAX_AGE_MS), fs = fetcherReturning(NEW);
+test("refresh boundary: exactly 7 d is stale, 7 d minus 1 ms is fresh", async () => {
+	assert.equal(REFRESH_AFTER, 7 * DAY);
+	const stale = cacheWith(OLD, REFRESH_AFTER), fs = fetcherReturning(NEW);
 	await fetchEndoflife("symfony", stale, { now: NOW, fetcher: fs });
 	assert.equal(fs.calls, 1);
-	const fresh = cacheWith(OLD, EOL_CACHE_MAX_AGE_MS - 1), ff = fetcherReturning(NEW);
+	const fresh = cacheWith(OLD, REFRESH_AFTER - 1), ff = fetcherReturning(NEW);
 	await fetchEndoflife("symfony", fresh, { now: NOW, fetcher: ff });
 	assert.equal(ff.calls, 0);
 });

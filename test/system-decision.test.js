@@ -72,7 +72,7 @@ test('a system whose distribution packages no covering source checked is "not as
  // The terminal says it on the status line, and not "complete".
  const lines=[];const row=(k,v)=>lines.push(`${k} ${v}`);
  terminal.printSystemDecision(s.systems[0],row);
- assert.match(lines.join('\n').replace(/\x1b\[[0-9;]*m/g,''),/status not assessed — 7 distribution package\(s\) \(dpkg debian 13\) never checked by a source covering them/);
+ assert.match(lines.join('\n').replace(/\x1b\[[0-9;]*m/g,''),/status no package checked — 7 package\(s\) \(dpkg debian 13\): an absence of findings proves nothing for them/);
  assert.doesNotMatch(lines.join('\n'),/no known vulnerability/);
 });
 

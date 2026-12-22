@@ -23,16 +23,19 @@ test('stale mirror detail retains refresh failure as a real warning online; offl
  const offline=[{dep:{artifactTargetId:'image'},cve:{id}}],replay=await enrichEuropeanFindings(offline,{cacheDir:dir,offline:true,certfr:false,fetcher:()=>{throw Error('network')}});assert.equal(offline[0].cve.euvdDetails.provenance.staleReason,'upstream-http-503');assert.deepEqual(replay.warnings.filter(w=>w.source==='euvd-details'),[]);assert.equal(replay.coverage.find(c=>c.collector==='euvd-details').execution,'completed');
 });
 
-test('--max-advisory-age: saved EUVD records older than the bound are not used offline', async t => {
+test('--max-advisory-age: saved EUVD records older than the bound are still used offline', async t => {
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'vv-euvd-age-')),id='CVE-2020-12345',policy=require('../lib/cache/policy');
  t.after(()=>{policy.setRefreshPolicy({});providers.configureResourceRoute({proxyUrl:null,hosted:false,fetcher:null,store:null,hostedStore:null});require('../lib/cache/db').closeCacheDbs();fs.rmSync(dir,{recursive:true,force:true});});
  const fetcher=async(_url,opts)=>{const q=JSON.parse(opts.body);if(q.type==='vulnerability')return Response.json({id:'EUVD-2020-1',aliases:id,description:'Saved record',baseScore:9.8,baseScoreVersion:'3.1'});return Response.json({items:[{cve:id,id:'EUVD-2020-1'}]});};
  providers.configureResourceRoute({proxyUrl:'https://fleet.example',hosted:true,fetcher,store:null,hostedStore:null});
  await enrichEuropeanFindings([{dep:{artifactTargetId:'image'},cve:{id}}],{cacheDir:dir,certfr:false,fetcher});
- const replay=async()=>{const m=[{dep:{artifactTargetId:'image'},cve:{id}}];await enrichEuropeanFindings(m,{cacheDir:dir,offline:true,certfr:false,fetcher:()=>{throw Error('network')}});return m[0].cve;};
- assert.ok((await replay()).euvdDetails,'within the bound: used');
+ const replay=async()=>{const m=[{dep:{artifactTargetId:'image'},cve:{id}}];const r=await enrichEuropeanFindings(m,{cacheDir:dir,offline:true,certfr:false,fetcher:()=>{throw Error('network')}});return {cve:m[0].cve,r};};
+ const within=await replay();
+ assert.ok(within.cve.euvdDetails,'within the bound: used');
  await new Promise(resolve=>setTimeout(resolve,20));
  policy.setRefreshPolicy({maxAgeMs:5});
  const old=await replay();
- assert.equal(old.euvdDetails,undefined,'older than --max-advisory-age: not used');
+ assert.deepEqual(old.cve.euvdDetails,within.cve.euvdDetails,'older than --max-advisory-age: still used, as it was saved');
+ for(const source of ['euvd','euvd-details']){const c=old.r.coverage.find(x=>x.collector===source);assert.equal(c.execution,'completed',`${source}: ${c.reason}`);assert.equal(c.savedData,undefined);}
+ assert.ok(!old.r.warnings.some(w=>w.savedData||/max-advisory-age/.test(w.message||'')),'nothing refused for its age');
 });

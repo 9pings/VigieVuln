@@ -8,6 +8,9 @@ const { parseLock } = require('../lib/codecs/cpp/conan-lock');
 const { reference } = require('../lib/codecs/cpp/conan-reference');
 const { queryOsvForDeps } = require('../lib/providers/osv/query');
 const { createDiscoveryCoverage, publication } = require('../lib/scan/reliability');
+const { buildVerification } = require('../lib/freshness/verification');
+// The verification of these components (lib/freshness/verification.js), from the units the coverage records.
+const verify = (deps, coverage = createDiscoveryCoverage(), opts = {}) => { coverage.assessAll(deps); return buildVerification({ units: coverage.verificationUnits(), ...opts }); };
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-conancenter-matching-'));
 const fixtures = path.join(__dirname, 'fixtures/conancenter');
 after(() => { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(root, { recursive: true, force: true }); });
@@ -62,15 +65,16 @@ test('Conan text: old CVEs match, current controls do not; patches, aliases and 
 	assert.ok(warnings.some(w => w.reason === 'conancenter-user-channel-provenance-unverified'));
 	assert.ok(warnings.some(w => w.reason === 'conancenter-version-entry-missing'));
 	assert.ok(warnings.some(w => w.reason === 'conancenter-upstream-version-alias-unverified'));
-	// Components without an identity a source knows, or with OSV alone, are limits stated with what was
-	// assessed; never a clean verdict, never an incomplete report.
-	const gap = coverage.assess(deps);
-	assert.equal(gap.assessed, 8);
-	assert.equal(gap.unassessed, 4);
-	assert.equal(gap.fatal, false);
-	assert.equal(gap.kind, 'limit');
-	assert.ok(gap.items.every(i => ['no-source-identity', 'single-source'].includes(i.reason)), JSON.stringify(gap.items));
-	assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).incomplete, false);
+	// The four components with a repository OSV knows are checked by OSV; the four without an identity a
+	// source knows (no recipe entry, patched, user/channel) are not checkable: never a clean verdict, never a
+	// partial report.
+	const v = verify(deps, coverage);
+	assert.equal(v.state, 'complete', JSON.stringify(v.unverified));
+	assert.deepEqual(v.coordinates, { total: 4, verified: 4, unverified: 0, notCheckable: 4 });
+	assert.deepEqual(v.units.filter(u => u.state === 'verified').map(u => `${u.id}:${u.by}`).sort(), ['brotli@1.2.1:osv', 'expat@2.11.0:osv', 'expat@2.4.8:osv', 'hiredis@1.3.1:osv']);
+	assert.deepEqual(v.units.filter(u => u.state === 'not-checkable').map(u => `${u.id}:${u.reason}`).sort(),
+		['expat@2.4.8:no-identity', 'hiredis@1.0.0:no-identity', 'protobuf@7.36.2:no-identity', 'zlib@1.2.11:no-identity']);
+	assert.equal(publication(warnings, { inventoryCount: 8 }).incomplete, false);
 	const replay = await codec.collect(path.join(fixtures, 'text'));
 	const trap = () => { throw Error('unexpected offline request'); };
 	await codec.checkRegistry(replay.deps, { ...opts, offline: true, fetcher: trap });
@@ -109,7 +113,7 @@ test('foreign remotes, user/channel and non-exact requirements never request Con
 	assert.equal(repositoryQuery(known).tag, 'R_2_4_8');
 });
 
-test('offline without cache and provider outage never become clean; no assessing source still cancels', async () => {
+test('offline without cache and provider outage never become clean; nothing checked is said so', async () => {
 	for (const offline of [true, false]) {
 		const { deps, warnings } = await codec.collect(path.join(fixtures, 'text'));
 		const opts = { offline, cacheDir: path.join(root, 'missing-' + offline), onWarning: w => warnings.push(w),
@@ -117,10 +121,14 @@ test('offline without cache and provider outage never become clean; no assessing
 		await codec.checkRegistry(deps, opts);
 		assert.equal([...deps.values()].filter(repositoryQuery).length, 0);
 		assert.deepEqual(await queryOsvForDeps(deps, opts), []);
-		const gap = createDiscoveryCoverage().assess(deps);
-		assert.equal(gap.unassessed, 8);
-		assert.equal(gap.fatal, true);
-		assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).cancel, true);
+		// Without the recipe evidence no component gets an identity a source knows, and none is checked: every
+		// unit is "not checked" (not in the saved data offline, the source did not answer online) save the
+		// user/channel package, which is not checkable; nothing was checked, so the scan exits 2.
+		const v = verify(deps, createDiscoveryCoverage(), { offline });
+		assert.equal(v.state, 'partial');
+		assert.equal(v.nothingChecked, true);
+		assert.deepEqual(v.coordinates, { total: 7, verified: 0, unverified: 7, notCheckable: 1 });
+		assert.deepEqual(v.unverified.map(g => [g.unit, g.cause, g.count]), [['package', offline ? 'not-saved' : 'source-unreachable', 7]]);
 		assert.ok(warnings.some(w => w.reason === (offline ? 'conancenter-cached-evidence-unavailable' : 'conancenter-provider-unavailable')));
 	}
 });

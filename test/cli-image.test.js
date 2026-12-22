@@ -4,7 +4,6 @@ const cwd=path.resolve(__dirname,'..'),cli=path.join(cwd,'vigievuln.js');
 function fixture(t){const d=fs.mkdtempSync(path.join(os.tmpdir(),'vv-cli-image-'));t.after(()=>{require('../lib/cache/db').closeCacheDbs();fs.rmSync(d,{recursive:true,force:true});});const root=path.join(d,'root');fs.mkdirSync(path.join(root,'etc'),{recursive:true});fs.mkdirSync(path.join(root,'var/lib/dpkg'),{recursive:true});fs.writeFileSync(path.join(root,'etc/os-release'),'ID=debian\nVERSION_ID=12\n');fs.writeFileSync(path.join(root,'var/lib/dpkg/status'),'Package: specimen\nStatus: install ok installed\nVersion: 1.0-1\nArchitecture: amd64\n\n');return {d,root,cache:path.join(d,'cache')};}
 function run(args,d){return spawnSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',timeout:30000,env:{...process.env,HOME:d,USERPROFILE:d,NO_COLOR:'1',FAD_CHECKER_ENV:'',HTTP_PROXY:'http://127.0.0.1:9',HTTPS_PROXY:'http://127.0.0.1:9'}});}
 const cancelled=require('./helpers/cancelled-scan');
-const incomplete=require('./helpers/incomplete-scan');
 const { cacheDirOf, configDirOf, configFileOf } = require('./helpers/home-dirs');
 function seedNative(cacheDir){
  const store=require('../lib/advisories/store').openAdvisoryStore({cacheDir});
@@ -21,8 +20,13 @@ test('image RetireJS is opt-in, can be disabled, and reports missing offline sig
  const {makeCommand}=require('../lib/cli-image');
  for(const [args,value] of [[[],false],[['--image-retire'],true],[['--image-retire','--no-image-retire'],false]]){const c=makeCommand();c.parse(args,{from:'user'});assert.equal(c.opts().imageRetire,value);}
  const {d,root,cache}=fixture(t),out=path.join(d,'retire');
- cancelled(run(['system','scan',root,'--image-retire','--offline','--cache-dir',cache,'--report-output',out],d));
- assert.equal(fs.existsSync(path.join(out,'findings.json')),false);
+ // Offline with nothing saved: the report is written (exit 2: no package could be checked) and says the signatures are missing.
+ const r=run(['system','scan',root,'--image-retire','--offline','--cache-dir',cache,'--report-output',out],d);
+ assert.equal(r.status,2,r.stdout+r.stderr);assert.match(r.stderr+r.stdout,/Exit code 2: no package could be checked\./);
+ const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.ok(doc.warnings.some(w=>w.message==='offline: no local retire signatures'&&w.savedData?.source==='retire'&&w.savedData.state==='missing'),JSON.stringify(doc.warnings));
+ assert.ok(doc.artifacts[0].coverage.some(c=>c.collector==='image-retire'&&c.capability==='advisories'&&c.execution==='not-run'));
+ assert.match(r.stdout,/offline: no local retire signatures/);
 });
 test('offline rootfs and archive create JSON and HTML, export and rescan inventory',async t=>{
  const {d,root,cache}=fixture(t),out=path.join(d,'out'),snap=path.join(d,'inventory.json');
@@ -35,8 +39,11 @@ test('offline rootfs and archive create JSON and HTML, export and rescan invento
 });
 test('no-report, strict coverage, and invalid options return useful outcomes',t=>{
  const {d,root,cache}=fixture(t),out=path.join(d,'none'),snap=path.join(d,'snap.json');
- cancelled(run(['system','scan',root,'--offline','--cache-dir',cache,'--no-report','--report-output',out,'--export-inventory',snap],d),[snap]);assert.ok(!fs.existsSync(snap));assert.ok(!fs.existsSync(out));
- const strict=run(['system','scan',root,'--offline','--cache-dir',cache,'--no-report','--fail-on-incomplete','advisories'],d);assert.equal(strict.status,2,strict.stderr);assert.match(strict.stderr,/incomplete/i);
+ // Nothing saved offline: no package could be checked (exit 2), and the inventory is still exported; --no-report writes no report.
+ const none=run(['system','scan',root,'--offline','--cache-dir',cache,'--no-report','--report-output',out,'--export-inventory',snap],d);
+ assert.equal(none.status,2,none.stdout+none.stderr);assert.match(none.stderr,/Exit code 2: no package could be checked\./);assert.ok(fs.existsSync(snap));assert.ok(!fs.existsSync(out));
+ assert.equal(JSON.parse(fs.readFileSync(snap,'utf8')).targets[0].deps[0].name,'specimen');
+ const strict=run(['system','scan',root,'--offline','--cache-dir',cache,'--no-report','--fail-on-incomplete','advisories'],d);assert.equal(strict.status,2,strict.stderr);assert.match(strict.stderr,/partly checked \(--fail-on-incomplete, or the strict strategy\)/);
  for(const args of [['--fail-on','very-high'],['--registry','--inventory'],['--prefer-sbom'],['--fail-on-incomplete','nonsense']]) {const p=run(['system','scan',root,'--offline','--cache-dir',cache,...args],d);assert.notEqual(p.status,0,p.stdout);}
 });
 test('SBOM import is inventoried with explicit unverified evidence',t=>{
@@ -82,13 +89,13 @@ test('fleet proxy routes image advisories and isolates scoped offline cache',asy
  fs.writeFileSync(preload,`const fs=require('node:fs'),real=globalThis.fetch,allowed=${JSON.stringify(url)},log=${JSON.stringify(trace)};globalThis.fetch=(u,o)=>{fs.appendFileSync(log,String(u)+'\\n');if(new URL(String(u)).origin!==allowed)throw Error('direct advisory network tripwire');return real(u,o)};`);
  const launch=args=>new Promise((resolve,reject)=>{const child=spawn(process.execPath,[cli,...args],{cwd,env:{...process.env,HOME:d,USERPROFILE:d,NO_COLOR:'1',FAD_CHECKER_ENV:'',VIGIEVULN_ENV:'',NODE_OPTIONS:`--require=${preload}`}});let output='';child.stdout.on('data',x=>output+=x);child.stderr.on('data',x=>output+=x);child.on('error',reject);child.on('close',status=>resolve({status,output}));});
  const args=['system','scan',sbom,'--sbom','--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--no-report','--enrich','none'];
- // OSV answers through the fleet proxy; the other native sources 404 there, so the
- // package lacks a second advisory source: the scan publishes, marked incomplete.
- const osvOnly=/Advisory discovery is incomplete for 1 package\/version\(s\)[\s\S]*left-pad@1\.3\.0 — a second advisory source/;
- // Offline the saved data is all there is: the missing second source is a limit, in the one freshness warning.
- const offlineLimit=r=>{assert.equal(r.status,0,r.output);assert.doesNotMatch(r.output,/Coverage incomplete|Scan cancelled/);assert.match(r.output,/\[source-stale\] Saved data: [^\n]*1 checked by only part of their sources[\s\S]*· left-pad@1\.3\.0/);};
- const online=await launch(args);assert.match(incomplete(online).log,osvOnly);assert.ok(requests.some(r=>r.provider==='osv'&&r.type==='packages'));
- const forward=await launch(['system','scan',sbom,'--sbom','--config',cfg,'--allow-insecure-http','--cache-dir',path.join(d,'forward-cache'),'--no-report','--enrich','none','--proxy','http://127.0.0.1:1']);assert.match(incomplete(forward).log,osvOnly);
+ // OSV answers through the fleet proxy: the package is checked (OSV is its required source); the CVE list 404s
+ // there, a complementary check, said in one note (lib/freshness/requirements.js). Online, the report is complete.
+ const checkedOnline=r=>{assert.equal(r.status,0,r.output);assert.match(r.output,/Complete as of \d{4}-\d{2}-\d{2} · 1 package checked/);assert.match(r.output,/Complementary check not done: CVE list/);assert.doesNotMatch(r.output,/Not checked:/);};
+ // Offline the saved data is all there is, and it counts whatever its age: complete as well, without a source asked.
+ const offlineLimit=r=>{assert.equal(r.status,0,r.output);assert.doesNotMatch(r.output,/Coverage incomplete|Scan cancelled|Not checked:/);assert.match(r.output,/Complete as of \d{4}-\d{2}-\d{2} · 1 package checked/);};
+ const online=await launch(args);checkedOnline(online);assert.ok(requests.some(r=>r.provider==='osv'&&r.type==='packages'));
+ const forward=await launch(['system','scan',sbom,'--sbom','--config',cfg,'--allow-insecure-http','--cache-dir',path.join(d,'forward-cache'),'--no-report','--enrich','none','--proxy','http://127.0.0.1:1']);checkedOnline(forward);
 
  const snapshot=path.join(d,'sbom-inventory.json'),prepared=path.join(d,'prepared.tar.gz');
  const exported=await launch([...args,'--offline','--export-inventory',snapshot]);offlineLimit(exported);assert.ok(fs.existsSync(snapshot),'an offline scan exports its inventory');
@@ -98,14 +105,25 @@ test('fleet proxy routes image advisories and isolates scoped offline cache',asy
  const doc=JSON.parse(fs.readFileSync(snapshot)),target=doc.targets[0];target.coverage.push({artifactTargetId:target.id,capability:'advisories',collector:'osv-application',execution:'failed',result:'indeterminate',reason:'Binary identity unavailable'});
  fs.writeFileSync(snapshot,JSON.stringify(require('../lib/artifacts/scan').createSnapshot(doc.targets)));
  const partial=path.join(d,'partial.tar.gz'),partialRun=await launch(['cache','prepare',snapshot,'--output',partial,'--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--enrich','none']);assert.equal(partialRun.status,0,partialRun.output);assert.ok(fs.existsSync(partial));assert.match(partialRun.output,/incomplete advisory or source coverage/);
- const strictFile=path.join(d,'partial-strict.tar.gz'),strictRun=await launch(['cache','prepare',snapshot,'--output',strictFile,'--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--enrich','none','--fail-on-incomplete','advisories']);assert.equal(strictRun.status,2,strictRun.output);assert.equal(fs.existsSync(strictFile),false);
+ const strictFile=path.join(d,'partial-strict.tar.gz'),strictRun=await launch(['cache','prepare',snapshot,'--output',strictFile,'--config',cfg,'--allow-insecure-http','--cache-dir',cache,'--enrich','none','--fail-on-incomplete','advisories']);
+ // The failed application check names no unit left unchecked: left-pad is checked by OSV, the verification is complete,
+ // so even the strict gate writes the archive (a source's silence is a cause of unchecked units, never a gap by itself).
+ assert.equal(strictRun.status,0,strictRun.output);assert.ok(fs.existsSync(strictFile));assert.match(strictRun.output,/Complete as of \d{4}-\d{2}-\d{2} · 1 package checked/);
  const globalConfig=configFileOf(d);fs.mkdirSync(path.dirname(globalConfig),{recursive:true});fs.writeFileSync(globalConfig,JSON.stringify({sourceProfile:'proxy',proxyCache:url}));
  const saved=await launch(['system','scan',sbom,'--sbom','--offline','--cache-dir',cache,'--no-report','--enrich','none']);offlineLimit(saved);
  const count=requests.length, offline=await launch([...args,'--offline']);offlineLimit(offline);assert.equal(requests.length,count);assert.ok(fs.readFileSync(trace,'utf8').trim().split('\n').every(line=>new URL(line).origin===url));
  const denied=await launch(['system','scan',sbom,'--sbom','--config',cfg,'--cache-dir',cache,'--no-report']);assert.notEqual(denied.status,0);assert.match(denied.output,/not encrypted|allow-insecure-http/);
 });
-test('EU advisory profile excludes cached and imported OSV evidence',t=>{
- const {d,root,cache}=fixture(t),out=path.join(d,'eu');const result=run(['system','scan',root,'--offline','--source-profile','eu','--cache-dir',cache,'--report-output',out,'--enrich','none'],d);cancelled(result,[path.join(out,'findings.json')]);assert.match(result.stderr,/OSV/);
+test('EU advisory profile excludes cached and imported OSV evidence',async t=>{
+ const {d,root,cache}=fixture(t),out=path.join(d,'eu');
+ // The saved distribution advisories (OSV-format import) name specimen 1.0-1: the EU profile must not use them.
+ await seedFinding(cache);const result=run(['system','scan',root,'--offline','--source-profile','eu','--cache-dir',cache,'--report-output',out,'--enrich','none'],d);
+ // OSV, the one source of the distribution package, is excluded by the profile: the package is not checkable, the
+ // saved OSV evidence is not used, and a not-checkable unit never makes the report partial.
+ assert.equal(result.status,0,result.stdout+result.stderr);
+ const doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));assert.deepEqual(doc.cve,[]);
+ assert.deepEqual(doc.verification.units.map(u=>[u.id,u.state,u.reason]),[['specimen@1.0-1','not-checkable','excluded']]);
+ assert.match(result.stdout,/sources\s+eu profile/);assert.match(result.stdout,/Not checkable: 1 \(source excluded by option 1\)/);
  const rejected=run(['system','scan','--offline','--source-profile','eu','--import-advisories','some.json','--distribution','debian:12','--cache-dir',cache],d);assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/excluded/);
 });
 test('originless saved proxy keys are accepted only for official hosted proxies',t=>{
@@ -155,7 +173,8 @@ test('system scan shows the banner, what is scanned, the steps and a complete su
  assert.match(shown,/system\s+debian \(12\)|system\s+Debian/i);
  assert.match(shown,/components\s+1 — 1 OS packages \(dpkg\)/);
  assert.match(shown,/findings\s+1  (?:\u2139\uFE0F )?1 unrated/u);
- assert.match(shown,/assessment\s+complete/);
+ assert.match(shown,/checked\s+complete as of \d{4}-\d{2}-\d{2} · 1 package checked\n/);assert.doesNotMatch(shown,/assessment\s/);
+ assert.match(shown,/✓ Complete as of \d{4}-\d{2}-\d{2} · 1 package checked/);
  assert.match(shown,/UNKNOWN\s+CVE-2024-12345\s+deb:specimen:1\.0-1/);
  assert.match(shown,new RegExp(`Findings JSON → ${path.join(out,'findings.json').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}`));
  assert.match(shown,/Integrity \(SHA-256\) → \S+SHA256SUMS/);
@@ -169,35 +188,36 @@ test('system scan shows the banner, what is scanned, the steps and a complete su
  assert.match(plain(gated.stdout),/fail-on\s+low/);assert.doesNotMatch(plain(gated.stdout),/▸ Output/);
  assert.match(plain(gated.stdout),/\[1\/2\][\s\S]*\[2\/2\]/);assert.doesNotMatch(plain(gated.stdout),/\[3\/3\]/);
 });
-test('an incomplete system scan says so per target, lists its issues and keeps its notice on stderr',t=>{
+test('an incomplete system scan says so per target, lists its issues and keeps its notice on stderr',async t=>{
  const {d,root,cache}=fixture(t),out=path.join(d,'out');
- // Offline, the CVE list answered for the package, but no distribution snapshot nor OSV answer is saved: a
- // limit of the saved data, said once (lib/scan/freshness.js); the report is complete. A target with a
- // failed check is still said incomplete per target (the snapshot records a failed lane).
  const store=require('../lib/advisories/store').openAdvisoryStore({cacheDir:cache});
  store.commit({queries:['system:deb:debian:12','system:deb:debian:*'].map(ecosystem=>({source:'cveproject',ecosystem,name:'specimen',version:'*',ids:[],complete:true,fetchedAt:Date.now()}))});store.close();
  const offlineOnly=run(['system','scan',root,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--report-output',out],d);
- assert.equal(offlineOnly.status,0,offlineOnly.stderr);assert.doesNotMatch(offlineOnly.stderr,/Coverage incomplete/);
- // The CVE list alone does not check a Debian package: the system is not assessed, said on its status line.
- assert.match(plain(offlineOnly.stdout),/\[source-stale\] Saved data: not assessed: \S+ — 1 distribution package\(s\) \(dpkg debian 12\) never checked by a source covering their ecosystem/);
- assert.match(plain(offlineOnly.stdout),/status\s+not assessed — 1 distribution package\(s\)/);
- assert.match(plain(offlineOnly.stdout),/assessment\s+not assessed \(a limit of the saved data, not a failure\)/);
+ // Offline, only the CVE list answered for the package, which does not check a Debian package: no package could be
+ // checked. The report is still written, says it on the status line and in the statement, and the exit is 2.
+ assert.equal(offlineOnly.status,2,offlineOnly.stdout+offlineOnly.stderr);assert.match(offlineOnly.stderr,/Exit code 2: no package could be checked\./);
+ assert.match(plain(offlineOnly.stdout),/status\s+no package checked — 1 package\(s\) \(dpkg debian 12\): an absence of findings proves nothing for them/);
  assert.doesNotMatch(plain(offlineOnly.stdout),/no known vulnerability/);
- assert.match(plain(offlineOnly.stdout),/Checks: 0 package\/version\(s\); 1 never checked \(cveproject /);
+ assert.match(plain(offlineOnly.stdout),/⚠ Not checked: 1 of 1 package \(dpkg debian 12, root\) — not in the saved data/);
  const offlineDoc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
- assert.equal(offlineDoc.freshness.unchecked,1);assert.equal(offlineDoc.summary.systems[0].state,'not-assessed');
+ assert.equal(offlineDoc.verification.nothingChecked,true);assert.equal(offlineDoc.summary.systems[0].state,'not-assessed');
+ // Its package checked from a saved distribution snapshot, the target has a check that failed (an unreadable file):
+ // partial where it happened, said once on its row and once in the statement; the rest stands, the exit is 0.
+ await seedSystem(cache);
  const scan=require('../lib/artifacts/scan'),snapshot=path.join(d,'inventory.json');
- return scan.acquireInventories(root,{offline:true}).then(targets=>{
- targets[0].coverage.push({artifactTargetId:targets[0].id,capability:'advisories',collector:'osv-application',execution:'failed',result:'indeterminate',reason:'Binary identity unavailable'});
+ const targets=await scan.acquireInventories(root,{offline:true});
+ targets[0].coverage.push({artifactTargetId:targets[0].id,capability:'inventory',collector:'installed-applications',execution:'partial',result:'indeterminate',reason:'archive unreadable'});
  fs.writeFileSync(snapshot,JSON.stringify(scan.createSnapshot(targets)));
  const p=run(['system','scan',snapshot,'--offline','--no-distro-advisories','--no-gcve','--enrich','none','--cache-dir',cache,'--report-output',out],d);
- incomplete(p,path.join(out,'findings.json'));
- const shown=plain(p.stdout);
- assert.match(shown,/assessment\s+incomplete — \d+ checks? failed \(scan issues below\)/);
- assert.match(shown,/⚠ \d+ scan issues?:/);
- assert.match(p.stderr,/Coverage incomplete/);
- assert.match(shown,/Findings JSON → /,'the report is still published');
- });
+ ok(p);const shown=plain(p.stdout),doc=JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8'));
+ assert.equal(doc.summary.scanReliable,false);assert.equal(doc.summary.systems[0].state,'incomplete');
+ assert.deepEqual(doc.verification.coordinates,{total:1,verified:1,unverified:0,notCheckable:0});
+ assert.deepEqual(doc.verification.unverified.map(g=>[g.unit,g.cause,g.count,g.items]),[['check','unreadable',1,['installed-applications: archive unreadable']]],'one failed check, counted once');
+ assert.match(shown,/checked\s+partly — 1 check not done\n/);
+ assert.match(shown,/⚠ 1 scan issue:\n\s+· \[dependency-coverage\] installed-applications: archive unreadable/);
+ assert.match(shown,/⚠ 1 check not done \(root\) — could not be read — the rest stands/);
+ assert.doesNotMatch(p.stdout+p.stderr,/Coverage incomplete|vulnerabilities may be missing/);
+ assert.match(shown,/Findings JSON → /,'the report is published');
 });
 test('a multi-platform image shows one block per platform',async t=>{
  const {d,cache}=fixture(t),dir=path.join(d,'layout'),out=path.join(d,'out');
@@ -216,7 +236,7 @@ test('a multi-platform image shows one block per platform',async t=>{
  assert.match(shown,/\[1\/3\] ✓ Inventory — 2 targets/);
  assert.match(shown,/  \S+  image · linux\/amd64\n/);
  assert.match(shown,/  \S+  image · linux\/arm64\n/);
- assert.equal((shown.match(/assessment\s+complete/g)||[]).length,2);
+ assert.equal((shown.match(/checked\s+complete as of \d{4}-\d{2}-\d{2} · 1 package checked\n/g)||[]).length,2);
  assert.equal((shown.match(/CVE-2024-12345/g)||[]).length,2,'each platform lists its own finding');
  assert.equal(JSON.parse(fs.readFileSync(path.join(out,'findings.json'),'utf8')).artifacts.length,2);
 });

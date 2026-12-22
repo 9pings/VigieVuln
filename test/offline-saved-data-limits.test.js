@@ -1,8 +1,9 @@
 'use strict';
-// Offline the scan takes the saved data as it is: used data, whatever its age or freshness mark, is no
-// warning and leaves its lane complete (its date is in the data-source table). Saved data that is missing,
-// or older than an explicit --max-advisory-age, is a limit stated with its date (kind 'limit', savedData),
-// never a failure. Online, a source that should have answered and has no saved data stays a failure.
+// Offline the scan takes the saved data as it is: used data, whatever its age, its freshness mark or an
+// explicit --max-advisory-age (now an alias of --max-age), is no warning and leaves its lane complete (its
+// date is in the data-source table; the verification judges whether its check counts). Saved data that is
+// missing is a limit (kind 'limit', savedData state 'missing'), never a failure. Online, a source that
+// should have answered and has no saved data stays a failure.
 const root = require('./helpers/isolated-cache')('offline-saved-data');
 const {test, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +32,6 @@ function assertLimit(r, id, state, fetchedAt = null) {
 	assert.ok(w, `${id}: no warning states the saved data`);
 	assert.equal(reliability.warningKind(w), 'limit');
 	assert.deepEqual(w.savedData, c.savedData);
-	if (state === 'too-old') assert.match(w.message, new RegExp(`${day(fetchedAt)}\\): older than --max-advisory-age`));
 }
 
 test('system scan offline: saved KEV and EPSS data past its lifetime or marked stale is used, without warning', async () => {
@@ -60,16 +60,23 @@ test('system scan offline: no saved KEV, EPSS or NVD data is a limit, not a fail
 	assert.equal(lane(r, 'kev').savedData.count, 1);
 });
 
-test('system scan offline: saved data older than --max-advisory-age is not used, a dated limit says why', async () => {
+test('system scan offline: saved data older than --max-advisory-age is still used, without warning, with its date', async () => {
 	const dir = cacheDir(), repo = createCacheRepository(dir), at = Date.now() - 10 * DAY;
 	repo.put('catalogue', 'kev', {_fetchedAt: at, body: {byId: {[ID]: {dateAdded: '2024-01-01', dueDate: '2024-02-01', ransomware: false}}}});
 	repo.put('catalogue', 'epss', {meta: {fetchedAt: at}, entries: {[ID]: {score: 0.5, percentile: 0.9}}});
 	require('../lib/providers/nvd/enrich').writeCache(ID, {id: ID, published: '2024-01-01', modified: '2024-02-01', description: 'old'}, at, dir);
 	policy.setRefreshPolicy({maxAgeMs: DAY});
+	const record = require('../lib/freshness/record');
+	record.begin();
 	const r = await run(dir, ['kev', 'epss', 'nvd']);
-	assert.equal(r.cve.kev, undefined);
-	assert.equal(r.cve.epssScore, undefined);
-	for (const id of ['kev', 'epss', 'nvd']) assertLimit(r, id, 'too-old', at);
+	assert.equal(r.cve.kev, true, 'the KEV catalogue saved 10 days ago is used');
+	assert.equal(r.cve.epssScore, 0.5, 'and the EPSS scores');
+	for (const id of ['kev', 'epss', 'nvd']) {
+		assert.equal(lane(r, id).execution, 'completed', `${id}: ${lane(r, id).reason}`);
+		assert.equal(lane(r, id).savedData, undefined);
+	}
+	assert.deepEqual(r.warnings, []);
+	assert.equal(record.scopes().find(x => x.source === 'kev')?.at, at, 'the KEV check is recorded with the date of the saved catalogue');
 });
 
 test('system scan online: KEV with nothing saved and an unreachable source stays a failure', async () => {
@@ -80,7 +87,7 @@ test('system scan online: KEV with nothing saved and an unreachable source stays
 	assert.notEqual(reliability.warningKind(w), 'limit');
 });
 
-test('EUVD offline: a saved mapping marked stale is used without warning; missing or too old ones are dated limits', async () => {
+test('EUVD offline: a saved mapping marked stale or older than --max-advisory-age is used without warning; a missing one is a limit', async () => {
 	const {enrichEuropeanFindings, europeanAdapters} = require('../lib/findings/enrichment');
 	const euvd = europeanAdapters.filter(a => a.id === 'euvd');
 	const enrich = async dir => { const m = [{cve: {id: ID}}]; const r = await enrichEuropeanFindings(m, {offline: true, cacheDir: dir, hostedProxy: false, europeanAdapters: euvd}); return r; };
@@ -92,19 +99,23 @@ test('EUVD offline: a saved mapping marked stale is used without warning; missin
 	const missing = await enrich(cacheDir());
 	assertLimit(missing, 'euvd', 'missing');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	assertLimit(await enrich(dir), 'euvd', 'too-old', at);
+	const bounded = await enrich(dir);
+	assert.equal(lane(bounded, 'euvd').execution, 'completed');
+	assert.equal(lane(bounded, 'euvd').result, 'enriched');
+	assert.equal(lane(bounded, 'euvd').savedData, undefined);
+	assert.deepEqual(bounded.warnings, []);
 });
 
-test('EPSS and KEV providers offline: unsaved or refused data is reported to onSavedData, used data is not', async () => {
+test('EPSS and KEV providers offline: unsaved data is reported to onSavedData, used data is not, whatever its age', async () => {
 	const {enrichEpss} = require('../lib/providers/epss/enrich'), {enrichKev} = require('../lib/providers/kev/enrich');
 	const dir = cacheDir(), repo = createCacheRepository(dir), at = Date.now() - 10 * DAY;
 	const notes = async () => { const seen = []; const opts = {offline: true, cacheDir: dir, onSavedData: n => seen.push(n)}; await enrichEpss([{cve: {id: ID}}], opts); await enrichKev([{cve: {id: ID}}], opts); return seen; };
 	assert.deepEqual((await notes()).map(n => [n.kind, n.savedData.source, n.savedData.state, n.savedData.count]), [['limit', 'epss', 'missing', 1], ['limit', 'kev', 'missing', 1]]);
 	repo.put('catalogue', 'kev', {_fetchedAt: at, body: {byId: {}}});
 	repo.put('catalogue', 'epss', {meta: {fetchedAt: at}, entries: {[ID]: {score: 0.5, percentile: 0.9}}});
-	assert.deepEqual(await notes(), [], 'saved data within the bound, whatever its age, is used as it is');
+	assert.deepEqual(await notes(), [], 'saved data, whatever its age, is used as it is');
 	policy.setRefreshPolicy({maxAgeMs: DAY});
-	assert.deepEqual((await notes()).map(n => [n.savedData.source, n.savedData.state, n.savedData.fetchedAt]), [['epss', 'too-old', at], ['kev', 'too-old', at]]);
+	assert.deepEqual(await notes(), [], 'older than --max-advisory-age too: nothing is refused for its age');
 });
 
 test('scan --offline: saved EPSS and KEV data past its lifetime is used without any warning or notice about its age', () => {

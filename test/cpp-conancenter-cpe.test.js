@@ -9,6 +9,9 @@ const { reference } = require('../lib/codecs/cpp/conan-reference');
 const { queryOsvForDeps } = require('../lib/providers/osv/query');
 const { mergeBySource } = require('../lib/findings/merge');
 const { createDiscoveryCoverage, publication, isBlocking, warningKind } = require('../lib/scan/reliability');
+const { buildVerification } = require('../lib/freshness/verification');
+// The verification of these components (lib/freshness/verification.js), from the units the coverage records.
+const verify = (deps, coverage = createDiscoveryCoverage(), opts = {}) => { coverage.assessAll(deps); return buildVerification({ units: coverage.verificationUnits(), ...opts }); };
 // A gap stated in the report: a failure, or a limit of the declaration or of the sources (lib/scan/reliability.js).
 const stated = w => w.severity !== 'info' && ['failure', 'limit'].includes(warningKind(w));
 const limit = w => stated(w) && warningKind(w) === 'limit';
@@ -134,16 +137,15 @@ test('table components are assessed by product and version; both lanes add up in
 	for (const finding of both) assert.deepEqual(finding.cve.applicabilityEvidence.map(e => e.kind).sort(), ['declared-source', 'product-version']);
 	assert.deepEqual(mergeBySource(mergeBySource([], osv), matches).filter(m => m.dep.name === 'expat').map(m => m.cve.applicabilityEvidence.length), [2, 2]);
 
-	// Coverage: only expat has both sources; the others are stated with the reason: the report is complete.
-	const gap = coverage.assess(deps);
-	assert.equal(gap.assessed, 8);
-	assert.equal(gap.unassessed, 4);
-	assert.equal(gap.fatal, false);
-	assert.equal(gap.kind, 'limit');
-	// The three assessed by their product lane alone (no OSV identity) are not listed: that lane is their one source.
-	assert.deepEqual(gap.items.filter(i => i.missing.length === 1).length, 0);
-	assert.equal(gap.items.length, 4);
-	assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).incomplete, false);
+	// Verification: expat is checked by OSV through its repository; the components OSV knows no identity for
+	// (NVD by product is complementary, the CVE list is off here) are not checkable, which never makes the
+	// report partial: it is complete, and the warnings hold no failure.
+	const v = verify(deps, coverage);
+	assert.equal(v.state, 'complete', JSON.stringify(v.unverified));
+	assert.deepEqual(v.coordinates, { total: 1, verified: 1, unverified: 0, notCheckable: 7 });
+	assert.deepEqual(v.units.filter(u => u.state === 'verified').map(u => [u.id, u.by]), [['expat@2.4.8', 'osv']]);
+	assert.deepEqual(v.notCheckable.map(n => [n.reason, n.count]), [['no-identity', 7]]);
+	assert.equal(publication(warnings, { inventoryCount: 8 }).incomplete, false);
 
 	// Offline replay from the cache: same findings, no request, dated notice.
 	const replay = await codec.collect(path.join(fixtures, 'project'));
@@ -158,7 +160,7 @@ test('table components are assessed by product and version; both lanes add up in
 	assert.equal(Date.parse(dated.oldestFetchedAt), Math.min(...[...deps.values()].map(d => product(d)?.fetchedAt).filter(Number.isFinite)));
 });
 
-test('offline without a saved consultation, NVD unavailable and NVD excluded never become clean; only a failure cancels', async () => {
+test('offline without a saved consultation, NVD unavailable and NVD excluded never become clean; nothing checked is said so', async () => {
 	const cases = [
 		{ name: 'offline', opts: { offline: true }, reason: 'conancenter-product-cached-consultation-unavailable', requests: 0 },
 		{ name: 'outage', opts: {}, nvdStatus: 503, reason: 'conancenter-product-nvd-unavailable', requests: 4 },
@@ -192,14 +194,17 @@ test('offline without a saved consultation, NVD unavailable and NVD excluded nev
 			assert.deepEqual(own.map(w => w.component).sort(), ['expat', 'hiredis', 'openssl', 'zlib'], item.name);
 			assert.ok(own.every(w => isBlocking(w) && /no clean verdict is established/.test(w.message)), item.name);
 		}
-		const gap = createDiscoveryCoverage().assess(deps);
-		assert.equal(gap.unassessed, 8, item.name);
-		// Nothing assessed: expat's repository consultation is not made here, a failure, so the scan is cancelled.
-		// NVD excluded by the user's options leaves the other components stated as limits, not failures.
-		assert.equal(publication([...warnings, gap], { inventoryCount: 8 }).cancel, true, item.name);
+		// Nothing is checked: the components whose product check failed (offline without a saved consultation,
+		// NVD unavailable) and expat, whose repository consultation is not made here, are "not checked"; the
+		// report is written, and the scan exits 2 (nothingChecked). NVD excluded by the user's options leaves the
+		// other components not checkable (no identity a source knows), never unchecked.
 		const productFailure = !['conancenter-product-nvd-excluded'].includes(item.reason);
-		const failed = createDiscoveryCoverage().assessAll(deps).find(w => w.kind === 'failure').items.map(i => i.id).sort();
-		assert.deepEqual(failed, productFailure ? ['expat@2.4.8', 'hiredis@1.0.0', 'openssl@1.1.1t', 'zlib@1.2.11'] : ['expat@2.4.8'], item.name);
+		const v = verify(deps, createDiscoveryCoverage(), { offline: !!item.opts.offline });
+		assert.equal(v.state, 'partial', item.name);
+		assert.equal(v.nothingChecked, true, item.name);
+		assert.deepEqual(v.unverified.map(g => [g.unit, g.cause, g.source]), [['package', item.opts.offline ? 'not-saved' : 'source-unreachable', 'cveproject']], item.name);
+		assert.deepEqual(v.unverified[0].items.sort(), productFailure ? ['expat@2.4.8', 'hiredis@1.0.0', 'openssl@1.1.1t', 'zlib@1.2.11'] : ['expat@2.4.8'], item.name);
+		assert.deepEqual(v.notCheckable.map(n => [n.reason, n.count]), [['no-identity', productFailure ? 4 : 7]], item.name);
 	}
 });
 

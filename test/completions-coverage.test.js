@@ -29,7 +29,8 @@ test('each zsh option specification is well formed and names its options once', 
 	const specs = read('zsh').split('\n').filter(l => /^\t\t['(]/.test(l)).map(l => l.trim());
 	const count = new Map();
 	for (const s of specs) {
-		const brace = /^'\([^)]*\)'\{([^}]*)\}'\[[^[\]']*\][^']*'$/.exec(s), one = /^'(-{1,2}[a-zA-Z0-9-]+)\[[^[\]']*\][^']*'$/.exec(s);
+		// A description may hold brackets only escaped (`\[family|source=\]duration`): zsh reads them as text.
+		const brace = /^'\([^)]*\)'\{([^}]*)\}'\[(?:[^[\]'\\]|\\[[\]])*\][^']*'$/.exec(s), one = /^'(-{1,2}[a-zA-Z0-9-]+)\[(?:[^[\]'\\]|\\[[\]])*\][^']*'$/.exec(s);
 		assert.ok(brace || one, `malformed: ${s}`);
 		for (const name of brace ? brace[1].split(',') : [one[1]]) count.set(name, (count.get(name) || 0) + 1);
 	}

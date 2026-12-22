@@ -79,8 +79,9 @@ test('F10: at render, a template whose output does not show the incomplete check
 	const dir = templateDir(t, base(), { 'mail.body.en.txt': 'ACME{{#incomplete}}{{brand.footer}}{{/incomplete}}\n' + groups, 'slack.en.txt': '{{#incomplete}}{{brand.footer}}{{/incomplete}}' + groups });
 	assert.deepEqual(channels.validateAlertTemplates(dir).errors, []);
 	const out = channels.renderAlert(incompleteAlert(), { lang: 'en', templateDir: dir });
-	assert.match(out.text, /This check is incomplete: NVD unreachable/);
-	assert.match(out.slack.text, /incomplete check/);
+	assert.match(out.text, /Partly checked: NVD unreachable; nothing is announced resolved for what was not checked\./);
+	assert.doesNotMatch(out.text, /^ACME/, 'the default text, not the template that hid the state');
+	assert.match(out.slack.text, /❗ Partly checked: NVD unreachable/);
 	// A complete check keeps the template's own text.
 	const complete = buildAlert({ settings, checkedAt: '2026-12-21T08:00:00.000Z', level: 'high', complete: true, events: [event(1)], report: '/r/cve-report.html' });
 	assert.equal(channels.renderAlert(complete, { lang: 'en', templateDir: dir }).text, 'ACME\nNew (1)\n');

@@ -33,7 +33,7 @@ test('offline CLI publishes declared findings with inventory gaps', async () => 
 	assert.ok(json.warnings.some(w => w.type === 'dependency-coverage'));
 });
 
-test('Conan CLI uses cached source evidence; a cold inventory still cancels with an actionable reason', async () => {
+test('Conan CLI uses cached source evidence; a cold inventory is reported as nothing checked, with an actionable reason', async () => {
 	const source = path.join(__dirname, 'fixtures/conancenter/text');
 	const codec = require('../lib/codecs/cpp.codec');
 	const cacheDir = path.join(root, 'conan-home/.vigie-vuln');
@@ -69,10 +69,15 @@ test('Conan CLI uses cached source evidence; a cold inventory still cancels with
 			assert.ok(report.cve.every(c => c.dep.packageMetadata.cpp.conancenter.metadataSha256));
 			assert.ok(report.warnings.some(w => w.reason === 'conancenter-patched-source-applicability-unknown'));
 		} else {
-			assert.ok(!fs.existsSync(path.join(output, 'findings.json')));
-			assert.match(log, /Scan cancelled/);
-			assert.match(log, /conancenter-cached-evidence-unavailable/);
-			assert.match(log, /Retry online to cache ConanCenter/);
+			// Cold: the report is written and says nothing could be checked (exit 2), with the actionable reason.
+			assert.doesNotMatch(log, /Scan cancelled/);
+			assert.match(run.stderr, /Exit code 2: no package could be checked/);
+			const report = JSON.parse(fs.readFileSync(path.join(output, 'findings.json')));
+			assert.equal(report.verification.nothingChecked, true);
+			assert.deepEqual(report.verification.unverified.filter(g => g.unit === 'package').map(g => [g.cause, g.count]), [['not-saved', 7]]);
+			assert.deepEqual(report.cve, []);
+			assert.ok(report.warnings.some(w => w.reason === 'conancenter-cached-evidence-unavailable' && /Retry online to cache ConanCenter/.test(w.message)));
+			assert.match(run.stdout, /⚠ Not checked: 7 of 7 packages \(cpp\) — not in the saved data/);
 		}
 	}
 });

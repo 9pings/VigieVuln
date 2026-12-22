@@ -37,11 +37,21 @@ test('the system summary gives each target its counts, end of life and completen
  assert.match(first,/components\s+2 — 1 OS packages \(dpkg\) · 1 npm/);
  assert.match(first,/findings\s+2 {2}1 critical {2}1 low {3}1 KEV {3}· fixed version published for 1/);
  assert.match(first,/end of life\s+debian 12 \(end of life since 2026-06-10\)/);
- assert.match(first,/assessment\s+complete · 1 note on what was assessed/);
+ assert.match(first,/checked\s+complete · 1 note on what was assessed/);
+ assert.doesNotMatch(out,/assessment\s/,'the row is "checked" now');
  assert.doesNotMatch(first,/CVE-A3/,'a suppressed finding is not shown');
  assert.match(second,/image · linux\/arm64/);
  assert.match(second,/system\s+Alpine Linux v3\.20 \(3\.20\.1\)/);
- assert.match(second,/assessment\s+incomplete — 1 check failed\n\s+· redhat-oval: No data cached/);
+ assert.match(second,/checked\s+partly — 1 check not done\n/);
+ // With the scan's verification, each target says its own: complete as of its date, partly, or no package checked.
+ const now=Date.parse('2026-12-21T08:00:00Z'),unit=(t,n,checks)=>({id:n+'@1',kind:'system',ecosystem:'system',name:n,version:'1',artifactTargetId:t,checks});
+ const verification=require('../lib/freshness/verification').buildVerification({units:[unit('a','x',{osv:now}),unit('a','y',{osv:now}),unit('b','z',{}),unit('b','w',{osv:now}),unit('c','q',{})],
+  events:[{source:'osv',cause:'not-saved'}],now,offline:true});
+ const three=[...artifacts,{id:'c',kind:'image',metadata:{platform:{os:'linux',architecture:'amd64'}},distribution:{id:'debian',versionId:'12',name:'Debian GNU/Linux 12 (bookworm)'}}];
+ const stated=capture(()=>terminal.printSystemTargets({artifacts:three,deps,matches,eolResults,blockers,limits:[],verification,name:a=>'image-'+a.id})).split(/image-[bc]/);
+ assert.match(stated[0],/checked\s+complete as of 2026-12-21 · 2 packages checked\n/);
+ assert.match(stated[1],/checked\s+partly — 1 package not checked of 2\n/);
+ assert.match(stated[2],/checked\s+no package checked \(1 package\)\n/);
  assert.match(second,/MEDIUM\s+CVE-B1/);
 });
 

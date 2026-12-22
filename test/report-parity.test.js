@@ -95,7 +95,7 @@ test('decision fields of the document are on screen: system state and gestures, 
 			const target = result.core.targets.find(x => x.artifact === s.artifactTargetId);
 			assert.ok(target && target.decision && !target.decision.derived, `${e.name}: the decision view of ${s.artifactTargetId} is the document's`);
 			const page = textOf(String(R.page(c, R.parseRoute('#/t/' + target.id)))).replace(/ ?\u0001 ?/g, ' ').replace(/\s+/g, ' ');
-			assert.ok(page.includes(c.t('g.state.' + s.state)), `${e.name}: state ${s.state}`);
+			assert.ok(page.includes(c.t('g.state.' + s.state).replace(/\s+/g, ' ')), `${e.name}: state ${s.state}`);
 			for (const [g, v] of Object.entries(s.gestures || {})) if (v.vulnerabilities) assert.ok(page.includes(`${c.t('g.' + g)}${c.colon}${c.n(v.vulnerabilities)}`.replace(/\s+/g, ' ')), `${e.name}: gesture ${g}`);
 			systems++;
 		}

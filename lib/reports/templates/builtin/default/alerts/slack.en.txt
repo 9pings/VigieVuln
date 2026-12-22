@@ -1,5 +1,5 @@
 *[{{brand.name}}] {{entry.name}}: {{headline}}*
-{{summaryLine}} · checked {{checkedAt}}{{#incomplete}} · ❗ incomplete check, nothing is reported resolved: {{reasons}}{{/incomplete}}
+{{summaryLine}} · checked {{checkedAt}}{{#incomplete}} · ❗ {{text}}{{/incomplete}}
 {{#collection}}
 Inventory {{text}}
 {{/collection}}

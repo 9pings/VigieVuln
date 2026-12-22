@@ -4,13 +4,21 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const policy=require('../lib/cache/policy');
 
-test('local freshness is four hours and force bypasses it',t=>{
- t.after(()=>policy.setForceUpdate(false));
- const now=Date.now(),ttl=4*3600000;
- assert.equal(policy.fresh(now-ttl+1,7*24*3600000,now),true);
- assert.equal(policy.fresh(now-ttl,7*24*3600000,now),false);
+test('local freshness is the family refresh-after (advisories 6 h, whatever the lane TTL), capped by max-age; force bypasses it',t=>{
+ t.after(()=>{policy.setForceUpdate(false);policy.setRefreshPolicy({});});
+ const now=Date.now(),H=3600000,refreshAfter=6*H;
+ assert.equal(policy.fresh(now-refreshAfter+1,7*24*H,now),true);
+ assert.equal(policy.fresh(now-refreshAfter,7*24*H,now),false);
+ assert.equal(policy.fresh(now-2*H,4*H,now,'kev'),true,'signals: 24 h');
+ assert.equal(policy.fresh(now-25*H,4*H,now,'kev'),false);
+ // An explicit max-age (--max-age, or its alias --max-advisory-age) shortens it: a check past it would not count.
+ policy.setRefreshPolicy({maxAgeMs:H});
+ assert.equal(policy.fresh(now-2*H,7*24*H,now),false);
+ assert.equal(policy.pastMaxAge(now-2*H,now),true);
+ assert.equal(policy.withinMaxAge(now-2*H,now),true,'the data itself is never set aside');
+ policy.setRefreshPolicy({});
  policy.setForceUpdate(true);
- assert.equal(policy.fresh(now,ttl,now),false);
+ assert.equal(policy.fresh(now,4*H,now),false);
 });
 
 test('refresh preserves unqueried entries and transient failures without restamping them',()=>{
