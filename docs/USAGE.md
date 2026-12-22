@@ -684,7 +684,9 @@ notice of the check is ❗). A template receives them prepared: `{{mark}}` (the 
 (the word), `{{severityText}}` (sign and word), `{{kevTag}}`, `{{malTag}}`, `{{eolTag}}`; with ASCII
 forms where the channel asks for them (the terminal without emoji). A report template overrides any
 of them in its `alerts/`
-directory (`<channel>[.fr|.en].txt`): `{{x}}`, `{{#x}}…{{/x}}`, `{{^x}}…{{/x}}` and nothing else;
+directory (`<channel>[.fr|.en].txt`; for a language, the template's file of that language, else its file
+without language, else the bundled one; a template's `.en.txt` stands in for a language only after the
+bundled texts): `{{x}}`, `{{#x}}…{{/x}}`, `{{^x}}…{{/x}}` and nothing else;
 each channel escapes its own values (Slack `&<>`, headers on one line); a body template must show, at
 its top level (not inverted, not inside another section), `{{#incomplete}}` with a text or value,
 `{{#groups}}` with `{{label}}` and `{{count}}` or the events' `{{id}}`, and for `terminal`

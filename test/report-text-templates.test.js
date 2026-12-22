@@ -165,3 +165,19 @@ test('V14: a fleet alert text must show its hosts not checked completely, as the
 		assert.ok(errors.some(e => /fleet\.slack\.en\.txt: must show \{\{#incomplete\}\}/.test(e)), errors.join('\n'));
 	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a template file for every language (<channel>.txt) wins over the bundled language file; its own language file wins over it', t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-alert-tpl-all-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	fs.mkdirSync(path.join(dir, 'alerts'));
+	fs.writeFileSync(path.join(dir, 'alerts', 'mail.body.txt'), 'ALL {{entry.name}}{{#incomplete}} INCOMPLETE{{/incomplete}}\n{{#groups}}{{label}}: {{count}}\n{{/groups}}');
+	const alert = alertOf([event(1)]);
+	for (const lang of ['en', 'fr']) assert.match(channels.renderAlert(alert, { lang, templateDir: dir }).text, /^ALL prod-1/, lang);
+	fs.writeFileSync(path.join(dir, 'alerts', 'mail.body.fr.txt'), 'FR {{entry.name}}{{#incomplete}} INCOMPLET{{/incomplete}}\n{{#groups}}{{label}} : {{count}}\n{{/groups}}');
+	assert.match(channels.renderAlert(alert, { lang: 'fr', templateDir: dir }).text, /^FR prod-1/);
+	assert.match(channels.renderAlert(alert, { lang: 'en', templateDir: dir }).text, /^ALL prod-1/);
+	// The template's English only: the bundled French text stays the French one.
+	fs.rmSync(path.join(dir, 'alerts'), { recursive: true }); fs.mkdirSync(path.join(dir, 'alerts'));
+	fs.writeFileSync(path.join(dir, 'alerts', 'mail.body.en.txt'), 'EN {{entry.name}}{{#incomplete}} INCOMPLETE{{/incomplete}}\n{{#groups}}{{label}}: {{count}}\n{{/groups}}');
+	assert.doesNotMatch(channels.renderAlert(alert, { lang: 'fr', templateDir: dir }).text, /^EN /);
+});
