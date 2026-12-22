@@ -140,7 +140,8 @@ test("baseline validation rejects unrelated JSON and malformed findings but perm
 });
 
 test('actual source gaps prevent false remediation while normal cached observations do not', () => {
- const {buildFindings}=require('../lib/reports/json-export'),old=cve('CVE-1','lodash','1.0',{ecosystem:'npm'});
+ // The source limitation concerns what that source detected (test/diff-sources.test.js).
+ const {buildFindings}=require('../lib/reports/json-export'),old={...cve('CVE-1','lodash','1.0',{ecosystem:'npm'}),source:'CVEProject'};
  const gaps=[
   {projectInfo:{provenance:{}},warnings:[{type:'source-stale',message:'osv: cached data may be outdated.'}]},
   {projectInfo:{provenance:{freshnessNotices:[{message:'osv: the source could not be refreshed; cached data was used.'}]}},warnings:[]},
