@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 - Windows: the modules chart of the HTML report names a module without a declared name by its path written with `/` (`web/package.json`), as findings.json does: `report render` draws the chart the scan drew (it showed `web\package.json` beside `web/package.json`).
+- `watch schedule` on Windows refused with a false reason ("the projects watched here are kept in …\AppData\Roaming\VigieVuln\watch, but the user units … would look in …\.config\vigie-vuln\watch: run without overriding HOME"), and `--print` printed systemd units and a crontab line Windows cannot use. It now says that Windows has neither and gives the command line to schedule with the Task Scheduler.
+- macOS: `watch schedule` compared the watch directory with the Linux layout and refused with the same false reason (the entries are in `~/Library/Application Support/VigieVuln/watch`, where the crontab line looks).
 
 ## [1.6.0] — 2026-12-24
 

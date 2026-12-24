@@ -354,9 +354,9 @@ test('schedule: units, crontab lines and hooks carry the directories the command
 	// The default directories: the account home is enough, nothing pinned.
 	const plain = schedule.units('project', '6h', { scope: 'user', command, env: {} });
 	assert.doesNotMatch(plain.files['vigievuln-watch.service'], /VIGIEVULN_|XDG_/);
-	assert.deepEqual(schedule.scheduleProblems('project', 'user', { env: {}, command, home: '/home/u', storeRoot: '/home/u/.config/vigie-vuln/watch', entries: ['web'] }), { errors: [], warnings: [] });
+	assert.deepEqual(schedule.scheduleProblems('project', 'user', { platform: 'linux', env: {}, command, home: '/home/u', storeRoot: '/home/u/.config/vigie-vuln/watch', entries: ['web'] }), { errors: [], warnings: [] });
 	// An entry kept in the old place (a migration postponed) is said: the unit would not look there.
-	assert.match(schedule.scheduleProblems('project', 'user', { env: {}, command, home: '/home/u', storeRoot: '/home/u/.vigie-vuln/watch', entries: ['web'] }).errors.join(),
+	assert.match(schedule.scheduleProblems('project', 'user', { platform: 'linux', env: {}, command, home: '/home/u', storeRoot: '/home/u/.vigie-vuln/watch', entries: ['web'] }).errors.join(),
 		/kept in \/home\/u\/\.vigie-vuln\/watch, but the user units run with HOME=\/home\/u and would look in \/home\/u\/\.config\/vigie-vuln\/watch/);
 	// Directories other than the home's defaults are carried, resolved, by every unit and line.
 	const env = dirs.pinnedEnv({ env: { VIGIEVULN_CONFIG_DIR: '/var/lib/vigievuln', XDG_CACHE_HOME: '/var/cache' }, home: '/root', platform: 'linux' });
@@ -373,10 +373,10 @@ test('schedule: units, crontab lines and hooks carry the directories the command
 	assert.match(spaced.files['vigievuln-watch.service'], /^Environment="VIGIEVULN_CONFIG_DIR=\/data\/config dir"$/m);
 	assert.match(spaced.cron, / VIGIEVULN_CONFIG_DIR='\/data\/config dir' \/usr\/local\/bin\/vigievuln watch check/);
 	const root = { uid: 0, mode: 0o040755, isDirectory: () => true };
-	assert.deepEqual(schedule.scheduleProblems('system', 'system', { env, command, home: '/root', storeRoot: '/var/lib/vigievuln/watch', configRoot: '/var/lib/vigievuln', cacheRoot: '/var/cache/vigie-vuln', entries: ['web'], stat: () => root, realpath: p => p }), { errors: [], warnings: [] });
+	assert.deepEqual(schedule.scheduleProblems('system', 'system', { platform: 'linux', env, command, home: '/root', storeRoot: '/var/lib/vigievuln/watch', configRoot: '/var/lib/vigievuln', cacheRoot: '/var/cache/vigie-vuln', entries: ['web'], stat: () => root, realpath: p => p }), { errors: [], warnings: [] });
 	// A root unit never reads a configuration or a cache another account can change.
 	const stat = p => p.startsWith('/home/u') ? { uid: 1000, mode: 0o040755, isDirectory: () => true } : root;
-	const problems = schedule.scheduleProblems('system', 'system', { env: {}, command, home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/home/u/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p }).errors.join();
+	const problems = schedule.scheduleProblems('system', 'system', { platform: 'linux', env: {}, command, home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/home/u/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p }).errors.join();
 	assert.match(problems, /\(the cache directory\) is owned by uid 1000/);
 	assert.match(problems, /root-owned VIGIEVULN_CONFIG_DIR and VIGIEVULN_CACHE_DIR/);
 });

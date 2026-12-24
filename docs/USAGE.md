@@ -839,6 +839,10 @@ says). For another interval (`90m`), `--print` gives the systemd units and names
 intervals cron keeps (`1h or 2h`); without systemd, such an interval is refused rather than rounded.
 `--quiet` prints only alerts and failures, so cron's `MAILTO` writes only when there is something.
 
+Windows has neither systemd nor cron: `watch schedule <every>` (with or without `--print`) installs
+nothing and gives the command line to schedule with the Task Scheduler instead
+(`"…\node.exe" "…\vigievuln.js" watch check --quiet`).
+
 ### After package installations (incremental)
 
 `sudo vigievuln system watch hooks on` adds a systemd path unit on the package databases present

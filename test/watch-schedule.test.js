@@ -87,21 +87,34 @@ test('V18/F8: the units look where the entries are, and root runs only root-owne
 	const dir = (uid, mode = 0o755) => ({ uid, mode: 0o040000 | mode, isDirectory: () => true });
 	const file = (uid, mode = 0o755) => ({ uid, mode: 0o100000 | mode, isDirectory: () => false });
 	// Entries written under the user's HOME (sudo -E) while the unit runs with root's home: refused, said.
-	const elsewhere = schedule.scheduleProblems('system', 'system', { env: {}, command: ['/bin/sh'], home: '/root', storeRoot: '/home/u/.config/vigie-vuln/watch', entries: ['web'], stat: () => dir(0) });
+	const elsewhere = schedule.scheduleProblems('system', 'system', { platform: 'linux', env: {}, command: ['/bin/sh'], home: '/root', storeRoot: '/home/u/.config/vigie-vuln/watch', entries: ['web'], stat: () => dir(0) });
 	assert.match(elsewhere.errors.join(), /kept in \/home\/u\/\.config\/vigie-vuln\/watch, but the system units run with HOME=\/root/);
 	// Nothing watched where the unit looks: said, not refused.
-	const empty = schedule.scheduleProblems('project', 'user', { env: {}, command: ['/bin/sh'], home: '/home/u', storeRoot: '/home/u/.config/vigie-vuln/watch', entries: [] });
+	const empty = schedule.scheduleProblems('project', 'user', { platform: 'linux', env: {}, command: ['/bin/sh'], home: '/home/u', storeRoot: '/home/u/.config/vigie-vuln/watch', entries: [] });
 	assert.deepEqual(empty.errors, []);
 	assert.match(empty.warnings.join(), /no project is watched in \/home\/u\/\.config\/vigie-vuln\/watch yet/);
+	// macOS: a crontab line runs with the account's home and finds the entries in its Library.
+	assert.deepEqual(schedule.scheduleProblems('project', 'user', { platform: 'darwin', env: {}, command: ['/bin/sh'], home: '/Users/u', storeRoot: '/Users/u/Library/Application Support/VigieVuln/watch', entries: ['web'] }), { errors: [], warnings: [] });
+	assert.match(schedule.scheduleProblems('project', 'user', { platform: 'darwin', env: {}, command: ['/bin/sh'], home: '/Users/u', storeRoot: '/Users/u/.config/vigie-vuln/watch', entries: ['web'] }).errors.join(),
+		/would look in \/Users\/u\/Library\/Application Support\/VigieVuln\/watch/);
 	// A root unit running a user's nvm Node and checkout: refused.
 	for (const p of ['/', '/home', '/root', '/root/.config', '/root/.config/vigie-vuln', '/root/.config/vigie-vuln/watch', '/root/.cache', '/root/.cache/vigie-vuln', '/usr', '/usr/bin', '/usr/bin/node']) stats.set(p, p === '/usr/bin/node' ? file(0) : dir(0, p === '/root' ? 0o700 : 0o755));
 	stats.set('/home/u', dir(1000)); stats.set('/home/u/cli', dir(1000)); stats.set('/home/u/cli/vigievuln.js', file(1000, 0o644)); stats.set('/home/u/cli/lib', dir(1000));
-	const user = schedule.scheduleProblems('system', 'system', { env: {}, command: ['/usr/bin/node', '/home/u/cli/vigievuln.js'], home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/root/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p });
+	const user = schedule.scheduleProblems('system', 'system', { platform: 'linux', env: {}, command: ['/usr/bin/node', '/home/u/cli/vigievuln.js'], home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/root/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p });
 	assert.match(user.errors.join(), /\/home\/u\/cli\/vigievuln\.js \(the CLI\) is owned by uid 1000/);
 	// A group- or world-writable directory on the way: refused too.
 	stats.set('/opt', dir(0, 0o777)); stats.set('/opt/vigievuln', file(0));
-	assert.match(schedule.scheduleProblems('system', 'system', { env: {}, command: ['/opt/vigievuln'], home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/root/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p }).errors.join(), /\/opt \(the program\) is writable by others/);
+	assert.match(schedule.scheduleProblems('system', 'system', { platform: 'linux', env: {}, command: ['/opt/vigievuln'], home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/root/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p }).errors.join(), /\/opt \(the program\) is writable by others/);
 	// Root-owned all the way: nothing to say.
 	stats.set('/usr/local', dir(0)); stats.set('/usr/local/bin', dir(0)); stats.set('/usr/local/bin/vigievuln', file(0));
-	assert.deepEqual(schedule.scheduleProblems('system', 'system', { env: {}, command: ['/usr/local/bin/vigievuln'], home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/root/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p }), { errors: [], warnings: [] });
+	assert.deepEqual(schedule.scheduleProblems('system', 'system', { platform: 'linux', env: {}, command: ['/usr/local/bin/vigievuln'], home: '/root', storeRoot: '/root/.config/vigie-vuln/watch', configRoot: '/root/.config/vigie-vuln', cacheRoot: '/root/.cache/vigie-vuln', entries: ['web'], stat, realpath: p => p }), { errors: [], warnings: [] });
+});
+
+test('Windows has neither systemd nor cron: schedule says so and gives the command for the Task Scheduler', () => {
+	for (const platform of ['linux', 'darwin', 'freebsd']) assert.equal(schedule.unsupportedHere('project', { platform }), null, platform);
+	const command = ['C:\\Program Files\\nodejs\\node.exe', 'C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\vigievuln\\vigievuln.js'];
+	assert.equal(schedule.unsupportedHere('project', { platform: 'win32', command }),
+		'watch schedule installs systemd units or prints a crontab line, and Windows has neither: nothing installed. Schedule this command with the Task Scheduler (taskschd.msc, or schtasks /Create) instead: ' +
+		'"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\vigievuln\\vigievuln.js" watch check --quiet');
+	assert.match(schedule.unsupportedHere('system', { platform: 'win32', command: ['C:\\vv\\vigievuln.exe'] }), /^system watch schedule .*: "C:\\vv\\vigievuln\.exe" system watch check --quiet$/);
 });

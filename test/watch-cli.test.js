@@ -215,7 +215,19 @@ test('names, options and sources are validated; projects are added, updated and 
 
 test('schedule and hooks print systemd units and crontab lines; the units pass systemd-analyze verify', async t => {
 	const f = await fixture(t);
-	let r = f.run(['watch', 'schedule', '6h', '--print']);
+	let r;
+	if (process.platform === 'win32') {
+		// No systemd and no cron: nothing installed nor printed, the command for the Task Scheduler is given.
+		for (const args of [['watch', 'schedule', '6h', '--print'], ['watch', 'schedule', '6h'], ['system', 'watch', 'schedule', '1d']]) {
+			r = f.run(args);
+			assert.equal(r.status, 2, out(r));
+			assert.match(r.stderr, /Windows has neither: nothing installed\. Schedule this command with the Task Scheduler .*vigievuln\.js" (system )?watch check --quiet/);
+			assert.doesNotMatch(r.stdout, /\[Unit\]/);
+		}
+		assert.match(f.run(['watch', 'schedule']).stdout, /No schedule installed/);
+		return;
+	}
+	r = f.run(['watch', 'schedule', '6h', '--print']);
 	assert.equal(r.status, 0, out(r));
 	assert.match(r.stdout, /# vigievuln-watch\.service\n\[Unit\]/); assert.match(r.stdout, /OnUnitActiveSec=6h/);
 	assert.match(r.stdout, /SuccessExitStatus=1/); assert.match(r.stdout, /ExecStart=.*vigievuln\.js watch check --quiet/);
