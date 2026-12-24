@@ -1,13 +1,5 @@
 # Release notes — VigieVuln
 
-## [Unreleased]
-
-- Windows: the modules chart of the HTML report names a module without a declared name by its path written with `/` (`web/package.json`), as findings.json does: `report render` draws the chart the scan drew (it showed `web\package.json` beside `web/package.json`).
-- `watch schedule` on Windows refused with a false reason ("the projects watched here are kept in …\AppData\Roaming\VigieVuln\watch, but the user units … would look in …\.config\vigie-vuln\watch: run without overriding HOME"), and `--print` printed systemd units and a crontab line Windows cannot use. It now says that Windows has neither and gives the command line to schedule with the Task Scheduler.
-- macOS: `watch schedule` compared the watch directory with the Linux layout and refused with the same false reason (the entries are in `~/Library/Application Support/VigieVuln/watch`, where the crontab line looks).
-- macOS, Windows: a watch check whose machine slept for hours while it ran was taken for stuck at the next check ("has been running since …, longer than a check can last") and counted as a failed check: the time a lock is held was counted on the monotonic clock only with a Linux boot_id. It is now counted so whenever the lock was written during this boot (boot times read from the uptime, within 5 minutes). On macOS that clock stops during sleep; whether it does on Windows was not verified.
-- Windows: `watch add|update --command` accepted a `.bat` or `.cmd` file, which Node starts only through cmd.exe: every delivery then failed with `spawn EINVAL`, and that error failed the channels not tried yet in that delivery (mail, webhook). Such a file is now refused when the entry is set, with the reason; a program that cannot be started at all fails its own channel only, the alert staying pending for it.
-
 ## [1.6.0] — 2026-12-24
 
 - **Vulnerabilities the comparison bench showed missing** (audit of run 2026-12-24T07-28-14-602Z, 386 findings only one reference tool reported; none in KEV):
@@ -162,6 +154,12 @@
 - Hosted service: an image label the service would refuse (dotted first path component, more than 120 characters) is no longer sent (the whole hosted copy was refused at every check); a 409 `busy` is no longer taken for a revision conflict; RPM snapshot versions (with `^`) are said to be left out.
 - Shell collector: what lies below `--max-depth` is said (stderr and a note in `vigievuln-collect.txt`, which `system scan` of the collected tree reads: the report is then incomplete and says why); runtime version files of parent directories are never followed through symbolic links. The note counts the project files below the depth that the search would have collected, never directories: an ordinary Java service (`src/main/java/com/acme/…`) was noted, and its host scanned incomplete and never resolved in `system watch`, for source directories that hold nothing to collect.
 - Gemfile: `end if …` and computed groups no longer class production gems as development.
+
+- **Windows and macOS, from the Windows run of the release tests**:
+  - `watch schedule` on Windows (no systemd, no cron) installs and prints nothing and gives the command line to schedule with the Task Scheduler; it refused with a false reason ("… would look in …\.config\vigie-vuln\watch: run without overriding HOME") and `--print` printed units Windows cannot use. On macOS it compared the watch directory with the Linux layout and refused the same way; it now looks in `~/Library/Application Support/VigieVuln/watch`, where the crontab line looks.
+  - macOS, Windows: the time a check's lock is held is counted on the monotonic clock whenever the lock was written during this boot (boot times read from the uptime, within 5 minutes), not only with a Linux boot_id: a check whose machine slept while it ran is busy at the next check, not "stuck" and counted as failed. On macOS that clock stops during sleep; whether it does on Windows was not verified.
+  - Windows: `watch add|update --command` refuses a `.bat` or `.cmd` file (Node starts one only through cmd.exe, a shell; every delivery failed with `spawn EINVAL`, failing the channels not tried yet). A program that cannot be started at all fails its own channel only, the alert staying pending for it.
+  - The modules chart names a module without a declared name by its path written with `/` (`web/package.json`) on every platform, as findings.json does: on Windows `report render` drew it differently from the scan.
 
 ## [1.5.1] — 2026-12-15
 
