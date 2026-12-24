@@ -407,3 +407,22 @@ test('V5: an end of life, deprecation, outdated or license entry gone without ev
 	d = diffFindings(before, { ...doc([]), warnings: [{ type: 'source-unavailable', message: 'registry down' }] });
 	assert.deepStrictEqual([d.eol.removed.length, d.outdated.removed.length], [0, 0]);
 });
+
+// Review r4, finding 8: a finding set aside in the baseline and counted now is new (a dismissed CVE that entered
+// KEV), for diff, --fail-on-new and the delta; the occurrence matched by its key no longer hides it.
+test("a finding that goes from set aside to counted is added", () => {
+	const finding = extra => ({ id: "CVE-2026-0004", severity: "HIGH", cvss: 7.5, source: "osv", references: [], aliases: [], ...extra,
+		dep: { ecosystem: "system", manager: "dpkg", coord: "libc6", version: "1", sourceName: "glibc" } });
+	const before = { schema: "fad-findings/1", cve: [finding({ suppressed: true, suppressionStatus: "distribution-dismissed" })], warnings: [], summary: { complete: true, scanReliable: true } };
+	const after = { schema: "fad-findings/1", cve: [finding({ kev: true })], warnings: [], summary: { complete: true, scanReliable: true } };
+	const d = diffFindings(before, after);
+	assert.equal(d.cve.added.length, 1);
+	assert.equal(d.cve.unchanged.length, 0);
+	assert.equal(d.cve.removed.length, 0);
+	assert.equal(newProductionCveCount(d), 1);
+	const delta = require("../lib/reports/delta").buildDelta(before, after, { level: "high" });
+	assert.deepEqual(delta.events.map(e => e.type), ["new"]);
+	// The other way, counted then set aside: not new, not resolved.
+	const back = diffFindings(after, before);
+	assert.equal(back.cve.added.length + back.cve.removed.length, 0);
+});

@@ -1226,7 +1226,9 @@ Without a terminal, `setup` uses an existing session or `VIGIEVULN_EMAIL` and `V
 production CVE finding, 2 when the baseline cannot tell. The terminal shows the six counts of the
 delta (new, worse, fix now available, resolved, unchanged, not comparable — never counted as new or
 resolved), the not comparable entries by side and the end-of-life changes, with the marks of the
-severity scale (ASCII without a UTF-8 locale); `--lang fr|en`.
+severity scale (ASCII without a UTF-8 locale); `--lang fr|en`. A finding set aside in the baseline (a CVE
+the distribution dismissed, a likely false positive) and counted now (it entered KEV, a fix was published) is
+new, for `--fail-on-new` too.
 
 A finding that disappeared is "not comparable" rather than "resolved" when the current audit could not
 tell: a failure, a source left out, a new limit, or an advisory comparison the audit could not decide.
