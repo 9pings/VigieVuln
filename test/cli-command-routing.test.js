@@ -24,8 +24,8 @@ function fixture(t, settings = {}) {
   const src = path.join(home, 'private source'), capture = path.join(home, 'calls.jsonl');
   fs.mkdirSync(src);
   fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify({ name: 'secret-root', dependencies: { demo: '1.2.3', '@private/hidden': '2.0.0' } }));
-  const sessionFile = path.join(configDirOf(home), 'session', 'account-session.json');
-  const store=createAccountSessionStore({homeDir:home,now:()=>settings.expired?0:Date.now()});
+  // The store's own file: session/ of the configuration directory, %LOCALAPPDATA%\VigieVuln\session on Windows.
+  const store=createAccountSessionStore({homeDir:home,now:()=>settings.expired?0:Date.now()}), sessionFile=store.filePath;
   if (settings.session !== false) store.write({ token: 'account_session', expiresAt: settings.expired ? 1 : Date.now() + 3600000 });
   const hook = path.join(home, 'mock.cjs');
   fs.writeFileSync(hook, `

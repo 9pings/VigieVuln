@@ -57,9 +57,11 @@ test('report templates: list, validate (exit 0 or 1, the rejected example gives 
 	assert.equal(init.status, 0, init.stderr);
 	const good = run(['report', 'templates', 'validate', path.join(dir, 'brand')]);
 	assert.equal(good.status, 0, good.stdout);
-	// A user template is found by name under ~/.config/vigie-vuln/templates/ (lib/cache/directory.js).
-	fs.mkdirSync(path.join(dir, '.config', 'vigie-vuln', 'templates'), { recursive: true });
-	fs.cpSync(path.join(dir, 'brand'), path.join(dir, '.config', 'vigie-vuln', 'templates', 'brand'), { recursive: true });
+	// A user template is found by name under templates/ of the configuration directory (lib/cache/directory.js:
+	// ~/.config/vigie-vuln, %APPDATA%\VigieVuln on Windows).
+	const templates = path.join(require('./helpers/home-dirs').configDirOf(dir), 'templates');
+	fs.mkdirSync(templates, { recursive: true });
+	fs.cpSync(path.join(dir, 'brand'), path.join(templates, 'brand'), { recursive: true });
 	assert.match(run(['report', 'templates', 'list']).stdout, /valid\s+brand\s+user/);
 });
 

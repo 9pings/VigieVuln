@@ -7,6 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const CLI = path.join(__dirname, '../vigievuln.js');
+const { configDirOf } = require('./helpers/home-dirs');
 
 // An isolated home with a Debian root, its inventory, and an offline advisory cache that
 // knows one vulnerability of the package "specimen" (lib/system-inventory import).
@@ -35,9 +36,11 @@ async function fixture(t) {
 	const inventory = path.join(home, 'inventory.json');
 	const collect = () => assert.equal(run(['system', 'collect', root, '-o', inventory]).status, 0);
 	const program = (name, body) => { const file = path.join(home, name); fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 }); return file; };
-	const entry = (kind, name) => path.join(home, '.config/vigie-vuln/watch', kind, name);
+	// The watch directory of this home: watch/ of the configuration directory of the platform (lib/cache/directory.js).
+	const watchDir = path.join(configDirOf(home), 'watch');
+	const entry = (kind, name) => path.join(watchDir, kind, name);
 	await seed(false); collect();
-	return { home, root, cache, run, seed, collect, packages, inventory, program, entry };
+	return { home, root, cache, run, seed, collect, packages, inventory, program, entry, watchDir };
 }
 const out = r => `${r.stdout}\n${r.stderr}`;
 
@@ -87,7 +90,7 @@ test('system watch: baseline, fix available, resolved; mail and command receive 
 	assert.equal(r.status, 0, out(r));
 	const settings = JSON.parse(fs.readFileSync(path.join(f.entry('systems', 'db'), 'settings.json'), 'utf8'));
 	assert.deepEqual([settings.level, settings.tags, settings.mail, settings.command], ['critical', ['prod'], [], command]);
-	const status = () => JSON.parse(fs.readFileSync(path.join(f.home, '.config/vigie-vuln/watch/status.json'), 'utf8'));
+	const status = () => JSON.parse(fs.readFileSync(path.join(f.watchDir, 'status.json'), 'utf8'));
 	const db = status().entries[0];
 	assert.equal(status().schema, 'vigievuln-watch-status/1');
 	// The last check only resolved: not an "alerts" check (F16).
@@ -253,7 +256,7 @@ test('schedule and hooks print systemd units and crontab lines; the units pass s
 test('one damaged entry never stops the checks of the others', async t => {
 	const f = await fixture(t);
 	for (const name of ['a', 'b', 'c']) assert.equal(f.run(['system', 'watch', 'add', name, f.inventory]).status, 0);
-	const watch = path.join(f.home, '.config/vigie-vuln/watch');
+	const watch = f.watchDir;
 	fs.writeFileSync(path.join(f.entry('systems', 'a'), 'settings.json'), '{"name": "a", "kind"');
 	fs.writeFileSync(path.join(f.entry('systems', 'b'), 'state.json'), '{"alerted": {');
 	fs.mkdirSync(path.join(f.entry('systems', 'c'), 'pending'), { recursive: true });
@@ -344,7 +347,7 @@ test('V4: watch update and rm wait for a running check: they never write beside 
 	const f = await fixture(t);
 	assert.equal(f.run(['system', 'watch', 'add', 'db', f.inventory]).status, 0);
 	const store = require('../lib/watch/store');
-	store.setRoot(path.join(f.home, '.config/vigie-vuln/watch'));
+	store.setRoot(f.watchDir);
 	t.after(() => store.setRoot(null));
 	const release = store.lock('system', 'db');
 	assert.equal(typeof release, 'function');

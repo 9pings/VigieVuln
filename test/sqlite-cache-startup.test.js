@@ -6,8 +6,10 @@ const {prepareDirectCache,prepareScopedCache}=require('../lib/cache/startup');
 
 test('SQLite startup discards stray cache contents while preserving configuration and account session',t=>{
  const home=fs.mkdtempSync(path.join(os.tmpdir(),'vv-sqlite-start-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
- const legacy=path.join(home,'.fad-checker'),config=path.join(home,'.config','vigie-vuln'),current=path.join(home,'.cache','vigie-vuln'),session=path.join(config,'session','account-session.json');
- fs.mkdirSync(legacy);fs.mkdirSync(current,{recursive:true});fs.mkdirSync(path.dirname(session),{recursive:true});
+ // The layout of this platform (lib/cache/directory.js); on Windows the session is under %LOCALAPPDATA%, beside the cache.
+ const dirs=require('../lib/cache/directory').appDirs({home,env:{}});
+ const legacy=path.join(home,'.fad-checker'),config=dirs.config,current=dirs.cache,session=path.join(dirs.session,'account-session.json');
+ fs.mkdirSync(legacy);fs.mkdirSync(current,{recursive:true});fs.mkdirSync(path.dirname(session),{recursive:true});fs.mkdirSync(config,{recursive:true});
  fs.writeFileSync(path.join(legacy,'config.json'),'old private key');
  fs.writeFileSync(path.join(config,'config.json'),'current private key');
  fs.writeFileSync(path.join(current,'cache.sqlite'),'new database');
@@ -15,7 +17,7 @@ test('SQLite startup discards stray cache contents while preserving configuratio
  fs.writeFileSync(session,'account token');
  // A CVE list refresh of another process sharing the cache owns these until it removes them itself.
  fs.writeFileSync(path.join(current,'.cve-refresh.lock'),'1');fs.mkdirSync(path.join(current,'.cve-refresh-AbC123','extracted'),{recursive:true});
- assert.equal(prepareDirectCache({homeDir:home,env:{},platform:'linux'}),current);
+ assert.equal(prepareDirectCache({homeDir:home,env:{}}),current);
  assert.deepEqual(fs.readdirSync(current).filter(name=>name.startsWith('.cve-refresh')).sort(),['.cve-refresh-AbC123','.cve-refresh.lock']);
  assert.ok(fs.existsSync(path.join(current,'.cve-refresh-AbC123','extracted')));
  assert.equal(fs.readFileSync(path.join(config,'config.json'),'utf8'),'current private key');
