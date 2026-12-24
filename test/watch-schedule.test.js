@@ -7,7 +7,8 @@ test('ExecStart arguments: $ and % are literal for systemd; control characters a
 	// Checked with systemd 257: ${BUILD} in a later argument is expanded even quoted, $${BUILD} stays
 	// literal; the program's own path is never expanded (there, $$ would stay doubled).
 	const command = ['/opt/${BUILD}/bin/node', '/opt/${BUILD}/100%/vigievuln.js'];
-	const unit = schedule.units('project', '6h', { scope: 'user', command }).files['vigievuln-watch.service'];
+	// env {}: the directories of the default layout (XDG_CONFIG_HOME set in the test's environment pins them otherwise).
+	const unit = schedule.units('project', '6h', { scope: 'user', command, env: {} }).files['vigievuln-watch.service'];
 	const exec = unit.split('\n').find(line => line.startsWith('ExecStart='));
 	assert.equal(exec, 'ExecStart="/opt/${BUILD}/bin/node" "/opt/$${BUILD}/100%%/vigievuln.js" watch check --quiet');
 	// Environment= and ReadWritePaths= expand specifiers, not variables.
@@ -19,7 +20,7 @@ test('ExecStart arguments: $ and % are literal for systemd; control characters a
 	}
 	assert.throws(() => schedule.units('project', '6h', { scope: 'user', command: ['/opt/a\nb'] }), /control character/);
 	// A crontab turns an unescaped % into a new line.
-	const { cron } = schedule.units('project', '6h', { scope: 'user', command });
+	const { cron } = schedule.units('project', '6h', { scope: 'user', command, env: {} });
 	assert.equal(cron, "17 */6 * * * '/opt/${BUILD}/bin/node' '/opt/${BUILD}/100\\%/vigievuln.js' watch check --quiet");
 });
 

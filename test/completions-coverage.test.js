@@ -9,7 +9,14 @@ const { spawnSync } = require('node:child_process');
 
 const CLI = path.join(__dirname, '..', 'vigievuln.js');
 const read = shell => fs.readFileSync(path.join(__dirname, '..', 'completions', `vigievuln.${shell}`), 'utf8');
-const HELPS = [['--help-all'], ['system', 'scan', '--help'], ['system', 'collect', '--help'], ['diff', '--help'], ['report', 'render', '--help'], ['serve-cache', '--help']];
+const HELPS = [['--help-all'], ['system', 'scan', '--help'], ['system', 'collect', '--help'], ['diff', '--help'], ['report', 'render', '--help'], ['serve-cache', '--help'],
+	// The watch commands (review r4: none of their options was completed).
+	...['list', 'add', 'update', 'rm', 'check', 'show', 'schedule', 'defaults', 'serve'].map(c => ['watch', c, '--help']),
+	...['list', 'add', 'update', 'rm', 'check', 'collect', 'show', 'schedule', 'defaults', 'hooks', 'serve'].map(c => ['system', 'watch', c, '--help'])];
+// Accepted without being shown: the options 1.5 published, for this minor version (lib/freshness/options.js), the
+// internal source argument, and `project push` (its own parser).
+const HIDDEN = new Set(['--advisory-query-ttl', '--cve-offline', '--cve-refresh', '--force-update', '--gcve-offline', '--max-advisory-age', '--no-reuse-stable-advisories',
+	'--osv-db-refresh', '--retire-refresh', '--reuse-stable-advisories', '--stable-advisory-age-days', '--src', '--id', '--name']);
 
 test('bash and zsh complete every long option of the help texts', () => {
 	const shown = new Set();
@@ -22,6 +29,8 @@ test('bash and zsh complete every long option of the help texts', () => {
 	for (const shell of ['bash', 'zsh']) {
 		const named = new Set(read(shell).match(/--[a-z0-9-]+/g));
 		assert.deepEqual([...shown].filter(o => !named.has(o)).sort(), [], `${shell} lacks them`);
+		// Never an option no command has (bash offered --export, removed with the one-shot watch upload).
+		assert.deepEqual([...named].filter(o => !shown.has(o) && !HIDDEN.has(o)).sort(), [], `${shell} offers options that do not exist`);
 	}
 });
 
