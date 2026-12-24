@@ -1,5 +1,9 @@
 # Release notes — VigieVuln
 
+## [Unreleased]
+
+- Windows: the modules chart of the HTML report names a module without a declared name by its path written with `/` (`web/package.json`), as findings.json does: `report render` draws the chart the scan drew (it showed `web\package.json` beside `web/package.json`).
+
 ## [1.6.0] — 2026-12-24
 
 - **Vulnerabilities the comparison bench showed missing** (audit of run 2026-12-24T07-28-14-602Z, 386 findings only one reference tool reported; none in KEV):

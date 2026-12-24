@@ -75,9 +75,14 @@ test("resolveModuleNames labels every descriptor, falling back to the path relat
 		{ srcRoot: "/p", readFile });
 	assert.equal(m.get("/p/pom.xml"), "acme-gateway");
 	assert.equal(m.get("/p/web/package-lock.json"), "@acme/web");
-	// The fallback is a real relative path, so it carries the platform's own separator.
-	assert.equal(m.get("/p/rb/Gemfile.lock"), path.join("rb", "Gemfile.lock"), "no name → relative path");
+	// The fallback is the path relative to the root, written with "/" as findings.json writes it
+	// (report render names the module as the scan did, on Windows too).
+	assert.equal(m.get("/p/rb/Gemfile.lock"), "rb/Gemfile.lock", "no name → relative path");
 	assert.equal(m.size, 3);
+	const win = resolveModuleNames([{ path: "C:\\p\\rb\\Gemfile.lock" }, { path: "D:\\other\\Gemfile.lock" }],
+		{ srcRoot: "C:\\p", readFile, paths: path.win32 });
+	assert.equal(win.get("C:\\p\\rb\\Gemfile.lock"), "rb/Gemfile.lock", "a Windows scan: the same label");
+	assert.equal(win.get("D:\\other\\Gemfile.lock"), "D:\\other\\Gemfile.lock", "outside the root (another drive): the path as it is");
 });
 
 test("resolveModuleNames is robust to junk input", () => {
