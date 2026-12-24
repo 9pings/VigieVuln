@@ -310,3 +310,14 @@ test('native enrichment never queries or mutates a JAR after any SHA-1 outcome',
 		assert.deepEqual(buildInventory(resolved).map(entry => entry.path), ['native.so']);
 	}
 });
+
+// Review r5 (2026-12-24): a META-INF/maven pom.xml naming an excluded group was sent to Maven Central as a candidate.
+test('an excluded group named only by a META-INF/maven pom.xml sends neither the hash nor a coordinate', async t => {
+	const bytes = zipSync({ 'META-INF/maven/com.acme.private/payroll/pom.xml': strToU8('<project><version>1.0</version></project>') });
+	const s = scenario(t, { 'payroll-1.0.jar': bytes });
+	await s.scan({}, { deps2Exclude: /^com\.acme\.private$/ });
+	assert.deepEqual([s.calls, s.heads], [[], []]);
+	// Without the exclusion, the candidate is checked.
+	await s.scan();
+	assert.deepEqual(s.heads, ['com/acme/private/payroll/1.0/payroll-1.0.pom']);
+});

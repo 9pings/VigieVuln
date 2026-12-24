@@ -88,3 +88,17 @@ test('an Alpine image past its end of life: the later-branch fix is reported, th
 	const plan = require('../lib/findings/remediation-plan').buildRemediationPlan({ cveMatches: result.cveMatches, resolvedDeps: result.resolvedDeps, projectInfo: { artifacts: result.artifacts } });
 	assert.ok(plan.owners.flatMap(o => o.exceptions || []).some(e => e.reason === 'fixed-in-later-branch-only'));
 });
+
+test('a later-branch fix whose CVE record is restricted to another platform is not reported', async t => {
+	const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-alpine-platform-'));
+	t.after(() => { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(cacheDir, { recursive: true, force: true }); });
+	const distribution = { id: 'alpine', versionId: '3.20.3' };
+	await importSystemAdvisories([osv('ALPINE-CVE-2024-0001', 'v3.20', 'zlib', '1.3.1-r1'), osv('ALPINE-CVE-2026-0007', 'v3.21', 'zlib', '1.3.2-r1'), osv('ALPINE-CVE-2026-0008', 'v3.21', 'zlib', '1.3.2-r1')], { distribution, cacheDir, complete: true });
+	const store = require('../lib/advisories/store').openAdvisoryStore({ cacheDir }), env = require('../lib/advisories/native').cveEnvelope;
+	const restricted = (id, platforms) => { const r = cveRecord(id, 'zlib', [{ version: '1.2.11', lessThan: '1.3.2', status: 'affected', versionType: 'custom' }]); r.containers.cna.affected[0].platforms = platforms; return r; };
+	store.commit({ records: [restricted('CVE-2026-0007', ['Windows']), restricted('CVE-2026-0008', ['Linux'])].map(raw => env(raw, { fetchedAt: Date.now() })) });
+	store.close();
+	const inventory = { distribution, packages: [{ name: 'zlib', version: '1.3.1-r1', manager: 'apk', ecosystem: 'system', sourceName: 'zlib', sourceVersion: '1.3.1-r1', architecture: 'x86_64' }] };
+	const result = await assessSystemInventory(inventory, { cacheDir, offline: true, branchLifecycle: { status: 'eol', eol: '2026-04-01' } });
+	assert.deepEqual(result.matches.map(m => m.cve.id), ['CVE-2026-0008']);
+});

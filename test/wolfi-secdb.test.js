@@ -78,9 +78,11 @@ test('a fix Wolfi files only under a renamed package is reported when the CVE re
 	const result = await assessSystemInventory(inventory, { cacheDir, offline: true });
 	const rows = result.matches.map(m => [m.dep.name, m.cve.id, m.cve.fixVersion, m.cve.distributionStatus?.state || null]).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
 	assert.deepEqual(rows, [
-		// CVE-2026-2002 is "0" in two streams although a third fixes it; CVE-2026-2007 is fixed below the installed version;
-		// CVE-2026-2008 and CVE-2026-2009 are stated by glibc itself (a fix, "0").
+		// CVE-2026-2002 is "0" in two streams, which speak of their own versions only, and glibc-2.45 fixes it inside the
+		// record's range (review r5); CVE-2026-2007 is fixed below the installed version; CVE-2026-2008 and CVE-2026-2009
+		// are stated by glibc itself (a fix, "0").
 		['glibc', 'CVE-2026-2001', null, 'Fixed in the renamed package glibc-2.43 2.43-r18'],
+		['glibc', 'CVE-2026-2002', null, 'Fixed in the renamed package glibc-2.45 2.45-r1'],
 		['glibc', 'CVE-2026-2003', null, 'Fixed in the renamed package glibc-2.44 2.44-r4'],
 		['glibc', 'CVE-2026-2008', '2.42-r6', null],
 		['libcrypto3', 'CVE-2026-1001', '3.6.3-r0', null],
@@ -161,4 +163,84 @@ test('Chainguard OSV records of unfixed vulnerabilities are reported from their 
 	const excluded = await assessDistributionSources(inventory, { cacheDir, offline: true, disabledSources: ['chainguard-osv'] });
 	assert.equal(excluded.coverage.find(c => c.source === 'chainguard-osv').result, 'not-consulted');
 	assert.deepEqual(excluded.matches, []);
+});
+
+// Review r5 (2026-12-24): what the Chainguard lane sends, what it keeps from a partial cache, how a finding of it is settled.
+const chainguardRecord = (id, cve, name, status = 'pending_upstream_fix') => ({ id, upstream: [cve], affected: [{ package: { ecosystem: 'Wolfi', name, purl: `pkg:apk/wolfi/${name}?arch=x86_64` },
+	ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }] }], ecosystem_specific: { components: [{ latest_event_status: status }] } }] });
+const memoryRepo = () => { const entries = new Map(); return { getSnapshot: () => null, get: (ns, k) => entries.get(ns + ':' + k), put: (ns, k, value, meta) => entries.set(ns + ':' + k, { value, ...meta }) }; };
+const libcrypto3 = { manager: 'apk', ecosystem: 'system', name: 'libcrypto3', sourceName: 'openssl', version: '3.6.0-r4', sourceVersion: '3.6.0-r4', architecture: 'x86_64' };
+
+test('-d osv, --offline and --freshness offline send nothing to OSV from the Chainguard lane; -d osv is said as an exclusion', async () => {
+	const inventory = { distribution: { id: 'wolfi' }, packages: [libcrypto3] }, calls = [];
+	const fetcher = async (url, init) => { calls.push(String(url)); return Response.json({ results: JSON.parse(init.body).queries.map(() => ({})) }); };
+	const { assessDistributionSources } = require('../lib/system-inventory/distribution-sources');
+	const excluded = await assessDistributionSources(inventory, require('../lib/system-inventory/source-switches').applySystemDisable({ disable: 'osv', repository: memoryRepo(), fetcher }));
+	assert.deepEqual(calls, []);
+	const coverage = excluded.coverage.find(c => c.source === 'chainguard-osv');
+	assert.deepEqual([coverage.result, coverage.expected, coverage.kind], ['not-consulted', false, 'limit']);
+	await assessDistributionSources(inventory, { offline: true, repository: memoryRepo(), fetcher });
+	await assessDistributionSources(inventory, require('../lib/freshness/options').applyOfflineStrategy({ freshness: 'offline', repository: memoryRepo(), fetcher }));
+	await assessDistributionSources(inventory, require('../lib/system-inventory/source-switches').applySystemDisable({ disable: 'chainguard-osv', repository: memoryRepo(), fetcher }));
+	assert.deepEqual(calls, []);
+});
+
+test('a missing Chainguard answer for one name hides nothing another answer holds; the package then lacks the check', async () => {
+	const repo = memoryRepo(), { queryKey } = require('../lib/system-inventory/targeted');
+	const query = { ecosystem: 'Wolfi', name: 'openssl', version: '3.6.0-r4' };
+	repo.put('chainguard-osv-query:Wolfi', queryKey(query), { query, records: [chainguardRecord('CGA-test-0001', 'CVE-2026-99999', 'openssl')], complete: true }, { fetchedAt: Date.now() });
+	const consulted = [];
+	const { assessChainguardUnfixed } = require('../lib/providers/wolfi/unfixed');
+	const result = await assessChainguardUnfixed({ distribution: { id: 'wolfi' }, packages: [libcrypto3] }, { offline: true, repository: repo, onPackageConsulted: (dep, source) => consulted.push(source) });
+	assert.deepEqual(result.matches.map(m => [m.dep.name, m.cve.id, m.source]), [['libcrypto3', 'CVE-2026-99999', 'chainguard-osv']]);
+	assert.deepEqual(consulted, [], 'the libcrypto3 question is unanswered: not a Chainguard check of the package');
+	assert.equal(result.coverage[0].unknown, 1);
+});
+
+test('a Chainguard finding is settled only by a Chainguard check of its package (diff and watch)', async () => {
+	const repo = memoryRepo(), { queryKey } = require('../lib/system-inventory/targeted');
+	const busybox = { manager: 'apk', ecosystem: 'system', name: 'busybox', sourceName: 'busybox', version: '1.37.0-r50', sourceVersion: '1.37.0-r50', architecture: 'x86_64' };
+	const query = { ecosystem: 'Wolfi', name: 'busybox', version: busybox.version };
+	repo.put('chainguard-osv-query:Wolfi', queryKey(query), { query, records: [chainguardRecord('CGA-test-0002', 'CVE-2026-99998', 'busybox')], complete: true }, { fetchedAt: Date.now() });
+	const [match] = (await require('../lib/providers/wolfi/unfixed').assessChainguardUnfixed({ distribution: { id: 'wolfi' }, packages: [busybox] }, { offline: true, repository: repo })).matches;
+	const a = '2026-12-23T00:00:00Z', b = '2026-12-24T00:00:00Z';
+	const unit = (checks, at) => ({ id: 'busybox@1.37.0-r50', kind: 'system', ecosystem: 'system', state: 'verified', checks, at });
+	const finding = { id: match.cve.id, severity: 'HIGH', source: match.source, dep: { ecosystem: 'system', coord: 'busybox', version: '1.37.0-r50' } };
+	const doc = (cve, units) => ({ schema: 'fad-findings/1', cve, eol: [], obsolete: [], outdated: [], licenses: [], warnings: [], coverage: [], verification: { units, unverified: [] } });
+	const before = doc([finding], [unit({ osv: a, 'chainguard-osv': a }, a)]);
+	// The secdb checked the package again, Chainguard did not: not settled.
+	const lost = doc([], [unit({ osv: b }, b)]);
+	const { diffFindings } = require('../lib/findings/diff');
+	assert.deepEqual([diffFindings(before, lost).cve.removed.length, diffFindings(before, lost).cve.unassessed.length], [0, 1]);
+	// Chainguard checked it and no longer states it: resolved.
+	const checked = doc([], [unit({ osv: b, 'chainguard-osv': b }, b)]);
+	assert.deepEqual([diffFindings(before, checked).cve.removed.length, diffFindings(before, checked).cve.unassessed.length], [1, 0]);
+	// The watch path: followed at the baseline, never "resolved" without the Chainguard check.
+	const { compareChecks } = require('../lib/watch/compare');
+	const first = compareChecks({ previous: null, current: before, level: 'high', complete: true, baseline: true });
+	assert.equal(compareChecks({ previous: before, current: lost, alerted: first.alerted, level: 'high', complete: true }).events.filter(e => e.type === 'resolved').length, 0);
+	assert.equal(compareChecks({ previous: before, current: checked, alerted: first.alerted, level: 'high', complete: true }).events.filter(e => e.type === 'resolved').length, 1);
+});
+
+test('a stream\'s "not affected" speaks of that stream only; a record restricted to another platform is not this package\'s', () => {
+	const { renamedStreamCandidates } = require('../lib/providers/wolfi/streams'), { upstreamVerdict } = require('../lib/advisories/upstream-range');
+	const records = recordsFromSecdb({ packages: [
+		{ pkg: { name: 'openssl-3.0', secfixes: { '3.0.10-r0': ['CVE-2026-99997'] } } },
+		{ pkg: { name: 'openssl-4.0', secfixes: { '0': ['CVE-2026-99997', 'CVE-2026-99996'] } } },
+		// CVE-2026-97399's case: "0" in every stream that names it, fixed in none.
+		{ pkg: { name: 'openssl-3.1', secfixes: { '0': ['CVE-2026-99996'] } } }] }, 'Wolfi');
+	const dep = { ...libcrypto3, version: '3.0.9-r0', sourceVersion: '3.0.9-r0' }, read = name => records.filter(r => r.affected[0].package.name === name);
+	const record = (platforms, version = '3.0.0', lessThan = '3.0.10') => ({ cveMetadata: { cveId: 'CVE-2026-99997', state: 'PUBLISHED' },
+		containers: { cna: { affected: [{ vendor: 'OpenSSL', product: 'OpenSSL', defaultStatus: 'unaffected', ...(platforms ? { platforms } : {}), versions: [{ version, lessThan, status: 'affected', versionType: 'semver' }] }] } } });
+	const run = platforms => renamedStreamCandidates(dep, [], ['openssl-3.0', 'openssl-3.1', 'openssl-4.0'], read,
+		(id, software, release, target) => upstreamVerdict(record(platforms), software, release, target), require('../lib/system-inventory/versions').apk);
+	assert.deepEqual(run().matches.map(m => [m.id, m.fixes[0].stream]), [['CVE-2026-99997', 'openssl-3.0']], 'openssl-4.0 "0" vetoes nothing for the 3.0 line');
+	assert.deepEqual(run().undetermined, [], 'a CVE no stream fixes is no candidate');
+	// Upstream platform restrictions: another operating system or architecture is not this package; a word not placed decides nothing.
+	assert.deepEqual(run(['Windows']).matches, []);
+	assert.deepEqual(run(['Power8']).matches, []);
+	assert.deepEqual(run(['Linux']).matches.length, 1);
+	assert.deepEqual(run(['x86_64']).matches.length, 1);
+	assert.match(run(['64 bit']).undetermined[0].reason, /platforms of the record \(64 bit\) are not established/);
+	assert.equal(upstreamVerdict(record(['Windows']), 'openssl', '3.0.9', { os: 'linux', arch: 'x86_64' }).verdict, false);
 });
