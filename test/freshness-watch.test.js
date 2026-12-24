@@ -62,3 +62,80 @@ test('a new finding on a package the baseline did not check is not "new" for --f
 	assert.deepEqual(d.cve.added.map(f => f.id), []);
 	assert.deepEqual(d.cve.unassessedAdded.map(f => f.id), ['CVE-A']);
 });
+
+// Watch, review r4 (blocker 3): the paths that announced "resolved" for a package not checked.
+const { followedBase } = require('../lib/watch/compare');
+const versioned = (id, coord, version, extra = {}) => ({ ...finding(id, coord, extra), dep: { ...finding(id, coord).dep, version, purl: `pkg:npm/${coord}@${version}` } });
+const versionUnit = (name, version, state, checks) => ({ ...unit(name, state, checks), id: `${name}@${version}`, purl: `pkg:npm/${name}@${version}` });
+const hostArtifact = id => ({ id, kind: 'rootfs', metadata: { acquisition: { kind: 'rootfs-directory', source: '/' } },
+	coverage: [{ capability: 'inventory', collector: 'dpkg', execution: 'completed' }, { capability: 'advisories', collector: 'system-osv', execution: 'completed' }] });
+const systemFinding = (id, binary, source, target, version = '1') => ({ ...finding(id, binary), sourcePackage: { name: source },
+	dep: { ecosystem: 'system', manager: 'dpkg', packageType: 'deb', coord: binary, version, sourceName: source, artifactTargetId: target, purl: `pkg:deb/debian/${binary}@${version}` } });
+const systemUnit = (binary, target, state, checks, version = '1') => ({ ...unit(binary, state, checks), id: `${binary}@${version}`, kind: 'system', artifactTargetId: target, purl: `pkg:deb/debian/${binary}@${version}` });
+const watchCheck = (previous, current, alerted) => compareChecks({ previous: followedBase(previous, current, alerted), current, alerted, level: 'high', complete: current.verification.state === 'complete' });
+const types = r => r.events.map(e => `${e.type}:${e.id}`);
+
+test('watch: a host or image finding whose unit was not checked this time stays followed (the verification ids follow the target roles)', () => {
+	// Artifact ids derive from content: a host collected again has a new id; its units must still be found.
+	const before = doc([systemFinding('CVE-H', 'libssl3', 'openssl', 'h1')], [systemUnit('libssl3', 'h1', 'verified', { osv: T0 })]);
+	before.artifacts = [hostArtifact('h1')];
+	const alerted = compareChecks({ current: before, baseline: true, level: 'high' }).alerted;
+	for (const [label, current] of [
+		['not checked', Object.assign(doc([], [systemUnit('libssl3', 'h2', 'unverified', {})]), { artifacts: [hostArtifact('h2')] })],
+		['older data', Object.assign(doc([], [systemUnit('libssl3', 'h2', 'verified', { osv: T0 - 5 * DAY })]), { artifacts: [hostArtifact('h2')] })],
+		['target unreadable', Object.assign(doc([], [systemUnit('libssl3', 'h2', 'verified', { osv: T0 + DAY })], { unverified: [{ unit: 'check', cause: 'unreadable', artifactTargetId: 'h2', count: 1 }] }), { artifacts: [hostArtifact('h2')] })]]) {
+		const r = watchCheck(before, current, alerted);
+		assert.deepEqual(types(r), [], label);
+		assert.equal(Object.keys(r.alerted).length, 1, `${label}: still followed`);
+		assert.deepEqual(notComparable(before, current), ['CVE-H'], `${label}: the plain diff agrees`);
+	}
+	// Checked this time, against newer data, without the finding: resolved.
+	const fixed = Object.assign(doc([], [systemUnit('libssl3', 'h2', 'verified', { osv: T0 + DAY })]), { artifacts: [hostArtifact('h2')] });
+	assert.deepEqual(types(watchCheck(before, fixed, alerted)), ['resolved:CVE-H']);
+});
+
+test('watch and diff: a package upgraded to a version not checked does not resolve the finding of its former version', () => {
+	const before = doc([versioned('CVE-U', 'a', '1.0.0')], [versionUnit('a', '1.0.0', 'verified', { osv: T0 })]);
+	const alerted = compareChecks({ current: before, baseline: true, level: 'high' }).alerted;
+	const upgradedUnchecked = doc([], [versionUnit('a', '1.1.0', 'unverified', {})]);
+	assert.deepEqual(notComparable(before, upgradedUnchecked), ['CVE-U']);
+	const r = watchCheck(before, upgradedUnchecked, alerted);
+	assert.deepEqual(types(r), [], 'not resolved, and so not "new" again when OSV answers for 1.1.0');
+	const later = doc([versioned('CVE-U', 'a', '1.1.0')], [versionUnit('a', '1.1.0', 'verified', { osv: T0 + 2 * DAY })]);
+	assert.deepEqual(types(watchCheck(before, later, r.alerted)), []);
+	// The new version checked, without the finding: resolved; the package removed from a whole inventory: resolved.
+	assert.deepEqual(resolved(before, doc([], [versionUnit('a', '1.1.0', 'verified', { osv: T0 + DAY })])), ['CVE-U']);
+	assert.deepEqual(resolved(before, doc([], [versionUnit('b', '1.0.0', 'verified', { osv: T0 + DAY })])), ['CVE-U']);
+});
+
+test('watch: a comparison base rebuilt from the followed state (findings of the last check unreadable) resolves nothing not checked', () => {
+	const npm = doc([versioned('CVE-R', 'a', '1.0.0')], [versionUnit('a', '1.0.0', 'verified', { osv: T0 })]);
+	const npmAlerted = compareChecks({ current: npm, baseline: true, level: 'high' }).alerted;
+	assert.deepEqual(types(watchCheck(null, doc([], [versionUnit('a', '1.0.0', 'unverified', {})]), npmAlerted)), []);
+	assert.deepEqual(types(watchCheck(null, doc([], [versionUnit('a', '1.0.0', 'verified', { osv: T0 + DAY })]), npmAlerted)), ['resolved:CVE-R']);
+	// A distribution package, followed by its source package: the rebuilt finding is found by its binary package.
+	const host = Object.assign(doc([systemFinding('CVE-S', 'libssl3', 'openssl', 'h1')], [systemUnit('libssl3', 'h1', 'verified', { osv: T0 })]), { artifacts: [hostArtifact('h1')] });
+	const alerted = compareChecks({ current: host, baseline: true, level: 'high' }).alerted;
+	const unchecked = Object.assign(doc([], [systemUnit('libssl3', 'h2', 'unverified', {}, '2')]), { artifacts: [hostArtifact('h2')] });
+	const r = watchCheck(null, unchecked, alerted);
+	assert.deepEqual(types(r), []);
+	assert.deepEqual(Object.keys(r.alerted), Object.keys(alerted));
+	const checked = Object.assign(doc([], [systemUnit('libssl3', 'h2', 'verified', { osv: T0 + DAY }, '2')]), { artifacts: [hostArtifact('h2')] });
+	assert.deepEqual(types(watchCheck(null, checked, alerted)), ['resolved:CVE-S']);
+});
+
+test('watch: a state that followed distribution packages by binary package is read by source package (no "resolved" then "new")', () => {
+	const { migrateFollowedKeys } = require('../lib/watch/compare');
+	const current = Object.assign(doc([systemFinding('CVE-M', 'libssl3', 'openssl', 'h2'), systemFinding('CVE-M', 'openssl', 'openssl', 'h2')],
+		[systemUnit('libssl3', 'h2', 'verified', { osv: T0 + DAY }), systemUnit('openssl', 'h2', 'verified', { osv: T0 + DAY })]), { artifacts: [hostArtifact('h2')] });
+	const role = 'host:/';
+	const old = { [JSON.stringify([role, 'CVE-M', 'system', 'libssl3'])]: { id: 'CVE-M', package: 'libssl3', severity: 'HIGH', kev: false },
+		[JSON.stringify([role, 'CVE-M', 'system', 'openssl'])]: { id: 'CVE-M', package: 'openssl', severity: 'HIGH', kev: true },
+		[JSON.stringify([role, 'CVE-X', 'system', 'gone'])]: { id: 'CVE-X', package: 'gone', severity: 'HIGH' } };
+	const { alerted, migrated } = migrateFollowedKeys(old, [null, current]);
+	assert.equal(migrated, 2);
+	assert.deepEqual(Object.keys(alerted).sort(), [JSON.stringify([role, 'CVE-M', 'system', 'src:openssl']), JSON.stringify([role, 'CVE-X', 'system', 'gone'])].sort());
+	assert.equal(alerted[JSON.stringify([role, 'CVE-M', 'system', 'src:openssl'])].kev, true, 'the worst of the binary packages is kept');
+	const r = compareChecks({ previous: current, current, alerted, level: 'high', complete: true });
+	assert.deepEqual(types(r).filter(t => t.endsWith('CVE-M')), []);
+});

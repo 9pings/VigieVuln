@@ -734,7 +734,7 @@ yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects
 | new | a finding at or above the level that was never alerted |
 | worse | its severity rose to the level or above, or it became known exploited (KEV) |
 | fix available | an open finding at or above the level that had no fixed version now has one |
-| resolved | an alerted finding is gone from a complete check |
+| resolved | an alerted finding is gone, where its package was checked this time (at any version it now has: an upgrade to a version not checked resolves nothing) by each source that detected it, against data at least as recent as the check that established it; a check that was partly checked settles what it checked |
 | check failing | the third failed check in a row, or the third check in a row that was partly checked (such a check still alerts on its findings), once until a complete check; or a state that was lost (above) |
 | old inventory | the inventory assessed is older than `--max-age inventory=…` (30 days by default; once per collection) |
 | end of life | a component or target of the entry reached its end of life (once) |
