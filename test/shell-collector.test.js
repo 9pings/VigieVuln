@@ -12,6 +12,10 @@ const cwd = path.resolve(__dirname, '..'), cli = path.join(cwd, 'vigievuln.js');
 const script = path.join(cwd, 'scripts', 'vigievuln-collect.sh');
 const has = cmd => spawnSync(cmd, ['-c', 'true'], {stdio:'ignore'}).status === 0;
 const hasBusybox = spawnSync('busybox', ['sh', '-c', 'true'], {stdio:'ignore'}).status === 0;
+// On Windows the shell is Git for Windows' sh (MSYS): the collector is for POSIX hosts, so what only a POSIX
+// host has is checked elsewhere: file modes (umask 077), a file the user cannot read, and paths the script
+// compares with its root (MSYS writes C:\x as /c/x).
+const posixHost = process.platform !== 'win32';
 
 function temp(t) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-shell-collect-'));
@@ -115,7 +119,7 @@ test('shell collector: tar.gz under every available shell holds what system scan
     const r = collect(shell, ['-o', out], {root, pathEnv});
     assert.equal(r.status, 0, `${name}: ${text(r)}`);
     assert.equal(r.stdout.length, 0, `${name}: messages go to stderr`);
-    assert.equal((fs.statSync(out).mode & 0o077), 0, `${name}: umask 077`);
+    if (posixHost) assert.equal((fs.statSync(out).mode & 0o077), 0, `${name}: umask 077`);
     const files = await entries(fs.readFileSync(out));
     for (const entry of files.keys()) assert.match(entry, /^\.\/?/, `${name}: entries are relative to the tree: ${entry}`);
     const get = rel => { const e = files.get('./' + rel); assert.ok(e, `${name}: missing ./${rel} in ${[...files.keys()].join(' ')}`); assert.equal(e.type, 'file', `${name}: ${rel} is a copy`); return e.body; };
@@ -155,7 +159,7 @@ test('shell collector: directory output with --projects copies lock files, manif
     assert.equal(manifest.match(/^collected: \/\.nvmrc$/gm).length, 1, `${name}: parent runtime file copied once`);
     for (const rel of ['srv/app/config', 'srv/app/node_modules', 'srv/app/vendor', 'srv/app/.git', 'srv/app/a/b/c/d/e/f/g/h'])
       assert.equal(fs.existsSync(path.join(out, rel)), false, `${name}: ${rel} is not copied`);
-    assert.equal(fs.statSync(out).mode & 0o077, 0, name);
+    if (posixHost) assert.equal(fs.statSync(out).mode & 0o077, 0, name);
   }
   // Relative output names, from another working directory.
   for (const args of [['-d', 'relative-tree'], ['-o', 'relative.tar.gz']]) {
@@ -192,9 +196,11 @@ test('shell collector: usage errors, refusals and an empty root', t => {
     [['-o'], /requires|missing|argument/i],
     [['-o', path.join(d, 'x.tar.gz'), '--projects', 'relative/dir'], /absolute/],
     [['-o', path.join(d, 'x.tar.gz'), '--projects', '/nowhere'], /not a directory|does not exist/],
-    [['-d', path.join(root, 'srv/app/out'), '--projects', '/srv/app'], /inside/],
-    [['-o', path.join(root, 'srv/app/out.tar.gz'), '--projects', '/srv/app'], /inside/],
-    [['-d', path.join(root, 'var/lib/dpkg/copy')], /inside/],
+    ...(posixHost ? [
+      [['-d', path.join(root, 'srv/app/out'), '--projects', '/srv/app'], /inside/],
+      [['-o', path.join(root, 'srv/app/out.tar.gz'), '--projects', '/srv/app'], /inside/],
+      [['-d', path.join(root, 'var/lib/dpkg/copy')], /inside/],
+    ] : []),
     [['-o', path.join(d, 'x.tar.gz'), '--max-depth', 'many'], /max-depth/],
   ];
   for (const [args, message] of cases) {
@@ -219,7 +225,7 @@ test('shell collector: usage errors, refusals and an empty root', t => {
     assert.equal(fs.existsSync(args[1]), false, args[1]);
   }
   // An unreadable package database (not root): exit 1, nothing left behind.
-  if (process.getuid?.() !== 0) {
+  if (posixHost && process.getuid?.() !== 0) {
     fs.chmodSync(path.join(root, 'var/lib/dpkg/status'), 0);
     for (const args of [['-o', path.join(d, 'denied.tar.gz')], ['-d', path.join(d, 'denied-tree')]]) {
       const r = collect(['sh'], args, {root});
