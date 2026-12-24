@@ -61,11 +61,11 @@
         <div class="terminal-top"><span class="terminal-lights" aria-hidden="true"><i></i><i></i><i></i></span><span>bash — monorepo-mixed</span><span class="terminal-shell" aria-hidden="true">~/projects</span></div>
 <pre tabindex="0" aria-label="Scan command and output"><code><span class="prompt">$</span> <b>vigievuln</b> scan test/fixtures/monorepo-mixed \
     --offline --no-report
-<b>VigieVuln v1.4.0</b> <span class="muted">· Autonomous Dependency Checker</span>
+<b>VigieVuln v1.6.0</b> <span class="muted">· Autonomous Dependency Checker</span>
 <span class="info">▸ Collection</span>
-  <span class="ok">✓</span> Maven    4 module(s) · 7 direct dep(s)
-  <span class="ok">✓</span> npm/yarn 9 dep(s)
-  <span class="ok">✓</span> Yarn     7 dep(s)
+  <span class="ok">✓</span> Maven    4 modules · 7 direct dependencies
+  <span class="ok">✓</span> npm/yarn 9 dependencies
+  <span class="ok">✓</span> Yarn     7 dependencies
   <span class="muted">…</span>
 
 <span class="warn">⚠ For faster scans with the VigieVuln DB or a seed → vigievuln setup</span>
@@ -73,13 +73,13 @@
   · --offline: cached data only, no network
   <span class="muted">…</span>
 <span class="info">▸ Results</span>
-  CVE · production <b>(124)</b> <span class="critical">12 critical</span> <span class="warn">66 high</span> 42 medium 4 low <span class="critical">2 KEV</span>
+  CVE · production <b>(131)</b> <span class="critical">12 critical</span> <span class="warn">68 high</span> 47 medium 4 low <span class="critical">2 KEV</span>
   <span class="critical">CRITICAL CVE-2021-44228</span> log4j-core:2.14.0 <span class="critical">KEV</span>
   <span class="muted">…</span>
+  <span class="ok">✓</span> Complete as of 2026-12-24 · 27 packages checked
   · --no-report: no files written (scan + gate only)
-  <span class="warn">⚠ Coverage incomplete: 1 check(s) could not be completed.</span> <span class="muted">…</span>
 <span class="prompt">$</span> <span class="terminal-cursor" aria-hidden="true">▍</span></code></pre>
-        <p class="terminal-note" id="terminal-caption"><span>Real scan · 1.4.0 excerpt</span><a href="#reports">Sample reports ↗</a></p>
+        <p class="terminal-note" id="terminal-caption"><span>Real scan · 1.6.0 excerpt</span><a href="#reports">Sample reports ↗</a></p>
       </div>
     </div>
   </div>
@@ -292,7 +292,7 @@ vigievuln logout</pre></div>
       <a class="doc" href="samples/traefik-image.html"><div class="t">Explore an Alpine image report <span class="arr">↗</span></div><div class="d">traefik:v2.11.0 · 328 components. Alpine packages, the Go modules of the binary and the update candidate on the same branch.</div></a>
       <a class="doc" href="samples/nginx-image.html"><div class="t">Explore a Debian image report <span class="arr">↗</span></div><div class="d">nginx:1.24.0 · 907 components. Debian tracker and Extended LTS evidence for a release out of standard support.</div></a>
     </div>
-    <p class="note">Actual scans generated with <b>VigieVuln 1.5.1 on 2026-12-15</b>. These are dated snapshots, not live security assessments; each report states what it assessed and its limits. <a href="https://github.com/9pings/VigieVuln/blob/main/docs/samples/README.md" style="color:var(--amber);text-decoration:underline">Sample scope and reproduction</a>.</p>
+    <p class="note">Actual scans generated with <b>VigieVuln 1.6.0 on 2026-12-24</b>. These are dated snapshots, not live security assessments; each report states what it assessed and its limits. <a href="https://github.com/9pings/VigieVuln/blob/main/docs/samples/README.md" style="color:var(--amber);text-decoration:underline">Sample scope and reproduction</a>.</p>
   </div>
 </section>
 

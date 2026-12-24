@@ -1,32 +1,34 @@
 # HTML report samples
 
-Generated with **VigieVuln 1.5.1** on **2026-12-15** from real scans, online, against the public sources (no hosted proxy). These are complete, standalone HTML exports, copied unchanged from the scans. No finding or score was added for the demo. Each report states its own source dates, exclusions, coverage gaps and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases; one advisory affecting several dependencies produces several findings.
+Generated with **VigieVuln 1.6.0** on **2026-12-24** from real scans, online, against the public sources (no hosted proxy, no NVD API key). These are complete, standalone HTML exports, copied unchanged from the scans. No finding or score was added for the demo. Each report states its own source dates, exclusions and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases.
 
-| Sample | Source and scope | What to explore |
-| --- | --- | --- |
-| [Dubbo](dubbo.html) | Apache Dubbo **2.7.8**, commit `0be2a1bbbf9168490acecaf1eed1bd16cb8db402`; **105 Maven descriptors**, **400 dependencies** | 674 production findings and 128 dev/test findings for 449 distinct advisories, 7 KEV matches, 4 end-of-life frameworks; per-POM ownership, evidence, priority and remediation |
-| [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **272 application components**, **1 242 dependencies** (npm, Yarn, Composer) | 515 production findings and 252 dev findings for 562 distinct advisories, 8 KEV matches, one known-malicious package; per-instance ownership, CMS advisories, vendored JavaScript and certificate inventory |
-| [Traefik image](traefik-image.html) | `traefik:v2.11.0`, linux/amd64, Alpine 3.19.1; **328 components** | 284 findings for 249 distinct advisories; Go modules of the binary, Alpine packages, update candidate on the same branch; the distribution's end of support stated under What was assessed |
-| [NGINX image](nginx-image.html) | `nginx:1.24.0`, linux/amd64, Debian 11; **907 components** | 716 findings for 463 distinct advisories, 2 KEV matches; Debian tracker, Freexian Extended LTS evidence |
+| Sample | Source and scope | What to explore | 1.5.1 (2026-12-15) |
+| --- | --- | --- | --- |
+| [Dubbo](dubbo.html) | Apache Dubbo **2.7.8**, commit `0be2a1bbbf9168490acecaf1eed1bd16cb8db402`; **105 Maven descriptors**, **400 dependencies** | 685 production and 131 dev/test findings for 453 distinct advisories, 8 KEV, 4 end-of-life frameworks; per-POM ownership, evidence, priority and remediation | 674 + 128, 449 advisories, 7 KEV |
+| [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **272 application components**, **1 242 dependencies** (npm, Yarn, Composer) | 634 production and 258 dev findings for 641 distinct advisories, 9 KEV, one known-malicious package, 5 end-of-life frameworks; per-instance ownership, CMS advisories, vendored JavaScript and certificate inventory | 515 + 252, 562 advisories, 8 KEV |
+| [Traefik image](traefik-image.html) | `traefik:v2.11.0`, linux/amd64, Alpine 3.19.1; **328 components** | 268 vulnerabilities (298 occurrences) for 257 distinct advisories; Go modules of the binary, Alpine packages, update candidate on the same branch, the distribution's end of life | 284 findings, 249 advisories |
+| [NGINX image](nginx-image.html) | `nginx:1.24.0`, linux/amd64, Debian 11; **907 components** | 389 vulnerabilities (593 occurrences in 55 source packages) for 383 distinct advisories, 2 KEV; 81 CVEs Debian rates "unimportant" set aside; Debian tracker, Freexian Extended LTS evidence | 716 findings, 463 advisories, 2 KEV |
 
-A report is **marked incomplete** only when VigieVuln itself, or a source it needed, failed; it then publishes what it established, with a banner and a chapter 0 naming each failure. What the input or the sources leave open (a manifest without a lockfile, a distribution past its support) is stated under *What was assessed*.
+All four reports are **complete as of 2026-12-24**: every package to check was checked by a required source, and the date is that of the oldest check that counts (the badge "Complete as of" and the *What was assessed* chapter). A report is partial only when VigieVuln itself, or a source it needed, failed; it then says how many packages were not checked, where and why. What the input leaves open (a manifest without a lockfile, a distribution past its support) is stated under *What was assessed*.
+
+**What changed since the 1.5.1 samples.** The page is the new HTML report (menu, overview, a page per target, remediation plan that copies as tickets or AI-agent prompts; [`report render`](../USAGE.md) renders it again from `findings.json`). Images count **one vulnerability per CVE and source package** (the 1.5.1 figures counted every binary package; the occurrences are still listed), the platforms of one image once. CVEs a distribution rates without security impact (Debian "unimportant", Ubuntu "negligible") are not counted, gated or alerted, and stay visible, with their reason, in the report and `findings.json`; `--include-minor` counts them (a KEV entry or a CVE with a published fix always counts). The rest of the differences come from the sources: advisories published and KEV entries added between the two dates.
 
 ## Source corpus
 
 ### Apache Dubbo 2.7.8
 
-[Sources at commit `0be2a1b`](https://github.com/apache/dubbo/tree/0be2a1bbbf9168490acecaf1eed1bd16cb8db402). The README report screenshot (`docs/assets/report.png`) is captured from this HTML sample. Two parent POMs and five coordinates are absent from the public Maven repositories: the report lists them as possibly private, and the dependencies they would bring are not assessed.
+[Sources at commit `0be2a1b`](https://github.com/apache/dubbo/tree/0be2a1bbbf9168490acecaf1eed1bd16cb8db402). The README report screenshot (`docs/assets/report.png`) is captured from this HTML sample. 388 packages were checked; Dubbo's own 73 modules are the project itself, listed as not checkable (private), not as a gap.
 
 ### Multi-instance CMS and frameworks
 
-- [WordPress 6.4.2](https://wordpress.org/wordpress-6.4.2.zip), under `wp/`.
+- [WordPress 6.4.2](https://wordpress.org/wordpress-6.4.2.tar.gz) (the release archive, as the zip), under `wp/`.
 - [Drupal 8.5.0](https://ftp.drupal.org/files/projects/drupal-8.5.0.tar.gz), under `drupal/`.
 - [Symfony Demo v2.6.0](https://github.com/symfony/demo/tree/v2.6.0), under `symfony-demo/`; its lockfile resolves `symfony/framework-bundle` **7.1.1**.
 - [BookStack v24.10](https://github.com/BookStackApp/BookStack/tree/v24.10), under `bookstack/`; its lockfile resolves `laravel/framework` **10.48.22**.
 
 The corpus holds source trees and their existing lockfiles; no package was installed and no application code was run. It demonstrates several independent applications in one directory, not a deployed service.
 
-Unlike the previous sample, the scan is not restricted to Composer: every ecosystem found is assessed (584 npm, 407 Yarn and 251 Composer dependencies), WordPress is consulted against WPVulnerability and Drupal against its security advisories; Symfony and Laravel are assessed through the advisories of their packages.
+Every ecosystem found is assessed (584 npm, 407 Yarn and 251 Composer dependencies; 1 586 packages checked), WordPress against WPVulnerability and Drupal against its security advisories; Symfony and Laravel through the advisories of their packages.
 
 - **What was assessed.** Manifests without a lockfile (Drupal core ships a `composer.json` per module, and one `package.json`) have their version ranges unresolved, so their dependencies are not assessed; chapter 0 lists them under *What was assessed*. Nothing failed: the report is complete.
 - **The known-malicious package** is `fsevents` 1.1.1, a development dependency in `drupal/core/yarn.lock` (advisory `MAL-2023-462`). It is a real advisory on a real lockfile entry of that 2018 release.
@@ -38,8 +40,8 @@ Unlike the previous sample, the scan is not restricted to Composer: every ecosys
 
 Both images were acquired from Docker Hub by the CLI's own registry client, for linux/amd64, and inventoried without being run.
 
-- `traefik:v2.11.0`, manifest `sha256:903f89ddacc3059657565d3e5b3b8e8dcba4cc3b8af08183dad6fdc415459111`. Alpine 3.19 left support on 2025-11-01: its security tracker no longer records fixes, which the report states as a coverage limit. The registry lists `v2.11.64` on the same branch; the report presents it as an update candidate, not as a verified fix.
-- `nginx:1.24.0`, manifest `sha256:2e26275ed7a47e8e93f264d39a09ca4bc3f4058c904c75087e237f4ea883f2a1`. Debian 11 left support on 2026-08-31; fixes published since then come from the public Freexian Extended LTS data. The `nginx` package itself is built by nginx.org, not by Debian: distribution advisory ranges do not establish applicability for it, and the report marks that package as lacking a second source.
+- `traefik:v2.11.0`, manifest `sha256:903f89ddacc3059657565d3e5b3b8e8dcba4cc3b8af08183dad6fdc415459111`. Alpine 3.19 left support on 2025-11-01: its security tracker no longer records fixes, which the report states as a coverage limit. The registry lists `v2.11.67` on the same branch; the report presents it as an update candidate, not as a verified fix.
+- `nginx:1.24.0`, manifest `sha256:2e26275ed7a47e8e93f264d39a09ca4bc3f4058c904c75087e237f4ea883f2a1`. Debian 11 left support on 2026-08-31; fixes published since then come from the public Freexian Extended LTS data. The `nginx` package itself is built by nginx.org, not by Debian: it is assessed against nginx.org's own security advisories with NVD (36 vulnerabilities), not against Debian's ranges.
 
 Both tags are mutable: the digests above identify what was scanned.
 
@@ -60,6 +62,6 @@ vigievuln system scan traefik:v2.11.0 --registry --platform linux/amd64 -r html,
 vigievuln system scan nginx:1.24.0 --registry --platform linux/amd64 -r html,json -o ./sample-nginx
 ```
 
-Copy each `cve-report.html` to its filename here. The HTML opens locally, without a server or a network connection. Findings change as the sources, the registry tags and the tool evolve: this directory keeps a dated demonstration, not an archive of every upstream feed. The scans ran with an NVD API key and a cache already filled by earlier scans; a first run takes longer.
+Copy each `cve-report.html` to its filename here. The HTML opens locally, without a server or a network connection. Findings change as the sources, the registry tags and the tool evolve: this directory keeps a dated demonstration, not an archive of every upstream feed. The scans ran without an NVD API key, with a cache already filled by earlier scans that morning (a first run takes longer), each in a hardened container of the comparison bench (`tools/bench/container.js`: read-only root, no capability, not root, network only through the bench's egress proxy), the sources mounted read-only on `/srv/<name>` so that no local path reaches a report.
 
 `SHA256SUMS` covers the four published HTML files.
