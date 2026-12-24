@@ -103,6 +103,13 @@ test('a fix Wolfi files only under a renamed package is reported when the CVE re
 	assert.equal(refreshed, 1);
 	assert.ok(again.matches.some(m => m.cve.id === 'CVE-2026-1004' && m.dep.name === 'libcrypto3'));
 	assert.equal(again.warnings.find(w => w.reason === 'related-package-fix-undetermined'), undefined);
+	// A database saved by an older release (no stream index): the lane cannot run, and says so.
+	const repo = require('../lib/cache/repository').createCacheRepository(cacheDir), ns = 'system-osv:Wolfi', snap = repo.getSnapshot(ns);
+	const { secdbFormat, streams, ...older } = snap.metadata;
+	repo.putSnapshot(ns, { fetchedAt: snap.fetchedAt, complete: true, recordCount: snap.recordCount, metadata: older });
+	const old = await assessSystemInventory(inventory, { cacheDir, offline: true });
+	assert.ok(!old.matches.some(m => m.cve.renamedPackageFix));
+	assert.match(old.warnings.find(w => w.reason === 'distribution-data-format-outdated').message, /predates this release: fixes filed under a renamed package/);
 });
 
 // Chainguard publishes in OSV what Wolfi has not fixed; the security database lists fixes only.
