@@ -284,3 +284,18 @@ test('what was fetched before an interruption is cached: the next run asks only 
 	const asked = fetcher.calls.slice(before).filter(c => c.provider === 'nvd' && c.type === 'cve').map(c => c.params.id).sort();
 	assert.deepEqual(asked, list.slice(3).sort());
 });
+
+test('a source taken out of the run by a refusal keeps that cause for its later lookups, never "no network"', async () => {
+	const health = createSourceHealth();
+	const guarded = require('../lib/scan/source-health').guardedFetch({health, fetch: async () => new Response('', {status: 403}), sleep: async () => {}, retries: 2});
+	const url = 'https://euvdservices.enisa.europa.eu/api/enisaid?id=EUVD-2026-1';
+	const first = await guarded(url);
+	assert.equal(first.status, 403);
+	assert.ok(health.isDown('euvd'));
+	const error = await guarded(url).then(() => null, e => e);
+	assert.ok(error, 'the next lookup is not sent');
+	const failure = classifyFailure({error, sourceId: 'euvd'});
+	assert.equal(failure.class, 'source-refused');
+	assert.equal(failure.cause, 'ENISA EUVD refused the request (HTTP 403)');
+	assert.doesNotMatch(describeFailure('euvd', failure), /network|connection/);
+});
