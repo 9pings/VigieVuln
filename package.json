@@ -193,7 +193,7 @@
     "minimatch": "^11.0.12",
     "p-limit": "^3.1.0",
     "retire": "^6.1.2",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "smol-toml": "^1.8.0",
     "stream-chain": "^4.4.2",
     "stream-json": "^3.9.0",
