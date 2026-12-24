@@ -22,11 +22,17 @@ function scenario(t, files) {
 		fs.writeFileSync(path.join(root, name), bytes);
 		hashes[name] = hash(bytes);
 	}
-	const entries = new Map(), calls = [];
+	const entries = new Map(), calls = [], heads = [], published = new Set();
 	const resourceStore = { get: key => entries.get(key), readBody: entry => entry.body,
 		put: (key, body, meta) => entries.set(key, { ...meta, body }) };
-	return { root, hashes, calls, scan: (answers = {}, options = {}) => scanEmbeddedJars(root, {
+	return { root, hashes, calls, heads, published, scan: (answers = {}, options = {}) => scanEmbeddedJars(root, {
 		identifyByHash: true, srcRoot: root, resourceStore, fetcher: async url => {
+			// A candidate coordinate: does Maven Central publish its POM? (lib/providers/maven/coordinate.js)
+			if (String(url).startsWith('https://repo1.maven.org/maven2/')) {
+				const pom = String(url).slice('https://repo1.maven.org/maven2/'.length);
+				heads.push(pom);
+				return new Response(null, { status: published.has(pom) ? 200 : 404 });
+			}
 			const sha1 = new URL(url).searchParams.get('q').slice(3, -1);
 			calls.push(sha1);
 			assert.ok(Object.values(hashes).includes(sha1) || Object.hasOwn(answers, sha1), 'only archive bytes are hashed');
@@ -62,22 +68,70 @@ test('content wins over both a renamed file and a misleading manifest', async t 
 	assert.deepEqual(deps[0].versionPaths, { '4.11': ['renamed-2.0.jar'] });
 });
 
+// A file name gives no groupId: without a unique content answer the archive has no identity. It was kept as
+// ":junit@4.11", queried, and shown verified by OSV (cassandra-jars-fixed, ":jamm@0.2.5", comparison bench 2026-12-24).
 for (const [status, response] of [['ambiguous', envelope([...docs, { g: 'relocated', a: 'junit', v: '4.11' }])], ['none', envelope([])], ['failed', Error('lookup timeout')]]) {
-	test(`${status}: keep the filename coordinate and distinguish missing evidence`, async t => {
+	test(`${status}: a file name alone is no identity: unverified, said, never queried under a guess`, async t => {
 		const s = scenario(t, { 'junit-4.11.jar': jar(status) });
 		const { deps, warnings } = await s.scan({ [s.hashes['junit-4.11.jar']]: response });
-		assert.deepEqual([deps[0].namespace, deps[0].name, deps[0].version], ['', 'junit', '4.11']);
-		assert.equal(deps[0].archiveIdentity.source, 'filename');
-		assert.equal(deps[0].archiveIdentity.lookup.status, status);
+		assert.deepEqual(deps, []);
+		const said = warnings.find(w => w.type === 'embedded-jar');
+		assert.equal(said.archiveIdentity.lookup.status, status);
+		assert.match(said.message, /junit-4\.11\.jar; Maven Central SHA-1: \w+; identity unverified: no groupId in the archive's metadata \(junit@4\.11\)/);
+		// Every answer in and none an identity: a unit no source can check; a failed lookup is VigieVuln's gap instead.
+		assert.deepEqual(said.verificationUnit, status === 'failed' ? undefined : { id: 'junit-4.11.jar', kind: 'maven', exempt: 'no-identity' });
 		assert.equal(warnings.some(w => require('../lib/scan/reliability').isBlocking(w)), status === 'failed');
 	});
 }
+
+// cassandra-jars-fixed (comparison bench, 2026-12-24): libthrift-0.9.1.jar, whose SHA-1 Maven Central does not know,
+// was inventoried as org.apache:thrift@0.9.1 (the OSGi Bundle-SymbolicName split), a coordinate that does not exist,
+// queried under it and shown verified clean, hiding 13 High CVEs of org.apache.thrift:libthrift 0.9.1.
+test('manifest and file name are candidates: the one Maven Central publishes is the identity, saved and replayed offline', async t => {
+	const thrift = zipSync({ 'META-INF/MANIFEST.MF': strToU8('Manifest-Version: 1.0\nBundle-SymbolicName: org.apache.thrift\nBundle-Version: 0.9.1\nImplementation-Version: 0.9.1\n') });
+	const s = scenario(t, { 'lib/libthrift-0.9.1.jar': thrift });
+	s.published.add('org/apache/thrift/libthrift/0.9.1/libthrift-0.9.1.pom');
+	const { deps, warnings } = await s.scan({ [s.hashes['lib/libthrift-0.9.1.jar']]: envelope([]) });
+	assert.deepEqual(deps.map(d => [d.namespace, d.name, d.version]), [['org.apache.thrift', 'libthrift', '0.9.1']]);
+	const identity = deps[0].archiveIdentity;
+	assert.equal(identity.source, 'manifest-confirmed-by-maven-central');
+	assert.ok(identity.identity.from.includes('manifest:Bundle-SymbolicName') && identity.identity.from.includes('filename'));
+	assert.ok(identity.candidates.some(c => c.coord.groupId === 'org.apache' && c.coord.artifactId === 'thrift' && c.status === 'absent'), 'the old split is tried and refused');
+	assert.deepEqual(warnings, []);
+	const asked = s.heads.length;
+	const replay = await s.scan({}, { offline: true });
+	assert.deepEqual(replay.deps.map(d => [d.namespace, d.name, d.version]), [['org.apache.thrift', 'libthrift', '0.9.1']]);
+	assert.equal(s.heads.length, asked, 'offline: the saved answers');
+	// Nothing published: the identity is unverified, the candidates are named, nothing is queried.
+	const none = scenario(t, { 'lib/libthrift-0.9.1.jar': thrift });
+	const unverified = await none.scan({ [none.hashes['lib/libthrift-0.9.1.jar']]: envelope([]) });
+	assert.deepEqual(unverified.deps, []);
+	assert.match(unverified.warnings.find(w => w.type === 'embedded-jar').message, /identity unverified: not published on Maven Central: org\.apache:thrift@0\.9\.1, org\.apache\.thrift:thrift@0\.9\.1, org\.apache\.thrift:libthrift@0\.9\.1/);
+	// Offline with nothing saved: not confirmed, and said as a gap of the identity check.
+	const offline = scenario(t, { 'lib/libthrift-0.9.1.jar': thrift });
+	const cold = await offline.scan({}, { offline: true });
+	assert.deepEqual(cold.deps, []);
+	assert.ok(cold.warnings.some(w => w.reason === 'maven-central-sha1-failed'));
+	// Two published candidates of different coordinates: no guess.
+	const both = scenario(t, { 'lib/libthrift-0.9.1.jar': thrift });
+	both.published.add('org/apache/thrift/libthrift/0.9.1/libthrift-0.9.1.pom').add('org/apache/thrift/thrift/0.9.1/thrift-0.9.1.pom');
+	const several = await both.scan({ [both.hashes['lib/libthrift-0.9.1.jar']]: envelope([]) });
+	assert.deepEqual(several.deps, []);
+	assert.match(several.warnings.find(w => w.type === 'embedded-jar').message, /several coordinates published on Maven Central match/);
+});
+
+test('an unverified archive is a unit no source can check, never counted checked', () => {
+	const { fromScan } = require('../lib/freshness/from-scan');
+	const scan = fromScan({ units: [], warnings: [{ type: 'embedded-jar', artifactTargetId: 'image', verificationUnit: { id: 'lib/libthrift-0.9.1.jar', kind: 'maven', exempt: 'no-identity' }, message: 'x' }] });
+	assert.deepEqual(scan.units.map(u => [u.id, u.exempt, u.artifactTargetId, Object.keys(u.checks).length]), [['lib/libthrift-0.9.1.jar', 'no-identity', 'image', 0]]);
+});
 
 test('offline without cache keeps fallback and reports failed identity coverage, including without any coordinate', async t => {
 	const s = scenario(t, { 'junit-4.11.jar': jar(), 'mystery.jar': jar('mystery') });
 	const { deps, warnings } = await s.scan({}, { offline: true });
 	assert.equal(s.calls.length, 0);
-	assert.equal(deps[0].archiveIdentity.lookup.status, 'failed');
+	assert.deepEqual(deps, []);
+	assert.equal(warnings.find(w => /junit-4\.11\.jar; Maven Central SHA-1: failed/.test(w.message)).archiveIdentity.lookup.status, 'failed');
 	assert.equal(warnings.filter(w => w.reason === 'maven-central-sha1-failed').length, 2);
 	assert.ok(warnings.some(w => /mystery.jar; Maven Central SHA-1: failed/.test(w.message)));
 });
@@ -88,10 +142,12 @@ test('private-looking names are queried as hashes; explicitly excluded manifest 
 	const excluded = await s.scan({}, { deps2Exclude: /^com\.acme\.private$/ });
 	assert.equal(excluded.deps[0].archiveIdentity.lookup.status, 'excluded');
 	assert.equal(s.calls.length, 0);
+	assert.equal(excluded.deps[0].namespace, 'com.acme.private', 'nothing sent: the declaration stands');
 	const online = await s.scan();
 	assert.deepEqual(s.calls, [hash(bytes)]);
-	assert.equal(online.deps[0].archiveIdentity.lookup.status, 'none');
-	assert.equal(online.deps[0].namespace, 'com.acme.private');
+	// Not published on Central: no identity (it was kept as com.acme.private:payroll and queried).
+	assert.deepEqual(online.deps, []);
+	assert.match(online.warnings.find(w => w.type === 'embedded-jar').message, /SHA-1: none; identity unverified: not published on Maven Central: com\.acme\.private:payroll@1\.0/);
 });
 
 test('pom.properties bypasses hashing and lookup; nested bytes already read establish identity', async t => {
@@ -137,6 +193,7 @@ test('before/after matrix: gained groups, unchanged fallbacks, every changed coo
 	answers[s.hashes['failed-1.0.jar']] = Error('timeout');
 	const { deps } = await s.scan(answers);
 	let gained = 0, unchanged = 0, silent = 0;
+	// The archives without a unique content answer have no groupId in their metadata: unverified, not records.
 	for (const dep of deps) {
 		const old = coordForArchive({}, dep.manifestPaths[0]).coord;
 		if (!old.groupId && dep.groupId) gained++;
@@ -144,7 +201,7 @@ test('before/after matrix: gained groups, unchanged fallbacks, every changed coo
 		else if (!dep.archiveIdentity.disagreements.length) silent++;
 	}
 	assert.deepEqual({ before: inputs.length, after: deps.length, gained, unchanged, silent },
-		{ before: 7, after: 7, gained: 3, unchanged: 4, silent: 0 });
+		{ before: 7, after: 3, gained: 3, unchanged: 0, silent: 0 });
 });
 
 test('a fake advisory source finds CVE-2020-15250 only after content identification', async t => {
@@ -191,7 +248,7 @@ test('zero and ambiguous hash answers are cached offline without becoming unique
 test('a failed hash lookup is retried and does not poison the cache with an absent result', async t => {
 	const s = scenario(t, { 'junit-4.11.jar': jar() });
 	const sha1 = s.hashes['junit-4.11.jar'];
-	assert.equal((await s.scan({ [sha1]: Error('timeout') })).deps[0].archiveIdentity.lookup.status, 'failed');
+	assert.equal((await s.scan({ [sha1]: Error('timeout') })).warnings.find(w => w.type === 'embedded-jar').archiveIdentity.lookup.status, 'failed');
 	assert.equal((await s.scan({ [sha1]: fixture })).deps[0].archiveIdentity.lookup.status, 'unique');
 	assert.equal(s.calls.length, 2);
 });
@@ -213,12 +270,15 @@ test('all SHA-1 outcomes keep JARs in embedded reports and out of native invento
 	const { generateHtmlReport } = require('../lib/reports/cve-report');
 	for (const answer of inventoryAnswers) {
 		const s = scenario(t, { 'junit-4.11.jar': jar() });
-		const { deps } = await s.scan({ [s.hashes['junit-4.11.jar']]: answer });
+		const { deps, warnings } = await s.scan({ [s.hashes['junit-4.11.jar']]: answer });
 		const resolvedDeps = new Map(deps.map(dep => [dep.coordKey, dep]));
-		assert.equal(deps[0].archiveIdentity.lookup.sha1, s.hashes['junit-4.11.jar']);
+		// Only a unique answer establishes this file name's identity; otherwise the archive is said unverified.
+		const identity = answer === fixture ? deps[0].archiveIdentity : warnings.find(w => w.type === 'embedded-jar').archiveIdentity;
+		assert.equal(identity.lookup.sha1, s.hashes['junit-4.11.jar']);
 		assert.deepEqual(buildInventory(resolvedDeps), []);
 		const doc = buildFindings({ resolvedDeps, projectInfo: {} });
-		assert.equal(doc.summary.embedded, 1);
+		assert.equal(doc.summary.embedded, answer === fixture ? 1 : 0);
+		if (answer !== fixture) continue;
 		assert.equal(doc.summary.unmanaged, 0);
 		assert.deepEqual(doc.unmanaged, []);
 		const html = generateHtmlReport({ resolvedDeps, projectInfo: { name: 'fixture' }, locale: 'en',
