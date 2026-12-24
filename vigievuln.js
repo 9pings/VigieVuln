@@ -2805,7 +2805,10 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	const prodActive  = sortByPriority(prodMatches.filter(m => !m.cpeFiltered));
 	const devActive   = sortByPriority(devMatches.filter(m => !m.cpeFiltered));
 	const embeddedActive = sortByPriority(embeddedMatches.filter(m => !m.cpeFiltered));
-	const kevCount    = prodActive.filter(m => m.cve?.kev).length;
+	// Counted as the report counts them (lib/findings/summary.js): one per vulnerability and source package of an
+	// image, the platforms of one image once; every occurrence stays listed.
+	const prodCounted = require("./lib/findings/summary").summarizeFindings(prodActive, { artifacts: imageState.artifacts });
+	const kevCount    = prodCounted.kev;
 	const cpeFilteredCount = (prodMatches.length - prodActive.length) + (devMatches.length - devActive.length);
 
 	const stats = computeStats(prodActive);
@@ -3071,7 +3074,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	}
 	ui.section("Results");
 
-	heading("CVE · production", prodActive.length, fmtStats(stats) + (kevCount ? "  " + terminal.kevBadge(kevCount) : ""));
+	heading("CVE · production", prodCounted.total, fmtStats(prodCounted.bySeverity) + (kevCount ? "  " + terminal.kevBadge(kevCount) : ""));
 	terminal.printFindings(prodActive, 12);
 	if (cpeFilteredCount) console.log(chalk.dim(`    ${ui.count(cpeFilteredCount, "likely false positive")} → report appendix`));
 
@@ -3264,7 +3267,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		const { evaluateGate } = require("./lib/findings/gate");
 		// Embedded-binary findings are real production risk → gate on them too.
 		const gate = (options.failOn && options.failOn !== "none")
-			? evaluateGate([...prodActive, ...embeddedActive], options.failOn, { eolResults })
+			? evaluateGate([...prodActive, ...embeddedActive], options.failOn, { eolResults, artifacts: imageState.artifacts })
 			: { failed: false, reason: "" };
 		// --fail-on eol cannot pass when the end of life of a declared runtime was not established.
 		const eolGateOpen = !gate.failed && !maliciousActive.length && !newProd && String(options.failOn || '').split(',').map(s => s.trim()).includes('eol') && eolUndetermined.length > 0;

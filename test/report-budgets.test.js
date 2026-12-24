@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { renderHtml } = require('../lib/reports/html');
 const { syntheticDoc } = require('./helpers/report-stress');
 
-test('10,000 occurrences: under 3 MB, built in less than 5 s; script and styles under 290 KB, the sign font under 12 KB', () => {
+test('10,000 occurrences: under 3 MB, built in less than 5 s; script and styles under 291 KB, the sign font under 12 KB', () => {
 	const doc = syntheticDoc(10000);
 	const started = process.hrtime.bigint();
 	const { sizes } = renderHtml([doc], { lang: 'fr' });
@@ -21,7 +21,9 @@ test('10,000 occurrences: under 3 MB, built in less than 5 s; script and styles 
 	// 280 KB: the verification block of "What was assessed", its badge, banner and target states (4 KB, both languages), 2026-12-22.
 	// 290 KB: what the exposure rules set aside (the synthesis line, the "Not counted" block, the counted line of the
 	// Vulnerabilities page), the older kernels as a maintenance item, one action and one row for the platforms of an image (7 KB, both languages), 2026-12-22.
-	assert.ok(sizes.script + sizes.css - sizes.signFont < 290 * 1024, `script ${sizes.script} + styles ${sizes.css - sizes.signFont}`);
+	// 291 KB: review r4, 2026-12-24 (0.9 KB, both languages): the kernel of the next boot, the reboot target "already
+	// installed", the assumed running kernel (raw keys before), one row per image in the family's per-target chart.
+	assert.ok(sizes.script + sizes.css - sizes.signFont < 291 * 1024, `script ${sizes.script} + styles ${sizes.css - sizes.signFont}`);
 	// The details are compressed: the page does not grow with the advisory texts.
 	assert.ok(sizes.detailsEmbedded < sizes.detailsRaw / 10);
 });
