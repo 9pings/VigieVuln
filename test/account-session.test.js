@@ -172,11 +172,13 @@ test('permission failures reading or clearing are reported, never treated as abs
   assert.deepEqual(store.read(), SESSION);
 });
 
+// Windows simulated on any platform, Windows itself included: windowsFs null, the parent of the session
+// directory is never touched (its handling is tested with a fake file system below).
 function simulatedWindows(options = {}) {
   const calls = [];
   let saved = null;
   const store = createAccountSessionStore({
-    platform: 'win32', homeDir: 'C:\\Users\\test', windowsRoot: 'C:\\Windows', now: () => NOW,
+    platform: 'win32', homeDir: 'C:\\Users\\test', windowsRoot: 'C:\\Windows', now: () => NOW, windowsFs: null,
     fsImpl: new Proxy({}, { get() { assert.fail('Windows must not fall back to POSIX filesystem operations'); } }),
     spawnSyncImpl(executable, args, settings) {
       const [source, ...request] = settings.input.split('\n');
@@ -279,6 +281,30 @@ test('simulated Windows fails closed on native errors and never exposes child ou
       assert.throws(action, error => error.code === code && !error.stack.includes(secret));
     }
   }
+});
+
+test('simulated Windows: the parent of the session directory is created to write; without it nothing is read or cleared', () => {
+  const made = [], present = new Set();
+  const windowsFs = {
+    existsSync: p => present.has(p),
+    mkdirSync: (p, options) => { made.push([p, options]); present.add(p); },
+  };
+  const { store, calls } = simulatedWindows({ windowsFs });
+  const parent = 'C:\\Users\\test\\AppData\\Local\\VigieVuln';
+  assert.equal(store.read(), null);
+  store.clear();
+  assert.deepEqual([calls.length, made], [0, []], 'no parent: no session, no process, nothing created');
+  store.write(SESSION);
+  assert.deepEqual(made, [[parent, { recursive: true }]]);
+  assert.deepEqual(calls.map(c => c.data.operation), ['write']);
+  assert.deepEqual(store.read(), SESSION);
+  store.clear();
+  assert.deepEqual(calls.map(c => c.data.operation), ['write', 'read', 'clear']);
+  // An untrusted executable search location is refused before the file system is touched.
+  const refused = simulatedWindows({ windowsFs, windowsRoot: 'Windows' });
+  made.length = 0;
+  assert.throws(() => refused.store.write(SESSION), { code: 'WINDOWS_SESSION_UNAVAILABLE' });
+  assert.deepEqual([made, refused.calls.length], [[], 0]);
 });
 
 test('simulated Windows refuses an untrusted executable search location and propagates expired-session cleanup errors', () => {
