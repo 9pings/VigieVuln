@@ -290,3 +290,13 @@ test('a package from another origin in an image counts once on the synthesis, wh
 	const { core } = buildReportModel([doc]);
 	assert.equal(core.scans[0].exposure.otherOrigin, 1);
 });
+
+test('a clean image of three platforms is one image named with its platforms, never three identical rows', () => {
+	const artifacts = ['amd64', 'arm64', '386'].map(arch => ({ id: 'oci:' + arch, kind: 'image', distribution: { id: 'debian', versionId: '11', name: 'Debian GNU/Linux 11 (bullseye)' },
+		metadata: { reference: 'app:1.0', tags: ['app:1.0'], platform: { os: 'linux', architecture: arch } }, components: [], coverage }));
+	const payload = { cveMatches: [], artifacts, projectInfo: { artifacts, src: '(artifact inventory)' }, eolResults: [], warnings: [] };
+	const { core } = buildReportModel([buildFindings(payload)]);
+	assert.deepEqual(core.targets.map(t => t.name), ['app:1.0 · linux/amd64', 'app:1.0 · linux/arm64', 'app:1.0 · linux/386']);
+	assert.equal(core.lanes.system.units, 1);
+	assert.deepEqual(core.lanes.system.platformGroups.map(g => [g.name, g.n]), [['app:1.0', 3]]);
+});
