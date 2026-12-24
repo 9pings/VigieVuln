@@ -299,3 +299,24 @@ test('a source taken out of the run by a refusal keeps that cause for its later 
 	assert.equal(failure.cause, 'ENISA EUVD refused the request (HTTP 403)');
 	assert.doesNotMatch(describeFailure('euvd', failure), /network|connection/);
 });
+
+test('a system scan without any network says it once, not one line per source (the run health of the direct route)', async () => {
+	const health = createSourceHealth(), notices = [];
+	health.noteNoNetwork('EAI_AGAIN', 'endoflife.date'); health.noteNoNetwork('EAI_AGAIN', 'api.osv.dev');
+	assert.ok(health.networkDown());
+	// lib/images/network.js: the direct route of a system scan, its health given for this verdict only.
+	providers.configureResourceRoute({proxyUrl: null, hosted: false, token: null, store: null, hostedStore: null, health: null, fetcher: null, networkHealth: health,
+		circuits: createSourceCircuits({notify: m => notices.push(m)}), notify: m => notices.push(m), directFallback: false});
+	const down = async () => { throw Object.assign(new TypeError('fetch failed'), {cause: {code: 'EAI_AGAIN'}}); };
+	for (const name of ['a', 'b', 'c', 'd']) await providers.getResource('eol', 'product', {product: name}, {fetcher: down}).catch(() => null);
+	for (const name of ['x', 'y', 'z']) await providers.getResource('epss', 'scores', {cves: ['CVE-2099-' + name]}, {fetcher: down}).catch(() => null);
+	assert.equal(notices.filter(m => /No network/.test(m)).length, 1, notices.join('\n'));
+	assert.equal(notices.filter(m => /no network answer from/.test(m)).length, 0, notices.join('\n'));
+	providers.configureResourceRoute({networkHealth: null});
+});
+
+test('a source out of the run since a network failure names that failure, not an internal code', () => {
+	const failure = classifyFailure({error: Object.assign(new Error('EPSS (FIRST.org) already unreachable this run (EAI_AGAIN) (--no-epss to scan without it)'), {code: 'SOURCE_ALREADY_DOWN', original: 'EAI_AGAIN'}), sourceId: 'epss'});
+	assert.equal(failure.class, 'network');
+	assert.match(failure.cause, /\(EAI_AGAIN\)$/);
+});
