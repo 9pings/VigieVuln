@@ -55,6 +55,11 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .nav .group { margin: 9px 9px 3px; font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--side-ink-2); }
 .nav .sub a { padding: 4px 9px 4px 14px; min-height: 28px; font-size: 0.9rem; }
 .nav .sub .more a { color: var(--side-ink-2); }
+.nav .about { margin-top: 8px; padding: 0 9px 4px; font-size: 0.78rem; line-height: 1.45; color: var(--side-ink-2); }
+.nav .about .group { margin: 9px 0 3px; }
+.nav .about p { margin: 0 0 5px; }
+.nav .about a { display: inline; min-height: 0; padding: 0; border-radius: 0; color: var(--side-ink); text-decoration: underline; text-underline-offset: 2px; }
+.nav .about a:hover { background: none; }
 .side-foot { padding: 10px 14px 14px; border-top: 1px solid var(--side-line); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .side-foot .ver { flex-basis: 100%; font-size: 0.78rem; color: var(--side-ink-2); margin-top: 4px; }
 .side .seg { border-color: var(--side-line); } .side .seg button + button { border-color: var(--side-line); }

@@ -552,7 +552,7 @@ Windows console), the alerts printed by `watch check`, `diff` and the scan summa
 A template is declarative: name, logo (PNG, JPEG or SVG of 96 KB at most, checked), accent colours
 (contrast verified), menu style, corner radius, fonts among system stacks, cover page, footer,
 classification, a closed list of brand texts per language, variables, the maintenance and changes
-pages it may hide, and the texts of the alerts (`alerts/`, see [Alerts](#alerts)). No HTML, CSS,
+pages and the menu's "About" section (`sections.hide`) it may hide, and the texts of the alerts (`alerts/`, see [Alerts](#alerts)). No HTML, CSS,
 script or URL; no key that states a result; "What was assessed", the verification badge and banner and the
 disclaimer cannot be hidden. A template that does not validate stops the run before the scan
 (exit 2); the appendix names the template and its fingerprint. Variable values, whether a default or
