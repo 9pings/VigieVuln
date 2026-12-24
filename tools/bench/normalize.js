@@ -71,7 +71,23 @@ function normalize(tool, raw, inventory, input) {
     const installed = new Map();
     for (const c of inventory?.components || []) if (/^pkg:(?:rpm|deb|apk)\//.test(c.purl || '') && !installed.has(c.name)) installed.set(c.name, c);
     for (const f of raw.cve) {
-      if (f.suppressed) continue;
+      // A finding VigieVuln sets aside stays in cve[] with its status and reason (lib/findings/exposure.js: an older
+      // kernel, a CVE the distribution dismisses, a package from another archive): stated, not reported, not missed.
+      if (f.suppressed) {
+        const packages = [f.dep || {}, ...(f.distributionStatus?.packages || []).map(name => name !== f.dep?.coord && installed.get(name))
+          .filter(Boolean).map(c => ({ name: c.name, version: c.version, purl: c.purl }))];
+        for (const pkg of packages) {
+          const row = identity(pkg, input);
+          for (const identifier of new Set([f.id, ...(Array.isArray(f.aliases) ? f.aliases : [])])) {
+            if (typeof identifier !== 'string') continue;
+            if (observations.length >= 200000) throw Error('Normalized observation limit');
+            observations.push({ input: row.input, target: row.target, ecosystem: row.ecosystem, component: row.component, version: row.version,
+              identifier, status: f.suppressionStatus || 'suppressed', code: f.suppressionStatus || 'suppressed', source: f.source || null,
+              reason: f.suppressedReason || null });
+          }
+        }
+        continue;
+      }
       const detail = { severity: f.severity, source: f.source,
         fix: { stated: f.fixVersion ? true : null, versions: f.fixVersion ? [f.fixVersion] : [], state: f.distributionStatus?.state || null },
         withdrawn: f.withdrawn || null, disputed: f.disputed || null, evidence: f.applicabilityEvidence || [],

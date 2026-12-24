@@ -266,8 +266,10 @@ references read the input. Each tool's findings are its reconciled findings less
 What is absent from VigieVuln's findings is counted in three parts. **Noted** (set aside):
 VigieVuln's own report lists the advisory for that package as an observation, with the
 status and reason it states (`advisoryObservations`: a kernel advisory attached to a package
-of header files, a status the distribution has not decided); the bench reads that from the
-report, it holds no list of its own. **One reference**: a single reference reports it.
+of header files, a status the distribution has not decided), or keeps a finding in `cve[]` set
+aside with its `suppressionStatus` and `suppressedReason` (an older kernel that does not run,
+a CVE the distribution dismisses, a package from another archive no record decides); the bench
+reads that from the report, it holds no list of its own. **One reference**: a single reference reports it.
 **Several**: two or more do. `comparison.json` carries the same three counts per input
 (`absentNoted`, `absentOneReference`, `absentSeveralReferences`) and, on each difference
 VigieVuln noted, `notedByVigieVuln`.

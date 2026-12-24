@@ -415,6 +415,35 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.deepEqual([r.common, r.missedByVigieVuln], [2, 0]);
   });
 
+  test('a finding VigieVuln sets aside (older kernel, distribution-dismissed, other origin) is noted with its status, never missed', () => {
+    const deb = { id: 'deb', kind: 'image', system: 'debian', platform: 'linux/amd64' };
+    const dep = (name, version) => ({ coord: name, version, purl: `pkg:deb/debian/${name}@${version}`, packageType: 'deb', ecosystem: 'system' });
+    const own = norm('vigievuln', { schema: 'fad-findings/1', summary: { scanReliable: true }, cve: [
+      { id: 'CVE-2026-1', aliases: [], dep: dep('linux-image-6.1.0-9-amd64', '6.1.38-1'), suppressed: true, suppressionStatus: 'kernel-not-running',
+        suppressedReason: 'Kernel image installed beside the one that runs: no exposure while it does not run (remove it).' },
+      { id: 'CVE-2026-2', aliases: ['GHSA-aaaa-bbbb-cccc'], dep: dep('libtiff6', '4.5.0-6'), suppressed: true, suppressionStatus: 'distribution-dismissed',
+        suppressedReason: 'debian rates it "unimportant": no security impact for the distribution (shown with --include-minor).',
+        distributionStatus: { state: 'open', packages: ['libtiff6', 'libtiffxx6'] } },
+      { id: 'CVE-2026-3', aliases: [], dep: dep('nginx', '1.27.0-1~bookworm'), suppressed: true, suppressionStatus: 'other-origin-undecided',
+        suppressedReason: 'From another archive (nginx.org): the distribution\'s record does not decide this version and no upstream range does.' },
+      { id: 'CVE-2026-4', aliases: [], dep: dep('openssl', '3.0.15-1') }] },
+    { components: [{ name: 'libtiffxx6', version: '4.5.0-6', purl: 'pkg:deb/debian/libtiffxx6@4.5.0-6' }] }, deb);
+    assert.deepEqual(own.findings.map(f => f.identifier), ['CVE-2026-4']);
+    assert.deepEqual(own.observations.map(o => [o.component, o.identifier, o.status]), [
+      ['linux-image-6.1.0-9-amd64', 'CVE-2026-1', 'kernel-not-running'], ['libtiff6', 'CVE-2026-2', 'distribution-dismissed'],
+      ['libtiff6', 'GHSA-aaaa-bbbb-cccc', 'distribution-dismissed'], ['libtiffxx6', 'CVE-2026-2', 'distribution-dismissed'],
+      ['libtiffxx6', 'GHSA-aaaa-bbbb-cccc', 'distribution-dismissed'], ['nginx', 'CVE-2026-3', 'other-origin-undecided']]);
+    const trivy = norm('trivy', { SchemaVersion: 2, ArtifactName: 'x', Results: [{ Type: 'debian', Target: 't', Packages: [], Vulnerabilities: [
+      ['linux-image-6.1.0-9-amd64', '6.1.38-1', 'CVE-2026-1'], ['libtiff6', '4.5.0-6', 'CVE-2026-2'], ['libtiffxx6', '4.5.0-6', 'CVE-2026-2'],
+      ['nginx', '1.27.0-1~bookworm', 'CVE-2026-3'], ['openssl', '3.0.15-1', 'CVE-2026-4']]
+      .map(([name, version, id]) => ({ VulnerabilityID: id, PkgName: name, InstalledVersion: version, PkgIdentifier: { PURL: `pkg:deb/debian/${name}@${version}` } })) }] }, null, deb);
+    const r = cmp(canon([own, trivy]).documents, { vigievuln: 'completed', trivy: 'completed' });
+    assert.deepEqual([r.common, r.missedByVigieVuln, r.absentNoted, r.absentOneReference], [1, 4, 4, 0]);
+    const noted = r.differences.find(d => d.component === 'nginx').notedByVigieVuln;
+    assert.equal(noted.status, 'other-origin-undecided');
+    assert.match(noted.reason, /another archive/);
+  });
+
   test('a Go standard library advisory set aside for its absent functions is noted, under each of its identifiers', () => {
     const img = { id: 'redis', kind: 'image', system: 'debian', platform: 'linux/amd64' };
     const own = norm('vigievuln', { schema: 'fad-findings/1', cve: [], summary: { scanReliable: true }, warnings: [{ type: 'go-functions-absent', severity: 'info', items: [
