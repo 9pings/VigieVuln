@@ -164,3 +164,23 @@ test('every package past the user\'s own limit: its results are given, never "no
 	const nothing = build({ units: [{ ...units[0], checks: {} }], offline: true }, P.resolve({ preset: 'offline' }));
 	assert.equal(nothing.targets[0].state, 'none', 'nothing saved at all is still "not checked"');
 });
+
+test('a system scan of a collected inventory says its date, and once it is older than the inventory max-age, to collect it again', () => {
+	const units = [unit('libc6', 'system', { osv: NOW - H })];
+	const fresh = build({ units, inventory: { collectedAt: new Date(NOW - 2 * D).toISOString() } });
+	assert.equal(render(statement(fresh))[0], '✔ Complete as of 2026-12-22 · 1 package checked · inventory of 2026-12-20');
+	const old = build({ units, inventory: { collectedAt: '2026-11-02T03:17:00Z' } });
+	assert.equal(old.state, 'complete', 'an old inventory is a limit of what was assessed, never a gap');
+	assert.equal(render(statement(old))[0], '✔ Complete as of 2026-12-22 · 1 package checked · inventory of 2026-11-02, older than 30 d: collect it again');
+	assert.equal(render(statement(old, { lang: 'fr' }))[0], '✔ Complet au 2026-12-22 · 1 paquet vérifié · inventaire du 2026-11-02, plus ancien que 30 j : à collecter de nouveau');
+	// The user's own limit, whatever the strategy (offline included).
+	const offline60 = build({ units, inventory: { collectedAt: '2026-11-02T03:17:00Z' } }, P.resolve({ preset: 'offline', maxAge: ['inventory=60d'] }));
+	assert.equal(offline60.inventory.older, undefined);
+	assert.equal(build({ units, inventory: { collectedAt: '2026-11-02T03:17:00Z' } }, P.resolve({ preset: 'offline' })).inventory.older, true);
+	assert.equal(build({ units }).inventory, null);
+});
+
+test('a watch keeps its own inventory line and reminder: the statement of its checks leaves the inventory out', () => {
+	const old = build({ units: [unit('libc6', 'system', { osv: NOW - H })], inventory: { collectedAt: '2026-11-02T03:17:00Z' } });
+	assert.equal(render(statement(old, { context: 'alert' }))[0], '✔ Complete as of 2026-12-22 · 1 package checked');
+});

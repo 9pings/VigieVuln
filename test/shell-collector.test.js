@@ -275,6 +275,10 @@ test('shell collector: system scan accepts the archive offline and inventories t
   assert.equal(report.artifacts.length, 1);
   assert.equal(report.artifacts[0].metadata.format, 'rootfs-archive');
   assert.equal(report.artifacts[0].componentCount, 3);
+  // The statement ends with the date of the collection, read from the collector's manifest.
+  const date = /^date: (.+)$/m.exec((await entries(fs.readFileSync(archive))).get('./vigievuln-collect.txt').body)[1];
+  assert.equal(report.verification.inventory.collectedAt, new Date(date).toISOString());
+  assert.match(scan.stdout, new RegExp(`inventory of ${date.slice(0, 10)}`));
   const target = JSON.parse(fs.readFileSync(snap, 'utf8')).targets[0];
   assert.equal(target.distribution.id, 'debian');
   assert.equal(target.distribution.versionId, '12');
