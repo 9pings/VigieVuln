@@ -6,6 +6,12 @@ Rescanned on 2026-12-15 at commit `4bbaac93da76`: 132 scans (VigieVuln on 66 inp
 Rescanned on 2026-12-15 at commit `b51c9099fb31`: 8 scans (VigieVuln on 4 inputs), the ones the changes since concern; the other scans are those of run 2026-12-15T08-56-34-509Z-423978.
 Inputs: 87 of the 87 in the corpus. Lane shown: `recommended`; the other lanes are in the run's report.md.
 
+> **Note (2026-12-24).** These figures are VigieVuln 1.5.0's. Since 1.6.0 an image or system report counts one finding per
+> CVE and source package, the platforms of one image once, and sets aside, still listed, the older kernels and the CVEs a
+> distribution dismisses (`--include-minor` counts the latter): its headline is lower than the bench's per-package
+> counts, and a 1.6 run states those findings under [set aside by VigieVuln](#set-aside-by-vigievuln). The 2026-12-24
+> runs covered one input per row and do not replace this summary.
+
 **On 87 inputs covering 39 rows of the perimeter:**
 
 - Of the **13,643 findings at least two of the reference tools agree on** (on the 70 inputs that two references or more read), VigieVuln **misses 0**.

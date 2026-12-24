@@ -30,6 +30,19 @@ take precedence over configuration. Repository configuration is loaded only when
 selected with `--config`. Use `-o` to fix the output directory; the default is
 `vigievuln-report`.
 
+## From 1.5 to 1.6
+
+- Files: `~/.vigie-vuln/` moves to the configuration and cache directories at the first run (above).
+- Options: `--force-update`, `--advisory-query-ttl`, `--max-advisory-age`, `-a cve-refresh`, `-a cve-offline`,
+  `-a gcve-offline`, `-a osv-db-refresh` and `-a retire-refresh` still work for 1.6 with one notice; use
+  `--refresh-after` / `--max-age` ([list](USAGE.md#freshness-and-completeness)). `--max-age` no longer removes data.
+- `findings.json`: `summary.complete` and `verification` replace `summary.scanReliable` (kept for 1.6). Image and system
+  counts (`summary.cve.total`, headlines, gates, alerts) are per CVE and source package, the platforms of one image
+  once; every occurrence stays in `summary.cve.occurrences` and `cve[]`. CVEs a distribution dismisses and the older
+  kernels are not counted (`suppressionStatus`); `--include-minor` counts the former.
+- Exit codes: 2 when nothing could be checked, and with `--fail-on-incomplete` or `--freshness strict` when the report
+  is partial.
+
 ## Integrations
 
 Reports identify the tool as `VigieVuln`. Machine schemas retain identifiers such

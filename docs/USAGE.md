@@ -989,7 +989,7 @@ same when a failed delivery is retried.
 
 The options of `vigievuln scan`; the [other commands](#other-commands) follow. Each `-d <token>`
 also exists as `--no-<token>` (`-d ruby-advisories` is `--no-ruby-advisories`), and each
-`-a <token>` as `--<token>` (`-a cve-offline` is `--cve-offline`).
+`-a <token>` as `--<token>` (`-a licenses` is `--licenses`).
 
 ### Inputs and selection
 

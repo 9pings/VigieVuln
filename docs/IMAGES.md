@@ -459,7 +459,7 @@ directory, archive or VM disk, and to a live host collected with `system collect
   exploitation); the update advice is one action: install the newest cumulative update, or
   rebuild on a base image at that build.
 - **"No missing update"** means none was found in the guides read; the report names their
-  month range and count. A guide that could not be read leaves the report incomplete.
+  month range and count. A guide that could not be read leaves the build not checked: the report is partial.
 - **Not assessed**, stated under "What was assessed": with `--no-distro-advisories`, with
   the `eu` source profile (Microsoft is a US operator), for a publisher SBOM, or when the
   registry does not give the update revision.

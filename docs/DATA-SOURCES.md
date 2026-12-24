@@ -3,14 +3,14 @@
 The public sources VigieVuln asks, what each gives and how to turn it off. A source is asked
 only when the scan has something for it. Every answer is cached in
 `cache.sqlite` of the cache directory (`~/.cache/vigie-vuln/` on Linux); `--offline` uses only saved data and sends nothing,
-`--force-update` revalidates online, and `cache export`, `cache import` and `cache prepare`
+`--refresh-after 0` asks every source again (see [freshness](USAGE.md#freshness-and-completeness)), and `cache export`, `cache import` and `cache prepare`
 move the data to another machine (see [Usage](USAGE.md)).
 
 | Source | What it gives | Asked for | Offline and cache | Turn off |
 | --- | --- | --- | --- | --- |
 | [OSV.dev](https://osv.dev/) | advisories by package and version; distribution archives | every dependency and system package | `--osv-db` also matches saved advisories | `--no-osv` |
-| [CVEProject cvelistV5](https://github.com/CVEProject/cvelistV5) | CVE records matched to explicitly identified packages and products | when the local CVE list is missing or old | indexed locally; `--cve-offline` keeps it, `--cve-refresh` reloads it | `--source-profile eu` |
-| [GCVE](https://gcve.eu/) (CIRCL) | independent advisories, GCVE identifiers | each scan | local index; `--gcve-offline` keeps it | `--no-gcve` |
+| [CVEProject cvelistV5](https://github.com/CVEProject/cvelistV5) | CVE records matched to explicitly identified packages and products | when the local CVE list is missing or old | indexed locally; `--refresh-after cveproject=never` keeps it, `cveproject=0` reloads it | `--source-profile eu` |
+| [GCVE](https://gcve.eu/) (CIRCL) | independent advisories, GCVE identifiers | each scan | local index; `--refresh-after gcve=never` keeps it | `--no-gcve` |
 | [VigieVuln advisories](https://www.vigievuln.fr/advisories/vigievuln?lang=en) | reviewed Maven and npm evidence (`VV:CVE-…`) | through the hosted VigieVuln proxy only | cached | do not use that proxy |
 | [NIST NVD](https://nvd.nist.gov/) | CVE descriptions, CVSS, CWE, CPE configurations; runtime and service products | each CVE found; products in system scans; `--nvd-cpe-match` | falls back to the fkie-cad mirror (`--no-nvd-mirror`); an API key (`--set-nvd-key`) raises the rate limit | `--no-nvd` |
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | known-exploited catalogue | each scan | | `--no-kev` |
@@ -22,9 +22,9 @@ move the data to another machine (see [Usage](USAGE.md)).
 | [Ruby advisory database](https://github.com/rubysec/ruby-advisory-db) | the advisories `bundler-audit` reads | Ruby dependencies | one archive; no package name sent | `--no-ruby-advisories` |
 | Package registries: Maven Central and Google Maven, npm, Packagist, PyPI, NuGet, RubyGems, Go module proxy, crates.io | latest versions, deprecated, yanked or abandoned releases; Maven POMs for transitive resolution; JAR identity by SHA-1 | each dependency | custom registries with `--repo` or `--add-repo` | `--no-all-libs`, `--no-transitive` |
 | [deps.dev](https://deps.dev/), [CIRCL hashlookup](https://hashlookup.circl.lu/) | identity of committed native binaries by hash; known malicious files | committed binaries | | `--no-binaries` |
-| [retire.js](https://retirejs.github.io/retire.js/) | signatures of vendored JavaScript libraries | JavaScript files | `--retire-refresh` rescans | `--no-retire` |
+| [retire.js](https://retirejs.github.io/retire.js/) | signatures of vendored JavaScript libraries | JavaScript files | `--refresh-after retire=0` reloads them | `--no-retire` |
 | Distribution trackers: Debian (and Debian Sources), Freexian ELA, Alpine, Red Hat errata and OVAL, Azure Linux OVAL, NGINX | distribution advisories, unfixed vulnerabilities ([by distribution](IMAGES.md#supported-distributions)) | system scans | | `--no-distro-advisories` |
-| Wolfi and Chainguard security databases | advisories of those distributions | system scans | | `--no-osv` |
+| Wolfi and Chainguard security databases; Chainguard's OSV records | advisories of those distributions; vulnerabilities without a fix, package by package | system scans | | `--no-osv`; `-d chainguard-osv` |
 | Distribution archives, Alpine APKINDEX, release-monitoring.org | newest package versions, for update advice | system scans | | `--no-all-libs` |
 | [Microsoft MSRC](https://msrc.microsoft.com/update-guide) | Windows security updates by full build | Windows systems | guides replayed offline | `--no-distro-advisories` |
 | [Android bulletins](https://android-api.osv.dev/) | security bulletins by SDK level | Android systems | | none |

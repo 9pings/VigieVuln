@@ -110,6 +110,8 @@ All regularly tested and compared with Trivy, Grype and OSV-Scanner on 87 real p
 - **Shared cache for a scanner fleet**; `vigievuln serve-cache` + `--proxy-cache`  → [cache usage](docs/USAGE.md#shared-proxy-cache-server-serve-cache----proxy-cache)
 - **Supply-chain risk**; known-**malicious** advisories and suspected **typosquats** (`--typosquat`).
 - **Audit-grade**; every report carries a **provenance manifest** and a **Methodology & limitations** chapter; a `SHA256SUMS`;
+- **Says what was checked, and when**; every package carries the date of its last check per source: a report is **"Complete as of <date>"** or partial, with the packages not checked and why; `--freshness online|cached|offline|strict`, `--refresh-after`, `--max-age` → [freshness](docs/USAGE.md#freshness-and-completeness)
+- **Counts real exposure** in images and systems; one finding per CVE and source package, the platforms of one image once; older kernels that do not run, packages from another origin no record decides and the CVEs a distribution dismisses (Debian "unimportant", Ubuntu "negligible") are set aside with their reason, still listed (`--include-minor` counts the latter) → [image guide](docs/IMAGES.md#running-kernel-closing-gestures-and-end-of-life)
 - **Differential audits** diff against a prior run (`--baseline`) and CI can gate on *new* findings only.
 - **Watch with alerts**; named projects, this host, inventories and images checked on a schedule or after each package installation, alerting by mail, program, webhook (Slack, ntfy) on new, worse, fixable and resolved findings → [watch](docs/USAGE.md#watch)
 - **Reports in English or French** (`--lang fr`)
@@ -159,7 +161,8 @@ The report keeps source and image findings in separate summaries and charts, hig
 vigievuln system scan nginx:1.25                        # image from the local Docker engine or a registry
 vigievuln system scan ./rootfs                          # directory, docker save archive, VM disk or SBOM
 sudo vigievuln system collect / --output server.json    # on the server: inventory only, no network
-vigievuln system scan server.json                       # on the auditor machine
+sudo sh vigievuln-collect.sh -o server.tar.gz           # or, without Node.js: the POSIX shell collector of the package
+vigievuln system scan server.json                       # on the auditor machine (or server.tar.gz)
 ```
 
 Debian, Ubuntu, Alpine, the Red Hat family, SUSE, Azure Linux, Wolfi and others are assessed from their own advisories, Windows images and hosts from Microsoft's MSRC guides, Android systems from the Android security bulletins; what could not be assessed is stated in the report. [Inputs, supported distributions and limits](docs/IMAGES.md#supported-distributions).
@@ -176,7 +179,7 @@ vigievuln scan ./proj -e "^(client|internal)\." --export-anonymized deps.json
 vigievuln cache prepare deps.json --output vigievuln-cache.tar.gz
 
 # Offline: import the cache and generate the report locally
-vigievuln --import-cache vigievuln-cache.tar.gz
+vigievuln cache import vigievuln-cache.tar.gz
 vigievuln scan ./proj --offline
 ```
 
@@ -217,7 +220,7 @@ vigievuln scan ./site --app-plugins wordpress --private-component wp-content/plu
 > [!IMPORTANT]
 > **`--offline` reads the cache, it doesn't replace it.** On a *cold* cache there is nothing to
 > match against;
-> Air-gapped machines get their cache via [`--export-cache` / `--import-cache`](#air-gapped-audits).
+> Air-gapped machines get their cache via [`cache export` / `cache import`](#air-gapped-audits).
 
 ## Why use vigievuln ?
 
@@ -284,7 +287,7 @@ Private/custom components are inventoried separately and never sent to any publi
 - **[Multi-instance CMS & frameworks — open the report](https://9pings.github.io/VigieVuln/samples/multi-cms-frameworks.html)**: WordPress 6.4.2, Drupal 8.5.0, Symfony Demo (Symfony 7.1.1) and BookStack v24.10 (Laravel 10.48.22), every ecosystem assessed, with findings attributed to each instance.
 - **[Traefik v2.11.0 image](https://9pings.github.io/VigieVuln/samples/traefik-image.html)** and **[NGINX 1.24.0 image](https://9pings.github.io/VigieVuln/samples/nginx-image.html)**: container images acquired from the registry and inventoried without being run (Alpine and Debian packages, Go modules of the binary).
 
-These are standalone reports from real scans, generated on **2026-11-29** with VigieVuln **1.4.0**, online against the public sources. Three of them are published marked incomplete, with each gap listed in chapter 0 (manifests without a lockfile, distributions out of support). [Sample scope, sources and reproduction commands](docs/samples/README.md).
+These are standalone reports from real scans, generated on **2026-12-24** with VigieVuln **1.6.0**, online against the public sources; all four are complete as of that date. Image counts are one vulnerability per CVE and source package. [Sample scope, numbers, sources and reproduction commands](docs/samples/README.md).
 
 ### Resolution and coverage
 
