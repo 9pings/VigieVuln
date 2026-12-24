@@ -542,6 +542,21 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.match(text, /## Missed by VigieVuln[\s\S]*zlib 1 \| CVE-2026-9/);
   });
 
+  test('a set-aside status stating several reasons is one line naming the status, the most frequent reason as an example', () => {
+    const { summarize } = require('./summary');
+    const image = { id: 'image', kind: 'image', repository: 'library/example', tag: '1', digest: 'sha256:' + 'c'.repeat(64) };
+    const noted = (component, reason) => ({ direction: 'missedByVigieVuln', component, version: '1', identifier: 'CVE-2026-1', present: ['trivy', 'grype'],
+      causes: [], notedByVigieVuln: { status: 'distribution-dismissed', code: 'distribution-dismissed', reason, source: null } });
+    const text = summarize({ run: { id: 'run', startedAt: '2026-12-24T00:00:00Z', inputs: [image], modes: ['recommended'], versions: {} },
+      perimeter: [{ id: 'images', label: 'Images', inputs: ['image'], proven: true }],
+      rows: [{ input: 'image', mode: 'recommended', comparable: true, statuses: { vigievuln: 'completed', trivy: 'completed', grype: 'completed', 'osv-scanner': 'not-supported' },
+        inventories: [{ tool: 'vigievuln', canonicalCount: 1 }, { tool: 'trivy', canonicalCount: 4 }, { tool: 'grype', canonicalCount: 4 }],
+        agreement: { references: ['trivy', 'grype'], vigievulnReport: true, agreed: 4, reported: 1 }, onlyVigieVuln: 0,
+        differences: [noted('a', 'Freexian rates it "unimportant".'), noted('b', 'Freexian rates it "unimportant".'), noted('c', 'Ubuntu rates it "negligible".')] }],
+      verdict: { exitCode: 0, reasons: [] } });
+    assert.match(text, /\| Status distribution-dismissed, 2 reasons stated; the most frequent: Freexian rates it "unimportant"\. \| 3 \| 3 \|/);
+  });
+
   test('the summary leads with the agreement measure, names what VigieVuln misses and sets aside, and ends with the check', () => {
     const { summarize } = require('./summary');
     const input = { id: 'project', kind: 'source', repository: 'public/example', commit: 'a'.repeat(40) };

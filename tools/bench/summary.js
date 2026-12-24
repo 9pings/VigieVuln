@@ -262,7 +262,11 @@ function summarize(comparison) {
       '| What VigieVuln\'s report states | Findings | Agreed by two references or more | Reported by | Where |', '| --- | ---: | ---: | --- | --- |');
     for (const g of [...groups.values()].sort((a, b) => b.count - a.count)) {
       const reasons = top(new Map([...g.reasons].filter(([reason]) => reason)), 1), sources = top(new Map([...g.sources].filter(([source]) => source))).map(([source]) => source);
-      const what = g.n.code
+      // One status can state several reasons (Debian, Freexian, Ubuntu, Red Hat ratings): the most frequent is an example.
+      const distinct = [...g.reasons.keys()].filter(Boolean).length;
+      const what = g.n.code && distinct > 1
+        ? `Status ${g.n.status || g.n.code}, ${distinct} reasons stated; the most frequent: ${reasons[0][0]}`
+        : g.n.code
         ? `${reasons.map(([r]) => r).join('') || g.n.code} (status ${g.n.status || 'not stated'})`
         : `Status ${g.n.status || 'not stated'}${sources.length ? ` from ${sources.join(', ')}` : ''}${reasons.length ? `; for example: ${reasons[0][0]}` : ''}`;
       lines.push(`| ${cell(what)} | ${fmt(g.count)} | ${fmt(g.agreed)} | ${cell(top(g.tools, 4).map(([tool, n]) => `${toolName(tool)} ${fmt(n)}`).join(', '))} | ${cell(where(g.inputs))} |`);
