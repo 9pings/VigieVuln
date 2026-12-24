@@ -6,6 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 const store = require('../lib/watch/store');
 const { checkEntry } = require('../lib/watch/check');
+// The programs some tests give the mail and command channels are /bin/sh scripts: Windows does not start
+// them without a shell (and VigieVuln never uses one), so those tests run where a script is a program.
+const shellPrograms = { skip: process.platform === 'win32' && 'the test programs are /bin/sh scripts, which Windows does not start without a shell' };
 
 // A watched entry under its own root, checked with scans the test writes (lib/watch/runner.js is replaced).
 function entry(t, extra = {}) {
@@ -49,7 +52,7 @@ test('an incomplete check never replaces the hosted copy', async t => {
 	assert.equal(store.readState('system', 'db').hosted.skippedAt, undefined);
 });
 
-test('an alert is queued before the check records it: a check stopped while delivering loses nothing', async t => {
+test('an alert is queued before the check records it: a check stopped while delivering loses nothing', shellPrograms, async t => {
 	const { dir, settings } = entry(t);
 	const got = path.join(dir, 'got.json');
 	// The program that receives the alert stops the check that runs it, as a reboot would.
@@ -78,7 +81,7 @@ test('an alert is queued before the check records it: a check stopped while deli
 	assert.equal(notify.readPending('system', 'db').length, 0);
 });
 
-test('each channel is acknowledged as soon as it accepted the alert', async t => {
+test('each channel is acknowledged as soon as it accepted the alert', shellPrograms, async t => {
 	const { dir, settings } = entry(t);
 	const notify = require('../lib/watch/notify');
 	const ok = path.join(dir, 'ok'), seen = path.join(dir, 'seen');

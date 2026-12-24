@@ -8,6 +8,9 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const CLI = path.join(__dirname, '../vigievuln.js');
 const { configDirOf } = require('./helpers/home-dirs');
+// The programs some tests give the mail and command channels are /bin/sh scripts: Windows does not start
+// them without a shell (and VigieVuln never uses one), so those tests run where a script is a program.
+const shellPrograms = { skip: process.platform === 'win32' && 'the test programs are /bin/sh scripts, which Windows does not start without a shell' };
 
 // An isolated home with a Debian root, its inventory, and an offline advisory cache that
 // knows one vulnerability of the package "specimen" (lib/system-inventory import).
@@ -45,7 +48,7 @@ async function fixture(t) {
 }
 const out = r => `${r.stdout}\n${r.stderr}`;
 
-test('system watch: baseline, fix available, resolved; mail and command receive the alert; tags select', async t => {
+test('system watch: baseline, fix available, resolved; mail and command receive the alert; tags select', shellPrograms, async t => {
 	const f = await fixture(t);
 	const mail = path.join(f.home, 'mail.txt'), got = path.join(f.home, 'alert.json');
 	const sendmail = f.program('sendmail', `printf '%s\\n' "$*" > ${mail}; cat >> ${mail}`);
@@ -102,7 +105,7 @@ test('system watch: baseline, fix available, resolved; mail and command receive 
 	assert.deepEqual(status().entries, []);
 });
 
-test('three failed checks alert once; an old inventory reminds once; a passive entry assesses its last collection', async t => {
+test('three failed checks alert once; an old inventory reminds once; a passive entry assesses its last collection', shellPrograms, async t => {
 	const f = await fixture(t);
 	const got = path.join(f.home, 'alerts.jsonl');
 	const command = f.program('hook', `cat >> ${got}; echo >> ${got}`);

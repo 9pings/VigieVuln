@@ -8,6 +8,9 @@ const http = require('node:http');
 const { buildAlert, subject, text, ntfy } = require('../lib/watch/alert');
 const { headerValue, decodeHeader } = require('../lib/reports/text');
 const notify = require('../lib/watch/notify');
+// The programs some tests give the mail and command channels are /bin/sh scripts: Windows does not start
+// them without a shell (and VigieVuln never uses one), so those tests run where a script is a program.
+const shellPrograms = { skip: process.platform === 'win32' && 'the test programs are /bin/sh scripts, which Windows does not start without a shell' };
 
 function home(t) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-notify-'));
@@ -44,7 +47,7 @@ test('the alert names its entry in every event and keeps a stable id', () => {
 	assert.equal(decodeHeader(ntfy(a).headers.Title), 'prod-1: 1 alert (\u{1F4A3} 1 critical, \u2620\uFE0F 1 KEV)');
 });
 
-test('mail goes through the sendmail program with recipients as arguments; a missing program is said', async t => {
+test('mail goes through the sendmail program with recipients as arguments; a missing program is said', shellPrograms, async t => {
 	const dir = home(t), out = path.join(dir, 'mail.txt');
 	const sendmail = program(dir, 'sendmail', `printf '%s\\n' "$*" > ${out}; cat >> ${out}`);
 	assert.deepEqual(await notify.sendMail(alert(), ['ops@example.org'], { sendmail, mailFrom: 'vigie@example.org' }), { ok: true });
@@ -59,7 +62,7 @@ test('mail goes through the sendmail program with recipients as arguments; a mis
 	assert.throws(() => notify.checkMail('ops@example.org\r\nBcc: x@y'), /invalid e-mail/);
 });
 
-test('a command gets the alert JSON on standard input and the summary in its environment, without a shell', async t => {
+test('a command gets the alert JSON on standard input and the summary in its environment, without a shell', shellPrograms, async t => {
 	const dir = home(t), out = path.join(dir, 'out');
 	const command = program(dir, 'hook', `echo "$VIGIEVULN_WATCH_NAME $VIGIEVULN_WATCH_ALERTS $VIGIEVULN_WATCH_MAX_SEVERITY" > ${out}.env; cat > ${out}.json`);
 	assert.deepEqual(await notify.runCommand(alert(), command), { ok: true });
@@ -99,7 +102,7 @@ test('webhooks: HTTPS or loopback only, json, Slack and ntfy bodies, no redirect
 	assert.equal(notify.webhookLabel('https://hooks.slack.com/services/T000/B000/secret'), 'https://hooks.slack.com/…');
 });
 
-test('a failed channel keeps the alert pending; the next delivery retries it once accepted', async t => {
+test('a failed channel keeps the alert pending; the next delivery retries it once accepted', shellPrograms, async t => {
 	const dir = home(t), flag = path.join(dir, 'up'), out = path.join(dir, 'got');
 	const command = program(dir, 'flaky', `[ -f ${flag} ] || exit 1; cat >> ${out}`);
 	const entry = { ...settings, kind: 'project', name: 'shop', command };
@@ -116,7 +119,7 @@ test('a failed channel keeps the alert pending; the next delivery retries it onc
 	assert.deepEqual([removed.failed.length, notify.readPending('project', 'shop').length], [0, 0]);
 });
 
-test('a delivery tries a failing channel once, sends the oldest first and at most its cap', async t => {
+test('a delivery tries a failing channel once, sends the oldest first and at most its cap', shellPrograms, async t => {
 	const dir = home(t);
 	const store = require('../lib/watch/store');
 	store.setRoot(path.join(dir, 'watch'));
@@ -143,7 +146,7 @@ test('a delivery tries a failing channel once, sends the oldest first and at mos
 	assert.match(store.takeWarnings()[0], /could not be read .* set aside/);
 });
 
-test('an entry\'s language and report template choose the texts of its alerts, on every channel', async t => {
+test('an entry\'s language and report template choose the texts of its alerts, on every channel', shellPrograms, async t => {
 	const dir = home(t), out = path.join(dir, 'mail.txt');
 	const sendmail = program(dir, 'sendmail', `cat > ${out}`);
 	const fr = { ...settings, lang: 'fr', reportTemplate: 'atelier-exemple', reportVars: { client: 'ACME' } };
@@ -170,13 +173,11 @@ test('an entry\'s language and report template choose the texts of its alerts, o
 });
 
 test('F16: a --command program that ignores SIGTERM is killed after the grace period', async t => {
-	const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-notify-kill-'));
-	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-	const program = path.join(dir, 'stubborn');
-	fs.writeFileSync(program, '#!/bin/sh\ntrap "" TERM\ncat > /dev/null\nwhile true; do sleep 1; done\n', { mode: 0o755 });
+	// Node itself, reading its script on standard input: a program on every platform. It ignores SIGTERM
+	// where signals exist; Windows has no SIGTERM to ignore (child.kill() ends the process at once).
 	const started = Date.now();
-	const r = await require('../lib/watch/notify').run(program, [], { input: '{}', env: process.env, timeout: 300, graceMs: 300 });
+	const stubborn = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000);\n";
+	const r = await require('../lib/watch/notify').run(process.execPath, [], { input: stubborn, env: process.env, timeout: 300, graceMs: 300 });
 	assert.equal(r.ok, false);
 	assert.match(r.error, /no answer within 0\.3 s|SIGKILL/);
 	assert.ok(Date.now() - started < 5000, 'not held for ever');

@@ -13,8 +13,10 @@ test('a scan child that ignores SIGTERM past its time is killed, and the step fa
 	fs.writeFileSync(stubborn, "process.on('SIGTERM', () => {}); console.log('ignoring SIGTERM'); setInterval(() => {}, 1000);\n");
 	const started = Date.now();
 	const result = await runCli(['scan', '.'], { log: path.join(dir, 'check.log'), timeoutMs: 300, graceMs: 300, command: [process.execPath, stubborn] });
-	assert.equal(result.signal, 'SIGKILL');
-	assert.match(result.error, /^no result within 1 s \(stopped by SIGKILL\)$/);
+	// Windows has no SIGTERM a process could ignore: child.kill('SIGTERM') ends it at once.
+	const signal = process.platform === 'win32' ? 'SIGTERM' : 'SIGKILL';
+	assert.equal(result.signal, signal);
+	assert.equal(result.error, `no result within 1 s (stopped by ${signal})`);
 	assert.ok(Date.now() - started < 10000, 'not waited for ever');
 });
 
