@@ -3002,7 +3002,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				coverage: [...imageState.artifacts.flatMap(a => a.coverage || []), ...appState.coverage],
 				matches: [...cveMatches, ...retireMatches], records: { unrated: [...(recordSummary.unrated || []), ...(imageState.unrated || [])] },
 				options, offline }),
-			policy: require('./lib/freshness/policy').current(), offline, targetName, runStart: require('./lib/freshness/record').startedAt() });
+			policy: require('./lib/freshness/policy').current(), offline, targetName, runStart: require('./lib/freshness/record').startedAt(),
+			archive: require('./lib/cache/archive-import').forVerification({ offline }) });
 	}
 	// The verification decides completeness: a source's silence is a note, VigieVuln's own failures stay failures
 	// (lib/freshness/from-scan.js settleWarnings). The checked-coordinates table stays in findings.json.
