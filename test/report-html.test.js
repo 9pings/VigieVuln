@@ -204,6 +204,30 @@ test('V14: copied Markdown tickets quote an advisory id or version not shaped li
 	assert.doesNotMatch(text.replace(/`[^`]*`/g, ''), /\[click here\]\(https:\/\/evil\.example\)/, 'never as a live Markdown link');
 });
 
+test('copied Markdown tickets: a name, a location or a target name from the scan carries no live link or HTML; a URL is no version', () => {
+	const D = require('../lib/reports/html/app/dispatch.js');
+	const live = text => { const plain = text.replace(/`[^`]*`/g, ''); return /\[click here\]\(https/.test(plain) || /<img/.test(plain) || /(^|[^\\])\[x\]\(/.test(plain); };
+	const hostile = 'x [click here](https://evil.example) <img src=https://evil.example/t.png>', bare = 'lib [x](javascript:alert(1)) <b>bold</b>';
+	for (const value of [hostile, bare]) {
+		let { context: c } = render(fullPayload('en'));
+		let acts = c.m.actions.filter(a => a.n);
+		for (const a of acts) { a.comp = value; for (const k of a.comps || []) k.c = value; }
+		c.m.dict.comp = c.m.dict.comp.map(() => value);
+		assert.equal(live([D.render(c, acts, 'ticket'), D.render(c, [acts[0]], 'ticket')].join('\n')), false, 'component: ' + value);
+		({ context: c } = render(fullPayload('en')));
+		acts = c.m.actions.filter(a => a.n); for (const a of acts) a.loc = value;
+		assert.equal(live(D.render(c, acts, 'ticket')), false, 'location: ' + value);
+		({ context: c } = render(fullPayload('en')));
+		for (const t of c.m.targets) t.name = value;
+		acts = c.m.actions.filter(a => a.n);
+		assert.equal(live(D.render(c, acts, 'ticket')), false, 'target: ' + value);
+	}
+	const { context: c } = render(fullPayload('en'));
+	const a = c.m.actions.find(x => x.n && x.from);
+	a.from = 'https://evil.example/login';
+	assert.match(D.render(c, [a], 'ticket').split('\n')[0], /`https:\/\/evil\.example\/login`/);
+});
+
 test('R20: copied Markdown tickets quote a current or target version not shaped like one, in the heading and the tables', () => {
 	const D = require('../lib/reports/html/app/dispatch.js');
 	const { context: c } = render(fullPayload('en'));
