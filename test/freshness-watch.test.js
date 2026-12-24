@@ -139,3 +139,20 @@ test('watch: a state that followed distribution packages by binary package is re
 	const r = compareChecks({ previous: current, current, alerted, level: 'high', complete: true });
 	assert.deepEqual(types(r).filter(t => t.endsWith('CVE-M')), []);
 });
+
+test('watch: a KEV finding the distribution dismisses, in a check without KEV data, stays followed; KEV back is no new alert', () => {
+	const kev = Object.assign(doc([systemFinding('CVE-K', 'libc6', 'glibc', 'h1', '1')].map(f => ({ ...f, kev: true, severity: 'LOW' })), [systemUnit('libc6', 'h1', 'verified', { osv: T0 })]), { artifacts: [hostArtifact('h1')] });
+	const alerted = compareChecks({ current: kev, baseline: true, level: 'high' }).alerted;
+	assert.equal(Object.keys(alerted).length, 1);
+	// No KEV data this time (--no-kev, KEV unreachable without a saved copy): the CVE is dismissed by its rating.
+	const dismissed = Object.assign(doc([systemFinding('CVE-K', 'libc6', 'glibc', 'h2', '1')].map(f => ({ ...f, severity: 'LOW', suppressed: true, suppressionStatus: 'distribution-dismissed' })),
+		[systemUnit('libc6', 'h2', 'verified', { osv: T0 + DAY })], { notCheckable: [{ reason: 'excluded', unit: 'cve', aspect: 'exploitation', count: 1, items: ['CVE-K'] }] }), { artifacts: [hostArtifact('h2')] });
+	const r = watchCheck(kev, dismissed, alerted);
+	assert.deepEqual(types(r), []);
+	assert.equal(Object.keys(r.alerted).length, 1, 'still followed, as known exploited');
+	const back = Object.assign(doc([systemFinding('CVE-K', 'libc6', 'glibc', 'h3', '1')].map(f => ({ ...f, kev: true, severity: 'LOW' })), [systemUnit('libc6', 'h3', 'verified', { osv: T0 + 2 * DAY })]), { artifacts: [hostArtifact('h3')] });
+	assert.deepEqual(types(watchCheck(dismissed, back, r.alerted)), [], 'KEV back: no "new" alert');
+	// With KEV data, a dismissed CVE that is not exploited is no longer followed (unchanged rule).
+	const read = { ...dismissed, verification: { ...dismissed.verification, notCheckable: [] } };
+	assert.equal(Object.keys(watchCheck(kev, read, alerted).alerted).length, 0);
+});

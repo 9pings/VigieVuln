@@ -367,9 +367,12 @@ are never all listed.
 — Debian and Freexian urgency "unimportant", Ubuntu priority "negligible" —
 is not counted, alerted or gated by default: one note per scan gives their number (the systems with
 their own counts under `targets`), and `--include-minor` shows them. Always counted, whatever the
-distribution's rating: a CVE with a published fix for the installed version, a CVE CISA lists as known
-exploited (KEV), and every CVE of a scan that could not check exploitation (`--no-kev`, KEV unreachable
-without a saved copy). "no-dsa" and "not yet assigned" stay: Debian states them affected, without a
+distribution's rating: a CVE with a published fix for the installed version, and a CVE CISA lists as known
+exploited (KEV). The KEV catalogue read in the run decides, fresh or saved and whatever its age (it only
+adds entries: an old copy lacks only the latest). A scan without any KEV data (`--no-kev`, `--enrich`
+without `kev`, KEV unreachable without a saved copy) still sets those CVEs aside, and the note says that
+known exploitation was not checked in this run; a watched finding known exploited stays followed through
+such a check, and is no new alert when KEV is back. "no-dsa" and "not yet assigned" stay: Debian states them affected, without a
 published fix. Red Hat's "Will not fix" stays counted too: it is a support decision on a product Red Hat
 states affected, not an absence of impact; the finding says "will not fix" where its fix would be.
 Set aside, the findings stay in `findings.json`, flagged `suppressionStatus:

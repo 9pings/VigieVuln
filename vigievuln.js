@@ -2699,7 +2699,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	});
 	cveMatches = mergeBySource(cveMatches, imageState.matches);
 	// The images' real exposure (lib/findings/exposure.js): older kernels that do not run, CVEs the distribution dismisses.
-	if (imageState.artifacts.length) scanWarnings.push(...require('./lib/findings/exposure').applyExposure({ cveMatches, artifacts: imageState.artifacts }, { includeMinor: !!options.includeMinor, lang: options.lang, cacheDir: options.cacheDir, kevChecked: require('./lib/freshness/record').counts('kev') }).notes);
+	if (imageState.artifacts.length) scanWarnings.push(...require('./lib/findings/exposure').applyExposure({ cveMatches, artifacts: imageState.artifacts }, { includeMinor: !!options.includeMinor, lang: options.lang, cacheDir: options.cacheDir, kevRead: require('./lib/freshness/record').read('kev') }).notes);
 	for(const [key, dep] of imageState.resolvedDeps) resolved.set(key, dep);
 	scanWarnings.push(...imageState.warnings);
 	scanNotices.push(...imageState.notices);

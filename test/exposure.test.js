@@ -193,16 +193,24 @@ test('a version with the release\'s own suffix is never "another origin"; upstre
 	assert.equal(bl[0].suppressed, undefined);
 });
 
-test('nothing is dismissed while exploitation (KEV) was not checked in this run (5d)', () => {
+test('the KEV catalogue read in this run decides a dismissal at any age; without KEV data the note says exploitation was not checked (5d)', () => {
 	const s = scenario('6.12.63+deb13-amd64');
-	const r = applyExposure(s.payload, { kevChecked: false });
-	assert.equal(r.dismissed.findings, 0);
-	assert.ok(!s.matches.some(x => x.suppressionStatus === 'distribution-dismissed'));
-	assert.equal(r.notes.filter(n => n.type === 'distribution-dismissed').length, 0, 'no note claims KEV entries are shown');
+	const r = applyExposure(s.payload, { kevRead: false });
+	assert.equal(r.dismissed.findings, 2, 'no flood: the distribution\'s rating still decides');
+	assert.equal(s.matches[6].suppressed, undefined, 'a KEV flag already known keeps its finding counted');
+	const note = r.notes.find(n => n.type === 'distribution-dismissed');
+	assert.equal(note.exploitation, 'not-checked');
+	assert.match(note.message, /A CVE with a published fix is always counted; known exploitation \(KEV\) was not checked in this run\.$/);
+	assert.doesNotMatch(note.message, /known to be exploited \(KEV\), is always counted/);
+	const fr = require('../lib/reports/tool-messages').localizeMessage(note.message, 'fr');
+	assert.match(fr, /l’exploitation connue \(KEV\) n’a pas été vérifiée dans cette analyse/);
+	const read = scenario('6.12.63+deb13-amd64'), withKev = applyExposure(read.payload, { kevRead: true });
+	assert.match(withKev.notes.find(n => n.type === 'distribution-dismissed').message, /known to be exploited \(KEV\), is always counted\.$/);
+	// read(): a copy read in this run, at any age, counts as read (KEV only adds entries).
 	const record = require('../lib/freshness/record');
 	record.begin();
-	assert.equal(record.counts('kev'), false, 'not answered in this run');
-	record.checked('kev', Date.now());
-	assert.equal(record.counts('kev'), true);
+	assert.equal(record.read('kev'), false, 'nothing read in this run');
+	record.checked('kev', Date.now() - 400 * 864e5);
+	assert.equal(record.read('kev'), true, 'a saved copy of any age');
 	record.begin();
 });
