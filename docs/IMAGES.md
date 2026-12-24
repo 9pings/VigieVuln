@@ -156,8 +156,9 @@ vigievuln system scan server.tar.gz -o ./server-report
   a symbolic link is copied as the content it points to. The archive is read as a root
   filesystem archive.
 - `vigievuln-collect.txt` at the root of the output records the collector version, the UTC
-  date, `uname -m`, and each file collected or absent. The host name is recorded only with
-  `--hostname`.
+  date (the inventory's collection date in reports and watch), `uname -m`, and each file
+  collected or absent. The host name is recorded only with `--hostname`, and then names the
+  target in reports.
 - `-p`/`--projects` takes absolute directories (comma-separated, repeatable). They are
   searched `--max-depth` levels deep (default 6), without following symbolic links and
   without entering `node_modules`, `vendor`, `.git` or other package stores. The runtime

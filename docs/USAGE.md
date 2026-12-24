@@ -58,7 +58,11 @@ counts, and it says one date, the oldest of them:
 ✔ Complete as of 2026-12-22 · 1,240 packages checked
 ✔ Complete as of 2026-12-18 (NVD) · 1,240 packages checked          the late source is named
 ✔ Complete as of 2026-11-26 · 1,240 packages checked · archive of 2026-11-27
+✔ Complete as of 2026-12-24 · 4,782 packages checked · inventory of 2026-12-20   system scan of a collected inventory
 ```
+
+A collected inventory older than its limit (`--max-age inventory=<n>d`, 30 days by default, whatever
+the strategy) adds "older than 30 d: collect it again"; its results stand.
 
 Online or offline, the same words: the date says how recent the data is. Otherwise the report is
 **partly checked**, and one statement says how many units were not checked, where, why, and what to
@@ -152,7 +156,7 @@ vigievuln scan . --offline --max-age 30d --fail-on-incomplete  # air gap: an arc
 **`findings.json` `verification`** (schema `vigievuln-verification/1`): `state` (`complete` or
 `partial`), `asOf` and `asOfSource`, `checkedAt`, `policy` (strategy, durations, whether a limit was
 explicit), `coordinates` (`total`, `verified`, `unverified`, `notCheckable`), `exploitation`,
-`nothingChecked`, `sources[]` (role, units, `asOf`, `newest`, `notAnswered`), `unverified[]` (by cause,
+`nothingChecked`, `archive`, `inventory` (`collectedAt`, `maxAge`, `older`), `sources[]` (role, units, `asOf`, `newest`, `notAnswered`), `unverified[]` (by cause,
 source, scope and target, every item listed), `complementaryNotDone[]`, `notCheckable[]`, `targets[]`
 and `units[]`: every unit with the date of each source's check, its state and the source that
 satisfied it. `summary.complete` is `state === 'complete'`; `summary.scanReliable` is its former name,
@@ -326,14 +330,16 @@ vigievuln scan ./proj -e '^(com\.acme|internal)\.' --export-anonymized deps.json
 vigievuln cache prepare deps.json --output vigievuln-cache.tar.gz
 # 3. Audited machine: import, then scan with zero network access
 vigievuln cache import vigievuln-cache.tar.gz
-vigievuln scan ./proj --offline
+vigievuln scan ./proj -e '^(com\.acme|internal)\.' --offline   # the same -e as step 1
 ```
 
 `deps.json` holds coordinates, versions, scopes and Maven parent/BOM hints (image references with
 `--images`), no paths or source. Offline, your packages cannot be told from public ones: exclude
 them with `-e` and read the file before it leaves. For a system, `cache prepare` the collected
 inventory, then `system scan <inventory> --offline`. Limit: keep the options and manifests
-unchanged between phases; a dependency found only offline has no prepared data.
+unchanged between phases; a dependency found only offline has no prepared data. A `watch` entry
+takes its exclusions from `"exclude"` in config.json (`watch add --exclude` applies to `--hosted`
+only).
 
 Offline the saved data is used as it is, whatever its age, and the report says the date of the oldest
 check: see [Freshness and completeness](#freshness-and-completeness). A package the saved data lacks is
@@ -725,7 +731,9 @@ When that inventory is older than `--max-age inventory=<n>d` (default 30d), one 
 a limit of what was assessed, not a failure: it is printed with that reminder only, not at every
 check. `/` and images default to `--collect each-check`. A check never collects an entry watched on
 request: before its first collection (`add --no-check`), the check fails with "no inventory collected
-yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects once.
+yet: vigievuln system watch collect <name>"; `add` without `--no-check` collects once. An inventory
+file is read again at each check, so `--collect on-request` is refused for it: write it again with
+`system collect`.
 
 ### Alerts
 
