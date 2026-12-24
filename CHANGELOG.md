@@ -1,6 +1,6 @@
 # Release notes — VigieVuln
 
-## [Unreleased]
+## [1.6.0] — 2026-12-24
 
 - **Vulnerabilities the comparison bench showed missing** (audit of run 2026-12-24T07-28-14-602Z, 386 findings only one reference tool reported; none in KEV):
   - **Wolfi fixes filed under a renamed package.** Wolfi publishes some software as one package per release line and records later fixes under those names only (`openssl-4.0` beside `openssl`, `glibc-2.43` and `glibc-2.44` instead of `glibc`): on the bench's Wolfi image 22 OpenSSL and 19 glibc CVEs (2 Critical and 15 High by CVSS) were silently missing. A CVE fixed under `<origin>-X.Y` is now reported for an installed package whose origin states nothing for it (no fix, no "0"), when the CVE record's affected range covers the installed upstream version; its status reads "Fixed in the renamed package openssl-4.0 4.0.2-r0" and the update advice names the gesture (install the renamed package), since no update of the installed package closes it. CVE-2026-97399 stays out (Wolfi fixes it in no package; its record is Power8-only). A record the local CVE list lacks makes the scan refresh the list once (online, without a relay); one the record does not decide is listed as undetermined, never reported nor counted clean.
