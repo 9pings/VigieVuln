@@ -17,11 +17,18 @@ let routedCommand;
 // HTTPS_PROXY / HTTP_PROXY of the environment (NO_PROXY for the exceptions): Node's built-in fetch honours
 // them only with NODE_USE_ENV_PROXY=1 set at process start, so the process re-execs itself with it, before
 // any command runs (the watch, its hosted copy and its alerts included). --proxy <url> has its own re-exec below.
+// A value without a scheme is http:// (as curl reads it); one Node cannot use is left out, with a warning.
 if (!process.env.__FAD_PROXY_REEXEC__ && !process.env.__FAD_RETIRE__ && process.argv[2] !== '__read-system-disk') {
 	const proxyCache = require("./lib/cache/proxy-cache");
-	if (proxyCache.environmentProxy() && !proxyCache.parseProxyFlag()) {
-		if (proxyCache.runtimeSupportsEnvProxy()) { proxyCache.reexecWithEnvironmentProxy({ argv: originalArgv }); return; }
-		process.stderr.write(`VigieVuln: warning: Node ${process.versions.node} ignores HTTPS_PROXY/HTTP_PROXY for its requests (Node 24 or later honours them); the requests go out directly.\n`);
+	if (!proxyCache.parseProxyFlag()) {
+		const settings = proxyCache.environmentProxySettings();
+		for (const warning of settings.warnings) process.stderr.write(`VigieVuln: warning: ${warning}.\n`);
+		// The child processes of this run (watch checks, retire) read the same variables, as Node can use them.
+		if (settings.changed) { for (const key of ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"]) delete process.env[key]; Object.assign(process.env, settings.env); }
+		if (proxyCache.environmentProxy()) {
+			if (proxyCache.runtimeSupportsEnvProxy()) { proxyCache.reexecWithEnvironmentProxy({ argv: originalArgv }); return; }
+			process.stderr.write(`VigieVuln: warning: Node ${process.versions.node} ignores HTTPS_PROXY/HTTP_PROXY for its requests (Node 22.21, 24 or later honour them); the requests go out directly.\n`);
+		}
 	}
 }
 if (process.argv[2] === '__read-system-disk') {
@@ -104,7 +111,8 @@ if (process.argv[2] === "system" && process.argv[3] === "scan") {
   const { parseProxyFlag, runtimeSupportsEnvProxy, reexecWithProxy } = require('./lib/cache/proxy-cache');
   const corpProxy = parseProxyFlag();
   if (corpProxy) {
-   if (!/^https?:\/\//i.test(corpProxy)) { console.error('❌  --proxy expects an http(s) URL'); process.exit(2); }
+   const proxyUrl = require('./lib/cache/proxy-cache').normaliseProxyUrl(corpProxy);
+   if (!proxyUrl.url) { console.error(`❌  --proxy expects an http(s) proxy (${proxyUrl.error}): ${proxyUrl.shown}`); process.exit(2); }
    if (!runtimeSupportsEnvProxy()) console.warn('⚠️  This Node version may not support environment proxy settings.');
    const i=process.argv.indexOf('--proxy-cache');
    let proxyCache=i>=0?process.argv[i+1]:null;
@@ -113,7 +121,7 @@ if (process.argv[2] === "system" && process.argv[3] === "scan") {
     try{command.parse(process.argv.slice(4),{from:'user'});const layers=require('./lib/options-env').loadLayers({configPath:command.opts().config,program:command});proxyCache=require('./lib/options-env').applyLayers(command,layers,require('./lib/config').load()).proxyCache;}catch{}
    }
    let noProxyHost=null;try{noProxyHost=new URL(proxyCache).hostname}catch{}
-   reexecWithProxy({proxyUrl:corpProxy,noProxy:noProxyHost,argv:originalArgv});return;
+   reexecWithProxy({proxyUrl:proxyUrl.url,noProxy:noProxyHost,argv:originalArgv});return;
   }
  }
 	require("./lib/cli-image").run(process.argv.slice(4), {}, artifactCommand).catch(err => {
@@ -233,18 +241,19 @@ if (!process.env.__FAD_PROXY_REEXEC__) {
 	const { parseProxyFlag, runtimeSupportsEnvProxy, reexecWithProxy } = require("./lib/cache/proxy-cache");
 	const corpProxy = parseProxyFlag();
 	if (corpProxy) {
-		if (!/^https?:\/\//i.test(corpProxy)) {
-			console.error(chalk.red(`❌  ${process.argv[2] === "serve-cache" ? "--upstream-proxy" : "--proxy"} expects an http(s) URL, got "${corpProxy}"`));
+		const proxyUrl = require("./lib/cache/proxy-cache").normaliseProxyUrl(corpProxy);
+		if (!proxyUrl.url) {
+			console.error(chalk.red(`❌  ${process.argv[2] === "serve-cache" ? "--upstream-proxy" : "--proxy"} expects an http(s) proxy (${proxyUrl.error}), got "${proxyUrl.shown}"`));
 			process.exit(2);
 		}
 		if (!runtimeSupportsEnvProxy()) {
-			console.warn(chalk.yellow(`⚠️  Node ${process.versions.node} ignores HTTP(S)_PROXY for fetch (needs Node >= 24, or bun) — continuing anyway`));
+			console.warn(chalk.yellow(`⚠️  Node ${process.versions.node} ignores HTTP(S)_PROXY for fetch (needs Node 22.21, 24 or later, or bun) — continuing anyway`));
 		}
 		let noProxyHost = null;
 		const pcIdx = process.argv.indexOf("--proxy-cache");
 		const pcUrl = pcIdx > -1 && process.argv[pcIdx + 1] && !process.argv[pcIdx + 1].startsWith("-") ? process.argv[pcIdx + 1] : null;
 		if (pcUrl) { try { noProxyHost = new URL(pcUrl).hostname; } catch { /* ignore */ } }
-		reexecWithProxy({ proxyUrl: corpProxy, noProxy: noProxyHost, argv:originalArgv });
+		reexecWithProxy({ proxyUrl: proxyUrl.url, noProxy: noProxyHost, argv:originalArgv });
 		return; // the child owns the run; this process just relays its exit code
 	}
 }
@@ -770,6 +779,9 @@ try {
 	process.exit(1);
 }
 Object.assign(options, applyLayers(program, _layers, require("./lib/config").load()));
+// A strategy without network (--freshness offline, the configuration's preset) is an --offline run.
+try { require('./lib/freshness/options').applyOfflineStrategy(options); }
+catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exit(2); }
 if (options.prepareOffline) {
 	if (options.importAnonymized || !options.output || options.offline || options.src || options.source) {
 		console.error(chalk.red('❌  cache prepare requires a descriptor and --output, runs online, and cannot be combined with a source path or --import-anonymized.'));
@@ -981,8 +993,14 @@ if (options.failOn != null) {
 		console.error(chalk.red("❌  --fail-on eol needs the end-of-life check: remove --no-eol / -d eol"));
 		process.exit(2);
 	}
+	if (levels.includes("kev") && options.kev === false) {
+		console.error(chalk.red("❌  --fail-on kev needs the exploitation check: remove --no-kev / -d kev"));
+		process.exit(2);
+	}
 	options.failOn = levels.join(",");
 }
+try { require('./lib/freshness/outcome').requiredCapabilities(options.failOnIncomplete); }
+catch (err) { console.error(chalk.red(`❌  ${err.message}`)); process.exit(2); }
 let baselineDoc = null;
 if (options.failOnNew && !options.baseline) {
 	console.error(chalk.red("❌  --fail-on-new requires --baseline <findings.json>"));
@@ -2978,7 +2996,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 				coverage: [...imageState.artifacts.flatMap(a => a.coverage || []), ...appState.coverage],
 				matches: [...cveMatches, ...retireMatches], records: { unrated: [...(recordSummary.unrated || []), ...(imageState.unrated || [])] },
 				options, offline }),
-			policy: require('./lib/freshness/policy').current(), offline, targetName });
+			policy: require('./lib/freshness/policy').current(), offline, targetName, runStart: require('./lib/freshness/record').startedAt() });
 	}
 	// The verification decides completeness: a source's silence is a note, VigieVuln's own failures stay failures
 	// (lib/freshness/from-scan.js settleWarnings). The checked-coordinates table stays in findings.json.

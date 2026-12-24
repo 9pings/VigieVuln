@@ -124,7 +124,9 @@ version (a POM, a checksum, a module path) never expire. `--refresh-after` and `
 duration with its unit (`90s`, `30m`, `6h`, `7d`, `0`, `never`), without key for the families that
 count, or `family=` / `source=` (`--max-age kev=72h`, `--refresh-after nvd=24h,cveproject=never`;
 repeatable). `--refresh-after 0` asks every source again. An explicit `--max-age` is a firm limit,
-offline too. The configuration file can hold the same:
+offline too; a check obtained during the run always counts, a limit of `0` included. The `offline` strategy,
+whatever chose it (`--offline`, `--freshness offline`, the configuration's preset), sends no request at all.
+The configuration file can hold the same, durations written as strings with their unit (a bare number is refused):
 
 ```json
 { "freshness": { "preset": "online", "refreshAfter": { "nvd": "24h" }, "maxAge": { "kev": "72h" } } }
@@ -1085,7 +1087,7 @@ configuration or keys.
 
 | Option | What it does | Default |
 | --- | --- | --- |
-| `--proxy <url>` | Send every request through a corporate HTTP(S) proxy (Node.js 24 or later, or the standalone binary); a `--proxy-cache` URL in the same command bypasses it | — |
+| `--proxy <url>` | Send every request through a corporate HTTP(S) proxy (Node.js 22.21, 24 or later, or the standalone binary); `host:port` without a scheme is `http://host:port`; a `--proxy-cache` URL in the same command bypasses it | — |
 | `--proxy-cache <url\|vigievuln\|default>` | Use a shared cache server or the hosted VigieVuln proxy | — |
 | `--proxy-cache-token <token>` | Token or key for it (or `VIGIEVULN_PROXY_CACHE_TOKEN`) | — |
 | `--set-proxy-cache <…>`, `--unset-proxy-cache`, `--set-proxy-cache-token <token>`, `--unset-proxy-cache-token` | Save or remove the proxy, its key | — |
@@ -1099,9 +1101,13 @@ configuration or keys.
 | `--add-repo <eco> <name> <url>` (`--auth <user:pass>` or `--token <token>`), `--remove-repo <eco> <name>`, `--list-repos` | Save, remove, list registries ([details](#private-registries)) | — |
 
 `HTTPS_PROXY`, `HTTP_PROXY` (either case) and `NO_PROXY` of the environment are honoured as `--proxy` is:
-under Node.js 24 or later the command starts again at once with `NODE_USE_ENV_PROXY=1` (Node's own fetch reads
-them only then), every command included (the watch, its hosted copy and its alerts); the standalone binary
-reads them natively; Node.js 22 ignores them and says so. `NO_PROXY` lists the hosts reached directly
+under Node.js 22.21, 24 or later the command starts again at once with `NODE_USE_ENV_PROXY=1` (Node's own fetch reads
+them only then), with the same Node options (`--max-old-space-size`…), passing on the signals it receives and ending
+as its child ends (the same exit code, or the same signal), every command included (the watch, its hosted copy and
+its alerts); the standalone binary reads them natively; older Node.js releases ignore them and say so. A value
+without a scheme (`proxy.corp:3128`, as curl, apt and pip accept it) is `http://proxy.corp:3128`; a value that is not
+an http(s) proxy (`socks5://…`, not a URL) is left out with a warning, its credentials masked, and the run continues
+without it. `NO_PROXY` lists the hosts reached directly
 (comma-separated names, `.example.com` for a domain and its subdomains, `*` for all), as Node and curl read it.
 `--proxy <url>` wins over the environment. With no network at all (the name resolver or a route cannot be
 reached, before any host answered), a source is retried once after 2 seconds, then every source fails at once
