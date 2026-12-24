@@ -1019,8 +1019,12 @@ stops, unless you also ask for an output, a gate, `--baseline` or `--snyk`. The 
 changed.
 
 **What leaves your machine.** Identity lookups of native binaries and of JARs without
-`pom.properties` send a hash only. `--offline`, `-d binaries`, `-d jars` or `--exclude-path`
-prevent them; `-e` prevents the JAR lookup when it matches the archive's group. Every source:
+`pom.properties` send a hash only. When Maven Central does not know a JAR's hash, the
+coordinates its manifest and file name suggest are checked against Central (a HEAD of their
+POM): one it publishes, the only one, is the JAR's identity; otherwise the JAR is said
+"identity unverified" and is neither queried under a guess nor counted checked. `--offline`,
+`-d binaries`, `-d jars` or `--exclude-path` prevent these requests (offline, saved answers
+are used); `-e` prevents the JAR lookup when it matches the archive's group. Every source:
 [DATA-SOURCES.md](DATA-SOURCES.md).
 
 ### Advisory sources
