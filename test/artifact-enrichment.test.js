@@ -97,7 +97,9 @@ test('NVD confirmed absence is scoped and replayed offline; failed and missing l
   const offline=await run({offline:true,fetcher:()=>{throw Error('network')}});assert.equal(offline.coverage[0].result,'no-match');assert.deepEqual(offline.warnings,[]);
   assert.equal(nvd.hasCachedAbsence(id,{cacheDir:other,offline:true}),false);
   providers.getResource=async()=>new Response('',{status:403});
-  const failed=await run({});assert.equal(failed.coverage[0].execution,'partial');assert.equal(failed.warnings.length,1);
+  // A saved absence is current within its lifetime (not asked again); a lookup that fails with nothing saved stays incomplete.
+  assert.equal((await run({})).coverage[0].result,'no-match');
+  const failed=await run({cacheDir:other});assert.equal(failed.coverage[0].execution,'partial');assert.equal(failed.warnings.length,1);
   const missing=await run({cacheDir:other,offline:true});assert.equal(missing.coverage[0].execution,'partial');assert.equal(missing.warnings.length,1);
  }finally{providers.getResource=original;require('../lib/cache/db').closeCacheDbs();fs.rmSync(cacheDir,{recursive:true,force:true});fs.rmSync(other,{recursive:true,force:true});}
 });
