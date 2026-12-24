@@ -89,3 +89,12 @@ test('a package refresh keeps the date of the full collection; the refresh has i
 	assert.ok(Date.parse(inventoryPackagesDate(refreshed)) >= before - 1000, 'and when the packages were read again');
 	assert.equal(inventoryPackagesDate(full), null);
 });
+
+test('an inventory read from a tree of the shell collector is dated by that collection', t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-watch-shell-date-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const file = path.join(dir, 'inventory.json');
+	fs.writeFileSync(file, JSON.stringify({ schema: 'vigievuln-artifact-inventory/1', generatedAt: '2026-12-24T13:37:00.000Z',
+		targets: [{ id: 'rootfs', inventoryAt: '2026-12-24T12:36:21.000Z', metadata: { collectedAt: '2026-12-24T12:36:21.000Z' } }] }));
+	assert.equal(require('../lib/watch/runner').inventoryDate(file), '2026-12-24T12:36:21.000Z');
+});
