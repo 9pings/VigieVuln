@@ -35,7 +35,7 @@ function assertHashed(html, label) {
 test('assets-files.mjs lists every asset file (regenerate with node lib/reports/assets.js --write)', () => {
 	const written = fs.readFileSync(path.join(REPORTS, 'assets-files.mjs'), 'utf8');
 	assert.equal(written, assets.assetsModule(assets.listAssetFiles()));
-	for (const needed of ['html/app/render.js', 'html/app/style.css', 'status/kit.js', 'fleet/fleet.css', 'templates/builtin/default/template.json', 'templates/builtin/default/alerts/terminal.en.txt', 'templates/builtin/default/logo.jpg'])
+	for (const needed of ['html/app/render.js', 'html/app/style.css', 'status/kit.js', 'fleet/fleet.css', 'templates/builtin/default/template.json', 'templates/builtin/default/alerts/terminal.en.txt', 'templates/builtin/default/logo.png'])
 		assert.ok(assets.listAssetFiles().includes(needed), needed);
 });
 
@@ -84,7 +84,7 @@ test('the standalone executable: lib/reports/ is served from the embedded copies
 	const templates = require('../lib/reports/templates');
 	const loaded = templates.loadTemplate(null, {}, 'en');
 	assert.ok(loaded.ok, loaded.errors.join('; '));
-	assert.ok(loaded.brand.logo.startsWith('data:image/jpeg;base64,'));
+	assert.ok(loaded.brand.logo.startsWith('data:image/png;base64,'));
 	assert.deepEqual(templates.listTemplates().filter(x => x.origin === 'bundled').map(x => [x.name, x.valid, x.description === 'embedded copy']), [['atelier-exemple', true, false], ['default', true, true]]);
 	const { renderHtml } = require('../lib/reports/html');
 	const report = renderHtml([sampleDoc()], { lang: 'fr' }).html;
@@ -98,7 +98,7 @@ test('the standalone executable: lib/reports/ is served from the embedded copies
 	assert.match(status, /vv-embedded-mark/);
 	const target = path.join(dir, 'brand');
 	templates.initTemplate(target);
-	assert.ok(fs.existsSync(path.join(target, 'alerts', 'mail.body.fr.txt')) && fs.existsSync(path.join(target, 'logo.jpg')));
+	assert.ok(fs.existsSync(path.join(target, 'alerts', 'mail.body.fr.txt')) && fs.existsSync(path.join(target, 'logo.png')));
 	assert.ok(templates.loadTemplate(target, {}, 'en').ok);
 	// A file the executable does not carry is missing, not looked up on the build machine.
 	assert.throws(() => embedded.readFileSync(path.join(REPORTS, 'html', 'index.js')), { code: 'ENOENT' });
