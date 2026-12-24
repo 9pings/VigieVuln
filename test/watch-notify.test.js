@@ -181,3 +181,17 @@ test('F16: a --command program that ignores SIGTERM is killed after the grace pe
 	assert.match(r.error, /no answer within 0\.3 s|SIGKILL/);
 	assert.ok(Date.now() - started < 5000, 'not held for ever');
 });
+
+test('a program that cannot even be started fails its channel, never the delivery; Windows batch files are refused by name', async () => {
+	// execFile throws at once for some programs (a NUL in the path; on Windows a .bat or .cmd file, EINVAL).
+	const r = await notify.run('/nowhere/hook\0x', [], { input: '{}', env: process.env, timeout: 1000 });
+	assert.equal(r.ok, false); assert.match(r.error, /^cannot be started: /);
+	const batch = await notify.run('C:\\hooks\\alert\0.cmd', [], { input: '{}', env: process.env, timeout: 1000, platform: 'win32' });
+	assert.deepEqual(batch, { ok: false, error: notify.batchRefusal('C:\\hooks\\alert\0.cmd') });
+	assert.match(notify.batchRefusal('C:\\hooks\\alert.cmd'), /only through cmd\.exe, a shell, .*give an executable \(\.exe\)/);
+	// watch add / update --command: refused before anything is stored.
+	const { resolveProgram } = require('../lib/cli-watch');
+	for (const program of ['C:\\hooks\\alert.cmd', 'C:\\hooks\\ALERT.BAT'])
+		assert.throws(() => resolveProgram(program, { platform: 'win32' }), /^Error: --command: .* is a batch file: Windows runs it only through cmd\.exe/);
+	assert.throws(() => resolveProgram('/nowhere/alert.cmd', { platform: 'linux' }), /no executable program/);
+});

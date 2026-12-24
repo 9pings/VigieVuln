@@ -6,6 +6,7 @@
 - `watch schedule` on Windows refused with a false reason ("the projects watched here are kept in …\AppData\Roaming\VigieVuln\watch, but the user units … would look in …\.config\vigie-vuln\watch: run without overriding HOME"), and `--print` printed systemd units and a crontab line Windows cannot use. It now says that Windows has neither and gives the command line to schedule with the Task Scheduler.
 - macOS: `watch schedule` compared the watch directory with the Linux layout and refused with the same false reason (the entries are in `~/Library/Application Support/VigieVuln/watch`, where the crontab line looks).
 - macOS, Windows: a watch check whose machine slept for hours while it ran was taken for stuck at the next check ("has been running since …, longer than a check can last") and counted as a failed check: the time a lock is held was counted on the monotonic clock only with a Linux boot_id. It is now counted so whenever the lock was written during this boot (boot times read from the uptime, within 5 minutes). On macOS that clock stops during sleep; whether it does on Windows was not verified.
+- Windows: `watch add|update --command` accepted a `.bat` or `.cmd` file, which Node starts only through cmd.exe: every delivery then failed with `spawn EINVAL`, and that error failed the channels not tried yet in that delivery (mail, webhook). Such a file is now refused when the entry is set, with the reason; a program that cannot be started at all fails its own channel only, the alert staying pending for it.
 
 ## [1.6.0] — 2026-12-24
 
