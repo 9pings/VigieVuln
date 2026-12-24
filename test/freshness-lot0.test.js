@@ -10,6 +10,7 @@ const path = require('node:path');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vv-lot0-'));
 const DAY = 86400000;
+// The cache databases are closed before their directory is removed: Windows refuses to delete an open file (EBUSY).
 
 test('EPSS: saved scores past their lifetime stay the answer when the refresh fails', async () => {
 	const dir = tmp();
@@ -28,7 +29,7 @@ test('EPSS: saved scores past their lifetime stay the answer when the refresh fa
 		const after = createCacheRepository(dir).get('catalogue', 'epss').value;
 		assert.equal(after.entries['CVE-9999-10001'].score, 0.42);
 		assert.ok(after.meta.fetchedAt <= savedAt);
-	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
+	} finally { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('KEV: a failed refresh falls back to the saved catalogue, dated', async () => {
@@ -43,7 +44,7 @@ test('KEV: a failed refresh falls back to the saved catalogue, dated', async () 
 		await enrichKev(matches, { cacheDir: dir, offline: false, fetcher: async () => { throw new Error('down'); }, onChecked: c => checked.push(c) });
 		assert.equal(matches[0].cve.kev, true);
 		assert.deepEqual(checked, [{ source: 'kev', checkedAt: savedAt }]);
-	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
+	} finally { require('../lib/cache/db').closeCacheDbs(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('npm registry metadata that could not be read is a note on maintenance, never a failed advisory source', () => {
