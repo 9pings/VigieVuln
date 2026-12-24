@@ -20,3 +20,5 @@ lib/reports/templates/builtin/**/*.json text eol=lf
 lib/reports/assets-files.mjs text eol=lf
 # The expected output of `report templates validate`, compared line by line.
 test/fixtures/report-templates/rejected-example/validation-output.txt text eol=lf
+# Shell scripts run by sh/dash/busybox (the collector is copied to Unix hosts as is): LF on every platform.
+*.sh text eol=lf
