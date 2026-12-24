@@ -281,3 +281,30 @@ test('shell collector: system scan accepts the archive offline and inventories t
   assert.equal(target.distribution.codename, 'bookworm');
   assert.deepEqual(target.deps.filter(p => p.manager === 'dpkg').map(p => p.name).sort(), ['libc6', 'openssl', 'tzdata']);
 });
+
+test('shell collector: the scan of a collected tree is dated by the collection and named by --hostname', {skip: !posixHost}, async t => {
+  const d = temp(t), root = hostRoot(d, {projects:false}), named = path.join(d, 'named.tar.gz'), plain = path.join(d, 'plain');
+  assert.equal(collect(['sh'], ['-o', named, '--hostname'], {root}).status, 0);
+  assert.equal(collect(['sh'], ['-d', plain], {root}).status, 0);
+  const manifest = (await entries(fs.readFileSync(named))).get('./vigievuln-collect.txt').body;
+  const date = /^date: (.+)$/m.exec(manifest)[1], hostname = /^hostname: (.+)$/m.exec(manifest)[1];
+  // Read later than it was collected: the inventory keeps the collection's date.
+  fs.writeFileSync(path.join(plain, 'vigievuln-collect.txt'), fs.readFileSync(path.join(plain, 'vigievuln-collect.txt'), 'utf8').replace(/^date: .+$/m, 'date: 2026-11-02T03:17:00Z'));
+  const inventory = async input => {
+    const out = path.join(d, `inv-${path.basename(input)}.json`);
+    const r = spawnSync(process.execPath, [cli, 'system', 'collect', input, '-o', out], {cwd, encoding:'utf8', timeout:60000,
+      env: {...process.env, HOME:d, USERPROFILE:d, NO_COLOR:'1', XDG_CONFIG_HOME:'', XDG_CACHE_HOME:''}});
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    return JSON.parse(fs.readFileSync(out, 'utf8')).targets[0];
+  };
+  const a = await inventory(named), b = await inventory(plain);
+  assert.equal(a.inventoryAt, new Date(date).toISOString());
+  assert.equal(a.metadata.hostname, hostname);
+  assert.equal(require('../lib/artifacts/system-report').targetName(a), hostname);
+  assert.equal(b.inventoryAt, '2026-11-02T03:17:00.000Z');
+  assert.equal(b.metadata.hostname, undefined, 'no host name without --hostname');
+  // A date that does not parse, or lies in the future, is left out: the tree is dated when it is read.
+  const {shellCollection} = require('../lib/system-inventory/collect');
+  assert.equal(shellCollection('date: 2026-13-45T99:00:00Z\n'), null);
+  assert.equal(shellCollection('date: 2999-01-01T00:00:00Z\nhostname: -bad\n'), null);
+});
