@@ -456,3 +456,21 @@ test('V4: an offline check against saved data older than the last check resolves
 	const newer = await checkEntry(settings, { notify: false, injected: { runScan: withChecks([], 'offline', 21) } });
 	assert.deepEqual(newer.events.map(e => e.type), ['resolved']);
 });
+
+test('status: a check whose verification is complete but whose collection was partial is "incomplete", with its reason', async t => {
+	entry(t);
+	const at = new Date().toISOString();
+	const verification = { state: 'complete', asOf: at, coordinates: { total: 1, verified: 1, unverified: 0, notCheckable: 0 }, unverified: [],
+		units: [{ id: 'a@1', kind: 'npm', state: 'verified', checks: { osv: at }, by: 'osv', at }] };
+	const runScan = async (settings, { out }) => {
+		const d = doc([], { verification });
+		fs.mkdirSync(out, { recursive: true });
+		fs.writeFileSync(path.join(out, 'findings.json'), JSON.stringify(d));
+		return { doc: d, inventory: null, collectedAt: at, incomplete: ['the collection was partial: cannot read /var/lib/dpkg/status.d'], failure: null, log: path.join(out, 'check.log') };
+	};
+	await checkEntry(store.readSettings('system', 'db'), { injected: { runScan } });
+	await checkEntry(store.readSettings('system', 'db'), { injected: { runScan } });
+	const s = require('../lib/watch/status').buildStatus({ nextRun: () => null }).entries.find(e => e.name === 'db');
+	assert.equal(s.lastCheck.result, 'incomplete');
+	assert.match(s.lastCheck.reason, /the collection was partial/);
+});

@@ -140,3 +140,27 @@ test('the statement holds in three lines at most, and uses none of the words wit
 		assert.doesNotMatch(text, /stale|périmé|\bdaté|may be missing|peuvent manquer|incomplete|incomplet|\bfiable|\breliable/i, text);
 	}
 });
+
+test('every package past the user\'s own limit: its results are given, never "not checked" (target state beyond-limit, the badge, the terminal)', () => {
+	const units = ['a', 'b'].map(n => ({ ...unit(n, 'system', { osv: NOW - 5 * H }), artifactTargetId: 'host-1' }));
+	const v = build({ units, offline: true, targetName: () => 'host' }, P.resolve({ preset: 'offline', maxAge: '1h' }));
+	assert.equal(v.nothingChecked, false);
+	assert.deepEqual(v.targets.map(t => [t.state, t.unverified, t.since]), [['beyond-limit', 2, new Date(NOW - 5 * H).toISOString()]]);
+	assert.equal(statement(v, { lang: 'en' }).label, 'Beyond the limit asked for · data of 2026-12-22');
+	assert.equal(statement(v, { lang: 'fr' }).label, 'Au-delà de la limite demandée · données du 2026-12-22');
+	const lines = [], artifact = { id: 'host-1', kind: 'rootfs', distribution: { id: 'debian', versionId: '13' }, metadata: {}, components: [] };
+	const { systemSummary } = require('../lib/findings/system-summary');
+	const sys = systemSummary({ cveMatches: [], projectInfo: { artifacts: [artifact], verification: v } }).systems[0];
+	assert.notEqual(sys.state, 'not-assessed');
+	assert.equal(sys.notAssessed, undefined);
+	const log = console.log;
+	console.log = (...a) => lines.push(a.join(' '));
+	try { require('../lib/reports/terminal').printSystemTargets({ artifacts: [artifact], matches: [], verification: v, name: () => 'host' }); }
+	finally { console.log = log; }
+	const text = lines.join('\n').replace(/\x1b\[[0-9;]*m/g, '');
+	assert.doesNotMatch(text, /no package checked/);
+	assert.match(text, /beyond the limit asked for — 2 packages, results from the data of 2026-12-22/);
+	// The watch status of such a check: incomplete, never "not assessed".
+	const nothing = build({ units: [{ ...units[0], checks: {} }], offline: true }, P.resolve({ preset: 'offline' }));
+	assert.equal(nothing.targets[0].state, 'none', 'nothing saved at all is still "not checked"');
+});
