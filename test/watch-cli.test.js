@@ -20,7 +20,8 @@ async function fixture(t) {
 	const packages = version => fs.writeFileSync(path.join(root, 'var/lib/dpkg/status'), `Package: specimen\nStatus: install ok installed\nVersion: ${version}\nArchitecture: amd64\nSource: specimen-src (${version})\n\n`);
 	packages('1.0-1');
 	const env = { ...process.env, HOME: home, USERPROFILE: home, NO_COLOR: '1', FORCE_COLOR: '0', FAD_CHECKER_ENV: '',
-		VIGIEVULN_ENV: `--offline --no-distro-advisories --no-gcve --cache-dir ${cache}`, HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9' };
+		// Quoted: VIGIEVULN_ENV is split like a shell line, where a backslash escapes (a Windows path).
+		VIGIEVULN_ENV: `--offline --no-distro-advisories --no-gcve --cache-dir '${cache}'`, HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9' };
 	const run = (args, extra = {}) => spawnSync(process.execPath, [CLI, ...args], { cwd: home, encoding: 'utf8', timeout: 120000, env: { ...env, ...extra } });
 	const seed = async fixed => {
 		const store = require('../lib/advisories/store').openAdvisoryStore({ cacheDir: cache });
