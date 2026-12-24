@@ -17,6 +17,9 @@ const lockFile = () => path.join(store.entryDir('system', 'db'), 'lock');
 // A pid no process has: above the kernel's pid_max.
 const DEAD = 2 ** 30;
 const age = (file, ms) => { const at = new Date(Date.now() - ms); fs.utimesSync(file, at, at); };
+// Linux reads the start time of a process (/proc): a live owner is known by it, whatever its lock's age.
+// Elsewhere (macOS, Windows, hidepid) the heartbeat decides (V9).
+const startTimeReadable = (() => { try { return !!fs.readFileSync(`/proc/${process.pid}/stat`, 'utf8'); } catch { return false; } })();
 
 test('the lock of an entry: a fresh lock is never taken over, even empty or of a dead process; a stale one is', async t => {
 	root(t);
@@ -34,9 +37,11 @@ test('the lock of an entry: a fresh lock is never taken over, even empty or of a
 	assert.equal(typeof release, 'function');
 	const owner = JSON.parse(fs.readFileSync(lockFile(), 'utf8'));
 	assert.equal(owner.pid, process.pid); assert.match(owner.token, /^[0-9a-f]{32}$/);
-	// A live owner keeps its lock, however old.
+	// A live owner keeps its lock, however old; without a start time, one that has not renewed it for
+	// 24 hours is not its owner any more (its pid was given to another process).
 	age(lockFile(), 24 * 3600000);
-	assert.equal(store.lock('system', 'db'), null);
+	if (startTimeReadable) assert.equal(store.lock('system', 'db'), null);
+	else { const taken = store.lock('system', 'db'); assert.equal(typeof taken, 'function', 'not renewed: taken over'); taken(); }
 	// Releasing removes only the lock this check holds.
 	fs.writeFileSync(lockFile(), JSON.stringify({ ...owner, token: 'b'.repeat(32) }));
 	release();
@@ -72,7 +77,10 @@ test('a lock written during another boot is taken over, even when its pid now na
 	fs.mkdirSync(path.dirname(lockFile()), { recursive: true });
 	// After a reboot, the pid of the check that held the lock is this test's (no start time recorded:
 	// macOS, Windows or hidepid, where /proc cannot tell the processes apart).
-	fs.writeFileSync(lockFile(), JSON.stringify({ pid: process.pid, boot: '00000000-0000-4000-8000-000000000000', token: 'd'.repeat(32), at: new Date(Date.now() - 3600000).toISOString() }));
+	// Another boot, told the way this machine tells its boots: a boot_id (Linux), else a boot time a day earlier.
+	const here = store.bootIdentity();
+	const other = /^at:\d+$/.test(here || '') ? `at:${Number(here.slice(3)) - 86400}` : '00000000-0000-4000-8000-000000000000';
+	fs.writeFileSync(lockFile(), JSON.stringify({ pid: process.pid, boot: other, token: 'd'.repeat(32), at: new Date(Date.now() - 3600000).toISOString() }));
 	age(lockFile(), 10 * 60000);
 	const release = store.lock('system', 'db');
 	assert.equal(typeof release, 'function', 'another boot: its owner is gone');
@@ -136,6 +144,19 @@ test('V9: without a process start time, the heartbeat decides: a reused pid is n
 	const release = store.lock('system', 'db');
 	assert.equal(typeof release, 'function');
 	release();
+});
+
+test('V12: the time a lock is held is monotonic within one boot, boot_id or boot time; the wall clock otherwise', () => {
+	const mono = Number(process.hrtime.bigint() / 1000000n), now = Date.now();
+	const owner = boot => ({ pid: process.pid, boot, mono: mono - 60000, at: new Date(now - 14 * 3600000).toISOString() });
+	const uuid = '11111111-1111-4111-8111-111111111111';
+	const about = (ms, expected) => Math.abs(ms - expected) < 5000;
+	assert.ok(about(store.heldMs(owner(uuid), now, uuid), 60000), 'one boot_id: monotonic');
+	assert.ok(about(store.heldMs(owner('at:1000000'), now, 'at:1000120'), 60000), 'boot times within the slack (macOS, Windows): monotonic');
+	assert.ok(about(store.heldMs(owner('at:1000000'), now, 'at:1090000'), 14 * 3600000), 'another boot time: the wall clock');
+	assert.ok(about(store.heldMs(owner(uuid), now, '22222222-2222-4222-8222-222222222222'), 14 * 3600000), 'another boot_id: the wall clock');
+	assert.ok(about(store.heldMs(owner('at:1000000'), now, uuid), 14 * 3600000), 'boots told apart differently: the wall clock');
+	assert.ok(about(store.heldMs(owner(undefined), now, uuid), 14 * 3600000), 'a lock of an earlier release: the wall clock');
 });
 
 test('V9: a held lock is renewed (heartbeat) while its owner lives', async t => {
