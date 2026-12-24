@@ -1399,8 +1399,14 @@ the link and a warning says how to finish the move (move the files, or keep the 
 `VIGIEVULN_CACHE_DIR`, then remove the link). An old folder that `VIGIEVULN_CONFIG_DIR` or
 `VIGIEVULN_CACHE_DIR` points to (or into), such as `VIGIEVULN_CONFIG_DIR=~/.vigie-vuln` to keep the old
 place, is in use: it is never renamed nor deleted, and only the items whose directory lies elsewhere
-move out of it. Old folders that belong to another user (root run with the user's `HOME`, `sudo -E`)
-are not moved and nothing is created in that home: run VigieVuln as that user to move them. A
+move out of it (paths compared by their real paths: a home reached through a link, `/home` →
+`/var/home`, and an override given by the real path name one folder). What a run with such overrides kept
+in `~/.vigie-vuln` (`session/`, `proxy-scopes/`, `serve-cache/`) moves as the other items once the overrides
+are gone; a `~/.vigievuln` in use as the cache directory gives only its `account-session.json`. A relative
+link (stow) is written again from its new place; a relative link into the folder being removed is refused
+with a warning, and that item read where it is. Old folders that belong to another user (root run with the
+user's `HOME`, `sudo -E`) are not moved and nothing is created in that home at startup, the cache directory
+included: run VigieVuln as that user to move them. A
 cache or configuration directory that cannot be used (created by root, a link in place of the cache
 directory, an unwritable home, an unreadable `config.json`) stops the command with exit code 2 and a
 message naming it and `VIGIEVULN_CACHE_DIR` / `VIGIEVULN_CONFIG_DIR`. A failure of the move never

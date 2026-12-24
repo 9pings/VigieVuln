@@ -143,3 +143,85 @@ test('R10, R20: a directory that cannot be used stops the start-up with a messag
 	assert.match(r.stderr, /VIGIEVULN_CACHE_DIR/);
 	assert.doesNotMatch(r.stderr, /\n\s+at /);
 });
+
+// Review r4, finding 10.
+test('a home reached through a link, the overrides given by its real path: the folder in use is kept, at every run', posix, t => {
+	const h = home(t), real = path.join(h, 'var-home'), link = path.join(h, 'home');
+	fs.mkdirSync(real); fs.symlinkSync(real, link);
+	const root = oldPlaceInUse(real), before = snapshot(root), lines = [];
+	const env = { VIGIEVULN_CONFIG_DIR: root, VIGIEVULN_CACHE_DIR: root };
+	for (let run = 0; run < 2; run++) {
+		const result = migrateHome({ homeDir: link, env, platform: 'linux', notify: l => lines.push(l) });
+		assert.deepEqual([result.moved, result.removed, result.setAside], [[], [], []], `run ${run}`);
+	}
+	assert.deepEqual(snapshot(root), before, 'the session and the proxy caches are still there');
+	assert.deepEqual(lines, [], 'no "moved" line at every run');
+});
+
+test('overrides on ~/.vigie-vuln one run, gone the next (cron, an IDE): the session and the proxy caches kept there move, never deleted', posix, t => {
+	const h = home(t), root = oldPlaceInUse(h);
+	migrateHome({ homeDir: h, env: { VIGIEVULN_CONFIG_DIR: root, VIGIEVULN_CACHE_DIR: root }, platform: 'linux', notify: () => {} });
+	const result = migrateHome({ homeDir: h, env: {}, platform: 'linux', notify: () => {} });
+	const config = path.join(h, '.config', 'vigie-vuln'), cache = path.join(h, '.cache', 'vigie-vuln');
+	assert.equal(read(path.join(config, 'session', 'account-session.json')), '{"token":"t"}');
+	assert.equal(fs.statSync(path.join(config, 'session')).mode & 0o777, 0o700);
+	assert.equal(read(path.join(cache, 'proxy-scopes', 'abc', 'origin.json')), '{"origin":"https://proxy.example"}');
+	assert.equal(read(path.join(cache, 'serve-cache', 'cache.sqlite')), 'served');
+	assert.equal(read(path.join(cache, 'cache.sqlite')), 'sqlite-main');
+	assert.ok(!fs.existsSync(root) && !fs.existsSync(root + '.migrating'));
+	assert.deepEqual(result.removed, [root]);
+});
+
+test('VIGIEVULN_CACHE_DIR=~/.vigievuln: that folder is never moved nor deleted; only its account session moves', posix, t => {
+	const h = home(t), folder = path.join(h, '.vigievuln');
+	write(path.join(folder, 'account-session.json'), '{"token":"t"}', 0o600);
+	write(path.join(folder, 'other-cache-file'), 'cache');
+	const env = { VIGIEVULN_CACHE_DIR: folder };
+	for (let run = 0; run < 2; run++) {
+		migrateHome({ homeDir: h, env, platform: 'linux', notify: () => {} });
+		write(path.join(folder, 'proxy-scopes', 'scope-db'), 's');
+		assert.equal(read(path.join(folder, 'other-cache-file')), 'cache', `run ${run}`);
+		assert.equal(read(path.join(folder, 'proxy-scopes', 'scope-db')), 's');
+	}
+	const session = path.join(h, '.config', 'vigie-vuln', 'session', 'account-session.json');
+	assert.equal(read(session), '{"token":"t"}');
+	assert.equal(fs.statSync(session).mode & 0o777, 0o600);
+	assert.ok(!fs.existsSync(path.join(folder, 'account-session.json')));
+});
+
+test('a relative link (stow) is written again from its new place; one into the folder the move removes is refused, said, and still read', posix, t => {
+	const h = home(t);
+	write(path.join(h, 'dotfiles', 'vv.json'), '{"nvd_api_key":"k"}');
+	fs.mkdirSync(path.join(h, '.vigie-vuln'));
+	fs.symlinkSync('../dotfiles/vv.json', path.join(h, '.vigie-vuln', 'config.json'));
+	write(path.join(h, 'shared', 's.json'), '{"s":1}');
+	fs.mkdirSync(path.join(h, '.vigie-vuln', 'watch', 'projects'), { recursive: true });
+	fs.symlinkSync('../../../shared/s.json', path.join(h, '.vigie-vuln', 'watch', 'projects', 's.json'));
+	migrateHome({ homeDir: h, env: {}, platform: 'linux', notify: () => {} });
+	const config = path.join(h, '.config', 'vigie-vuln');
+	assert.equal(read(path.join(config, 'config.json')), '{"nvd_api_key":"k"}', 'the link still reaches its file');
+	assert.ok(!path.isAbsolute(fs.readlinkSync(path.join(config, 'config.json'))), 'relative still');
+	assert.equal(read(path.join(config, 'watch', 'projects', 's.json')), '{"s":1}');
+	const other = home(t), lines = [];
+	write(path.join(other, '.vigie-vuln', 'real.json'), '{"k":1}');
+	fs.symlinkSync('real.json', path.join(other, '.vigie-vuln', 'config.json'));
+	const result = migrateHome({ homeDir: other, env: {}, platform: 'linux', notify: l => lines.push(l) });
+	assert.ok(result.postponed.some(p => p.name === 'config'));
+	assert.match(lines.join('\n'), /is a relative link to .*real\.json, inside a folder this move removes/);
+	assert.equal(read(dirs.configFile({ home: other, env: {}, platform: 'linux' })), '{"k":1}', 'this run reads it where it is');
+	assert.ok(!fs.existsSync(path.join(other, '.config', 'vigie-vuln', 'config.json')), 'never a dangling link');
+});
+
+test('old folders of another user: the startup creates nothing in that home, the cache directory included', posix, t => {
+	const h = home(t);
+	write(path.join(h, '.vigie-vuln', 'config.json'), '{}');
+	const uid = process.getuid;
+	process.getuid = () => fs.statSync(path.join(h, '.vigie-vuln')).uid + 1;
+	t.after(() => { process.getuid = uid; });
+	const errors = [], write2 = process.stderr.write;
+	process.stderr.write = line => { errors.push(String(line)); return true; };
+	try { require('../lib/cache/startup').prepareDirectCache({ homeDir: h, env: {}, platform: 'linux' }); }
+	finally { process.stderr.write = write2; }
+	assert.deepEqual(fs.readdirSync(h), ['.vigie-vuln']);
+	assert.match(errors.join(''), /belongs to another user/);
+});
