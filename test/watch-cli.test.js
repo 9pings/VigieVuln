@@ -286,7 +286,7 @@ test('one damaged entry never stops the checks of the others', async t => {
 	assert.match(r.stderr, /defaults\.json could not be read .* set aside/);
 	assert.match(r.stderr, /pending[\\/]0{32}\.json could not be read .* set aside/);
 	// V2: never a silent new baseline: the copy written with the state is read.
-	assert.match(r.stderr, /b\/state\.json could not be read; its copy state\.json\.bak .* is used/);
+	assert.match(r.stderr, /b[\\/]state\.json could not be read; its copy state\.json\.bak .* is used/);
 	assert.doesNotMatch(r.stdout, /b: baseline recorded/);
 	assert.match(r.stdout, /b: nothing new at high or above/, 'b is compared with its last check');
 	assert.match(r.stdout, /c: nothing new at high or above/, 'c, after the damaged ones, is checked');
