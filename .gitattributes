@@ -16,3 +16,7 @@ lib/reports/fleet/*.js text eol=lf
 lib/reports/fleet/*.css text eol=lf
 lib/reports/templates/builtin/**/*.txt text eol=lf
 lib/reports/templates/builtin/**/*.json text eol=lf
+# Generated with LF (node lib/reports/assets.js --write) and compared with what the generator writes.
+lib/reports/assets-files.mjs text eol=lf
+# The expected output of `report templates validate`, compared line by line.
+test/fixtures/report-templates/rejected-example/validation-output.txt text eol=lf
