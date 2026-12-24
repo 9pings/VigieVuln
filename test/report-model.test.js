@@ -91,3 +91,23 @@ test('several documents: a target named like its document is not prefixed with t
 	assert.deepEqual(core.targets.map(t => t.name), ['nginx:1.24.0', 'nginx:1.24.0 · web', 'host-a · debian:12', 'host-a · web']);
 	assert.equal(core.title, 'nginx:1.24.0, host-a');
 });
+
+test('a collected host: its lockfile packages are named as packages, its projects and the host by their names', () => {
+	// What `system collect /` writes: lockfile occurrences keyed by file (lib/cli-collect.js), a project found on the
+	// host without a name of its own, the host name of the live system.
+	const id = 'rootfs-inventory:sha256:abc', key = k => JSON.stringify(k);
+	const npm = { ecosystem: 'npm', namespace: '', name: 'minimist', version: '1.2.5', scope: 'transitive', provenance: 'lockfile', artifactTargetId: id,
+		manifestPath: 'srv/shop/yarn.lock', artifactPath: 'srv/shop/yarn.lock', coordKey: `artifact:${id}:${key(['lockfile', 'srv/shop/yarn.lock', 'npm', '', 'minimist', '1.2.5', false])}`, systemApplicationIds: [`${id}:project:srv/shop`] };
+	const maven = { ...npm, ecosystem: 'maven', namespace: 'org.yaml', name: 'snakeyaml', version: '1.30', manifestPath: 'srv/api/pom.xml', artifactPath: 'srv/api/pom.xml',
+		coordKey: `artifact:${id}:${key(['lockfile', 'srv/api/pom.xml', 'maven', 'org.yaml', 'snakeyaml', '1.30', false])}`, systemApplicationIds: [`${id}:project:srv/api`] };
+	const app = dir => ({ id: `${id}:project:${dir}`, type: 'project', root: dir, scanContext: 'installation', evidence: [] });
+	const artifact = { id, kind: 'rootfs', metadata: { source: '/', hostname: 'web01', systemApplications: { applications: [app('srv/shop'), app('srv/api')],
+		inventory: [{ id: `${id}:project:srv/shop:project`, applicationId: `${id}:project:srv/shop`, kind: 'project', path: 'srv/shop', name: 'shop-web' }], relations: [] } } };
+	const plan = require('../lib/findings/remediation-plan').buildRemediationPlan({ projectInfo: { artifacts: [artifact] }, artifacts: [artifact],
+		cveMatches: [{ dep: npm, cve: { id: 'CVE-2021-44906', severity: 'CRITICAL', fixVersion: '1.2.6' } }, { dep: maven, cve: { id: 'CVE-2022-1471', severity: 'HIGH', fixVersion: '2.0' } }] });
+	assert.deepEqual(plan.owners.map(o => o.name).sort(), ['api', 'shop-web', 'web01']);
+	const doc = { schema: 'fad-findings/1', generatedAt: '2026-12-24T00:00:00Z', project: { name: 'host.json' }, artifacts: [artifact], remediation: plan, dependencies: [], summary: {} };
+	const { core } = buildReportModel([doc]);
+	assert.deepEqual(core.actions.map(a => a.comp).sort(), ['minimist', 'org.yaml:snakeyaml']);
+	assert.deepEqual(core.targets.map(t => t.name).sort(), ['api', 'shop-web', 'web01']);
+});
