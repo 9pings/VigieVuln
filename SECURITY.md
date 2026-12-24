@@ -8,7 +8,7 @@ If that isn't available to you, email `pp9Ping@gmail.com` with `vigievuln securi
 subject.
 
 Please don't open a public issue for a vulnerability. This is a single-maintainer project —
-expect a first response within **7 days**, and a fix or a plan within **30 days** for anything
+expect a first response within **3 days**, and a fix or a plan within **3 days** for anything
 confirmed. Credit is given in the release notes unless you'd rather stay anonymous.
 
 Findings *about your own dependencies* that vigievuln reported are not vulnerabilities in
