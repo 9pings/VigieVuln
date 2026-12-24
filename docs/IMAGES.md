@@ -305,8 +305,9 @@ not listed.
 - Wolfi publishes some software as one package per release line (`openssl-4.0` beside `openssl`,
   `glibc-2.43` and `glibc-2.44` instead of `glibc`) and records later fixes under those names only.
   A CVE fixed under `<origin>-X.Y` is reported for an installed package whose origin states nothing
-  for it (no fix, no "not affected"), when no line states it not affected and the CVE record's
-  affected range covers the installed upstream version. Its status reads "Fixed in the renamed
+  for it (no fix, no "not affected"), when the CVE record's affected range covers the installed
+  upstream version (another line's "not affected" speaks of that line only; an affected entry
+  restricted to another platform does not count, one whose platform cannot be placed decides nothing). Its status reads "Fixed in the renamed
   package openssl-4.0 4.0.2-r0": no update of the installed package closes it, the update advice
   says to install the renamed package. A record the local CVE list lacks makes the scan refresh the
   list once (online, without a relay); one it cannot evaluate is listed as undetermined, never reported.
