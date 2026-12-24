@@ -182,3 +182,24 @@ test('watch and diff: one event per vulnerability of the image, naming its platf
 	assert.deepEqual((delta.events[0] || delta.unassessed[0]).platforms, ['linux/amd64', 'linux/arm64', 'linux/386']);
 	assert.equal(delta.summary.unchanged, 2, 'unchanged findings of the image, not of each platform');
 });
+
+test('"Apply the system package updates" counts the CVEs it closes: the system packages\' own fixes, never an application\'s library', () => {
+	const T = 'host-1';
+	const libc = pkg(T, 'libc6', '2.41-1', 'glibc');
+	const stdlib = { ecosystem: 'go', name: 'stdlib', artifactId: 'stdlib', version: '1.20', artifactTargetId: T, coordKey: `artifact:${T}:go:stdlib:1.20:/opt/a`, manifestPaths: ['/opt/a'], artifactPath: '/opt/a' };
+	const lodash = { ecosystem: 'npm', name: 'lodash', artifactId: 'lodash', version: '4.0.0', artifactTargetId: T, coordKey: `artifact:${T}:npm:lodash:4.0.0`, manifestPaths: ['/opt/app/node_modules/lodash/package.json'], artifactPath: '/opt/app/node_modules/lodash/package.json' };
+	const matches = [m(libc, 'CVE-2026-9001', { fixVersion: '2.41-2', severity: 'LOW' }), m(stdlib, 'CVE-2026-9002', { fixVersion: '1.21', severity: 'CRITICAL', kev: true }), m(lodash, 'CVE-2026-9003', { fixVersion: '4.17.21' })];
+	const artifacts = [{ id: T, kind: 'rootfs', distribution: { id: 'debian', versionId: '13', name: 'Debian GNU/Linux 13 (trixie)' },
+		metadata: { source: 'host', systemApplications: { applications: [], inventory: [], relations: [] } }, components: [libc], coverage }];
+	const payload = { cveMatches: matches, artifacts, projectInfo: { artifacts, src: '(artifact inventory)' }, eolResults: [], warnings: [] };
+	payload.warnings.push(...applyExposure(payload).notes);
+	const doc = buildFindings(payload);
+	const change = doc.remediation.owners[0].changes.find(c => c.kind === 'system-packages');
+	assert.deepEqual(change.cveIds, ['CVE-2026-9001']);
+	const { core } = buildReportModel([doc]);
+	const action = core.actions.find(a => a.kind === 'system-packages');
+	assert.equal(action.n, 1, 'one CVE: the Go standard library and the npm package are not updated by apt');
+	assert.equal(action.sev, 3, 'its worst severity is the LOW one it closes, not the critical of the Go binary');
+	assert.deepEqual(action.f.map(i => core.dict.adv[core.F.a[i]]), ['CVE-2026-9001']);
+	assert.deepEqual(action.xp, []);
+});
