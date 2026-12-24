@@ -69,3 +69,14 @@ test('outdated includes prerelease to stable upgrades, but never ranks build met
  assert.equal(packumentToFindings({'dist-tags':{latest:'1.0.0-rc.1'},versions:{}},dep('lib','1.0.0')).outdated,null);
  assert.equal(packumentToFindings({'dist-tags':{latest:'1.0.0+build.2'},versions:{}},dep('lib','1.0.0+build.1')).outdated,null);
 });
+
+// defectdojo (comparison bench, 2026-12-24): flot-axis resolved from github.com/markrcote/flot-axislabels was advised
+// to "upgrade" to 0.0.1-security, npm's placeholder for the removed registry squat of the same name.
+test("npm's security placeholder is never a release to move to, and a dependency resolved outside the registry is not compared with it", async () => {
+	const placeholder = { "dist-tags": { latest: "0.0.1-security" }, versions: { "0.0.1-security": {} }, time: { "0.0.1-security": "2023-08-01T00:00:00Z" } };
+	assert.equal(packumentToFindings(placeholder, dep("flot-axis", "0.0.0")).outdated, null);
+	const { checkNpmRegistryDeps } = require("../lib/codecs/npm/registry");
+	const forge = { ...dep("flot-axis", "0.0.0"), name: "flot-axis", resolved: "https://codeload.github.com/markrcote/flot-axislabels/tar.gz/a2c2f2e" };
+	const result = await checkNpmRegistryDeps(new Map([["npm:flot-axis", forge]]), { offline: true, allLibs: true, onProgress: () => {} });
+	assert.deepEqual([result.outdated, result.deprecated, result.private], [[], [], []]);
+});

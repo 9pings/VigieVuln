@@ -151,6 +151,9 @@ test("pypi codec: detects + collects pyproject.toml (no lockfile)", async () => 
 	assert.ok(!deps.has("pypi:flask"));                                   // range skipped
 	const w = warnings.find(x => x.type === "no-lockfile");
 	assert.ok(w && /pyproject\.toml/.test(w.message));
+	// Without a lock the packages these require are not resolved: the note says they are not assessed (defectdojo, ecdsa
+	// CVE-2024-23342 through python-jose, comparison bench 2026-12-24).
+	assert.match(w.message, /transitive dependencies\) are not resolved, hence not assessed/);
 });
 test("pypi codec: --ignore-test drops dev groups from pyproject", async () => {
 	const { deps } = await pypi.collect(F("python-pyproject"), { ignoreTest: true });
