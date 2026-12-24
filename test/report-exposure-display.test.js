@@ -300,3 +300,15 @@ test('a clean image of three platforms is one image named with its platforms, ne
 	assert.equal(core.lanes.system.units, 1);
 	assert.deepEqual(core.lanes.system.platformGroups.map(g => [g.name, g.n]), [['app:1.0', 3]]);
 });
+
+test('a library of a multi-platform image is counted by the rule of a single-platform one: once per place, the platforms once', () => {
+	const { summarizeFindings } = require('../lib/findings/summary');
+	const lib = (t, where) => ({ ecosystem: 'npm', name: 'lodash', artifactId: 'lodash', version: '4.0.0', artifactTargetId: t, coordKey: `artifact:${t}:npm:lodash:4.0.0:${where}`, manifestPaths: [where], artifactPath: where });
+	const one = [{ id: 'oci:a', kind: 'image', metadata: { reference: 'app:1', tags: ['app:1'], platform: { os: 'linux', architecture: 'amd64' } } }];
+	const two = [...one, { id: 'oci:b', kind: 'image', metadata: { reference: 'app:1', tags: ['app:1'], platform: { os: 'linux', architecture: 'arm64' } } }];
+	const places = ['/app/node_modules/lodash/package.json', '/opt/tool/node_modules/lodash/package.json'];
+	const single = places.map(p => m(lib('oci:a', p), 'CVE-2026-0600'));
+	const multi = two.flatMap(a => places.map(p => m(lib(a.id, p), 'CVE-2026-0600')));
+	assert.equal(summarizeFindings(single, { artifacts: one }).total, 2);
+	assert.equal(summarizeFindings(multi, { artifacts: two }).total, 2, 'two places, the platforms once');
+});
