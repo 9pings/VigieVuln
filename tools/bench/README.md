@@ -268,7 +268,13 @@ VigieVuln's own report lists the advisory for that package as an observation, wi
 status and reason it states (`advisoryObservations`: a kernel advisory attached to a package
 of header files, a status the distribution has not decided), or keeps a finding in `cve[]` set
 aside with its `suppressionStatus` and `suppressedReason` (an older kernel that does not run,
-a CVE the distribution dismisses, a package from another archive no record decides); the bench
+a CVE the distribution dismisses, a package from another archive no record decides), or states
+it in a warning or a source limitation: a C/C++ product whose NVD configurations or CVE
+records could not be evaluated for its version (`conancenter-product-configurations-undetermined`,
+`conancenter-product-records-undetermined`, every record the warning's `productAssessment`
+lists), a malicious-package advisory not applied to a package the project resolves from
+elsewhere (it covers every advisory of that package the reference itself labels malicious:
+an OSV `MAL-` record, GitHub's "Malware in …"). The bench
 reads that from the report, it holds no list of its own. **One reference**: a single reference reports it.
 **Several**: two or more do. `comparison.json` carries the same three counts per input
 (`absentNoted`, `absentOneReference`, `absentSeveralReferences`) and, on each difference
@@ -385,6 +391,16 @@ A finding is a component, its version and a vulnerability identifier. Before com
   `redhat/`) is dropped, as are a Go or Composer leading `v` and an RPM epoch of zero.
 - Two findings on the same component and version are the same finding when their
   identifiers or aliases meet (one tool names the CVE, another the GHSA).
+- A record's `upstream` list naming exactly one CVE (a Chainguard `CGA-…` record: the CVE
+  and its GHSA, which Grype reports apart on Wolfi) pairs its other identifiers with that
+  CVE, from the fetched records and from the findings that carry the list. A list naming
+  several CVEs joins nothing, nor does an identifier two lists pair with different CVEs.
+- A file a reference names by its own catalogue name (Grype's `php-cli` at
+  `/usr/local/bin/php`) is VigieVuln's binary component at the same path and version when
+  the products are compatible (a CPE product of the reference, the same name, or a name
+  extending the other with `-…`). Only file-identified (`generic`, `binary`) components.
+- Not resolved: Trivy's `NSWG-ECO-…` identifiers; no record of the run gives their
+  CVE or GHSA.
 - An erratum (RHSA, DLA, USN…) whose record lists the CVE it covers states one finding per
   CVE. One that lists none, and tracker entries without CVE, are counted apart per tool.
 - VigieVuln states an unfixed distribution status once per source package, with the

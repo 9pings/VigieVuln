@@ -660,6 +660,92 @@ test('review 10: obsolete competing entry points are absent; extraction is reach
     assert.deepEqual([r.common, r.onlyVigieVuln, r.missedByVigieVuln], [1, 0, 0]);
   });
 
+  test('a Chainguard record pairs a CVE with its GHSA: one finding; a record naming several CVEs joins none of them', () => {
+    const wolfi = { id: 'wolfi', kind: 'image', system: 'wolfi', platform: 'linux/amd64' };
+    const apk = (name, version) => ({ name, version, type: 'apk', purl: `pkg:apk/wolfi/${name}@${version}` });
+    const own = norm('vigievuln', { schema: 'fad-findings/1', summary: { scanReliable: true }, cve: ['CVE-2026-34180', 'CVE-2026-1', 'CVE-2023-39810'].map(id =>
+      ({ id, aliases: [], dep: { coord: 'libssl3', version: '3.6.0-r4', purl: 'pkg:apk/wolfi/libssl3@3.6.0-r4', packageType: 'apk' } })) }, null, wolfi);
+    // Grype reports each identifier of the secfixes entry apart.
+    const grype = norm('grype', { descriptor: {}, matches: ['CVE-2026-34180', 'GHSA-3c8f-qq7h-7qv6', 'CVE-2026-2', 'GHSA-aaaa-bbbb-cccc', 'GHSA-mm53-x3wx-jgr2']
+      .map(id => ({ artifact: apk('libssl3', '3.6.0-r4'), vulnerability: { id } })) }, { components: [] }, wolfi);
+    const records = [
+      { id: 'CGA-3c8f', upstream: ['CVE-2026-34180', 'GHSA-3c8f-qq7h-7qv6'] },
+      // An erratum lists several CVEs: neither becomes the other.
+      { id: 'ALSA-2026:1', upstream: ['CVE-2026-1', 'CVE-2026-2'] },
+      // One GHSA two records pair with two different CVEs names neither.
+      { id: 'CGA-x1', upstream: ['CVE-2026-1', 'GHSA-aaaa-bbbb-cccc'] }, { id: 'CGA-x2', upstream: ['CVE-2026-3', 'GHSA-aaaa-bbbb-cccc'] }];
+    // The pairing an OSV-Scanner finding states (a CGA record's upstream) is read as well, without a fetched record.
+    const osvScanner = norm('osv-scanner', { results: [{ source: { path: 'x' }, packages: [{ package: { name: 'libssl3', version: '3.6.0-r4', ecosystem: 'Wolfi' },
+      vulnerabilities: [{ id: 'CGA-rw68', upstream: ['CVE-2023-39810', 'GHSA-mm53-x3wx-jgr2'] }] }] }] }, null, wolfi);
+    for (const f of [...osvScanner.findings, ...osvScanner.components]) f.ecosystem = 'apk';
+    const canonical = canon([own, grype, osvScanner], records);
+    const r = cmp(canonical.documents, { vigievuln: 'completed', grype: 'completed', 'osv-scanner': 'completed' });
+    assert.deepEqual(r.differences.filter(d => d.direction === 'missedByVigieVuln').map(d => d.identifier).sort(), ['CVE-2026-2', 'GHSA-aaaa-bbbb-cccc']);
+    assert.equal(canonical.documents.find(d => d.tool === 'grype').duplicateCount, 1);
+    assert.equal(r.differences.some(d => d.rawIdentifier === 'GHSA-mm53-x3wx-jgr2'), false);
+    assert.equal(canonical.unresolved.length, 0);
+  });
+
+  test('a file a reference names by its catalogue name is VigieVuln\'s binary product at the same path and version', () => {
+    const img = { id: 'spip', kind: 'image', system: 'debian', platform: 'linux/amd64' };
+    const own = norm('vigievuln', { schema: 'fad-findings/1', summary: { scanReliable: true }, cve: ['CVE-2024-8928', 'CVE-2024-9'].map(id => ({ id, aliases: [],
+      dep: { ecosystem: 'binary', coord: 'php', version: '8.4.27', manifestPaths: ['usr/local/bin/php'], binaryEvidence: { product: 'php' } } })) }, { components: [] }, img);
+    const file = (name, path, product, version = '8.4.27') => ({ name, version, type: 'binary', purl: `pkg:generic/${name}@${version}`,
+      locations: [{ path, accessPath: path }], cpes: [`cpe:2.3:a:${product}:${product}:${version}:*:*:*:*:*:*:*`] });
+    const grype = norm('grype', { descriptor: {}, matches: [
+      { artifact: file('php-cli', '/usr/local/bin/php', 'php'), vulnerability: { id: 'CVE-2024-8928' } },
+      // The same product in another file, another product at the same path, the same file at another version: not joined.
+      { artifact: file('libphp', '/usr/lib/apache2/modules/libphp.so', 'php'), vulnerability: { id: 'CVE-2024-8928' } },
+      { artifact: file('perl', '/usr/local/bin/php', 'perl'), vulnerability: { id: 'CVE-2024-7' } },
+      { artifact: file('php-cli', '/usr/local/bin/php', 'php', '8.4.26'), vulnerability: { id: 'CVE-2024-8' } }] }, { components: [] }, img);
+    const r = cmp(canon([own, grype]).documents, { vigievuln: 'completed', grype: 'completed' });
+    assert.equal(r.common, 1);
+    assert.deepEqual(r.differences.map(d => [d.direction, d.component, d.version, d.identifier]).sort(), [
+      ['missedByVigieVuln', 'libphp', '8.4.27', 'CVE-2024-8928'], ['missedByVigieVuln', 'perl', '8.4.27', 'CVE-2024-7'],
+      ['missedByVigieVuln', 'php-cli', '8.4.26', 'CVE-2024-8'], ['onlyVigieVuln', 'php', '8.4.27', 'CVE-2024-9']]);
+    const joined = canon([own, grype]).documents.find(d => d.tool === 'grype').findings.find(f => f.component === 'php');
+    assert.equal(joined.rawComponent, 'php-cli');
+  });
+
+  test('a C/C++ product record VigieVuln could not evaluate for the version is noted with its warning, not missed', () => {
+    const evidence = (name, version) => ({ package: { manager: 'conan', name, version } });
+    const warning = (reason, name, version, assessment, message) => ({ type: 'dependency-coverage', ecosystem: 'cpp', source: reason.includes('records') ? 'cveproject' : 'nvd',
+      reason, component: name, evidence: { ...evidence(name, version), productAssessment: assessment }, message });
+    const libsndfile = 'C/C++: libsndfile 1.2.2 has 1 NVD record(s) naming libsndfile_project:libsndfile whose version conditions could not be evaluated (CVE-2022-33065); they are not counted as clean.';
+    const own = norm('vigievuln', { schema: 'fad-findings/1', summary: { scanReliable: true }, cve: [], warnings: [
+      warning('conancenter-product-configurations-undetermined', 'libsndfile', '1.2.2', { reason: 'conancenter-product-configurations-undetermined', undetermined: ['CVE-2022-33065'] }, libsndfile),
+      warning('conancenter-product-records-undetermined', 'ffmpeg', '7.1.5', { undetermined: ['CVE-2005-4048'], records: { undetermined: ['CVE-2025-59730'] } }, 'C/C++: ffmpeg 7.1.5 has 1 CVE record(s) …'),
+      // A notice that only says the component was assessed states nothing undetermined.
+      { type: 'dependency-coverage', ecosystem: 'cpp', reason: 'conancenter-upstream-repository-unmapped', component: 'zlib',
+        evidence: { ...evidence('zlib', '1.3'), productAssessment: { undetermined: ['CVE-2026-1'] } }, message: 'C/C++: zlib 1.3 …' }] }, null, source);
+    assert.deepEqual(own.observations.map(o => [o.ecosystem, o.component, o.version, o.identifier, o.code]), [
+      ['conan', 'libsndfile', '1.2.2', 'CVE-2022-33065', 'conancenter-product-configurations-undetermined'],
+      ['conan', 'ffmpeg', '7.1.5', 'CVE-2025-59730', 'conancenter-product-records-undetermined']]);
+    const conan = (name, version, id) => ({ artifact: { name, version, type: 'conan', purl: `pkg:conan/${name}@${version}` }, vulnerability: { id } });
+    const grype = norm('grype', { descriptor: {}, matches: [conan('libsndfile', '1.2.2', 'CVE-2022-33065'), conan('ffmpeg', '7.1.5', 'CVE-2025-59730'),
+      conan('ffmpeg', '7.1.5', 'CVE-2005-4048'), conan('zlib', '1.3', 'CVE-2026-1')] }, { components: [] }, source);
+    const r = cmp(canon([own, grype]).documents, { vigievuln: 'completed', grype: 'completed' });
+    assert.deepEqual([r.missedByVigieVuln, r.absentNoted, r.absentOneReference], [4, 2, 2]);
+    const noted = r.differences.find(d => d.component === 'libsndfile').notedByVigieVuln;
+    assert.deepEqual(noted, { status: 'undetermined', code: 'conancenter-product-configurations-undetermined', reason: libsndfile, source: 'nvd' });
+  });
+
+  test('a malicious-package advisory VigieVuln did not apply to a package resolved elsewhere is noted under any identifier', () => {
+    const message = 'MAL-2023-1035 designates the registry package flot-axis; this project resolves flot-axis from https://codeload.github.com/markrcote/flot-axislabels/tar.gz/a181e09, another artifact of the same name. The malicious-package advisory was not applied.';
+    const own = norm('vigievuln', { schema: 'fad-findings/1', summary: { scanReliable: true }, cve: [],
+      provenance: { sourceLimitations: [{ source: 'CVEProject', message: 'Available native npm records were assessed.' }, { source: 'OSV', message }] } },
+    { components: [{ name: 'flot-axis', version: '0.0.0', purl: 'pkg:npm/flot-axis@0.0.0' }, { name: 'flot', version: '0.8.3', purl: 'pkg:npm/flot@0.8.3' }] }, source);
+    assert.deepEqual(own.observations.map(o => [o.component, o.version, o.identifier, o.code]), [['flot-axis', '0.0.0', 'MAL-2023-1035', 'malicious-package-other-artifact']]);
+    const npm = (name, version, id, description) => ({ artifact: { name, version, type: 'npm', purl: `pkg:npm/${name}@${version}` }, vulnerability: { id, description } });
+    // Grype names GitHub's malware advisory, not the OSV MAL- record; an ordinary advisory of the same package stays missed.
+    const grype = norm('grype', { descriptor: {}, matches: [npm('flot-axis', '0.0.0', 'GHSA-8348-2q94-ffjx', 'Malware in flot-axis'),
+      npm('flot-axis', '0.0.0', 'GHSA-1111-2222-3333', 'Cross-site scripting in flot-axis'), npm('flot', '0.8.3', 'GHSA-4444-5555-6666', 'Malware in flot')] }, { components: [] }, source);
+    const r = cmp(canon([own, grype]).documents, { vigievuln: 'completed', grype: 'completed' });
+    assert.deepEqual([r.missedByVigieVuln, r.absentNoted, r.absentOneReference], [3, 1, 2]);
+    const noted = r.differences.find(d => d.identifier === 'GHSA-8348-2q94-ffjx').notedByVigieVuln;
+    assert.deepEqual(noted, { status: 'not-applied', code: 'malicious-package-other-artifact', reason: message, source: 'OSV' });
+  });
+
   test('an incomplete VigieVuln report takes part and is flagged; a failed one does not', () => {
     const own = vv([{ id: 'CVE-2024-1', aliases: [], dep: { purl: 'pkg:npm/a@1.0.0' } }]);
     const theirs = osv(source, [{ package: { name: 'a', version: '1.0.0', ecosystem: 'npm' }, vulnerabilities: [{ id: 'CVE-2024-1' }, { id: 'CVE-2024-3' }] }]);

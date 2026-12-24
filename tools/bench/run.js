@@ -96,7 +96,7 @@ async function aliasRecords(results, { reuse, deadline, limit, online }) {
     } catch (error) { failures.push({ id, error: error.message }); }
   }
   return { records, coverage: { requestedIdentifiers: identifiers.length, fetched, cached, skipped, failures,
-    note: 'Only aliases are reconciled. OSV upstream/related links and textual references are not treated as equivalence.' } };
+    note: 'Aliases are reconciled, and an upstream list naming exactly one CVE pairs its other identifiers with it. OSV related links and textual references are not treated as equivalence.' } };
 }
 
 /** A saved run's inputs with the corpus's current expectations, for the inputs whose pin did not change: what the

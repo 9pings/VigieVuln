@@ -42,11 +42,27 @@ function identity(pkg, input) {
   // A precompiled gem is the same release as its source gem: "1.18.10-x86_64-linux-gnu" is 1.18.10.
   if (eco === 'rubygems' && typeof version === 'string') version = version.replace(/-(?:x86_64|x86|aarch64|arm64|arm|universal|java|x64)[\w.-]*$/, '').replace(/-(?:java|mswin\d*|mingw\d*)$/, '');
   // Maven and Go coordinates and all other versions remain case-sensitive and exact.
+  // A file a tool names by its own catalogue name (Grype's php-cli for /usr/local/bin/php) keeps the products its CPEs
+  // name: they say which product the file is when another tool names the same file by that product (canonicalize).
+  const products = PATHED.has(eco) ? cpeProducts(pkg) : [];
   return { input: input.id, target: input.kind === 'image' ? `${input.system}/${input.platform}` : 'source-tree',
     ecosystem: eco, component: name, version,
     purl: pkg.purl || null, scope: pkg.scope || null, isDev: pkg.isDev ?? null,
-    locations: pkg.locations || pkg.manifestPaths || [], rawTarget: pkg.artifactTargetId || null };
+    locations: pkg.locations || pkg.manifestPaths || [], rawTarget: pkg.artifactTargetId || null, ...(products.length ? { products } : {}) };
 }
+// The components a tool identifies as a file rather than as a package: their file path names them.
+const PATHED = new Set(['generic', 'binary']);
+function cpeProducts(pkg) {
+  const cpes = [...(Array.isArray(pkg.cpes) ? pkg.cpes : []), pkg.cpe].map(c => typeof c === 'string' ? c : c?.cpe).filter(c => typeof c === 'string');
+  const products = cpes.map(c => /^cpe:2\.3:[aho]:(?:\\.|[^:\\])*:((?:\\.|[^:\\])+):/.exec(c)?.[1] || /^cpe:\/[aho]:[^:]*:([^:]+)/.exec(c)?.[1])
+    .filter(p => p && p !== '*' && p !== '-').map(p => p.replace(/\\(.)/g, '$1').toLowerCase());
+  return [...new Set(products)].slice(0, 20);
+}
+const filePaths = row => (Array.isArray(row.locations) ? row.locations : []).map(l => typeof l === 'string' ? l : l?.path)
+  .filter(p => typeof p === 'string' && p).map(p => p.replace(/^\/+/, ''));
+// A malicious-package advisory as the tool itself labels it: an OSV MAL- record (identifier or alias), GitHub's
+// "Malware in <package>" advisory as Grype reports it, or an OSV record from the malicious-packages project.
+const maliciousIds = ids => ids.some(id => typeof id === 'string' && /^MAL-\d{4}-\d+$/.test(id));
 const componentKey = row => JSON.stringify([row.input, row.target, row.ecosystem, row.component, row.version]);
 const findingKey = row => JSON.stringify([row.input, row.target, row.ecosystem, row.component, row.version, row.identifier]);
 
@@ -136,6 +152,23 @@ function normalize(tool, raw, inventory, input) {
           reason: 'Go standard library advisory matched by version: the binary\'s own function table holds none of the functions or packages it names.', detail: item.detail || null });
       }
     }
+    // A C/C++ component assessed by product name and version whose NVD configurations or CVE records could not be
+    // evaluated for its version (lib/codecs/cpp/conancenter-products.js): "they are not counted as clean". The warning
+    // names the component and lists every record concerned, beyond the ten its message quotes.
+    const UNDETERMINED = { 'conancenter-product-configurations-undetermined': a => a.undetermined,
+      'conancenter-product-records-undetermined': a => a.records?.undetermined };
+    for (const w of notices) {
+      const list = Object.hasOwn(UNDETERMINED, w?.reason || '') && w.evidence?.productAssessment ? UNDETERMINED[w.reason](w.evidence.productAssessment) : null;
+      const pkg = w?.evidence?.package;
+      if (!Array.isArray(list) || typeof pkg?.name !== 'string') continue;
+      const row = identity({ ecosystem: w.ecosystem, name: pkg.name, version: pkg.version, packageMetadata: { [w.ecosystem]: w.evidence } }, input);
+      for (const identifier of list) {
+        if (typeof identifier !== 'string') continue;
+        if (observations.length >= 200000) throw Error('Normalized observation limit');
+        observations.push({ input: row.input, target: row.target, ecosystem: row.ecosystem, component: row.component, version: row.version,
+          identifier, status: 'undetermined', code: w.reason, source: w.source || null, reason: typeof w.message === 'string' ? w.message : null });
+      }
+    }
   } else if (tool === 'trivy') {
     if (raw.SchemaVersion !== 2 || !('ArtifactName' in raw)) throw Error('Unrecognized Trivy report');
     for (const r of raw.Results || []) {
@@ -144,14 +177,16 @@ function normalize(tool, raw, inventory, input) {
         purl: p.Identifier?.PURL, locations: [r.Target] });
       for (const f of r.Vulnerabilities || []) add({ name: f.PkgName, version: f.InstalledVersion,
         ecosystem: r.Type, purl: f.PkgIdentifier?.PURL, locations: [r.Target] }, f.VulnerabilityID, f.VendorIDs,
-      { severity: f.Severity, severitySource: f.SeveritySource, source: f.DataSource,
+      { ...(maliciousIds([f.VulnerabilityID, ...(Array.isArray(f.VendorIDs) ? f.VendorIDs : [])]) ? { malicious: true } : {}), severity: f.Severity, severitySource: f.SeveritySource, source: f.DataSource,
         fix: { stated: f.FixedVersion ? true : f.Status === 'will_not_fix' ? false : null,
           versions: f.FixedVersion ? [f.FixedVersion] : [], state: f.Status || null } });
     }
   } else if (tool === 'grype') {
     if (!Array.isArray(raw.matches) || !raw.descriptor) throw Error('Unrecognized Grype report');
     for (const m of raw.matches) add(m.artifact, m.vulnerability.id, (m.relatedVulnerabilities || []).map(v => v.id),
-      { severity: m.vulnerability.severity, source: m.vulnerability.dataSource,
+      { ...(maliciousIds([m.vulnerability.id, ...(m.relatedVulnerabilities || []).map(v => v.id)]) ||
+          (/^GHSA-/.test(m.vulnerability.id) && /^Malware in \S/.test(m.vulnerability.description || '')) ? { malicious: true } : {}),
+        severity: m.vulnerability.severity, source: m.vulnerability.dataSource,
         fix: { stated: m.vulnerability.fix?.versions?.length ? true : m.vulnerability.fix?.state === 'wont-fix' ? false : null,
           versions: m.vulnerability.fix?.versions || [], state: m.vulnerability.fix?.state || null }, evidence: m.matchDetails });
   } else if (tool === 'osv-scanner') {
@@ -161,7 +196,8 @@ function normalize(tool, raw, inventory, input) {
       for (const v of p.vulnerabilities || []) {
         const fixed = (v.affected || []).filter(a => a.package?.name === p.package.name)
           .flatMap(a => a.ranges || []).flatMap(r => r.events || []).filter(e => e.fixed).map(e => e.fixed);
-        add(pkg, v.id, v.aliases, { severity: v.severity || v.database_specific?.severity || null,
+        add(pkg, v.id, v.aliases, { ...(maliciousIds([v.id, ...(Array.isArray(v.aliases) ? v.aliases : [])]) || v.database_specific?.['malicious-packages-origins'] ? { malicious: true } : {}),
+          severity: v.severity || v.database_specific?.severity || null,
           source: 'OSV', withdrawn: v.withdrawn || null, disputed: v.database_specific?.disputed || null,
           covers: Array.isArray(v.upstream) ? v.upstream : [],
           fix: { stated: fixed.length ? true : null, versions: [...new Set(fixed)], state: null } });
@@ -173,6 +209,20 @@ function normalize(tool, raw, inventory, input) {
     else for (const c of inventory.components) component(c);
   }
   const unique = [...new Map(components.map(c => [componentKey(c), c])).values()];
+  // A malicious-package advisory VigieVuln did not apply because the project resolves the package from elsewhere
+  // (lib/findings/malware.js withoutForeignMalicious: a Git forge tarball, git+, file:…): stated in its source
+  // limitations, for every malicious-package advisory matched by that name. Its statement names the package only.
+  if (tool === 'vigievuln') for (const limitation of Array.isArray(raw.provenance?.sourceLimitations) ? raw.provenance.sourceLimitations : []) {
+    const m = /^(MAL-\d{4}-\d+) designates the registry package ([^\s;]+); this project resolves \2 from (\S+), another artifact of the same name\. The malicious-package advisory was not applied\.$/
+      .exec(typeof limitation?.message === 'string' ? limitation.message : '');
+    if (!m) continue;
+    for (const c of unique.filter(c => c.component === m[2] || (c.ecosystem === 'npm' && c.component === m[2].toLowerCase()))) {
+      if (observations.length >= 200000) throw Error('Normalized observation limit');
+      observations.push({ input: c.input, target: c.target, ecosystem: c.ecosystem, component: c.component, version: c.version,
+        identifier: m[1], status: 'not-applied', code: 'malicious-package-other-artifact', source: limitation.source || null,
+        reason: limitation.message, anyMaliciousAdvisory: true });
+    }
+  }
   // The test fixture directories VigieVuln did not read as the project's dependencies (lib/inventory/path-filter.js).
   const fixtureDirs = tool === 'vigievuln' ? (Array.isArray(raw.excludedDirs) ? raw.excludedDirs : [])
     .filter(e => e?.type === 'test-fixture' && typeof e.dir === 'string' && e.dir.trim()).map(e => e.dir.replace(/^\/+|\/+$/g, '')) : [];
@@ -185,6 +235,38 @@ function normalize(tool, raw, inventory, input) {
 // erratum where another reports its CVE. They are counted apart, never as a finding one tool has and another lacks.
 const ERRATUM = /^(?:DLA|DSA|DTSA|USN|LSN|RHSA|RHBA|RHEA|ALSA|ALBA|ALEA|ELSA|RLSA|RLBA|RXSA|ALAS\d*|AZL|CGA|MGASA|MGAA|openEuler-SA|SUSE-[A-Z]+|openSUSE-[A-Z]+|TEMP)-/i;
 
+// A file a reference names by its own catalogue name is VigieVuln's component for that file when VigieVuln identifies
+// the same file, at the same version, as a compatible product: Grype's generic php-cli at /usr/local/bin/php is
+// VigieVuln's binary php there (the product its CPE names, or the name it extends). Only file-identified components
+// (generic, binary) are joined so, and only to one VigieVuln component.
+function joinFiles(documents) {
+  const own = documents.filter(d => d.tool === 'vigievuln');
+  if (!own.length) return documents;
+  const at = new Map(), exact = new Set();
+  for (const row of own.flatMap(d => [...d.components, ...d.findings])) {
+    if (!PATHED.has(row.ecosystem)) continue;
+    exact.add(componentKey(row));
+    for (const file of filePaths(row)) {
+      const key = JSON.stringify([row.input, row.target, row.version, file]);
+      if (!at.has(key)) at.set(key, new Map());
+      at.get(key).set(JSON.stringify([row.ecosystem, row.component]), { ecosystem: row.ecosystem, component: row.component });
+    }
+  }
+  if (!at.size) return documents;
+  const compatible = (row, name) => { const theirs = String(row.component).toLowerCase(), ours = String(name).toLowerCase();
+    return theirs === ours || (row.products || []).includes(ours) || theirs.startsWith(ours + '-') || ours.startsWith(theirs + '-'); };
+  const join = row => {
+    if (!PATHED.has(row.ecosystem) || exact.has(componentKey(row))) return row;
+    const candidates = new Map();
+    for (const file of filePaths(row)) for (const [key, c] of at.get(JSON.stringify([row.input, row.target, row.version, file])) || [])
+      if (compatible(row, c.component)) candidates.set(key, c);
+    if (candidates.size !== 1) return row;
+    const [c] = candidates.values();
+    return { ...row, ecosystem: c.ecosystem, component: c.component, rawComponent: row.component };
+  };
+  return documents.map(d => d.tool === 'vigievuln' ? d : { ...d, findings: d.findings.map(join), components: d.components.map(join) });
+}
+
 function canonicalize(documents, osvRecords = []) {
   // A distribution's own record of a CVE (DEBIAN-CVE-…, ALPINE-CVE-…, UBUNTU-CVE-…) is that CVE.
   const aliasId = id => { const m = /^[A-Z]+-(CVE-\d{4}-\d+)$/i.exec(id); return m ? m[1].toUpperCase() : id; };
@@ -192,6 +274,27 @@ function canonicalize(documents, osvRecords = []) {
   // Errata never link two findings: one erratum covers several independent CVEs.
   const links = f => names(f).filter(id => !ERRATUM.test(id));
   const recordGroups = osvRecords.map(v => [v.id, ...(v.aliases || [])].filter(Boolean).map(aliasId).filter(id => !ERRATUM.test(id)));
+  // A record derived from one vulnerability lists the identifiers it comes from in "upstream": a Chainguard record
+  // (CGA-…) names the CVE and its GHSA side by side, as the Wolfi secfixes do, and Grype reports one finding for each.
+  // An identifier listed with exactly one CVE, and with no other CVE in any record, is that CVE; a list naming several
+  // CVEs (an erratum, a release note) joins nothing, and neither does an identifier two records pair with two CVEs.
+  const paired = new Map();
+  for (const list of [...osvRecords.map(v => v?.upstream), ...documents.flatMap(d => d.findings.map(f => f.covers))]) {
+    if (!Array.isArray(list) || !list.length) continue;
+    const ids = [...new Set(list.filter(id => typeof id === 'string').map(aliasId).filter(id => !ERRATUM.test(id)))];
+    const cves = ids.filter(id => /^CVE-\d{4}-\d+$/.test(id));
+    if (cves.length !== 1) continue;
+    for (const id of ids) if (id !== cves[0]) { if (!paired.has(id)) paired.set(id, new Set()); paired.get(id).add(cves[0]); }
+    if (paired.size > 1000000) throw Error('Upstream pairing limit');
+  }
+  const partners = new Map();
+  for (const [id, cves] of paired) if (cves.size === 1) {
+    const [cve] = cves;
+    if (!partners.has(id)) partners.set(id, []);
+    if (!partners.has(cve)) partners.set(cve, []);
+    partners.get(id).push(cve); partners.get(cve).push(id);
+  }
+  documents = joinFiles(documents);
   // Two findings on the same component and version are the same finding when their identifiers or aliases meet:
   // one tool names the CVE, another the GHSA, a third a newer CVE with both as aliases.
   // An erratum whose record lists the CVE it covers states one finding per CVE, as the tools that report CVE do.
@@ -222,6 +325,7 @@ function canonicalize(documents, osvRecords = []) {
     const union = ids => { for (const id of ids.slice(1)) parent.set(find(id), find(ids[0])); };
     for (const f of findings) { const ids = links(f); ids.forEach(find); union(ids); }
     for (const ids of recordGroups) { const present = ids.filter(id => parent.has(id)); if (present.length > 1) union(present); }
+    for (const id of [...parent.keys()]) for (const partner of partners.get(id) || []) if (parent.has(partner)) union([id, partner]);
     const members = new Map();
     for (const id of parent.keys()) { const root = find(id); if (!members.has(root)) members.set(root, []); members.get(root).push(id); }
     for (const ids of members.values()) {
@@ -263,6 +367,8 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
     names: new Set(d.components.map(c => JSON.stringify([c.ecosystem, c.component]))) }]));
   const own = sets.get('vigievuln'), differences = [], byEcosystem = Object.create(null);
   const noted = new Map((vv.observations || []).map(o => [findingKey(o), o]));
+  const notedMalicious = new Map((vv.observations || []).filter(o => o.anyMaliciousAdvisory).map(o => [componentKey(o), o]));
+  const malicious = key => notedMalicious.size ? refs.some(d => sets.get(d.tool).get(key)?.malicious) && notedMalicious.get(componentKey(union.get(key))) : null;
   // A finding the references read from a test fixture VigieVuln states it did not read: every location of it lies there.
   const fixtureDirs = (vv.fixtureDirs || []).map(dir => `/${dir}/`);
   const fixture = key => {
@@ -286,7 +392,7 @@ function compare(documents, statuses, adjudication = { verdicts: {} }) {
     if (direction === 'missedByVigieVuln' && present.length === refs.length) { missedByAllReferences++; count(row.ecosystem, 'missedByAllReferences'); }
     // Absent from VigieVuln's findings is one of three things: VigieVuln read the advisory and states why it is not a
     // finding; one reference alone reports it; several references report it.
-    const observation = direction === 'missedByVigieVuln' ? noted.get(key) || fixture(key) : null;
+    const observation = direction === 'missedByVigieVuln' ? noted.get(key) || malicious(key) || fixture(key) : null;
     if (direction === 'missedByVigieVuln') absent[observation ? 'absentNoted' : present.length > 1 ? 'absentSeveralReferences' : 'absentOneReference']++;
     const silent = eligible.filter(d => !present.includes(d.tool));
     const causes = [];
