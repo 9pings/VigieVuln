@@ -269,3 +269,20 @@ test('collect leaves out an excluded directory and never blocks on special files
   assert.deepEqual(absolute, without);
   assert.equal(fs.existsSync(path.join(home, '.vigie-vuln')), false, 'collection does not create the client cache directory');
 });
+
+test('paths the collection cannot read make it partial: exit 2, and only what made it partial is printed last', {skip: process.platform === 'win32' || process.getuid?.() === 0}, async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-collect-denied-'));
+  const root = path.join(dir, 'server'), secret = path.join(root, 'srv', 'secret'), out = path.join(dir, 'out.json');
+  t.after(() => { fs.chmodSync(secret, 0o700); fs.rmSync(dir, {recursive:true, force:true}); });
+  for (const [rel, text] of [['etc/os-release', 'ID=debian\nVERSION_ID=12\n'], ['var/lib/dpkg/status', 'Package: example\nVersion: 1.3-2\nStatus: install ok installed\nArchitecture: amd64\n'],
+    ['srv/secret/app/package.json', '{"name":"hidden","version":"1.0.0"}'], ['srv/tool/data/package.json', '{"name":"tool data"}']]) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), {recursive:true}); fs.writeFileSync(path.join(root, rel), text);
+  }
+  fs.chmodSync(secret, 0);
+  const env = {...process.env, HOME: path.join(dir, 'home'), USERPROFILE: path.join(dir, 'home'), NO_COLOR: '1', XDG_CONFIG_HOME: '', XDG_CACHE_HOME: ''};
+  const failed = await exec(process.execPath, [cli, 'system', 'collect', root, '--output', out], {env}).then(() => assert.fail('an unreadable path makes the collection partial'), error => error);
+  assert.equal(failed.code, 2);
+  assert.match(failed.stderr, /could not be read \(permission denied\)/);
+  assert.doesNotMatch(failed.stderr, /tool data/, 'a note is not printed as what made the collection partial');
+  assert.ok(require('../lib/artifacts/scan').readSnapshot(out)[0].warnings.some(w => w.reason === 'permission-denied'));
+});
