@@ -180,6 +180,21 @@ test('V10: deliver.lock: a dead delivery is taken over at once, a lock being wri
 	const release = store.lock('system', 'db', { file: 'deliver.lock', graceMs: 5000, deadGraceMs: 0 });
 	assert.equal(typeof release, 'function', 'its owner is gone');
 	release();
+	// Written in the millisecond Date.now() is still in: a modification time a fraction of a millisecond
+	// past it (a file system with fine-grained timestamps, CI runners) is no younger than "at once".
+	const now = Date.now(), at = (now + 0.75) / 1000;
+	fs.writeFileSync(file, JSON.stringify({ pid: DEAD, token: 'c'.repeat(32) }));
+	fs.utimesSync(file, at, at);
+	const realNow = Date.now;
+	Date.now = () => now;
+	let again;
+	try { again = store.lock('system', 'db', { file: 'deliver.lock', graceMs: 5000, deadGraceMs: 0 }); } finally { Date.now = realNow; }
+	assert.equal(typeof again, 'function', 'a dead owner\'s lock of this very millisecond is taken over too');
+	again();
+	// An unreadable lock of that millisecond is still being written: kept for its grace period.
+	fs.writeFileSync(file, ''); fs.utimesSync(file, at, at);
+	Date.now = () => now;
+	try { assert.equal(store.lock('system', 'db', { file: 'deliver.lock', graceMs: 5000, deadGraceMs: 0 }), null); } finally { Date.now = realNow; }
 });
 
 test('damaged copies are kept for inspection, the last five only', t => {
