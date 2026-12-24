@@ -61,3 +61,30 @@ test('Alpine data is fixes only; a branch past its end of life is read with the 
 	await assessSystemInventory(current, { cacheDir, offline: true, branchLifecycle: async () => { asked++; return null; } });
 	assert.equal(asked, 1, 'nothing later is missing from 1.3.2-r1: the lifecycle is not asked');
 });
+
+test('an Alpine image past its end of life: the later-branch fix is reported, the notice and the update advice say so', async t => {
+	const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-alpine-eol-image-'));
+	const outdated = require('../lib/maintenance/outdated'), original = outdated.getEolCycles;
+	t.after(() => { outdated.getEolCycles = original; require('../lib/cache/db').closeCacheDbs(); fs.rmSync(work, { recursive: true, force: true }); });
+	// The lifecycle lane's data (endoflife.date), as saved.
+	outdated.getEolCycles = async product => product === 'alpine' ? [{ cycle: '3.20', eol: '2026-04-01', latest: '3.20.8' }, { cycle: '3.21', eol: '2026-11-01' }] : null;
+	const root = path.join(work, 'root'), cacheDir = path.join(work, 'cache');
+	const put = (p, body) => { const f = path.join(root, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); };
+	put('etc/os-release', 'ID=alpine\nNAME="Alpine Linux"\nVERSION_ID=3.20.3\nPRETTY_NAME="Alpine Linux v3.20"\n');
+	put('lib/apk/db/installed', 'P:zlib\nV:1.3.1-r1\nA:x86_64\no:zlib\n\n');
+	const distribution = { id: 'alpine', versionId: '3.20.3' };
+	await importSystemAdvisories([osv('ALPINE-CVE-2024-0001', 'v3.20', 'zlib', '1.3.1-r1'), osv('ALPINE-CVE-2026-85091', 'v3.21', 'zlib', '1.3.2-r1')], { distribution, cacheDir, complete: true });
+	const store = require('../lib/advisories/store').openAdvisoryStore({ cacheDir });
+	store.commit({ records: [require('../lib/advisories/native').cveEnvelope(cveRecord('CVE-2026-85091', 'zlib',
+		[{ version: '1.2.11', lessThanOrEqual: '1.3.2', status: 'affected', versionType: 'custom' }]), { fetchedAt: Date.now() })] });
+	store.close();
+	const { acquireInventories, assessInventories } = require('../lib/artifacts/scan');
+	const targets = await acquireInventories(root, { offline: true });
+	const result = await assessInventories(targets, { offline: true, cacheDir, fetcher: () => { throw Error('network called'); } });
+	const finding = result.cveMatches.find(m => m.cve.id === 'CVE-2026-85091');
+	assert.equal(finding.cve.distributionStatus.state, 'No fix in v3.20 (end of life); fixed in v3.21 1.3.2-r1');
+	const notice = [...result.warnings, ...(result.notices || [])].find(w => w.reason === 'distribution-fixed-advisories-only');
+	assert.match(notice.message, /security database, which lists fixes only\. .* is not listed, except, past the end of life of this branch, those a later branch fixes for the same package\./);
+	const plan = require('../lib/findings/remediation-plan').buildRemediationPlan({ cveMatches: result.cveMatches, resolvedDeps: result.resolvedDeps, projectInfo: { artifacts: result.artifacts } });
+	assert.ok(plan.owners.flatMap(o => o.exceptions || []).some(e => e.reason === 'fixed-in-later-branch-only'));
+});
