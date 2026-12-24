@@ -523,7 +523,12 @@ no colour emoji font is available the sign may be drawn in black and white or no
 in the badge still says the level. Charts, bars and legend swatches draw critical as a plain black
 segment (a charcoal one in the dark theme); the red border is the badge's. A chart copied or
 downloaded carries the font with it. The CSV and JSON work items keep the severity codes
-(`CRITICAL`, `HIGH`…), not the signs.
+(`CRITICAL`, `HIGH`…), not the signs. In the critical, high, medium and low badges the sign sits
+on a white segment, cut from the coloured word by a slanted edge, in both themes and on paper, so
+that it stays visible on black, red, orange and yellow. The level of a whole target (a project, a
+CMS instance, an image, a system: the menu of the report, the alert lines of the status page) is a
+signal gauge, bars filled up to the level, named by its tooltip ("Level: critical"); the emoji are
+for counts and single vulnerabilities.
 Where a terminal cannot show emoji (a locale that is not UTF-8, the Linux console, the classic
 Windows console), the alerts printed by `watch check`, `diff` and the scan summary use ASCII forms:
 `[CRIT]` `[HIGH]` `[MED]` `[LOW]` `[INFO]` (in French `[CRIT]` `[MAJ]` `[MOD]` `[MIN]` `[INFO]`),

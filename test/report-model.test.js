@@ -26,6 +26,15 @@ test('the model keeps one lane per family and counts the production findings of 
 	assert.equal(details.scans.length, 1);
 });
 
+test('severity scale: the level of a whole target is the signal gauge, filled up to the level and named', () => {
+	const filled = svg => (svg.match(/<path d="[^"]+"\/>/g) || []).length, faint = svg => (svg.match(/opacity="\.3"/g) || []).length;
+	assert.deepEqual([0, 1, 2, 3, 4, null].map(l => [filled(S.gauge(l, 'x')), faint(S.gauge(l, 'x'))]), [[4, 0], [3, 1], [2, 2], [1, 3], [0, 4], [0, 4]]);
+	const g = S.gauge('CRITICAL', 'Niveau : critique');
+	assert.match(g, /^<svg class="gauge gc-0" viewBox="0 0 12 12" role="img" aria-label="Niveau : critique"><title>Niveau : critique<\/title>/);
+	assert.match(S.gauge(1, 'a"<b>'), /aria-label="a&#34;&#60;b&#62;"><title>a&#34;&#60;b&#62;<\/title>/, 'the label is escaped');
+	assert.doesNotMatch(g, /\u{1F4A3}/u, 'no emoji in a level');
+});
+
 test('severity scale: emoji signs, the words of the maintainer, ASCII fallbacks per language', () => {
 	// The same Unicode characters everywhere, with the emoji variation selector where the character has a text form.
 	assert.equal(S.text('CRITICAL', 'fr'), '\u{1F4A3} Critique');

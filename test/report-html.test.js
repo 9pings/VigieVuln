@@ -72,6 +72,16 @@ test('the side panel of a finding carries every fact of the previous panel', () 
 		assert.ok(panel.includes(fact), fact);
 });
 
+test('menu: each target carries the gauge of its level, named; count badges keep their emoji', () => {
+	for (const lang of ['fr', 'en']) {
+		const result = render(fullPayload(lang)), c = result.context; c.details = result.details;
+		const side = String(R.sidebar(c, R.parseRoute('#/')));
+		assert.match(side, lang === 'fr' ? /<svg class="gauge gc-0"[^>]* aria-label="Niveau\s:\scritique"><title>Niveau\s:\scritique<\/title>/ : /<svg class="gauge gc-0"[^>]* aria-label="Level: critical">/);
+		assert.doesNotMatch(side, /class="g gc-/, 'no emoji before a target of the menu');
+		assert.match(String(R.page(c, R.parseRoute('#/'))), /<span class="pill s0 n "><span class="g " aria-hidden="true">\u{1F4A3} <\/span>/u);
+	}
+});
+
 test('scanned content is escaped everywhere: HTML, attributes, the script block', () => {
 	const payload = fullPayload('en');
 	const hostile = '<img src=x onerror=alert(1)>';
