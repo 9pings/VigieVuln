@@ -32,8 +32,7 @@ svg.defs { position: absolute; width: 0; height: 0; }
 	display: flex; flex-direction: column;
 }
 .brand { display: flex; gap: 10px; align-items: center; padding: 14px 18px 10px; }
-.brand .mark { width: 44px; height: 39px; flex: none; }
-.brand img { height: 45px; width: auto; max-width: 72px; flex: none; object-fit: contain; border-radius: 4px; }
+.brand img, .brand .mark { width: 44px; height: 39px; flex: none; object-fit: contain; }
 .brand .mark { border-radius: 7px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; }
 .brand-name { font-weight: 800; font-size: 1.32rem; line-height: 1.1; letter-spacing: -0.035em; }
 .brand-name strong { color: var(--wordmark); font-weight: 800; }
@@ -424,8 +423,7 @@ dialog.modal::backdrop { background: rgb(10 12 16 / 0.45); }
 /* ---------- standalone pages (delta, status) */
 .solo { max-width: 1180px; margin: 0 auto; padding: 26px 28px 50px; }
 .solo-head { display: flex; gap: 10px; align-items: center; margin-bottom: 22px; }
-.solo-head .mark { width: 30px; height: 30px; }
-.solo-head img { height: 35px; width: auto; max-width: 56px; object-fit: contain; border-radius: 3px; }
+.solo-head img, .solo-head .mark { width: 30px; height: 30px; }
 .solo-head .mark { border-radius: 7px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; }
 .solo-head .brand-sub { color: var(--ink-2); }
 .solo-head .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }

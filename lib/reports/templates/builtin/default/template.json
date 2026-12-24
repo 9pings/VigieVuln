@@ -1,7 +1,7 @@
 {
   "schema": "vigievuln-report-template/1",
   "name": "default",
-  "description": "Gabarit par défaut : l’identité de VigieVuln (le renard vigie, mer de nuit, faisceau bleu, feu ambre). Copiez ce dossier pour créer le vôtre : seules les clés ci-dessous existent.",
+  "description": "Gabarit par défaut : l’identité de VigieVuln (phare, mer de nuit, faisceau bleu, feu ambre). Copiez ce dossier pour créer le vôtre : seules les clés ci-dessous existent.",
   "brand": { "name": "VigieVuln", "nameAccent": "Vuln", "logo": "logo.png", "favicon": "favicon.png" },
   "tokens": {
     "accent": { "light": "#007bab", "dark": "#18b9ff" },
