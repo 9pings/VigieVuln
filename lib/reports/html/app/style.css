@@ -526,7 +526,7 @@ code.cmd { display: block; margin-top: 4px; padding: 8px 10px; background: var(-
 .pill:is(.s0, .s1, .s2, .s3):not(.zero) { --cut: calc(10px + 1.4em); padding-left: 5px;
 	background: linear-gradient(to bottom right, #fff calc(50% - 0.5px), #fff0 calc(50% + 0.5px)) var(--cut) 0 / 5px 100% no-repeat,
 		linear-gradient(#fff, #fff) 0 0 / calc(var(--cut) + 1px) 100% no-repeat, var(--pill-bg); }
-.pill:is(.s0, .s1, .s2, .s3):not(.zero) .g { margin-right: 14px; }
+.pill:is(.s0, .s1, .s2, .s3):not(.zero) .g { margin-left: 2px; margin-right: 12px; }
 /* The level of a whole target (menu, alert lines): the signal gauge, bars filled up to the level. */
 .gauge { width: 12px; height: 12px; flex: none; vertical-align: -1.5px; fill: currentColor; }
 /* 432px: four count badges with their white sign segment (2026-12-24). */

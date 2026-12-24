@@ -2,6 +2,17 @@
 
 ## [1.6.0] — 2026-12-24
 
+### Summary
+
+- **A new HTML report**: one offline page in French and English, with a menu, a page per target, a remediation plan that copies as tickets or AI-agent prompts, charts, print and PDF; `report render` builds it again from `findings.json`.
+- **`watch` and `system watch`**: follow projects, hosts, images and inventories; alerts by mail, hook or command; `watch schedule` (systemd or cron; the Task Scheduler command on Windows); a passive mode that assesses the last collection; a status page (`watch serve`); hosted following of system inventories.
+- **"Complete as of `<date>`"**: one freshness and completeness policy (`--freshness online|cached|offline|strict`, `--refresh-after`, `--max-age`). A report is partial only where VigieVuln or a source it needed failed, and saved data is never dropped for its age.
+- **Real exposure, no flood of false positives**: images and systems count one vulnerability per CVE and source package, and a multi-platform image once. Older kernels that are not running, packages from another origin and CVEs the distribution dismisses are set aside with their reason; a KEV entry or a CVE with a published fix always counts.
+- **Coverage**: Wolfi renamed packages and Chainguard's OSV records, end-of-life Alpine branches, the identity of embedded JARs on Maven Central, Packagist advisories inside images; air-gapped and collected-inventory fixes.
+- **Files moved**: the configuration and cache leave `~/.vigie-vuln/` for the platform's directories at the first run.
+
+### All changes
+
 - **Vulnerabilities the comparison bench showed missing** (audit of run 2026-12-24T07-28-14-602Z, 386 findings only one reference tool reported; none in KEV):
   - **Wolfi fixes filed under a renamed package.** Wolfi publishes some software as one package per release line and records later fixes under those names only (`openssl-4.0` beside `openssl`, `glibc-2.43` and `glibc-2.44` instead of `glibc`): on the bench's Wolfi image 22 OpenSSL and 19 glibc CVEs (2 Critical and 15 High by CVSS) were silently missing. A CVE fixed under `<origin>-X.Y` is now reported for an installed package whose origin states nothing for it (no fix, no "0"), when the CVE record's affected range covers the installed upstream version; its status reads "Fixed in the renamed package openssl-4.0 4.0.2-r0" and the update advice names the gesture (install the renamed package), since no update of the installed package closes it. CVE-2026-97399 stays out (Wolfi fixes it in no package; its record is Power8-only). A record the local CVE list lacks makes the scan refresh the list once (online, without a relay); one the record does not decide is listed as undetermined, never reported nor counted clean.
   - **Wolfi and Chainguard OS vulnerabilities without a fix**: Chainguard's OSV records (OSV.dev, ecosystems Wolfi and Chainguard; a new distribution source `chainguard-osv`, `-d chainguard-osv`) are asked package by package, saved and replayed offline; "pending upstream fix", "fix not planned" and confirmed affected are reported without a fix (busybox CVE-2026-108119, CVE-2026-124744, CVE-2026-124745), what Chainguard's scanners only detected is counted in a note. The notice that said such vulnerabilities are not listed now says where each comes from, or that some may be missing when the feed could not be read.
