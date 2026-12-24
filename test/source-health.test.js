@@ -503,7 +503,7 @@ test('self-hosted proxy announces source retries for transient failures', async 
 
 /* ---------------- no network at all (third review, finding 20) ---------------- */
 
-test("no network at all: the first source tries once more within seconds, then every source fails at once", async () => {
+test("no network at all: the first two hosts each try once more within seconds, then every source fails at once", async () => {
 	const health = createSourceHealth(), sleeps = [];
 	const offline = Object.assign(new TypeError("fetch failed"), { cause: Object.assign(new Error("getaddrinfo EAI_AGAIN registry.npmjs.org"), { code: "EAI_AGAIN" }) });
 	const calls = [];
@@ -511,9 +511,11 @@ test("no network at all: the first source tries once more within seconds, then e
 	const guarded = guardedFetch({ health, fetch, sleep: async ms => { sleeps.push(ms); } });
 	await assert.rejects(guarded("https://registry.npmjs.org/lodash"), /fetch failed/);
 	assert.ok(sleeps.reduce((a, b) => a + b, 0) <= 3000, `waited ${sleeps.join('+')} ms before giving up`);
+	assert.equal(health.networkDown(), null, 'one host is not the network (one broken DNS zone answers EAI_AGAIN too)');
 	await assert.rejects(guarded("https://api.osv.dev/v1/query"), /fetch failed|unreachable/);
+	assert.match(health.networkDown().reason, /EAI_AGAIN/, 'a second host failing so is');
 	await assert.rejects(guarded("https://cisa.gov/kev.json"), /fetch failed|unreachable/);
-	assert.ok(sleeps.reduce((a, b) => a + b, 0) <= 3000, "the other sources are not retried");
+	assert.ok(sleeps.reduce((a, b) => a + b, 0) <= 5000, "the other sources are not retried");
 	assert.deepEqual(health.degraded().map(e => e.id).sort(), ["kev", "npm", "osv"]);
 	assert.match(health.networkDown().reason, /EAI_AGAIN/);
 });
@@ -529,4 +531,22 @@ test("a network that answered once keeps the ordinary retry schedule; a host tha
 	await assert.rejects(guarded("https://registry.npmjs.org/lodash"));
 	assert.deepEqual(sleeps, retryDelaysMs(), "the full schedule: the network answered in this run");
 	assert.equal(health.networkDown(), null);
+});
+
+test("a saved copy at hand: one transient resolver error is retried once, and stops no other refresh of the run", async () => {
+	const { SAVED_COPY, REVALIDATION_MS } = require("../lib/scan/source-health");
+	const health = createSourceHealth(), sleeps = [], calls = [];
+	let n = 0;
+	const fetch = async url => { calls.push(String(url)); if (n++ === 0) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "EAI_AGAIN" } }); return new Response("{}"); };
+	const guarded = guardedFetch({ health, fetch, sleep: async ms => { sleeps.push(ms); } });
+	for (const url of ["https://www.cisa.gov/kev.json", "https://api.osv.dev/v1/querybatch", "https://services.nvd.nist.gov/rest/json/cves/2.0", "https://api.osv.dev/v1/query"])
+		assert.equal((await guarded(url, { [SAVED_COPY]: REVALIDATION_MS })).status, 200, url);
+	assert.equal(calls.length, 5, "the first request retried once, every other sent");
+	assert.equal(health.networkDown(), null);
+	// One zone that never resolves: the other hosts are still asked.
+	const zone = createSourceHealth(), asked = [];
+	const broken = guardedFetch({ health: zone, sleep: async () => {}, fetch: async url => { asked.push(String(url)); if (String(url).includes("cisa.gov")) throw Object.assign(new TypeError("fetch failed"), { cause: { code: "EAI_AGAIN" } }); return new Response("{}"); } });
+	await assert.rejects(broken("https://www.cisa.gov/kev.json", { [SAVED_COPY]: REVALIDATION_MS }));
+	assert.equal((await broken("https://api.osv.dev/v1/query", { [SAVED_COPY]: REVALIDATION_MS })).status, 200);
+	assert.equal(zone.networkDown(), null);
 });

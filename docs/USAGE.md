@@ -1110,8 +1110,10 @@ an http(s) proxy (`socks5://…`, not a URL) is left out with a warning, its cre
 without it. `NO_PROXY` lists the hosts reached directly
 (comma-separated names, `.example.com` for a domain and its subdomains, `*` for all), as Node and curl read it.
 `--proxy <url>` wins over the environment. With no network at all (the name resolver or a route cannot be
-reached, before any host answered), a source is retried once after 2 seconds, then every source fails at once
-and the scan stops with a line saying so, instead of waiting through each source's retries.
+reached, before any host answered), a source is retried once after 2 seconds; a second host failing so
+establishes that there is no network, then every source fails at once and the scan stops with a line saying
+so, instead of waiting through each source's retries. One host alone (a transient resolver error, one DNS zone
+that does not resolve) stops nothing else, a refresh with a saved copy at hand included.
 
 ### Application inventory (experimental)
 
