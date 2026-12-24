@@ -1050,7 +1050,7 @@ as a CVSS rating.
 | `--refresh-after [family\|source=]<duration>` | Ask a source again past this age; `0` always, `never` | 6 h advisories, 24 h signals |
 | `--max-age [family\|source=]<duration>` | A saved check older than this no longer counts (its results stay, dated) | 7 d |
 | `--quiet` | Print only the findings and the verification statement | off |
-| `--include-minor` | Also count the CVEs a distribution rates without security impact (Debian "unimportant", Ubuntu "negligible", Red Hat "will not fix"); KEV entries are always counted ([IMAGES](IMAGES.md#running-kernel-closing-gestures-and-end-of-life)) | off |
+| `--include-minor` | Also count the CVEs a distribution rates without security impact (Debian "unimportant", Ubuntu "negligible"); KEV entries and CVEs with a published fix are always counted ([IMAGES](IMAGES.md#running-kernel-closing-gestures-and-end-of-life)) | off |
 | `--export-anonymized <file>` | Write the path-free descriptor and stop | — |
 
 The former `--force-update`, `--advisory-query-ttl`, `--max-advisory-age`, `-a cve-refresh`,

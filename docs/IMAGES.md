@@ -353,27 +353,38 @@ are never all listed.
   (`summary.systems[].runningKernel.notRunningImages`); the HTML report shows it as one Maintenance
   item, every package with its version and the command that removes them (`apt purge`, `dnf remove`,
   `apk del`). The findings stay in `findings.json`, flagged
-  `suppressionStatus: "kernel-not-running"`. A newer image is the one a reboot takes, never listed
-  for removal. Packages of the kernel sources that carry no release (`linux-libc-dev`, `linux-perf`,
+  `suppressionStatus: "kernel-not-running"`.
+- **Newer kernel installed, not yet running**: an image newer than the running one, and the packages
+  of its release, are the kernel the next reboot loads: never set aside nor listed for removal, their
+  vulnerabilities are counted (kernel role `installed-next-boot`), and one note names them
+  (`summary.systems[].runningKernel.nextBootImages`, code `running-kernel-next-boot`). Packages of the kernel sources that carry no release (`linux-libc-dev`, `linux-perf`,
   `bpftool`, `usbip`) are userspace and stay counted.
 - The running release is not an installed package any more (removed since boot), or runs an older
   build than its package (upgraded in place, seen from Debian's `/proc/version`): a reboot is
   pending, stated under "What was assessed".
 
 **What the distribution dismisses.** A CVE the distribution itself rates as without security impact
-— Debian and Freexian urgency "unimportant", Ubuntu priority "negligible", Red Hat "Will not fix" —
+— Debian and Freexian urgency "unimportant", Ubuntu priority "negligible" —
 is not counted, alerted or gated by default: one note per scan gives their number (the systems with
-their own counts under `targets`), and `--include-minor` shows them. A CVE CISA lists as known exploited (KEV) is always shown, whatever the distribution's
-rating. "no-dsa" and "not yet assigned" stay: Debian states them affected, without a published fix.
+their own counts under `targets`), and `--include-minor` shows them. Always counted, whatever the
+distribution's rating: a CVE with a published fix for the installed version, a CVE CISA lists as known
+exploited (KEV), and every CVE of a scan that could not check exploitation (`--no-kev`, KEV unreachable
+without a saved copy). "no-dsa" and "not yet assigned" stay: Debian states them affected, without a
+published fix. Red Hat's "Will not fix" stays counted too: it is a support decision on a product Red Hat
+states affected, not an absence of impact; the finding says "will not fix" where its fix would be.
 Set aside, the findings stay in `findings.json`, flagged `suppressionStatus:
 "distribution-dismissed"`, in the SBOM and the CSAF export.
 
 **Packages from another origin.** A distribution's record decides only the versions its release
 status describes. A package installed from backports (`~bpo`), from another vendor's repository, or at
 a version above every archive version the tracker knows for the release (NVIDIA's CUDA repository
-drivers on Debian) is not judged by an open record without a fixed version: the NVD record's ranges on
+drivers on Debian) is not judged by an open record without a fixed version. A version carrying the
+release's own suffix (`+deb13u5`, `~deb13u1`, `ubuntu0.24.04.1`, `.el9_4`) is the release's update, newer
+than the saved tracker data: never another origin, its release record decides. A version whose upstream
+version is the archive's (a backport of the same upstream release) is decided by the distribution's
+record, never by upstream ranges. For the others, the NVD record's ranges on
 the upstream version decide where they name its product (FreeRDP 3.34.1 from backports is past
-"before 3.32.0": not affected; inside a range: counted). Otherwise the finding is set aside
+"before 3.32.0": not affected; inside a range: counted); where they do not, the finding is set aside
 (`suppressionStatus` `other-origin-not-affected` / `other-origin-undecided`), said once per scan,
 never alerted, and the completeness statement is not affected. A KEV entry stays shown; a vendor's
 own feed (nginx.org for its packages) keeps its verdict.

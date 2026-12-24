@@ -65,7 +65,8 @@ test('CVEs the distribution rates without security impact are not counted; KEV a
 	const minor = scenario('6.12.63+deb13-amd64');
 	applyExposure(minor.payload, { includeMinor: true });
 	assert.ok(minor.matches.filter(x => /CVE-2019-1010022/.test(x.cve.id)).every(x => !x.suppressed));
-	assert.equal(dismissal({ distributionStatus: { source: 'Red Hat', state: 'Will not fix' } }).rating, 'will not fix');
+	// Red Hat "Will not fix" is a support decision on an affected product: counted, as a finding without a fix.
+	assert.equal(dismissal({ distributionStatus: { source: 'Red Hat', state: 'Will not fix' } }), null);
 	assert.equal(dismissal({ distributionUrgency: { source: 'Ubuntu', value: 'negligible' } }).rating, 'negligible');
 	assert.equal(dismissal({ distributionStatus: { source: 'Red Hat', state: 'Affected' } }), null);
 });
@@ -141,4 +142,67 @@ test('a vendor package its own feed assessed (nginx.org) keeps the vendor verdic
 	const list = [{ dep: nginx, source: 'nginx-vendor-advisories+nvd', cve: { id: 'CVE-2026-4001', severity: 'HIGH', vendorEvidence: { upstreamVersion: '1.24.0' } } }];
 	applyExposure({ cveMatches: list, artifacts: [{ id: T, kind: 'rootfs', distribution: { id: 'debian', versionId: '11' }, metadata: {}, components: [nginx], coverage: [] }] });
 	assert.equal(list[0].suppressed, undefined);
+});
+
+// Review r4, finding 5: what the product rules call a real exposure is never set aside.
+test('a dismissed CVE with a published fix for the installed version stays counted (5a)', () => {
+	const libc6 = pkg('libc6', '2.41-12', 'glibc');
+	const list = [m(libc6, 'CVE-2026-1111', { ...deb('unimportant'), fixVersion: '2.41-12+deb13u1' }), m(libc6, 'CVE-2026-1112', deb('unimportant'))];
+	const artifacts = [{ id: T, kind: 'rootfs', distribution: { id: 'debian', versionId: '13' }, metadata: {}, components: [libc6], coverage: [] }];
+	const r = applyExposure({ cveMatches: list, artifacts });
+	assert.equal(list[0].suppressed, undefined, 'a published fix: an update to make');
+	assert.equal(list[1].suppressionStatus, 'distribution-dismissed');
+	assert.equal(r.dismissed.cves, 1);
+	assert.match(r.notes.find(n => n.type === 'distribution-dismissed').message, /A CVE with a published fix, or known to be exploited \(KEV\), is always counted\./);
+});
+
+test('a kernel newer than the running one is the next reboot\'s: counted, never "remove it" (5b)', () => {
+	const s = scenario('6.12.57+deb13-amd64');
+	const r = applyExposure(s.payload);
+	assert.deepEqual(active(s.matches).filter(x => x.includes('linux')), ['CVE-2026-0001 linux-image-6.12.57+deb13-amd64', 'CVE-2026-0001 linux-image-6.12.63+deb13-amd64']);
+	assert.deepEqual(r.kernel.images.map(i => i.name), [k48.name], 'only the older image is set aside and listed for removal');
+	assert.ok(s.matches.filter(x => x.suppressionStatus === 'kernel-not-running').every(x => x.dep.name === k48.name));
+	const doc = buildFindings(s.payload);
+	assert.deepEqual(doc.summary.systems[0].runningKernel.nextBootImages.map(i => i.name), [k63.name]);
+});
+
+test('a version with the release\'s own suffix is never "another origin"; upstream never overrules the archive\'s upstream version (5c)', () => {
+	const { originOf, releaseSuffix } = require('../lib/findings/exposure');
+	const debian13 = { id: 'debian', versionId: '13' };
+	assert.equal(releaseSuffix('11.1.0-5+deb13u5', debian13), true);
+	assert.equal(releaseSuffix('1.0-1~deb13u1', debian13), true);
+	assert.equal(releaseSuffix('1.0-1+deb12u1', debian13), false);
+	assert.equal(releaseSuffix('2.1-1ubuntu0.24.04.1', { id: 'ubuntu', versionId: '24.04' }), true);
+	assert.equal(releaseSuffix('1.2-1~24.04.york0', { id: 'ubuntu', versionId: '24.04' }), false, 'a PPA build');
+	assert.equal(releaseSuffix('2.28-225.el8_6', { id: 'rocky', idLike: 'rhel centos fedora', versionId: '8.6' }), true);
+	const pil = { ...pkg('python3-pil', '11.1.0-5+deb13u5', 'pillow'), distribution: debian13 };
+	assert.equal(originOf(pil, ['11.1.0-5', '11.1.0-5+deb13u4']), null, 'newer than the saved tracker data, still the release\'s');
+	assert.equal(originOf({ ...pil, version: '12.0.0-1', sourceVersion: '12.0.0-1' }, ['11.1.0-5', '11.1.0-5+deb13u4']), 'other-archive');
+	// End to end: the release update keeps the release record's verdict (counted), with or without NVD data.
+	const seen = { kind: 'source-observation', evidence: { status: 'possible', details: { repositories: { trixie: '11.1.0-5', 'trixie-security': '11.1.0-5+deb13u4' } } } };
+	const list = [m(pil, 'CVE-2026-2221', { applicabilityEvidence: [seen] })];
+	const artifacts = [{ id: T, kind: 'rootfs', distribution: debian13, metadata: {}, components: [pil], coverage: [] }];
+	const r = applyExposure({ cveMatches: list, artifacts });
+	assert.equal(list[0].suppressed, undefined);
+	assert.equal(r.notes.filter(n => n.type === 'other-origin').length, 0);
+	// A backport of the archive's own upstream version: the distribution's record decides, not upstream ranges.
+	const bpo = { ...pkg('freerdp3', '3.5.1-1~bpo13+1', 'freerdp3'), distribution: debian13 };
+	const same = { kind: 'source-observation', evidence: { status: 'possible', details: { repositories: { trixie: '3.5.1-1' } } } };
+	const bl = [m(bpo, 'CVE-2026-2222', { applicabilityEvidence: [same] })];
+	applyExposure({ cveMatches: bl, artifacts: [{ ...artifacts[0], components: [bpo] }] });
+	assert.equal(bl[0].suppressed, undefined);
+});
+
+test('nothing is dismissed while exploitation (KEV) was not checked in this run (5d)', () => {
+	const s = scenario('6.12.63+deb13-amd64');
+	const r = applyExposure(s.payload, { kevChecked: false });
+	assert.equal(r.dismissed.findings, 0);
+	assert.ok(!s.matches.some(x => x.suppressionStatus === 'distribution-dismissed'));
+	assert.equal(r.notes.filter(n => n.type === 'distribution-dismissed').length, 0, 'no note claims KEV entries are shown');
+	const record = require('../lib/freshness/record');
+	record.begin();
+	assert.equal(record.counts('kev'), false, 'not answered in this run');
+	record.checked('kev', Date.now());
+	assert.equal(record.counts('kev'), true);
+	record.begin();
 });

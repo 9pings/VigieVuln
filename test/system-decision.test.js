@@ -47,7 +47,7 @@ test('findings are counted by vulnerability and source package, with the gesture
  const [sys]=s.systems;
  assert.equal(sys.state,'vulnerable');
  assert.deepEqual(sys.findings,{occurrences:10,osPackageOccurrences:10,vulnerabilityPackagePairs:10,vulnerabilitySourcePairs:6,sourcePackages:3,kev:1});
- assert.deepEqual(sys.gestures,{reboot:{vulnerabilities:1,findings:1},'package-update':{vulnerabilities:2,findings:3},'no-fix':{vulnerabilities:2,findings:2},'not-running':{vulnerabilities:1,findings:4}});
+ assert.deepEqual(sys.gestures,{reboot:{vulnerabilities:1,findings:1},'package-update':{vulnerabilities:2,findings:4},'no-fix':{vulnerabilities:2,findings:2},'not-running':{vulnerabilities:1,findings:3}});
  assert.equal(sys.runningKernel.state,'installed');
  assert.deepEqual(sys.runningKernel.rebootTargets,[{name:newer.name,version:'6.12.63-1',release:'6.12.63+deb13-amd64'}]);
  // Per finding: the running image is closed by a reboot, the older image and the headers are not running.
@@ -56,6 +56,10 @@ test('findings are counted by vulnerability and source package, with the gesture
  assert.equal(s.finding(matches[1]).gesture,'not-running');
  assert.equal(s.finding(matches[2]).kernel.role,'kernel-package');
  assert.equal(s.finding(matches[3]).gesture,'package-update');
+ // The newer image is the kernel the next reboot loads: counted, never "not running" (review r4, 5b).
+ assert.deepEqual(s.finding(matches[4]),{sourcePackage:'linux',gesture:'package-update',kernel:{role:'installed-next-boot',runningRelease:'6.12.57+deb13-amd64'}});
+ assert.deepEqual(sys.runningKernel.nextBootImages,[{name:newer.name,version:'6.12.63-1',release:'6.12.63+deb13-amd64'}]);
+ assert.deepEqual(sys.runningKernel.notRunningImages.map(i=>i.name),[older.name]);
  assert.equal(s.finding(matches[6]).gesture,'no-fix');
  assert.deepEqual(s.finding(matches[7]),{sourcePackage:'openssl',gesture:'package-update'});
 });
@@ -195,7 +199,14 @@ test('what the running kernel leaves open is a note on what was assessed, never 
  assert.equal(reliability.warningKind(unknown),'limit');
  assert.equal(reliability.isBlocking(unknown),false);
  assert.match(runningKernelNotices([artifact('6.12.40+deb13-amd64')])[0].message,/6\.12\.40\+deb13-amd64 is not an installed package/);
- assert.deepEqual(runningKernelNotices([artifact('6.12.57+deb13-amd64')]),[]);
+ // A newer image installed: the next reboot loads it; a note of type running-kernel (never "[scan-reliability]").
+ const [next]=runningKernelNotices([artifact('6.12.57+deb13-amd64')]);
+ assert.equal(next.code,'running-kernel-next-boot');
+ assert.equal(next.type,'running-kernel');
+ assert.equal(unknown.type,'running-kernel');
+ assert.match(next.message,/^1 kernel image\(s\) newer than the running one installed \(linux-image-6\.12\.63\+deb13-amd64 6\.12\.63-1\): the next reboot loads the newest; their vulnerabilities are counted\.$/);
+ assert.equal(reliability.isBlocking(next),false);
+ assert.deepEqual(runningKernelNotices([artifact('6.12.63+deb13-amd64')]),[]);
  assert.deepEqual(runningKernelNotices([{...artifact(null),components:[libssl]}]),[],'a container without a kernel says nothing');
 });
 
