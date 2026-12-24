@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { renderHtml } = require('../lib/reports/html');
 const { syntheticDoc } = require('./helpers/report-stress');
 
-test('10,000 occurrences: under 3 MB, built in less than 5 s; script and styles under 293 KB, the sign font under 12 KB', () => {
+test('10,000 occurrences: under 3 MB, built in less than 5 s; script and styles under 294 KB, the sign font under 12 KB', () => {
 	const doc = syntheticDoc(10000);
 	const started = process.hrtime.bigint();
 	const { sizes } = renderHtml([doc], { lang: 'fr' });
@@ -25,8 +25,8 @@ test('10,000 occurrences: under 3 MB, built in less than 5 s; script and styles 
 	// installed", the assumed running kernel (raw keys before), one row per image in the family's per-target chart.
 	// 292 KB: 2026-12-24 (0.5 KB, both languages): the two remediation exceptions of a fix that exists only in a renamed
 	// package (Wolfi streams) or only in the later branches of an end-of-life release (Alpine), and what to do for each.
-	// 293 KB: 2026-12-24 (1 KB, both languages): the About section at the end of the menu (maintainer).
-	assert.ok(sizes.script + sizes.css - sizes.signFont < 293 * 1024, `script ${sizes.script} + styles ${sizes.css - sizes.signFont}`);
+	// 294 KB: 2026-12-24 (1.5 KB, both languages): the "About VigieVuln" page, last entry of the menu (maintainer).
+	assert.ok(sizes.script + sizes.css - sizes.signFont < 294 * 1024, `script ${sizes.script} + styles ${sizes.css - sizes.signFont}`);
 	// The details are compressed: the page does not grow with the advisory texts.
 	assert.ok(sizes.detailsEmbedded < sizes.detailsRaw / 10);
 });
