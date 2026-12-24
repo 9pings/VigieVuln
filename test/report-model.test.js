@@ -106,8 +106,11 @@ test('a collected host: its lockfile packages are named as packages, its project
 	const plan = require('../lib/findings/remediation-plan').buildRemediationPlan({ projectInfo: { artifacts: [artifact] }, artifacts: [artifact],
 		cveMatches: [{ dep: npm, cve: { id: 'CVE-2021-44906', severity: 'CRITICAL', fixVersion: '1.2.6' } }, { dep: maven, cve: { id: 'CVE-2022-1471', severity: 'HIGH', fixVersion: '2.0' } }] });
 	assert.deepEqual(plan.owners.map(o => o.name).sort(), ['api', 'shop-web', 'web01']);
-	const doc = { schema: 'fad-findings/1', generatedAt: '2026-12-24T00:00:00Z', project: { name: 'host.json' }, artifacts: [artifact], remediation: plan, dependencies: [], summary: {} };
+	const outdated = [{ latest: '1.2.8', dep: { ecosystem: 'npm', coord: 'minimist', version: '1.2.5', artifactTargetId: id, systemApplicationIds: [`${id}:project:srv/shop`], manifestPaths: ['srv/shop/yarn.lock'] } }];
+	const doc = { schema: 'fad-findings/1', generatedAt: '2026-12-24T00:00:00Z', project: { name: 'host.json' }, artifacts: [artifact], remediation: plan, outdated, dependencies: [], summary: {} };
 	const { core } = buildReportModel([doc]);
 	assert.deepEqual(core.actions.map(a => a.comp).sort(), ['minimist', 'org.yaml:snakeyaml']);
 	assert.deepEqual(core.targets.map(t => t.name).sort(), ['api', 'shop-web', 'web01']);
+	// Its maintenance (outdated, obsolete, end of life) is the project's, not the host's.
+	assert.deepEqual(core.maintenance.filter(m => m.type === 'outdated').map(m => core.targets[m.t].name), ['shop-web']);
 });
