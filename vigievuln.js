@@ -1588,14 +1588,17 @@ let preparedSource;
 			// and warms the cache the BOM/parent backfill reuses later in the report flow.
 			const { effectivePom } = require("./lib/codecs/maven/transitive");
 			const resolvable = [], unresolved = [];
+			let managing = 0;
 			await Promise.all(missingParents.map(async id => {
 				const [g, a, v] = id.split(":");
 				let eff = null;
 				if (g && a && v) { try { eff = await effectivePom(g, a, v, { repos: mavenRepos, offline: options.offline }); } catch { eff = null; } }
-				(eff && eff.depMgmt && eff.depMgmt.length ? resolvable : unresolved).push(id);
+				// A parent that manages no dependency (org.apache:apache) is still a public POM, resolved.
+				(eff ? resolvable : unresolved).push(id);
+				if (eff?.depMgmt?.length) managing++;
 			}));
 			if (resolvable.length) {
-				ui.ok(`${ui.count(resolvable.length, "external parent POM")} resolved from Maven Central${options.offline ? " (cache)" : ""}: managed versions backfilled`);
+				ui.ok(`${ui.count(resolvable.length, "external parent POM")} resolved from Maven Central${options.offline ? " (cache)" : ""}${managing ? ": managed versions backfilled" : ""}`);
 				for (const id of resolvable.slice(0, 10)) ui.info(chalk.green(id));
 				if (resolvable.length > 10) ui.info(chalk.dim(`…and ${resolvable.length - 10} more`));
 			}
