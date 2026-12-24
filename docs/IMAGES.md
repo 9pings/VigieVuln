@@ -271,7 +271,8 @@ the build properties (Android). Nothing has to be declared.
   upstream version alone: a patched package keeps its old upstream version.
 - Language packages owned by a distribution package (`python3-requests`) take that package's
   advisories. Other language packages, applications, CMS instances and embedded JARs are
-  assessed like project dependencies.
+  assessed like project dependencies: OSV, and for Composer and Ruby packages the Packagist
+  advisories and the Ruby advisory database (`-d packagist-audit`, `-d ruby-advisories`).
 - Go binaries: embedded modules and the standard library are assessed; a standard-library
   advisory naming functions counts only when the binary contains one (Go 1.16 and later). A
   `(devel)` main module gets a version only when the Go module proxy proves it was cut from
@@ -288,7 +289,7 @@ the build properties (Android). Nothing has to be declared.
 | --- | --- | --- |
 | Debian | OSV Debian records, Debian security tracker; Freexian tracker and ELA for extended LTS | listed |
 | Ubuntu | OSV Ubuntu records | listed |
-| Alpine | OSV Alpine records, Alpine security tracker | listed |
+| Alpine | OSV Alpine records (its security database), Alpine security tracker | not listed; on a branch past its end of life, those a later branch fixes are listed |
 | Red Hat Enterprise Linux, UBI | Red Hat errata; Red Hat OVAL for releases 6 to 9 | listed for 6 to 9, with Red Hat's state; not for 10 |
 | AlmaLinux, Rocky Linux | their own errata, completed by the Red Hat errata and OVAL of the release they rebuild | listed for 8 and 9, as stated by Red Hat |
 | CentOS Linux, Oracle Linux | Red Hat errata and OVAL of the release they rebuild | listed for 6 to 9, as stated by Red Hat |
@@ -296,10 +297,28 @@ the build properties (Android). Nothing has to be declared.
 | openSUSE Leap, Tumbleweed | openSUSE errata | not listed |
 | Azure Linux, CBL-Mariner | Azure Linux records (OSV) and Microsoft's OVAL file of the release | listed |
 | Mageia, openEuler | their errata | not listed |
-| Wolfi, Chainguard OS | security database of their package repositories | not listed |
+| Wolfi, Chainguard OS | security database of their package repositories, with the fixes filed under a renamed package of the same software; Chainguard's OSV records | listed as Chainguard states them (pending upstream fix, fix not planned, affected); not those only detected |
 
 Where a source only publishes fixes, the report says that vulnerabilities without a fix are
 not listed.
+
+- Wolfi publishes some software as one package per release line (`openssl-4.0` beside `openssl`,
+  `glibc-2.43` and `glibc-2.44` instead of `glibc`) and records later fixes under those names only.
+  A CVE fixed under `<origin>-X.Y` is reported for an installed package whose origin states nothing
+  for it (no fix, no "not affected"), when no line states it not affected and the CVE record's
+  affected range covers the installed upstream version. Its status reads "Fixed in the renamed
+  package openssl-4.0 4.0.2-r0": no update of the installed package closes it, the update advice
+  says to install the renamed package. A record the local CVE list lacks makes the scan refresh the
+  list once (online, without a relay); one it cannot evaluate is listed as undetermined, never reported.
+- Chainguard's OSV records (OSV.dev, ecosystems Wolfi and Chainguard) are asked package by package
+  (`-d chainguard-osv` leaves them out): a vulnerability Chainguard states "pending upstream fix",
+  "fix not planned" or confirmed affected is reported without a fix; one its scanners only detected
+  is counted in a note; one the security database states (a fix, or not affected) is left to it.
+- Alpine's records list fixes only. On a branch past its end of life (endoflife.date), a CVE a later
+  branch fixes for the same source package above the installed version, that the branch states
+  nothing for, is reported "No fix in v3.20 (end of life)" when the CVE record's affected range
+  covers the installed upstream version; the gesture is the branch upgrade. A maintained branch is
+  not read so. Through a hosted relay (per-package consultations) this is not done.
 
 - Rebuilds (AlmaLinux, Rocky Linux, CentOS Linux, Oracle Linux) take Red Hat's statements for
   packages of the same major release. When AlmaLinux's or Rocky's own errata mention a CVE for

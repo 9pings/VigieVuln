@@ -91,7 +91,7 @@ never leave a unit unchecked):
 | Composer | OSV or the Packagist advisories | CVE list, Drupal advisories |
 | C/C++ (ConanCenter, submodules, wraps) | the CVE records, or OSV by repository | NVD configurations |
 | Runtime or service outside the package manager | the CVE records' affected entries | NVD configurations |
-| Distribution package (dpkg, apk, rpm) | the distribution's advisory data (its OSV data, Wolfi secdb, Red Hat errata), Azure Linux OVAL, a vendor's own feed (nginx) | Debian tracker, Freexian, Red Hat OVAL, Alpine tracker |
+| Distribution package (dpkg, apk, rpm) | the distribution's advisory data (its OSV data, Wolfi secdb, Red Hat errata), Azure Linux OVAL, a vendor's own feed (nginx) | Debian tracker, Freexian, Red Hat OVAL, Alpine tracker, Chainguard OSV (Wolfi, Chainguard OS) |
 | WordPress core, plugin, theme | WPVulnerability or Wordfence | — |
 | Windows build, Android patch level | MSRC guides; Android bulletins | — |
 | Exploitation of a CVE found | KEV | EPSS, EUVD, CERT-FR |
@@ -1175,7 +1175,7 @@ the `--no-osv`, `--no-nvd`, `--no-kev`, `--no-epss`, `--no-gcve`, `--no-euvd`, `
 | `--prepare-cache <file>`, `--cache-dir <dir>` | Write an offline archive for an inventory (what `cache prepare` runs); use another cache directory | — |
 | `--enrich <sources>` | `nvd,kev,epss,gcve,euvd,certfr` or `none` | all six |
 | `--no-distro-advisories`, `--no-publisher-advisories` | Skip distribution trackers, publisher feeds | on |
-| `-d, --disable <sources>` | Leave out sources: `osv`, `nvd`, `kev`, `epss`, `gcve`, `euvd`, `certfr`, `eol`, `distro-advisories`, `publisher-advisories`, or one distribution tracker by id: `freexian` (its ELA, tracker and release pages), `freexian-ela`, `freexian-tracker`, `freexian-release-evidence`, `debian-security-tracker-history`, `debian-security-tracker-current-candidates`, `redhat-errata`, `redhat-oval`, `azurelinux-oval`, `alpine-tracker`, `nginx-vendor-advisories`. A source left out is stated under "What was assessed" | — |
+| `-d, --disable <sources>` | Leave out sources: `osv`, `nvd`, `kev`, `epss`, `gcve`, `euvd`, `certfr`, `eol`, `distro-advisories`, `publisher-advisories`, or one distribution tracker by id: `freexian` (its ELA, tracker and release pages), `freexian-ela`, `freexian-tracker`, `freexian-release-evidence`, `debian-security-tracker-history`, `debian-security-tracker-current-candidates`, `redhat-errata`, `redhat-oval`, `azurelinux-oval`, `chainguard-osv`, `alpine-tracker`, `nginx-vendor-advisories`; `packagist-audit` and `ruby-advisories` for the Composer and Ruby packages of applications. A source left out is stated under "What was assessed" | — |
 | `--eol-support`, `--no-eol-support` | Also report versions out of active support | on |
 
 Advanced, see [IMAGES.md](IMAGES.md): `--insecure` (HTTP registries), `--expected-digest
