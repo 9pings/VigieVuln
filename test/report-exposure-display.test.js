@@ -241,6 +241,11 @@ test('images are grouped as platforms only by one reference and distinct platfor
 	const tagged = (id, arch) => ({ id, kind: 'image', metadata: { reference: 'app:1', tags: ['app:1'], platform: { os: 'linux', architecture: arch } } });
 	assert.equal(platformGroups([tagged('a', 'amd64'), tagged('b', 'amd64')]).size, 0, 'one reference twice on one platform: not the platforms of one image');
 	assert.equal(platformGroups([tagged('a', 'amd64'), tagged('b', 'arm64')]).size, 2);
+	// The untagged platforms of one index of an OCI layout are one image, named by the layout's path.
+	const layout = (id, arch) => ({ id, kind: 'image', metadata: { format: 'oci-layout', source: '/x/layout', imageIndex: 'index.json', tags: [], platform: { os: 'linux', architecture: arch } } });
+	const g = platformGroups([layout('oci:a', 'amd64'), layout('oci:b', 'arm64')]);
+	assert.equal(g.size, 2);
+	assert.equal(g.get('oci:a').name, '/x/layout');
 	const { summarizeFindings } = require('../lib/findings/summary');
 	const artifacts = [untagged('docker:a', '11'), untagged('docker:b', '12')];
 	const ms = artifacts.map(a => m(pkg(a.id, 'openssl', '1', 'openssl'), 'CVE-2026-9001', { severity: 'CRITICAL', kev: true }));
