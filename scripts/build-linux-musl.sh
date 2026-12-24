@@ -44,7 +44,12 @@ docker run --rm --platform linux/amd64 --pull never --network none --read-only \
   -v "$stage/output:/output" "$alpine" sh -ec '
     if command -v node || command -v bun; then exit 1; fi
     test ! -e /usr/lib/libstdc++.so.6
-    exec /opt/vigie/vigievuln system collect / --output /output/inventory.json
+    # Unprivileged on purpose: a few unreadable paths make the collection partial (exit 2).
+    status=0
+    /opt/vigie/vigievuln system collect / --output /output/inventory.json > /output/collect.log 2>&1 || status=$?
+    cat /output/collect.log
+    test "$status" -eq 0 && exit 0
+    test "$status" -eq 2 && grep -q "could not be read (permission denied)" /output/collect.log
   '
 node - "$stage/output/inventory.json" <<'JS'
 const assert = require('node:assert/strict');
