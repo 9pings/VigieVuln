@@ -28,6 +28,13 @@ test('a branch the advisory leaves out is not a fix', () => {
 	assert.equal(m.cve.fixVersion, '3.1.4');
 });
 
+test('the end of a range is a fix even when the record leaves the other versions unstated', () => {
+	const r = (version, lessThan) => ({ version, lessThan, status: 'affected', versionType: 'custom' });
+	const m = { dep: { ...dep('2.6.7'), ecosystem: 'maven' }, cve: { id: 'CVE-2020-28491', fixVersion: null, _affects: [{ kind: 'cve', providers: [{ defaultStatus: 'unknown', ranges: [r('0', '2.11.4'), r('2.12.0-rc1', '2.12.1')] }] }] } };
+	annotate([m], ['2.6.7', '2.11.3', '2.11.4', '2.12.0', '2.12.1', '2.23.1'], 'maven');
+	assert.deepEqual([m.cve.fixVersion, m.cve.latestRelease.fixed], ['2.11.4', true]);
+});
+
 test('a version an advisory names is kept, and believed for the later versions of its branch', () => {
 	const m = finding('2.9.0', '<2.9.5', { fixVersion: '2.9.5', _affects: [] });
 	annotate([m], ['2.9.0', '2.9.7', '3.1.0'], 'composer');

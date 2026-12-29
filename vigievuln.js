@@ -2713,7 +2713,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// The versions that fix the findings, from what the registries publish (lib/findings/published-releases.js).
 	if (options.allLibs !== false) {
 		const st = progress.start('Fixed versions');
-		const read = await require('./lib/findings/published-releases').applyPublishedReleases(cveMatches, { offline, registriesFor, mavenRepos, advisoryCacheDir: path.join(require('./lib/cache/directory').getCacheDir(), 'advisory-snapshots'), onProgress: (n, total) => st.tick(n, total) });
+		const read = await require('./lib/findings/published-releases').applyPublishedReleases(cveMatches, { offline, obsolete: obsoleteResults, registriesFor, mavenRepos, advisoryCacheDir: path.join(require('./lib/cache/directory').getCacheDir(), 'advisory-snapshots'), onProgress: (n, total) => st.tick(n, total) });
 		st.done(`${ui.count(read.packages, 'package')} compared with their published versions`);
 	}
 	const imageAcquisitionFailed = imageState.references.some(ref => ['failed','assessment-failed'].includes(ref.imageScan?.status));

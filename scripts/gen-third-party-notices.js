@@ -26,7 +26,9 @@ const EXTRA = { '7z-wasm': ['licenses/7z-wasm/LGPL-2.1.txt'] };
 // record naming its version, and its notices under licenses/.
 const VENDORED = [{ record: 'lib/system-inventory/windows/hivex/BUILD.json', files: ['licenses/hivex/COPYRIGHT', 'licenses/hivex/LICENSE', 'licenses/hivex/EMSCRIPTEN-LICENSE', 'licenses/hivex/MUSL-COPYRIGHT'] },
 	// The signs of the severity scale in the HTML pages: a subset of Noto Color Emoji (tools/sign-font/build.py).
-	{ record: 'lib/reports/templates/sign-font.BUILD.json', files: ['licenses/noto-emoji/COPYRIGHT', 'licenses/noto-emoji/LICENSE'] }];
+	{ record: 'lib/reports/templates/sign-font.BUILD.json', files: ['licenses/noto-emoji/COPYRIGHT', 'licenses/noto-emoji/LICENSE'] },
+	// The Maven packages that changed name (scripts/gen-maven-relocations.js).
+	{ record: 'data/maven-relocations.json', files: ['licenses/oga-maven-plugin/LICENSE'] }];
 // Texts are kept as shipped; only the line endings and the blank lines around them are normalised.
 const text = file => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^\n+/, '').replace(/\s+$/, '') + '\n';
 

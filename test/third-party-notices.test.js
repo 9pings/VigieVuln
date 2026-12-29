@@ -17,8 +17,8 @@ test('every runtime package of the lockfile is listed with a license text, and n
 	const runtime = Object.entries(lock).filter(([location, entry]) => location && !entry.dev).map(([location, entry]) => `${location.split('node_modules/').pop()}@${entry.version}`).sort();
 	// hivex is built into the repository (lib/system-inventory/windows/hivex/), not installed by npm.
 	// So is the subset of Noto Color Emoji that draws the signs of the severity scale (tools/sign-font/build.py).
-	const hivex = require('../lib/system-inventory/windows/hivex/BUILD.json'), signs = require('../lib/reports/templates/sign-font.BUILD.json');
-	assert.deepEqual(data.packages.map(p => `${p.name}@${p.version}`).sort(), [...runtime, `hivex@${hivex.version}`, `${signs.name}@${signs.version}`].sort());
+	const hivex = require('../lib/system-inventory/windows/hivex/BUILD.json'), signs = require('../lib/reports/templates/sign-font.BUILD.json'), moved = require('../data/maven-relocations.json');
+	assert.deepEqual(data.packages.map(p => `${p.name}@${p.version}`).sort(), [...runtime, `hivex@${hivex.version}`, `${signs.name}@${signs.version}`, `${moved.name}@${moved.version}`].sort());
 	assert.equal(data.packages.find(p => p.name === signs.name).license, 'OFL-1.1');
 	assert.equal(data.packages.find(p => p.name === 'hivex').license, 'LGPL-2.1-only');
 	assert.ok(runtime.length > 20);
