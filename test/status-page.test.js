@@ -1,6 +1,6 @@
 'use strict';
 // The status page of a watching machine (lib/reports/status): one card per entry, title first and
-// eight fixed rows in the same order on every card; systems that share tags folded into one group card
+// nine fixed rows in the same order on every card; systems that share tags folded into one group card
 // from five, counted in systems; end of life from each entry's last findings; a page that loads nothing.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,7 +46,7 @@ test('every watch event type has a label on the status page, in French and Engli
 	}
 });
 
-test('cards: most urgent first, title then the same eight rows in a fixed order', () => {
+test('cards: most urgent first, title then the same nine rows in a fixed order', () => {
 	const s = status([entry('quiet', { result: 'ok' }), entry('broken', { result: 'failed', reason: 'registry unreachable', failures: 3 }),
 		entry('alerting', { result: 'alerts', sev: bySeverity(2, 1), kev: 1, fix: 2 }), entry('partial', { result: 'incomplete', reason: 'one source failed' }),
 		entry('app', { kind: 'project', result: 'alerts', sev: bySeverity(0, 4) })]);
@@ -55,9 +55,9 @@ test('cards: most urgent first, title then the same eight rows in a fixed order'
 	assert.deepEqual(names, ['broken', 'partial', 'alerting', 'app', 'quiet']);
 	for (const card of html.split('<article').slice(1)) {
 		const rows = [...card.matchAll(/class="(e-title|e-row[^"]*)"/g)].map(m => m[1]);
-		assert.deepEqual(rows, ['e-title', 'e-row e-statebar', 'e-row ', 'e-row ', 'e-row ', 'e-row ', 'e-row ', 'e-row ', 'e-row e-note'], 'title + 8 rows, one subgrid of 9');
+		assert.deepEqual(rows, ['e-title', 'e-row e-statebar', 'e-row ', 'e-row ', 'e-row ', 'e-row ', 'e-row ', 'e-row ', 'e-row ', 'e-row e-note'], 'title + 9 rows, one subgrid of 10');
 		const labels = [...card.matchAll(/<span class="e-k">([^<]+)/g)].map(m => m[1].trim());
-		assert.deepEqual(labels, ['Open', 'Exploited', 'Fixes', 'End of life', 'Inventory', 'Last alert']);
+		assert.deepEqual(labels, ['Open', 'Exploited', 'Fixes', 'End of life', 'Checked', 'Inventory', 'Last alert']);
 	}
 	const alerting = html.split('<article').find(c => c.includes('<h2>alerting</h2>'));
 	assert.match(text(alerting), /2 critical/); assert.match(text(alerting), /1 high/);
@@ -124,4 +124,26 @@ test('the page: self-contained, hashed policy, nothing loadable, values escaped,
 	}
 	assert.match(text(statusPage(status([]), { lang: 'en', now: NOW }).html), /Nothing is watched/);
 	assert.throws(() => statusPage({ schema: 'x' }), /vigievuln-watch-status\/1/);
+});
+
+test('a card counts what its rows are: the subgrid of the stylesheet has as many rows as a card, single or group', () => {
+	const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../lib/reports/status/status.css'), 'utf8');
+	const span = Number(/\.entry \{[^}]*grid-row: span (\d+)/.exec(css)[1]);
+	const checked = entry('app', { kind: 'project' });
+	checked.lastCheck.verification = { state: 'complete', statement: 'Complete', statements: { fr: 'Complet', en: 'Complete' } };
+	const fleet = [1, 2, 3, 4, 5].map(i => entry('web' + i, { tags: ['prod'] }));
+	for (const card of View.render(status([entry('host'), checked, ...fleet]), { lang: 'en', now: NOW, mode: 'live' }).toString().split('<article').slice(1))
+		assert.equal([...card.matchAll(/class="(e-title|e-row[^"]*)"/g)].length, span);
+});
+
+test('the page speaks its language, says resolved findings apart from alerts, and is not green when findings are open', () => {
+	const e = entry('app', { kind: 'project', result: 'ok', sev: bySeverity(0, 3), alerts: [{ id: 'a', checkedAt: at(3), subject: 's', alerts: 0, resolved: 2, maxSeverity: null, types: ['resolved'] }] });
+	e.lastCheck.verification = { state: 'complete', statement: 'Complete as of 2026-12-21', statements: { fr: 'Complet au 2026-12-21', en: 'Complete as of 2026-12-21' } };
+	const html = lang => View.render(status([e]), { lang, now: NOW, mode: 'live' }).toString();
+	const fr = text(html('fr'));
+	assert.match(fr, /Complet au 2026-12-21/); assert.doesNotMatch(fr, /Complete as of/);
+	assert.match(fr, /2 résolues/); assert.doesNotMatch(fr, /0 alerte/);
+	assert.match(fr, /Rien de nouveau/); assert.doesNotMatch(fr, /À jour/); assert.doesNotMatch(html('fr'), /r-ok/);
+	assert.match(text(html('en')), /2 resolved/);
+	assert.match(text(View.render(status([entry('clean', { result: 'ok' })]), { lang: 'fr', now: NOW, mode: 'live' }).toString()), /À jour/);
 });

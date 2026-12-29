@@ -550,3 +550,16 @@ test("a saved copy at hand: one transient resolver error is retried once, and st
 	assert.equal((await broken("https://api.osv.dev/v1/query", { [SAVED_COPY]: REVALIDATION_MS })).status, 200);
 	assert.equal(zone.networkDown(), null);
 });
+
+test("a source given up during the run ends the retry schedule already started", async () => {
+	const H = require("../lib/scan/source-health");
+	const health = H.createSourceHealth(), stop = new AbortController();
+	let calls = 0, waits = 0;
+	const guarded = H.guardedFetch({ health, fetch: async () => { calls++; return new Response("", { status: 403 }); },
+		sleep: () => { waits++; stop.abort(); return new Promise(() => {}); }, retries: 5 });
+	const res = await guarded("https://euvdservices.enisa.europa.eu/api/enisaid?id=EUVD-2026-1", { [H.STOP_SIGNAL]: stop.signal });
+	assert.equal(res.status, 403);
+	assert.deepEqual([calls, waits], [1, 1], "the wait is cut and nothing is sent again");
+	await guarded("https://euvdservices.enisa.europa.eu/api/enisaid?id=EUVD-2026-2", { [H.STOP_SIGNAL]: stop.signal }).catch(() => {});
+	assert.equal(waits, 1, "no schedule starts for a source already given up");
+});

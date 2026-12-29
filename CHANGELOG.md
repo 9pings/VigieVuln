@@ -1,5 +1,23 @@
 # Release notes — VigieVuln
 
+## [Unreleased]
+
+### Summary
+
+- **What brings a package is said for `package-lock.json` too.** An npm package nobody declared shows the direct dependencies that lead to it, with the whole path, and the plan names the one to update (`nanoid` → update `shortid`). Obsolete and end-of-life packages show it as well.
+- **Projects have their name.** A target is named as its manifest names it (`package.json`, `pom.xml`, `composer.json`…) instead of `package-lock.json`; its page and the lists give the path from the scan root.
+- **The status page of `watch serve`** no longer writes the report path over the last alert, speaks one language, and is not green when vulnerabilities are open.
+
+### All changes
+
+- **npm dependency paths** (`lib/codecs/npm/chains.js`): for each installed version, the shortest path from every direct dependency that leads to it, for `package-lock.json` (v1 to v3), `yarn.lock` and `pnpm-lock.yaml`; those of development dependencies only when no production dependency brings the package. None is cut. `dep.viaPaths` of `findings.json`, the details, the charts, the plan and the Maintenance page use them.
+- **Several lockfiles in one scan**: each project shows its own paths and its own relationship to a package they share (`dep.manifestChains`).
+- A package that a project declares and that other packages use too is a direct dependency: its update is proposed. It was filed under "relationship not established".
+- An action of the plan lists only the paths that start at the dependency to update.
+- `descriptors[].name` in `findings.json`: the name a manifest declares. Two projects of the same name are told apart by their path.
+- **A source that refuses requests** (HTTP 403 from ENISA EUVD) is left alone at once when the scan gives it up: the retries already started went on for up to 40 seconds.
+- **Status page**: the check has its own row on every card; findings that went away are counted as resolved, no longer "0 alerts"; "nothing new" is said apart from "up to date".
+
 ## [1.6.1] — 2026-12-29
 
 ### Summary
