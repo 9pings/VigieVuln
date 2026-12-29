@@ -6,6 +6,7 @@
 
 - **What brings a package is said for `package-lock.json` too.** An npm package nobody declared shows the direct dependencies that lead to it, with the whole path, and the plan names the one to update (`nanoid` → update `shortid`). Obsolete and end-of-life packages show it as well.
 - **Projects have their name.** A target is named as its manifest names it (`package.json`, `pom.xml`, `composer.json`…) instead of `package-lock.json`; its page and the lists give the path from the scan root.
+- **`xml2js` is gone.** Its last release dates from July 2023 and CVE-2026-142213 has no fix. VigieVuln never used the vulnerable option; XML files are now read by a small module of its own over the maintained `sax` parser.
 - **The status page of `watch serve`** no longer writes the report path over the last alert, speaks one language, and is not green when vulnerabilities are open.
 
 ### All changes
@@ -16,6 +17,7 @@
 - An action of the plan lists only the paths that start at the dependency to update.
 - `descriptors[].name` in `findings.json`: the name a manifest declares. Two projects of the same name are told apart by their path.
 - **A source that refuses requests** (HTTP 403 from ENISA EUVD) is left alone at once when the scan gives it up: the retries already started went on for up to 40 seconds.
+- **XML** (`lib/xml/`): POMs, NuGet files, Joomla and Magento manifests and the nginx advisories are read by one module over `sax`, which was already there; `xml2js` and `xmlbuilder` leave the dependencies. No DTD or external entity is loaded, and an entity declared by the document is refused, as before. An element named `constructor` or `toString` is read as data.
 - **Status page**: the check has its own row on every card; findings that went away are counted as resolved, no longer "0 alerts"; "nothing new" is said apart from "up to date".
 
 ## [1.6.1] — 2026-12-29

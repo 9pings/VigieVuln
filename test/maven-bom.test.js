@@ -5,7 +5,7 @@ const { collectImportBoms, backfillVersions, resolveBomManagedVersions, resolveA
 test("collectPropertyOverrides reads each pom's OWN declared properties, dropping builtins and unresolved values", () => {
 	const store = {
 		byPath: {
-			// raw xml2js <properties> shape: { name: [value] }
+			// raw lib/xml <properties> shape: { name: [value] }
 			"/proj/pom.xml": { properties: { "log4j2.version": ["2.17.1"], "java.version": ["17"] } },
 			"/proj/mod/pom.xml": { properties: { "snakeyaml.version": ["2.2"], "project.build.sourceEncoding": ["UTF-8"], "bad": ["${x}"] } },
 		},
@@ -19,7 +19,7 @@ test("collectPropertyOverrides reads each pom's OWN declared properties, droppin
 	assert.ok(!("bad" in ov));
 });
 
-// xml2js-shaped dependencyManagement entry helper.
+// lib/xml-shaped dependencyManagement entry helper.
 const dm = (g, a, v, scope) => ({ groupId: [g], artifactId: [a], version: [v], ...(scope ? { scope: [scope] } : {}) });
 
 test("collectExternalParents extracts distinct external parent coords, skipping local parents", () => {

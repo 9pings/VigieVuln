@@ -41,7 +41,7 @@ test("an imported BOM does not overwrite the importing project's own property", 
 	const { propsByPom } = await collect();
 	const rootKey = Object.keys(propsByPom).find(p => p.endsWith(`maven-bom-property-leak${path.sep}pom.xml`));
 	assert.ok(rootKey, "the reactor root must be parsed");
-	// xml2js hands property values back as single-element arrays.
+	// lib/xml hands property values back as single-element arrays.
 	const raw = propsByPom[rootKey].properties["lib.version"];
 	assert.equal(Array.isArray(raw) ? raw[0] : raw, "1.0.0",
 		"the reactor declares lib.version=1.0.0; the imported BOM's 2.0.0 must not win");

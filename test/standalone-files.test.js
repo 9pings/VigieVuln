@@ -53,8 +53,6 @@ const codeOf = file => fs.readFileSync(file, 'utf8').split('\n').map(line => /^\
 const shipped = () => [path.join(root, 'vigievuln.js'), ...sourceFiles(path.join(root, 'lib')), ...sourceFiles(path.join(root, 'completions'))];
 
 test('V1: every require() and import() of the shipped code names its module literally', () => {
-	// The one exception: Node resolves sax beside xml2js; the executable takes the literal require('sax').
-	const allowed = [['lib/inventory/package-metadata.js', /process\.versions\.bun \? require\('sax'\) : require\(require\.resolve\('sax'/]];
 	const computed = [];
 	for (const file of shipped()) {
 		const code = codeOf(file), rel = path.relative(root, file).split(path.sep).join('/');
@@ -64,7 +62,6 @@ test('V1: every require() and import() of the shipped code names its module lite
 			const rest = code.slice(m.index + m[0].length);
 			if (/^(['"])[^'"\n]+\1\s*[,)]/.test(rest)) continue;
 			const line = code.slice(0, m.index).split('\n').length, text = code.split('\n')[line - 1];
-			if (allowed.some(([f, re]) => f === rel && re.test(text))) continue;
 			computed.push(`${rel}:${line}: ${text.trim()}`);
 		}
 	}

@@ -33,7 +33,7 @@ reports there are especially welcome. In particular:
 - **Certificate and key parsing** — X.509 goes through Node's built-in `crypto.X509Certificate`.
   Key material is **classified and hashed, never decrypted**, and its contents are never written
   to the report.
-- **XML / YAML / TOML parsing** — `pom.xml` (xml2js), lockfiles (js-yaml, smol-toml). XXE and
+- **XML / YAML / TOML parsing** — `pom.xml` (sax), lockfiles (js-yaml, smol-toml). XXE and
   entity-expansion reports are in scope.
 - **Command execution** — subprocesses include `snyk` (opt-in `--snyk`), `retire`,
   CVE download helpers, archive utilities (`tar`, `zip`, `unzip` or PowerShell),

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const { parseStringPromise } = require("xml2js");
+const { parseXml } = require("../lib/xml");
 
 const core = require("../lib/codecs/maven/pom");
 
@@ -68,7 +68,7 @@ test("activeByDefault profile is detected and used for property overrides", asyn
 	assert.equal(root.defaultProfileId, "dev");
 	const merged = props[path.join(COMPLEX, "pom.xml")];
 	// env.profile should be 'dev' (from activeByDefault) — but properties are
-	// stored as xml2js arrays; unwrap when reading.
+	// stored as lib/xml arrays; unwrap when reading.
 	const envProfile = merged.properties["env.profile"];
 	const val = Array.isArray(envProfile) ? envProfile[0] : envProfile;
 	assert.equal(val, "dev");
@@ -104,7 +104,7 @@ test("rewritePoms writes a clean tree in --target mode, target ≠ src", async (
 	assert.ok(wrote >= 4, `expected ≥4 POMs written, got ${wrote}`);
 	const apiPomOut = path.join(tmp, "api", "pom.xml");
 	assert.ok(fs.existsSync(apiPomOut));
-	const apiOut = await parseStringPromise(fs.readFileSync(apiPomOut, "utf8"));
+	const apiOut = parseXml(fs.readFileSync(apiPomOut, "utf8"));
 	const deps = apiOut.project?.dependencies?.[0]?.dependency || [];
 	const ids = deps.map(d => `${d.groupId?.[0]}:${d.artifactId?.[0]}`);
 	// Private dep must be filtered out
@@ -147,7 +147,7 @@ test("parent version in rewritten POM uses parent's version, not child's", async
 	const { store, props, pomFiles } = await pipeline(SIMPLE);
 	const opts = { srcRoot: SIMPLE, targetRoot: tmp, deps2Exclude: null, verbose: false, readOnly: false };
 	for (const f of pomFiles) await core.rewritePoms(f, store, props, opts);
-	const appOut = await parseStringPromise(fs.readFileSync(path.join(tmp, "app", "pom.xml"), "utf8"));
+	const appOut = parseXml(fs.readFileSync(path.join(tmp, "app", "pom.xml"), "utf8"));
 	assert.equal(appOut.project.parent[0].version[0], "1.0.0", "parent.version must equal parent's version");
 	fs.rmSync(tmp, { recursive: true, force: true });
 });

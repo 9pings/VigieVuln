@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { unzipSync, strFromU8 } = require("fflate");
-const { parseStringPromise } = require("xml2js");
+const { parseXml } = require("../lib/xml");
 const { buildXlsx, writeXlsx } = require("../lib/reports/xlsx-export");
 
 const match = {
@@ -25,13 +25,13 @@ test("XLSX is a valid OOXML package with typed audit rows and inert advisory tex
 	const zip = unzipSync(bytes);
 	for (const name of ["[Content_Types].xml", "_rels/.rels", "xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/worksheets/sheet1.xml"])
 		assert.ok(zip[name], `${name} is required`);
-	const workbook = await parseStringPromise(strFromU8(zip["xl/workbook.xml"]));
+	const workbook = parseXml(strFromU8(zip["xl/workbook.xml"]));
 	const names = workbook.workbook.sheets[0].sheet.map(s => s.$.name);
 	for (const name of ["Summary", "CVE", "Applications", "Coverage", "Provenance", "Configuration", "Data sources"])
 		assert.ok(names.includes(name), `${name} sheet exists`);
 	assert.ok(!names.includes("Warnings"), "empty categories do not create blank tabs");
 	for (const [name, data] of Object.entries(zip).filter(([name]) => name.endsWith(".xml") || name.endsWith(".rels")))
-		await assert.doesNotReject(parseStringPromise(strFromU8(data)), `${name} parses`);
+		assert.doesNotThrow(() => parseXml(strFromU8(data)), `${name} parses`);
 	const cveXml = strFromU8(zip[`xl/worksheets/sheet${names.indexOf("CVE") + 1}.xml`]);
 	assert.match(cveXml, /CVE-2099-1234/);
 	assert.match(cveXml, /<c r="D2" t="n"><v>7\.5<\/v><\/c>/);
@@ -60,7 +60,7 @@ test("XLSX writer preserves short values and marks long cells without losing the
 test('oversized cells remain within Excel limits, keep Unicode intact and cannot create formulas', async () => {
 	for (const text of ['x'.repeat(32767), '=HYPERLINK("x")' + '😀'.repeat(20000), 'z'.repeat(100000)]) {
 		const zip = unzipSync(buildXlsx({ cveMatches: [{ ...match, cve: { ...match.cve, description: text } }, { ...match, findingId: 'second-finding' }] }));
-		const sheet = await parseStringPromise(strFromU8(zip['xl/worksheets/sheet2.xml']));
+		const sheet = parseXml(strFromU8(zip['xl/worksheets/sheet2.xml']));
 		const rows = sheet.worksheet.sheetData[0].row;
 		assert.equal(rows.length, 3, 'the rest of the workbook survives a long cell');
 		const cell = rows[1].c.find(c => c.$.r === 'U2');

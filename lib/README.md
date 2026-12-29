@@ -43,6 +43,7 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 | `certs/` | Certificates and keys found in a tree. |
 | `hidden-text/` | Runs of invisible Unicode characters in the text files of a tree: the detection (`detect.js`) and the walk (`scan.js`). |
 | `service/` | Client of the hosted account and project service. |
+| `xml/` | The one XML reader and writer, over the `sax` parser: no external entity, no DTD, no entity expansion. |
 | `watch/` | The watch engine, usable without the command line: entries and their state (`store.js`, state root settable), one check (`check.js`) running the ordinary scans in child processes (`runner.js`), the comparison with the last check (`compare.js`, on `findings/diff.js`), the alert (`alert.js`, schema `vigievuln-watch-alert/1`) and its delivery queue (`notify.js`), the hosted copy (`hosted.js`), the package-database refresh of a host (`packages.js`), systemd units and hooks (`schedule.js`), the aggregated `status.json` (`status.js`). |
 
 ## Rules
