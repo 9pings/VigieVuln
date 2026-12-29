@@ -153,7 +153,7 @@ test('completed Android system comparison verifies its target despite limits on 
  assert.ok(sheet[2][0].includes('verified'));
  for(const locale of ['en','fr'])for(const render of [generateHtmlReport,generateWordReport]){
   const html=render({...p,locale}),advice=DomUtils.textContent(DomUtils.getElementById('ch8',parseDocument(html).children));
-  assert.match(advice,locale==='en'?/Verified for these findings/:/Vérifiée pour ces résultats/);
+  assert.match(advice,locale==='en'?/Fixed according to the advisories/:/Corrigée d’après les avis/);
   assert.doesNotMatch(advice,/fix unverified|correction non vérifiée|Partial assessment|Évaluation partielle/);
   assert.match(DomUtils.textContent(block(html)),/Mainline/);
  }

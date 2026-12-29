@@ -252,7 +252,7 @@ test('offline fixture reports: production findings are reachable and ticket rows
    for(const row of rows) {
     const record=records(plan).find(r=>r.id===row.attribs['data-remediation-id']);
     const cells=row.children.filter(n=>n.name==='td').map(DomUtils.textContent);
-    assert.equal(cells.length,record.reason?10:9);assert.equal(Number(cells[6]),record.cveCount);
+    assert.equal(cells.length,record.reason?10:9);assert.equal(Number(cells[6]),record.vulnerabilityCount);assert.ok(record.vulnerabilityCount>=record.cveCount);
     assert.ok(DomUtils.findOne(n=>n.name==='span' && n.attribs.style?.includes('border-radius') && DomUtils.textContent(n)===record.worstSeverity,row.children),'severity subsets retain the existing copy selector');
     assert.equal(DomUtils.findAll(n=>n.name==='details',row.children).length,0,'clipboard rows contain no hidden detail or ellipses');
    }

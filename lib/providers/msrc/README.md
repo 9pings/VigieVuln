@@ -102,11 +102,11 @@ Focused tests are `test/msrc-updates.test.js` and `test/msrc-pathways.test.js`.
 The optional local-data test is:
 
 ```sh
-TMPDIR=/home/da9pings/vv-tmp MSRC_LOCAL_FIXTURES=1 node --test test/msrc-local.test.js
+MSRC_LOCAL_FIXTURES=<directory> node --test test/msrc-local.test.js
 ```
 
-It reads the three original documents and index from
-`/home/da9pings/vv-tmp/win/msrc` without modifying or copying them. Absent files or
+It reads the three original documents and index from that
+directory without modifying or copying them. Absent files or
 missing opt-in produce an explicit skip reason. Every other index document returns
 HTTP 404; those failures remain in coverage (three consecutive ones end the walk, after
 seven documents), so build 9625 has no missing fixes but cannot be called up-to-date.

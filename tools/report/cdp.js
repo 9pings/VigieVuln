@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 async function withChrome(fn, { width = 1560, height = 1000 } = {}) {
-	const tmp = process.env.TMPDIR || '/home/da9pings/vv-tmp';
+	const tmp = process.env.TMPDIR || require('node:os').tmpdir();
 	const profile = fs.mkdtempSync(path.join(tmp, 'vv-chrome-'));
 	const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
 		`--window-size=${width},${height}`, '--force-device-scale-factor=1', '--no-first-run', '--disable-extensions', '--allow-file-access-from-files=false', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });

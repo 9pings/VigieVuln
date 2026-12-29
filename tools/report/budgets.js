@@ -1,6 +1,6 @@
 'use strict';
 // Size and speed of the HTML report on synthetic documents (test/helpers/report-stress.js).
-//   TMPDIR=/home/da9pings/vv-tmp node tools/report/budgets.js [--browser] [1000 10000 50000]
+//   node tools/report/budgets.js [--browser] [1000 10000 50000]
 // Node: build time and sizes. --browser: headless Chrome, DOMContentLoaded, script start, findings view,
 // full filter, DOM nodes, CSP violations and network requests.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');

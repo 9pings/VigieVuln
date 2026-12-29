@@ -254,7 +254,7 @@ for (const scenario of [
 			require("htmlparser2").parseDocument(chapter).children);
 		assert.ok(rootRow);
 		assert.ok(textContent(rootRow).includes(scenario.latest));
-		assert.match(textContent(rootRow), /Latest known; fix unverified/);
+		assert.match(textContent(rootRow), /Latest published version/);
 		assert.doesNotMatch(textContent(rootRow), /no update available/);
 	}
 });

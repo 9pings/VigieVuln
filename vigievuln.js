@@ -1893,7 +1893,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		: [];
 	const totalSteps = [willBom, willReactor, willTransitive, willCve, willEol, willEol && composerPlatforms.length > 0, declaredRuntimes.length > 0,
 		willOutdated, /*npm reg*/ true, ...otherRegistryIds.map(() => true), willConanProducts, willOsv, willPackagistAudit,
-		willPrepareNativeCve, willNvd, willEpss, willKev, willGcvePackages, willEuvd, willCertFr, willRetire, willCerts, willHiddenText, willBinaryId].filter(Boolean).length;
+		willPrepareNativeCve, willNvd, willEpss, willKev, willGcvePackages, willEuvd, willCertFr, willRetire, willCerts, willHiddenText, willBinaryId, options.allLibs !== false].filter(Boolean).length;
 	const progress = new ui.Progress(totalSteps);
 	// Keep confirmed repository absence separate from unavailable structural
 	// data. The former is an alert; the latter cancels report publication.
@@ -2190,6 +2190,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 		} catch (err) { st.fail(err.message); }
 	}
 
+	// The plan still needs the last version of what the end-of-life and obsolete chapters list (lib/findings/remediation-plan.js).
+	const latestKnown = outdatedResults;
 	// Cross-section dedup: drop entries from outdated that already appear in EOL/Obsolete
 	const eolKeys = new Set(eolResults.map(r => `${r.dep.groupId}:${r.dep.artifactId}`));
 	const obsKeys = new Set(obsoleteResults.map(r => `${r.dep.groupId}:${r.dep.artifactId}`));
@@ -2205,10 +2207,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	// this filter covers the npm/composer/pypi/nuget registry passes, which must still
 	// query transitives for the authoritative deprecation signal.
 	outdatedResults = outdatedResults.filter(r => r.dep.scope !== "transitive");
+	Object.defineProperty(outdatedResults, 'latestKnown', { value: latestKnown });
 
 	// The project's own modules are its code, not published packages: no advisory source is asked about them.
 	const privateDiscovery = {privateMavenIds:[...privateLibIds,...absentMavenPoms,...localModuleGAs],
 		privateDeps:registryPrivateHits.filter(h=>h.ecosystem===h.dep.ecosystem).map(h=>h.dep)};
+	Object.defineProperty(resolved, 'ownModules', { value: localModuleGAs, configurable: true });
 	const publicAdvisoryDeps = discoveryCoverage.publicDependencies(resolved,privateDiscovery);
 	const privateAdvisoryDeps = discoveryCoverage.publicDependencies(resolved,privateDiscovery,true);
 	if (!options.disableCveProject && cveScanner && (options.cveOffline || offline) && !cveIndexExists &&
@@ -2706,6 +2710,12 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 	for(const [key, dep] of imageState.resolvedDeps) resolved.set(key, dep);
 	scanWarnings.push(...imageState.warnings);
 	scanNotices.push(...imageState.notices);
+	// The versions that fix the findings, from what the registries publish (lib/findings/published-releases.js).
+	if (options.allLibs !== false) {
+		const st = progress.start('Fixed versions');
+		const read = await require('./lib/findings/published-releases').applyPublishedReleases(cveMatches, { offline, registriesFor, mavenRepos, advisoryCacheDir: path.join(require('./lib/cache/directory').getCacheDir(), 'advisory-snapshots'), onProgress: (n, total) => st.tick(n, total) });
+		st.done(`${ui.count(read.packages, 'package')} compared with their published versions`);
+	}
 	const imageAcquisitionFailed = imageState.references.some(ref => ['failed','assessment-failed'].includes(ref.imageScan?.status));
 	// A preparation must not advertise a usable archive when a requested image
 	// could not be acquired or its assessment failed. Preserve the diagnostics.
@@ -3057,7 +3067,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const baseDoc = baselineDoc;
 			const { buildFindings } = require("./lib/reports/json-export");
 			const curDoc = buildFindings({ cveMatches, retireMatches, vendoredJsInventory, eolResults, eolUpcoming, obsoleteResults, outdatedResults, licenseResults,
-				excludedDirs, resolvedDeps: resolved, projectInfo, toolVersion: pkg.version, typosquats,
+				excludedDirs, resolvedDeps: resolved, parsedManifests, projectInfo, toolVersion: pkg.version, typosquats,
 				applications: appState.applications, applicationInventory: appState.inventory,
 				applicationRelations, coverage: appState.coverage, warnings: reportWarnings });
 			const { diffFindings, summarizeDiff, baselineProjectWarning } = require("./lib/findings/diff");
@@ -3198,7 +3208,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const { writeFindings } = require("./lib/reports/json-export");
 			await ensureDir(out.json);
 			writeFindings({ cveMatches, retireMatches, vendoredJsInventory, certFindings, hiddenText, eolResults, eolUpcoming, obsoleteResults,
-				outdatedResults, licenseResults, excludedDirs, resolvedDeps: resolved, projectInfo, toolVersion: pkg.version,
+				outdatedResults, licenseResults, excludedDirs, resolvedDeps: resolved, parsedManifests, projectInfo, toolVersion: pkg.version,
 				typosquats, diff: jsonDiff, applications: appState.applications, applicationInventory: appState.inventory,
 				applicationRelations, coverage: appState.coverage, warnings: reportWarnings }, out.json);
 			wrote.push(["Findings JSON", out.json]);
@@ -3209,7 +3219,7 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			const { writeXlsx } = require("./lib/reports/xlsx-export");
 			await ensureDir(out.xlsx);
 			writeXlsx({ cveMatches, retireMatches, vendoredJsInventory, certFindings, hiddenText, eolResults, obsoleteResults,
-				outdatedResults, licenseResults, excludedDirs, resolvedDeps: resolved, projectInfo, toolVersion: pkg.version,
+				outdatedResults, licenseResults, excludedDirs, resolvedDeps: resolved, parsedManifests, projectInfo, toolVersion: pkg.version,
 				typosquats, diff: jsonDiff, applications: appState.applications, applicationInventory: appState.inventory,
 				applicationRelations, coverage: appState.coverage, warnings: reportWarnings }, out.xlsx);
 			wrote.push(["Excel workbook", out.xlsx]);

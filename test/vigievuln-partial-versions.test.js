@@ -59,7 +59,7 @@ test('only VV explicit safe releases can become advisory candidates, with every 
  assert.equal(vv({...record,affected:[{...affected,ranges:[{type:'GIT',events:[{introduced:'0'}]}]}]}).fixVersion,null,'unknown range blocks candidate');
 });
 
-test('VV candidate survives enrichment, but conflicting or unverified advisory fixes suppress it',()=>{
+test('VV candidate survives enrichment, the highest of two named fixes wins, and a source that names none takes nothing away',()=>{
  const {mergeBySource}=require('../lib/findings/merge');
  const {buildFindings}=require('../lib/reports/json-export');
  const {generateHtmlReport}=require('../lib/reports/cve-report');
@@ -76,7 +76,7 @@ test('VV candidate survives enrichment, but conflicting or unverified advisory f
   {dep,source:'CVEProject',cve:{id:'CVE-2026-1234',fixVersion:null,fixEvaluation:'unknown'}},
   {dep,source:'nvd',cve:{id:'CVE-2026-1234',fixVersion:null,fixEvaluation:'unknown'}}
  ]) for(const order of [[vv,other],[other,vv]]){
-  const merged=mergeBySource([],order)[0];assert.equal(merged.cve.fixVersion,null);assert.equal(merged.cve.fixEvidence,undefined);assert.ok(merged.cve.fixConflict);
+  const merged=mergeBySource([],order)[0];const two=other.cve.fixVersion;assert.equal(merged.cve.fixVersion,two||'2.0');assert.equal(merged.cve.fixEvidence,two?undefined:'explicit-unaffected-version');assert.equal(!!merged.cve.fixConflict,!!two);
  }
 });
 

@@ -1,9 +1,9 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
-const directory='/home/da9pings/vv-tmp/win/msrc',names=['2026-Nov','2026-Oct','Dec-2026'];
+const directory=process.env.MSRC_LOCAL_FIXTURES || '',names=['2026-Nov','2026-Oct','Dec-2026'];
 const missing=[...names,'updates'].filter(n=>!fs.existsSync(path.join(directory,n+'.json')));
-const skip=missing.length?'Local read-only Microsoft documents absent: '+missing.join(', '):process.env.MSRC_LOCAL_FIXTURES!=='1'?'Opt in with MSRC_LOCAL_FIXTURES=1 to read the local Microsoft documents':false;
+const skip=!directory?'Opt in with MSRC_LOCAL_FIXTURES=<directory> to read local Microsoft documents':missing.length?'Local read-only Microsoft documents absent: '+missing.join(', '):false;
 async function assessLocal(directory,revision){
  const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{Readable}=require('node:stream');
  const {assessWindowsUpdates}=require('./lib/providers/msrc'),{closeCacheDbs}=require('./lib/cache/db');

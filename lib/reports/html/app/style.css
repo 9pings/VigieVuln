@@ -588,3 +588,14 @@ table.t.mini { width: auto; margin: 2px 0 6px; font-size: 0.86rem; } table.t.min
 .ax-index a { display: flex; align-items: center; gap: 10px; padding: 14px 16px; text-decoration: none; color: var(--ink); } .ax-index a:hover { border-color: var(--accent); background: var(--hover); }
 .ax-index .lbl { flex: 1; font-weight: 600; } .ax-index .num { font-size: 1.15rem; font-weight: 650; } .ax-index .ico { color: var(--ink-2); }
 @media print { tr.opened[hidden] { display: none; } }
+/* The findings on paper: fixed columns, so that a version or an identifier stays on its line; a long list flows over the pages. */
+.occ { table-layout: fixed; width: 100%; }
+.occ td, .occ th { overflow-wrap: anywhere; }
+@media print {
+	.occ th:nth-child(1) { width: 16%; } .occ th:nth-child(2) { width: 18%; } .occ th:nth-child(4) { width: 12%; } .occ th:nth-child(5) { width: 13%; } .occ th:nth-child(6) { width: 12%; }
+	.occ.aside th:nth-child(6) { width: 20%; }
+	.occ th, .occ td { padding-left: 6px; padding-right: 6px; }
+	.card:has(> .occ), .card:has(> .item), .card:has(> table.t), .item.inv { break-inside: auto; }
+	.item > summary { break-after: avoid; }
+	.print-section .card + .section-head { margin-top: 7mm; }
+}

@@ -161,20 +161,6 @@ runs counted once):
   `test/cpp-cli.test.js` (2).
 - `test/osv-repository.test.js` (10), `test/providers.test.js` (16).
 
-Commands use `node --test` with named files only and
-`TMPDIR=/home/da9pings/vv-tmp/pl/conanmatch/tmp`. Node is the installed
-`/home/da9pings/.nvm/versions/node/v24.22.2/bin/node`; it was absent from the shell
-PATH. `git diff --check` passes. No whole-suite run, installation, real-project
-scan, push or merge was performed.
-
-**Commits: none created.** The first logical step (measurement and its passing
-tests) could not be staged: the worktree's shared Git index under
-`/home/da9pings/onAir/_libs/VigieVuln/cli/.git/worktrees/conanmatch` is read-only in
-the sandbox. The requested escalation failed with `approval request failed`.
-Work remains in `wip/conanmatch` as reviewable files. Intended logical commits:
-measurement/fixtures; provider/cache validation; Conan identity integration and
-CLI regression tests; documentation. They are not represented as existing commits.
-
 Remaining uncertainty: master metadata is mutable and not bound to a locked
 recipe revision; no source archive was checked, no patch was adjudicated, and
 OSV's remaining old Expat records were not independently audited. Repository

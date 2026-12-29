@@ -53,12 +53,13 @@ test('Express path-to-regexp aliases cannot merge into a fix still affected by a
       const merged = mergeBySource([], raw);
       assert.equal(merged.length, 1);
       assert.equal(merged[0].cve.id, 'CVE-2024-45296');
-      assert.equal(merged[0].cve.fixVersion, null, 'divergent advisory targets require review before proposing an upgrade');
+      assert.equal(merged[0].cve.fixVersion, '0.1.13', 'the version both advisories say is fixed');
       assert.equal(merged[0].cve.fixConflict, 'inconsistent-advisory-targets');
       assert.equal(merged[0].cve.branchFix, undefined);
       const json = buildFindings({ cveMatches: merged, resolvedDeps: new Map([[dep.coordKey, dep]]), projectInfo: { name: 'fixture' } });
       assert.equal(json.cve.length, 1, 'conflicting fixes must never erase the vulnerability finding');
-      assert.equal(json.cve[0].fixVersion, null);
+      assert.equal(json.cve[0].fixVersion, '0.1.13');
+      assert.deepEqual([...json.cve[0].fixCandidates].sort(), ['0.1.10', '0.1.13']);
       assert.equal(json.cve[0].fixConflict, 'inconsistent-advisory-targets');
       // Report rendering performs another merge through its internal mergeMatches.
       const html = generateHtmlReport({ cveMatches: raw, devCveMatches: [], embeddedMatches: [], retireMatches: [],

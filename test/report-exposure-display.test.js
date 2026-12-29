@@ -70,10 +70,10 @@ test('the system charts and the headline use one unit: a vulnerability per CVE a
 		assert.equal(total, core.lanes.system.findings, `${lang} ${chart.id}: ${total} counted as the headline`);
 		assert.match(chart.subtitle, lang === 'fr' ? /une par paquet source/ : /one per source package/);
 	}
-	// "No fix published", never "not established": the distribution's record says it.
+	// "No fix to date", never "not established": the distribution's record says it.
 	const fix = core.charts.en.find(r => r.prefix === 'host-').charts.find(c => c.id === 'fix');
-	assert.deepEqual(fix.slices.map(s => s.label), ['No fix published']);
-	assert.equal(core.charts.fr.find(r => r.prefix === 'host-').charts.find(c => c.id === 'fix').slices[0].label, 'Aucun correctif publié');
+	assert.deepEqual(fix.slices.map(s => s.label), ['No fix to date']);
+	assert.equal(core.charts.fr.find(r => r.prefix === 'host-').charts.find(c => c.id === 'fix').slices[0].label, 'Sans correctif à ce jour');
 	// Priority bands are worded as priorities.
 	assert.ok(core.charts.fr.find(r => r.prefix === 'host-').charts.find(c => c.id === 'priority').slices.every(s => !/^(Critiques|Majeures)$/.test(s.label)));
 });

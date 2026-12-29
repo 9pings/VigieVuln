@@ -1,6 +1,6 @@
 'use strict';
 // Browser smoke check of generated reports: every route once, console errors, CSP violations, network requests.
-//   TMPDIR=/home/da9pings/vv-tmp node tools/report/smoke.js <report.html> [#/route …]
+//   node tools/report/smoke.js <report.html> [#/route …]
 const { withChrome } = require('./cdp'); const path = require('node:path');
 const [file, ...extra] = process.argv.slice(2);
 const routes = extra.length ? extra : ['#/', '#/targets', '#/charts', '#/plan', '#/findings', '#/findings?group=component', '#/maintenance', '#/changes', '#/assessed', '#/annex', '#/annex/unmanaged', '#/annex/systems', '#/annex/context', '#/annex/eol', '#/appendix', '#/print'];

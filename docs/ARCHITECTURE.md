@@ -152,6 +152,10 @@ coordinate".
 - **One remediation model.** The update-advice chapter, the JSON `remediation` collection and
   the XLSX sheet render `lib/findings/remediation-plan.js`: change the model, not one
   rendering.
+- **Advisories are believed on fixed versions.** A version one source names is never cancelled by a source that names
+  none (`lib/advisories/fixes.js`); published versions are then put to the same evidence
+  (`lib/findings/published-releases.js`). "No fix" is said only when the last release is affected too, or when the
+  distribution's records have none.
 - **Modules loaded by the server.** The server repository loads some modules by path
   (`vigievuln/lib/<name>`), kept working by the `exports` map of `package.json`. After moving,
   renaming or removing a module, run `node scripts/check-server-modules.js ../server`.

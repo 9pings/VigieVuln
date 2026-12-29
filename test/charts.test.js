@@ -320,7 +320,7 @@ test("sites rank their instances only when there is more than one, never with th
 test("sites have no CWE chart; a standalone source finding goes to the project row's", () => {
 	const apps = [{ id: "wp", type: "wordpress", root: "wp" }];
 	const inventory = [{ id: "wp:core", kind: "core", name: "WordPress", version: "6.6.2", applicationId: "wp" }];
-	const coreDirect = { ...m("v", "lib", "compile", "CRITICAL", ["CWE-79"]),
+	const coreDirect = { ...m("wordpress", "wordpress", "compile", "CRITICAL", ["CWE-79"], { dep: { version: "6.6.2", provenance: "application" } }),
 		applicationIds: ["wp"], applicationRelation: "direct", ownerComponentIds: ["wp:core"] };
 	const libIndirect = { ...m("v", "lib2", "compile", "HIGH", ["CWE-89"]),
 		applicationIds: ["wp"], applicationRelation: "indirect" };
@@ -335,7 +335,7 @@ test("sites have no CWE chart; a standalone source finding goes to the project r
 	assert.equal(cweByCriticality([coreDirect, libIndirect, nonApp]).length, 3, "non-app aggregator unchanged");
 });
 
-test("sites show their vulnerable core, plugins and themes, then indirect CVEs per component", () => {
+test("sites show their vulnerable core, plugins and themes themselves, then the CVEs of the libraries per component", () => {
 	const { vulnByApplicationOrigin, vulnByApplicationComponent } = require("../lib/reports/charts");
 	const apps = [{ id: "wp", type: "wordpress", root: "wp" }];
 	const inventory = [
@@ -351,22 +351,28 @@ test("sites show their vulnerable core, plugins and themes, then indirect CVEs p
 	assert.equal(byLabel["core WordPress"].total, 1);
 	assert.equal(byLabel["plugin Acme 1.2"].total, 1);
 	assert.equal(chart.unknown, 1, "unattributed indirect CVEs are counted, never invented an origin for");
-	// Direct: the plugin itself is affected (its own exposure), the core through its owner ids; a direct CVE
-	// with no owner component stays under its instance, never under a component it was not attributed to.
-	const plugin = { ...m("wp", "acme", "compile", "CRITICAL", []), findingId: "p1", applicationIds: ["wp"], applicationRelation: "direct",
+	// The plugin itself is affected (its own exposure), the core through its owner ids. A library the plugin declares
+	// is not the plugin; a library the instance declares, with no owner component, is under its instance.
+	const own = { dep: { provenance: "application", version: "1.2" } };
+	const plugin = { ...m("wp", "acme", "compile", "CRITICAL", [], own), findingId: "p1", applicationIds: ["wp"], applicationRelation: "direct",
 		applicationExposures: [{ applicationId: "wp", ownerComponentIds: ["wp:plugin:acme"], applicationRelation: "direct" }] };
-	const core = { ...m("wp", "wordpress", "compile", "MEDIUM", []), applicationIds: ["wp"], applicationRelation: "direct", ownerComponentIds: ["wp:core"] };
+	const core = { ...m("wp", "wordpress", "compile", "MEDIUM", [], { dep: { provenance: "application", version: undefined } }), applicationIds: ["wp"], applicationRelation: "direct", ownerComponentIds: ["wp:core"] };
 	const ownerless = { ...m("npm", "diff", "compile", "LOW", []), applicationIds: ["wp"], applicationRelation: "direct" };
-	const direct = vulnByApplicationComponent([plugin, plugin, core, ownerless, indirect("wp:core")], inventory, apps);
-	assert.deepEqual(direct.map(r => [r.label, r.total]).sort(), [["core WordPress", 1], ["plugin Acme 1.2", 1], ["wordpress · wp", 1]]);
+	const declared = { ...m("npm", "library", "compile", "HIGH", []), findingId: "p2", applicationIds: ["wp"], applicationRelation: "direct",
+		applicationExposures: [{ applicationId: "wp", ownerComponentIds: ["wp:plugin:acme", "wp:core"], applicationRelation: "direct" }] };
+	const direct = vulnByApplicationComponent([plugin, plugin, core, ownerless, declared, indirect("wp:core")], inventory, apps);
+	assert.deepEqual(direct.map(r => [r.label, r.total]).sort(), [["core WordPress", 1], ["plugin Acme 1.2", 1]]);
+	const libraries = vulnByApplicationOrigin([plugin, core, ownerless, declared, indirect("wp:core")], inventory, { applications: apps });
+	assert.deepEqual(libraries.rows.map(r => [r.label, r.total]).sort(), [["core WordPress", 2], ["plugin Acme 1.2", 1], ["wordpress · wp", 1]]);
+	assert.equal(libraries.distinct, 3, "a library two components declare counts in each, once in the total");
 	assert.equal(direct.find(r => r.label === "plugin Acme 1.2").segments.critical, 1);
 	const html = renderCharts({ prodMatches: [plugin, core, indirect("wp:core"), indirect("wp:plugin:acme"), unknown],
 		applications: apps, applicationInventory: inventory, coverage: [] });
 	assert.match(html, /Vulnerable core, plugins and themes/);
-	assert.match(html, /Indirect CVEs per component/);
-	assert.match(html, /\+1 indirect CVE with no proven origin/);
+	assert.match(html, /Dependency CVEs per component/);
+	assert.match(html, /\+1 dependency CVE with no proven origin/);
 	assert.doesNotMatch(html, /Indirect CVEs per direct dependency/);
-	for (const [locale, words] of [["en", "Direct production CVEs, per component"], ["fr", "CVE de production directes, par composant"]]) {
+	for (const [locale, words] of [["en", "Production CVEs of these components themselves"], ["fr", "CVE de production de ces composants eux-mêmes"]]) {
 		const localized = renderCharts({ prodMatches: [plugin], applications: apps, applicationInventory: inventory }, { t: require("../lib/reports/i18n").makeT(locale) });
 		assert.match(localized, new RegExp(`>${words}<`), locale);
 	}
@@ -376,7 +382,7 @@ test("two instances of one CMS: a component label also names its instance", () =
 	const { vulnByApplicationComponent } = require("../lib/reports/charts");
 	const apps = [{ id: "a", type: "prestashop", root: "var/www/html" }, { id: "b", type: "prestashop", root: "tmp/ps" }];
 	const inventory = apps.map(app => ({ id: app.id + ":core", kind: "core", name: "PrestaShop", version: "8.2.1", applicationId: app.id }));
-	const rows = vulnByApplicationComponent(apps.map(app => ({ ...m("p", "prestashop", "compile", "HIGH", []), applicationIds: [app.id],
+	const rows = vulnByApplicationComponent(apps.map(app => ({ ...m("p", "prestashop", "compile", "HIGH", [], { dep: { version: "8.2.1", provenance: "application" } }), applicationIds: [app.id],
 		applicationRelation: "direct", ownerComponentIds: [app.id + ":core"] })), inventory, apps);
 	assert.deepEqual(rows.map(r => r.label).sort(), ["core PrestaShop 8.2.1 · tmp/ps", "core PrestaShop 8.2.1 · var/www/html"]);
 });
@@ -412,10 +418,10 @@ test('fix availability reads the fixed version and the distribution status: an O
  // A library: a known fixed version or not established.
  assert.equal(fixState({dep:{ecosystem:'npm'},cve:{fixVersion:'4.17.21'}}),'available');assert.equal(fixState({dep:{ecosystem:'npm'},cve:{}}),'unknown');
  const rows=fixAvailability([os({fixVersion:'1'}),os({severity:'CRITICAL',distributionStatus:{state:'Will not fix'}}),os({}),{dep:{ecosystem:'npm'},cve:{severity:'LOW'}}]);
- assert.deepEqual(rows.map(r=>[r.label,r.value]),[['Fix available',1],['No fix published',1],['Will not be fixed',1],['Not established',1]]);
+ assert.deepEqual(rows.map(r=>[r.label,r.value]),[['Fix available',1],['No fix to date',1],['Will not be fixed',1],['Not established',1]]);
  assert.equal(rows[2].segments.critical,1);
  const french=fixAvailability([os({fixVersion:'1'}),os({distributionStatus:{state:'Affected'}}),os({distributionStatus:{state:'Will not fix'}}),os({})],require('../lib/reports/i18n').makeT('fr'));
- assert.deepEqual(french.map(r=>[r.label,r.value]),[['Correctif disponible',1],['Aucun correctif publié',2],['Ne sera pas corrigée',1]]);
+ assert.deepEqual(french.map(r=>[r.label,r.value]),[['Correctif disponible',1],['Sans correctif à ce jour',2],['Ne sera pas corrigée',1]]);
 });
 
 test('operating-system packages, application libraries and programs are told apart by ecosystem, by severity',()=>{
@@ -633,7 +639,7 @@ test("a Linux host with several systems shows its findings per system, named as 
 	const html = renderCharts({ hostMatches, systemTargets: [linux, other], targetLabel: a => "label:" + a.id, hasSourceProject: false }, { interactive: false });
 	assert.deepEqual(cardIds(html), ["host-chart-fix", "host-chart-origin", "host-chart-targets", "host-chart-priority"]);
 	assert.match(html, /Findings per system/);assert.match(html, /label:rocky · 2/);assert.match(html, /label:deb · 1/);
-	assert.match(html, /Fix available · 1/);assert.match(html, /No fix published · 1/);assert.match(html, /Will not be fixed · 1/);
+	assert.match(html, /Fix available · 1/);assert.match(html, /No fix to date · 1/);assert.match(html, /Will not be fixed · 1/);
 });
 
 test("a row keeps at most four charts and every chart has a subtitle, in English and in French", () => {

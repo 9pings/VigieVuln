@@ -423,9 +423,8 @@ From this worktree, the orchestrator can run this exact two-input smoke test (it
 and scans inputs; it was **not run** during the port):
 
 ```sh
-export PATH=/home/da9pings/.nvm/versions/node/v24.22.2/bin:$PATH
-export TMPDIR=/home/da9pings/vv-tmp/pl/benchsec2/tmp
-export VIGIEVULN_BENCH_DATA=/home/da9pings/vv-tmp/pl/benchsec2/engine-smoke
+export TMPDIR=<scratch directory>/tmp
+export VIGIEVULN_BENCH_DATA=<scratch directory>/engine-smoke
 export VIGIEVULN_BENCH_CONTAINER=on
 mkdir -p "$TMPDIR" "$VIGIEVULN_BENCH_DATA"
 node tools/bench/run.js --inputs nodegoat,alpine \
