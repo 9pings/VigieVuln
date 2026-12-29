@@ -1,5 +1,29 @@
 # Release notes — VigieVuln
 
+## [1.6.1] — 2026-12-29
+
+### Summary
+
+- **The HTML report of a scan shows everything again.** The page written by `scan` in 1.6.0 left out the development and test vulnerabilities (malicious packages included), the archives embedded in the project and the findings set aside; `report render` showed them. Both now give the same report. The JSON, the other exports and the exit codes were not affected.
+- **No result is cut.** Reports and exports list every finding, component, dependency path, exception, file and unit, with its texts, whatever their number. Long lists fold in the page; its print, its tickets and its prompts hold them all.
+- **Right project, right relationship.** A JavaScript file, an archive or a binary belongs to the project or site that holds it, and is no longer a project of its own; "direct" is said only where it is established.
+- **Update recommended** for anyone who reads or hands over the HTML report of 1.6.0. Run the scan again, or `vigievuln report render findings.json` on the results already saved.
+
+### All changes
+
+- **Findings missing from the HTML report of a scan.** The renderer received only the production list. On the published samples: 131 development findings of Apache Dubbo and 258 of the CMS corpus, among them the malicious package `fsevents` (`MAL-2023-462`). The end-of-life dates to come and the comparison with a baseline are passed too.
+- **Files and their owner** (`lib/reports/model/attribution.js`): Retire.js results, embedded archives, native binaries and certificates go to the innermost project or application that contains them, else to "Unassigned components"; 169 JavaScript files of the CMS sample were counted as projects (175 targets, now 4). Each target has the tabs JavaScript, Archives, Binaries and Certificates when it has such files. Retire.js results are findings of the list, with their own state, outside the production and development totals.
+- **Relationship to the target**: `the component itself`, `direct`, `transitive`, `dependency` or `not established`, in the list, the details, the filters, the charts, the plan and its exports. A Maven dependency declared in a POM is direct, the main module of a Go binary is the component itself. `dep.managerRelation` of `findings.json` carries what the package manager establishes.
+- **Limits removed.** HTML and exports: the texts beyond the 100 highest-priority advisories of a component, 8 items per notice, 500 units not checked, 40 excluded directories, 14 components, 4 dependency paths of 7 steps and 30 identifiers per action, 400 maintenance rows, 60 findings and targets in print, 30 exceptions, and the shortened lists of the tickets, prompts and summaries. Word and the previous HTML report: 100 advisories per component, 100 source observations, 50 to 200 items per warning, 20 CPE, 10 descriptors and notices, 6 linked CVEs, 5 JavaScript files. Inventory: 200 unreadable paths. An overview (home page, "top" charts) still opens on the first entries, with the total and the link to the whole.
+- An advisory shared by the packages of one source package is written once in the exports (`detail: "compact"` on the others, counted in `summary.cve.compact`); the page shows its texts on each package. `summary.cve.detailLimitPerComponent` is gone.
+- Only the first Retire.js result kept its description and references in `findings.json`.
+- A ticket lost components without a published fix when a component appeared twice in one action.
+- **Annexes**: what the sources observed on an image has its identifier, package, version and reason again (the columns were empty); the notices list the packages they concern; components of images and sites have their vulnerabilities, path and relationship; the end-of-life entries say what set the cycle or bounds the choice of a version (`eol[].notes` in `findings.json`). A column without any value is left out.
+- **Links**: a CVE opens its VigieVuln and CVE.org records, a GCVE identifier the GCVE database, a distribution advisory its OSV record.
+- **Charts count production only again.** The charts of a scan's page added the development and embedded findings to those titled "production" (Dubbo: 819 instead of 685); they are those of the previous report again. `dep.viaPaths` of `findings.json` carries the dependency paths, so that `report render` draws the same charts.
+- **Tabs and inventories**: Maintenance says what it holds (end of life, obsolete, outdated), the JavaScript tab how many libraries no package manager versions, with one line per library, its totals and severities; certificates have their totals (expired, weak) and their problems in words. In every inventory a row opens on its complete record in a block under it, and a list of more than 25 rows has a filter. The tab bar has no scroll bar.
+- Notices concern the instance they come from; the print holds the plan with its details, the exceptions and the maintenance.
+
 ## [1.6.0] — 2026-12-24
 
 ### Summary

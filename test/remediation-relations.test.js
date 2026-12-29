@@ -106,7 +106,9 @@ for (const [ecosystem, root, leaf, files] of provenCases) {
 		assert.deepEqual(buildRemediationPlan(payload), buildRemediationPlan(before));
 		assert.equal(generateHtmlReport(payload), generateHtmlReport(before));
 		const json = buildFindings(payload), previous = buildFindings(before);
-		assert.deepEqual(json.cve, previous.cve);
+		assert.deepEqual(json.cve.map(f => f.dep.managerRelation), ['direct', 'transitive']);
+		const omitReportRelation = ({ dep: { managerRelation, ...dep }, ...f }) => ({ ...f, dep });
+		assert.deepEqual(json.cve.map(omitReportRelation), previous.cve.map(omitReportRelation));
 		assert.deepEqual(json.remediation, previous.remediation);
 		assert.deepEqual(json.provenance, previous.provenance);
 		assert.deepEqual(buildProjectDescriptor(deps).deps.map(d => [d.name, d.relation]), [["app", "direct"], ["leaf", "transitive"]]);

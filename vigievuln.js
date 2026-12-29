@@ -3164,7 +3164,8 @@ async function runReportFlow(resolved, ecoFlags = {}) {
 			// The HTML report (lib/reports/html); the previous renderer under --report-html-legacy, and for Word.
 			if (format === "html" && !options.reportHtmlLegacy) {
 				await ensureDir(out.html);
-				require("./lib/reports/html/options").writeHtml({ ...reportPayload, toolVersion: pkg.version, typosquats, baselineDoc }, out.html, options);
+				require("./lib/reports/html/options").writeHtml({ ...reportPayload, cveMatches, eolUpcoming, diff: jsonDiff,
+					toolVersion: pkg.version, typosquats, baselineDoc }, out.html, options);
 			} else await writeReports({ ...reportPayload, htmlPath: format === "html" ? out.html : null, docPath: format === "doc" ? out.doc : null });
 			wrote.push([label, out[format]]);
 		} catch (err) {

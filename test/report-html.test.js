@@ -43,7 +43,7 @@ test('the first screen is complete without script: both families, their totals a
 	const text = textOf(body);
 	assert.ok(text.includes('Code source'));
 	assert.ok(text.includes(String(result.core.lanes.source.findings)));
-	for (const t of result.core.targets) assert.ok(text.includes(t.name), t.name);
+	for (const t of result.core.targets) assert.ok(text.includes(R.targetName(result.context, t)), t.name);
 	assert.match(result.html, /<html lang="fr">/);
 });
 
@@ -121,6 +121,15 @@ test('small details are written in clear, large ones compressed', () => {
 	const large = render(fullPayload('en'), { plainDetails: false });
 	assert.match(large.html, /id="vv-details" data-encoding="gzip-base64"/);
 	assert.equal(generateHtmlReport(fullPayload('en')).length > 1000, true);
+});
+
+test('direct HTML generation retains development, embedded and set-aside results', () => {
+	const payload = fullPayload();
+	const html = generateHtmlReport(payload);
+	const model = JSON.parse(/id="vv-model">([^<]+)<\/script>/.exec(html)[1]);
+	assert.equal(model.lanes.source.dev, 1);
+	assert.ok(model.dict.adv.includes('CVE-2017-0001'), 'embedded archive advisory');
+	assert.ok(model.F.st.includes(3), 'CPE-filtered result stays available');
 });
 
 test('the minified script renders exactly what the modules render', () => {

@@ -349,34 +349,30 @@ test("a summary or description that only reflows the finding's text is dropped; 
 	assert.equal("certfrAdvisories" in kept, false);
 });
 
-test("beyond a component's detail limit, findings stay listed with identity and rating but without texts", () => {
+test("every advisory of a component is detailed; the other packages of its source refer to it", () => {
 	const { buildFindings } = require("../lib/reports/json-export");
 	const { buildCycloneDx } = require("../lib/reports/sbom-export");
 	const { makeDepRecord } = require("../lib/inventory/dep-record");
-	const kernel = makeDepRecord({ ecosystem: "system", namespace: "debian", name: "linux-image", version: "6.1.69-1", manifestPath: "/var/lib/dpkg/status" });
-	const brotli = makeDepRecord({ ecosystem: "system", namespace: "debian", name: "libbrotli1", version: "1.0.9-2", manifestPath: "/var/lib/dpkg/status" });
+	const system = (name, extra) => Object.assign(makeDepRecord({ ecosystem: "system", namespace: "debian", name, version: "6.1.69-1", manifestPath: "/var/lib/dpkg/status" }), extra);
+	const source = { artifactTargetId: "host", manager: "dpkg", sourceName: "linux", sourceVersion: "6.1.69-1" };
+	const image = system("linux-image", source), tools = system("linux-tools", source);
 	const finding = (dep, n, severity, score) => ({ dep, source: "osv", cve: { id: `CVE-2026-${10000 + n}`, severity, score, description: `text ${n}`,
 		fixVersion: "6.1.170-1", historicalEvidence: { scope: "release-specific" }, nvdEvidence: { id: `CVE-2026-${10000 + n}`, references: [{ url: "https://example.test/" + n }] } } });
-	const cveMatches = [...Array.from({ length: 130 }, (_, i) => finding(kernel, i, i < 3 ? "CRITICAL" : "LOW", i < 3 ? 9.8 : 2.0)), finding(brotli, 500, "MEDIUM", 5.5)];
+	const cveMatches = [...Array.from({ length: 130 }, (_, i) => finding(image, i, "LOW", 2)), ...Array.from({ length: 30 }, (_, i) => finding(tools, i, "LOW", 2))];
 	const doc = buildFindings({ cveMatches });
-	assert.equal(doc.cve.length, 131, "every finding is still listed");
+	assert.equal(doc.cve.length, 160, "every finding is listed");
 	const compact = doc.cve.filter(f => f.detail === "compact");
 	assert.equal(compact.length, 30);
-	assert.deepEqual([doc.summary.cve.compact, doc.summary.cve.detailLimitPerComponent, doc.summary.cve.total], [30, 100, 131]);
+	assert.deepEqual([doc.summary.cve.compact, doc.summary.cve.total], [30, 130], "one vulnerability per source package");
+	assert.equal(new Set(doc.cve.filter(f => f.description).map(f => f.id)).size, 130, "no advisory without its text");
 	for (const f of compact) {
 		assert.equal(f.description, null); assert.equal(f.nvdEvidence, null); assert.deepEqual(f.cveEvidence, []);
 		assert.deepEqual(Object.keys(f).filter(k => k !== "detail").sort(), Object.keys(doc.cve.find(x => x.detail !== "compact")).filter(k => k !== "detail").sort(), "same keys as a detailed entry");
 		assert.equal(f.severity, "LOW"); assert.equal(f.cvss, 2); assert.equal(f.fixVersion, "6.1.170-1");
-		assert.equal(f.dep.coord, "linux-image"); assert.deepEqual(f.historicalEvidence, { scope: "release-specific" });
+		assert.deepEqual(f.historicalEvidence, { scope: "release-specific" });
 		assert.equal(typeof f.suppressed, "boolean"); assert.equal(typeof f.cpeFiltered, "boolean");
 	}
-	const critical = doc.cve.filter(f => f.severity === "CRITICAL");
-	assert.equal(critical.length, 3); assert.ok(critical.every(f => !f.detail && f.description));
-	assert.ok(!doc.cve.find(f => f.dep.coord === "libbrotli1").detail, "another component keeps its detail");
-	const bom = buildCycloneDx(new Map([[kernel.coordKey, kernel], [brotli.coordKey, brotli]]), cveMatches);
-	assert.equal(bom.vulnerabilities.length, 131);
-	const slim = bom.vulnerabilities.filter(v => v.properties.some(p => p.name === "vigievuln:detail" && p.value === "compact"));
-	assert.equal(slim.length, 30);
-	assert.ok(slim.every(v => !v.description && !v.references && v.ratings[0].severity === "low" && !v.properties.some(p => p.name === "vigievuln:related-risk-evidence")), JSON.stringify(slim[0]));
-	assert.ok(bom.vulnerabilities.filter(v => !slim.includes(v)).every(v => v.description));
+	const bom = buildCycloneDx(new Map([[image.coordKey, image], [tools.coordKey, tools]]), cveMatches);
+	assert.equal(bom.vulnerabilities.length, 130, "one entry per advisory, for both packages");
+	assert.ok(bom.vulnerabilities.every(v => v.description && !v.properties.some(p => p.name === "vigievuln:detail")));
 });

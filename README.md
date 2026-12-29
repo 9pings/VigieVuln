@@ -287,7 +287,7 @@ Private/custom components are inventoried separately and never sent to any publi
 - **[Multi-instance CMS & frameworks — open the report](https://9pings.github.io/VigieVuln/samples/multi-cms-frameworks.html)**: WordPress 6.4.2, Drupal 8.5.0, Symfony Demo (Symfony 7.1.1) and BookStack v24.10 (Laravel 10.48.22), every ecosystem assessed, with findings attributed to each instance.
 - **[Traefik v2.11.0 image](https://9pings.github.io/VigieVuln/samples/traefik-image.html)** and **[NGINX 1.24.0 image](https://9pings.github.io/VigieVuln/samples/nginx-image.html)**: container images acquired from the registry and inventoried without being run (Alpine and Debian packages, Go modules of the binary).
 
-These are standalone reports from real scans, generated on **2026-12-24** with VigieVuln **1.6.0**, online against the public sources; all four are complete as of that date. Image counts are one vulnerability per CVE and source package. [Sample scope, numbers, sources and reproduction commands](docs/samples/README.md).
+These are standalone reports from real scans, generated on **2026-12-29** with VigieVuln **1.6.1**, online against the public sources; all four are complete as of that date. Image counts are one vulnerability per CVE and source package. [Sample scope, numbers, sources and reproduction commands](docs/samples/README.md).
 
 ### Resolution and coverage
 

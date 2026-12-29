@@ -18,14 +18,15 @@ test('an advisory of a source package is detailed once for all the packages buil
 	assert.deepEqual([ffmpeg.source, ffmpeg.packages, ffmpeg.detailed, ffmpeg.beyond.length], [true, 3, 2, 0]);
 });
 
-test('a group details its highest-priority advisories and counts each further advisory once', () => {
+test('with a limit, a group details its highest-priority advisories and counts each further advisory once', () => {
 	const kernel = [system('linux-image-6.1', 'linux'), system('linux-headers-6.1', 'linux')];
 	const matches = kernel.flatMap(dep => Array.from({ length: 130 }, (_, n) => match(dep, n, 9 - n / 100)));
-	const plan = planDetail(matches);
+	const plan = planDetail(matches, 100);
 	assert.equal(plan.detailed.length, 100);
 	assert.deepEqual(plan.detailed.slice(0, 2).map(m => m.cve.id), ['CVE-2024-1000', 'CVE-2024-1001'], 'highest score first');
 	assert.equal(plan.groups[0].beyond.length, 30, 'advisories, not occurrences');
-	assert.equal(beyondDetailLimit(matches).size, 160);
+	assert.equal(beyondDetailLimit(matches, 100).size, 160);
+	assert.equal(planDetail(matches).detailed.length, 130, 'without a limit, every advisory is detailed');
 	// The same advisory on two unrelated components is detailed on both.
 	const npm = name => ({ ecosystem: 'npm', name, version: '1.0.0', coordKey: `npm:${name}@1.0.0` });
 	assert.equal(planDetail([match(npm('a'), 1), match(npm('b'), 1)]).detailed.length, 2);

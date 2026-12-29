@@ -2,7 +2,7 @@
 # VigieVuln CLI repository
 
 This Git repository contains the `vigievuln` npm CLI at its root. Run `npm ci`,
-`npm test`, and `npm run pack:release` here. The package version is 1.6.0;
+`npm test`, and `npm run pack:release` here. The package version is 1.6.1;
 `package.json` is authoritative for the version and supported Node.js releases.
 The independent server repository lives alongside this checkout at `../server`.
 It consumes the CLI through its npm dependency. There is no parent repository.
@@ -29,7 +29,7 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   could not be read leave the build not checked (the report partial); an excluded source or a build the
   inventory does not establish is not checkable. Nano Server uses the same-build
   Server Core product with an explicit approximation notice. Cached guides support offline
-  replay; large Windows reports use the normal 100-advisory detail limit. The programs
+  replay; no report limits the number of results, however large. The programs
   recorded in the registry (Programs and Features, .NET Framework, IIS) are direct
   components of the system; a program gets a verdict only from a lane that establishes
   its identity, and no identity is guessed from a display name. Unidentified native files

@@ -592,10 +592,11 @@ file can hold `reportTemplate`, `reportVars` (an object) and `reportUrl`.
 
 #### Large reports
 
-Findings are grouped by component (a system source package with the packages built from it). The
-Word report details the 100 highest-priority advisories of each group and counts the
-others by severity (the HTML report shows them all, their texts read on demand); the exports keep every finding, those beyond the limit as compact entries
-(`detail: "compact"`, counted in `summary.cve.compact`).
+No report and no export limits the number of results: every finding is listed with its texts. Long
+lists are folded in the HTML report, whole behind their heading, and its print lists everything. An
+advisory of a system source package is written once for all the packages built from it: in the
+exports the other packages are compact entries (`detail: "compact"`, counted in
+`summary.cve.compact`) that keep their identity, component, rating and fix.
 
 #### Decision fields of `findings.json`
 

@@ -518,8 +518,8 @@ directory, archive or VM disk, and to a live host collected with `system collect
   saved data read offline. A report is **partly checked** only when units it must check were
   not checked (a required source without a check that counts, data absent from the saved cache)
   or VigieVuln could not read part of the input ([freshness](USAGE.md#freshness-and-completeness)).
-- **Large systems.** HTML and Word keep full detail for the 100 highest-priority advisories of
-  each component; JSON and XLSX keep every finding.
+- **Large systems.** Every finding is listed, in every format; an advisory shared by the
+  packages of one source package is written once.
 
 ## Options for images and systems
 

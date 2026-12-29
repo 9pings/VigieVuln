@@ -38,8 +38,8 @@ function renderAllViews(result) {
 	const out = [result.html];
 	const page = hash => { try { out.push(String(R.page(c, R.parseRoute(hash)))); } catch (error) { throw new Error(`view ${hash}: ${error.stack}`); } };
 	for (const hash of ['#/', '#/targets', '#/charts', '#/plan?all=1', '#/findings', '#/maintenance', '#/changes', '#/assessed', '#/annex', '#/appendix', '#/print']) page(hash);
-	for (const s of c.annex.SECTIONS) page('#/annex/' + s);
-	for (const t of core.targets) for (const tab of ['actions', 'findings', 'charts', 'maintenance', 'assessed']) page(`#/t/${t.id}/${tab}`);
+	for (const s of c.annex.SECTIONS) page('#/annex/' + s + (s === 'unmanaged' ? '?all=1' : ''));
+	for (const t of core.targets) for (const tab of ['actions', 'findings', 'charts', 'javascript', 'archives', 'binaries', 'certificates', 'maintenance', 'assessed']) page(`#/t/${t.id}/${tab}`);
 	for (const a of core.actions) out.push(String(R.actionBody(c, a)));
 	for (let i = 0; i < core.F.n; i++) { out.push(String(R.findingRow(c, i, i, true))); out.push(String(R.drawer(c, i))); }
 	return out.map(textOf).join(' \u0001 ');
@@ -116,6 +116,8 @@ function checkCharts(oldRows, result, lang) {
 	const page = textOf(String(R.page(c, R.parseRoute('#/charts'))) + ['source', 'system'].map(l => c.charts.section(c, 'lane:' + l)).join(''));
 	const SEG = ['critical', 'high', 'medium', 'low', 'unknown'];
 	for (const row of oldRows) for (const old of row.charts) {
+		// Drawn from the model: the original shows a relationship that is not established as direct.
+		if (old.id === 'scope') continue;
 		const id = row.prefix + old.id, mine = newRows.find(r => r.prefix === row.prefix)?.charts.find(x => x.id === old.id);
 		if (!mine) { problems.push({ chart: id, problem: 'missing' }); continue; }
 		const a = old.slices.filter(s => s.value > 0).map(s => [s.label, s.name || '', s.value, s.segments ? SEG.map(k => s.segments[k] || 0) : null]);

@@ -32,6 +32,40 @@ test('the HTML report is the new one by default; --report-html-legacy writes the
 	assert.match(fs.readFileSync(old, 'utf8'), /class="report-header"/);
 });
 
+test('one offline scan exposes the same development finding in direct and replayed HTML', t => {
+	const { dir, run } = setup(t);
+	const src = path.join(dir, 'src');
+	fs.mkdirSync(src);
+	const root = { name: 'fixture', version: '1.0.0', devDependencies: { 'example-dev': '1.0.0' } };
+	fs.writeFileSync(path.join(src, 'package.json'), JSON.stringify(root));
+	fs.writeFileSync(path.join(src, 'package-lock.json'), JSON.stringify({ ...root, lockfileVersion: 3,
+		packages: { '': root, 'node_modules/example-dev': { version: '1.0.0', dev: true } } }));
+	const store = require('../lib/advisories/store').openAdvisoryStore({ cacheDir: require('./helpers/home-dirs').cacheDirOf(dir) });
+	const fetchedAt = Date.now(), id = 'GHSA-jf85-cpcp-j695', name = 'example-dev';
+	try {
+		store.commit({
+			records: [{ source: 'osv', fetchedAt, document: { id, modified: '2025-01-01T00:00:00Z', summary: 'An example development-only finding',
+				affected: [{ package: { ecosystem: 'npm', name }, versions: ['1.0.0'] }] } }],
+			queries: [{ source: 'osv', ecosystem: 'npm', name, version: '1.0.0', ids: [id], fetchedAt, complete: true }],
+		});
+	} finally { store.close(); }
+	const scan = run(['scan', src, '--offline', '--ecosystem', 'npm', '--cve-offline',
+		'-d', 'nvd,euvd,epss,kev,certfr,gcve,eol,retire,binaries,certs,all-libs',
+		'--report-html', '--report-json', '-o', 'out']);
+	assert.equal(scan.status, 0, scan.stdout + scan.stderr);
+	const jsonPath = path.join(dir, 'out/findings.json'), doc = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+	assert.deepEqual(doc.cve.map(f => [f.id, f.dep.isDev]), [[id, true]]);
+	const replay = run(['report', 'render', jsonPath, '-o', 'replay.html']);
+	assert.equal(replay.status, 0, replay.stdout + replay.stderr);
+	const entries = file => {
+		const { F, dict } = JSON.parse(/id="vv-model">([^<]+)<\/script>/.exec(fs.readFileSync(file, 'utf8'))[1]);
+		return F.a.map((a, i) => [dict.adv[a], F.st[i], F.rel[i]]);
+	};
+	const actual = entries(path.join(dir, 'out/cve-report.html'));
+	assert.deepEqual(actual, entries(path.join(dir, 'replay.html')));
+	assert.deepEqual(actual, [[id, 1, 'direct']]);
+});
+
 test('a refused template stops scan and system scan before anything runs, exit 2', t => {
 	const { dir, run } = setup(t);
 	for (const args of [['scan', dir, '--offline', '--report-template', REJECTED], ['system', 'scan', dir, '--offline', '--report-template', REJECTED],

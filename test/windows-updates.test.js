@@ -102,7 +102,7 @@ test('Linux retains its system package and does not consult the Windows source',
  assert.equal(r.artifacts[0].windowsUpdates,undefined);assert.equal(check(r),undefined);assert.equal(r.resolvedDeps.size,1);assert.doesNotMatch(text(generateHtmlReport(payload(r))),/Windows security updates/);
 });
 
-test('large Windows reports retain the 100 highest priorities, all exported CVEs and four updates with one cumulative action',async t=>{
+test('large Windows reports list every CVE, in the reports and the export, and four updates with one cumulative action',async t=>{
  const f=setup(t),dec=f.documents.get(f.entries.find(e=>e.ID==='Dec-2026').CvrfUrl);
  dec.ProductTree.FullProductName.push({ProductID:'11571',Value:'Windows Server 2019'});
  for(let i=0;i<2186;i++){
@@ -110,11 +110,11 @@ test('large Windows reports retain the 100 highest priorities, all exported CVEs
   dec.Vulnerability.push({CVE:'CVE-2026-'+(900000+i),Title:{Value:oob?'Out-of-band critical security fix':'Windows security fix '+i},Threats:[{Type:3,ProductID:['11571'],Description:{Value:oob?'Critical':'Important'}},{Type:1,ProductID:['11571'],Description:{Value:oob?'Exploited:Yes':'Exploited:No'}}],CVSSScoreSets:[{ProductID:['11571'],BaseScore:oob?9.8:5.1,Vector:'CVSS:3.1/AV:N'}],Remediations:[{Type:2,ProductID:['11571'],FixedBuild:build,Description:{Value:kb},URL:'https://catalog.update.microsoft.com/v7/site/Search.aspx?q=KB'+kb}]});
  }
  const r=await assessInventories([f.target],f.options),doc=buildFindings(payload(r));
- assert.equal(r.cveMatches.length,2193);assert.equal(r.resolvedDeps.size,1);assert.equal(doc.summary.cve.compact,2093);assert.equal(doc.cve.length,2193);assert.equal(doc.summary.scanReliable,true);
+ assert.equal(r.cveMatches.length,2193);assert.equal(r.resolvedDeps.size,1);assert.equal(doc.summary.cve.compact,undefined);assert.equal(doc.cve.length,2193);assert.equal(doc.summary.scanReliable,true);
  const oob=r.cveMatches.find(m=>m.cve.id==='CVE-2026-902185');assert.equal(oob.cve.vendorEvidence.exploited,true);assert.ok(!oob.cve.kev);
  for(const render of [generateHtmlReport,generateWordReport]){
   const html=render(payload(r)),nodes=parseDocument(html),rows=DomUtils.findAll(n=>n.name==='tr' && n.attribs.class?.split(' ').includes('cve-row'),nodes.children);
-  assert.equal(rows.length,100);assert.ok(rows.some(n=>DomUtils.textContent(n).includes(oob.cve.id)));assert.match(text(html),/2093 further finding/);
+  assert.equal(rows.length,2193);assert.ok(rows.some(n=>DomUtils.textContent(n).includes(oob.cve.id)));
   assert.equal(tableRows(html,'windows-update-table').length,4);const actions=tableRows(html,'windows-update-actions');assert.equal(actions.length,1);assert.match(DomUtils.textContent(actions[0]),/KB5999999.*2193.*CRITICAL.*1/s);
  }
 });

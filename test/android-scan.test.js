@@ -216,18 +216,18 @@ test('covered system fixes with unknown vendor records remain incomplete; a cove
   assert.match(body,/synthetic outage/);assert.match(body,locale==='en'?/read from saved data/:/lu depuis les données enregistrées/);
  }
 });
-test('large Android assessments keep the normal 100-advisory detail limit, severity, all counts and one action',async t=>{
+test('large Android assessments detail every advisory, with severity, all counts and one action',async t=>{
  const f=setup(t),raw=feed(),base=raw.vulnerabilities['2025-06-01'][0];
  raw.vulnerabilities['2025-07-01']=[{...base,cve_identifiers:Array.from({length:110},(_,i)=>'CVE-2025-'+(90000+i)),severity:'moderate'},
   {...base,cve_identifiers:['CVE-2025-99999'],severity:'critical'}];
  const r=await cachedAssessment(f,raw),p=payload(r),doc=buildFindings(p);
- assert.equal(r.cveMatches.length,125);assert.equal(doc.summary.cve.total,125);assert.equal(doc.summary.cve.compact,25);
+ assert.equal(r.cveMatches.length,125);assert.equal(doc.summary.cve.total,125);assert.equal(doc.summary.cve.compact,undefined);
  assert.equal(doc.summary.cve.critical,1);assert.equal(doc.summary.cve.medium,110);assert.equal(doc.cve.length,125);
  assert.equal(require('../lib/findings/gate').evaluateGate(r.cveMatches,'critical').count,1);
  assert.equal(doc.remediation.summary.directChanges,1);assert.equal(doc.remediation.owners[0].changes[0].target,'2025-07-01');
  for(const render of [generateHtmlReport,generateWordReport]){
   const html=render(p),details=nodes(html,n=>n.name==='tr' && n.attribs.class?.split(' ').includes('cve-row'));
-  assert.equal(details.length,100);assert.ok(details.some(n=>DomUtils.textContent(n).includes('CVE-2025-99999')));assert.match(text(html),/25 further finding/);
+  assert.equal(details.length,125);assert.ok(details.some(n=>DomUtils.textContent(n).includes('CVE-2025-99999')));
   const b=block(html),table=DomUtils.findOne(n=>n.name==='table',b.children),updateRows=DomUtils.findAll(n=>n.name==='tr' && n.children.some(c=>c.name==='td'),table.children);
   assert.equal(updateRows.length,2);assert.deepEqual(updateRows[1].children.filter(n=>n.name==='td').map(DomUtils.textContent),['2025-07-01','111','CRITICAL','2025-07']);assert.equal(rows(html).length,1);
  }

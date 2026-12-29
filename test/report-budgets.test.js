@@ -7,12 +7,12 @@ const assert = require('node:assert/strict');
 const { renderHtml } = require('../lib/reports/html');
 const { syntheticDoc } = require('./helpers/report-stress');
 
-test('10,000 occurrences: under 3 MB, built in less than 5 s; script and styles under 294 KB, the sign font under 12 KB', () => {
+test('10,000 scan occurrences plus Retire.js: under 3 MB, built in less than 5 s; script and styles under 324 KB', () => {
 	const doc = syntheticDoc(10000);
 	const started = process.hrtime.bigint();
 	const { sizes } = renderHtml([doc], { lang: 'fr' });
 	const ms = Number((process.hrtime.bigint() - started) / 1000000n);
-	assert.equal(sizes.findings, 10000);
+	assert.equal(sizes.findings, 10000 + doc.vendored.length);
 	assert.ok(sizes.html < 3 * 1024 * 1024, `${sizes.html} bytes`);
 	assert.ok(ms < 5000, `${ms} ms`);
 	// The sign font (8 emoji of the severity scale, WOFF2 in base64) is data, not code: it has a budget of its own.
@@ -26,7 +26,8 @@ test('10,000 occurrences: under 3 MB, built in less than 5 s; script and styles 
 	// 292 KB: 2026-12-24 (0.5 KB, both languages): the two remediation exceptions of a fix that exists only in a renamed
 	// package (Wolfi streams) or only in the later branches of an end-of-life release (Alpine), and what to do for each.
 	// 294 KB: 2026-12-24 (1.5 KB, both languages): the "About VigieVuln" page, last entry of the menu (maintainer).
-	assert.ok(sizes.script + sizes.css - sizes.signFont < 294 * 1024, `script ${sizes.script} + styles ${sizes.css - sizes.signFont}`);
+	// 324 KB (2026-12-29): the bilingual relationship filters, the file inventories and their records, and what each proof does not establish.
+	assert.ok(sizes.script + sizes.css - sizes.signFont < 324 * 1024, `script ${sizes.script} + styles ${sizes.css - sizes.signFont}`);
 	// The details are compressed: the page does not grow with the advisory texts.
 	assert.ok(sizes.detailsEmbedded < sizes.detailsRaw / 10);
 });
