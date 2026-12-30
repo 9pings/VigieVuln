@@ -84,7 +84,8 @@ test('Cargo requirement matching uses caret defaults, zero-major ranges, wildcar
 	for (const [v, req, expected] of [['1.2.4', '1.2.3', true], ['2.0.0', '1.2.3', false], ['0.2.9', '0.2', true],
 		['0.3.0', '0.2', false], ['0.0.4', '0.0.3', false], ['1.3.0', '~1.2', false], ['1.2.3', '1.*', true],
 		['2.0.0', '>=1, <2', false], ['1.9.9', '>=1, <2', true], ['1.2.4', '=1.2.3', false],
-		['1.2.3-beta.1', '^1.2.3-beta.0', true], ['1.3.0-beta.1', '^1.2.3-beta.0', false], ['1.0.0', 'garbage', null]])
+		['1.2.3-beta.1', '^1.2.3-beta.0', true], ['1.3.0-beta.1', '^1.2.3-beta.0', false], ['1.0.0', 'garbage', null],
+		['1.5.0-alpha', '>=1, <2', false], ['1.2.3-beta', '^1.2.3-alpha, ~1.2', true]])
 		assert.equal(P.satisfies(v, req), expected, `${v} ${req}`);
 });
 
