@@ -85,7 +85,10 @@ test('Cargo requirement matching uses caret defaults, zero-major ranges, wildcar
 		['0.3.0', '0.2', false], ['0.0.4', '0.0.3', false], ['1.3.0', '~1.2', false], ['1.2.3', '1.*', true],
 		['2.0.0', '>=1, <2', false], ['1.9.9', '>=1, <2', true], ['1.2.4', '=1.2.3', false],
 		['1.2.3-beta.1', '^1.2.3-beta.0', true], ['1.3.0-beta.1', '^1.2.3-beta.0', false], ['1.0.0', 'garbage', null],
-		['1.5.0-alpha', '>=1, <2', false], ['1.2.3-beta', '^1.2.3-alpha, ~1.2', true]])
+		// Prereleases, as Cargo's semver crate answers: judged over the whole requirement.
+		['1.5.0-alpha', '>=1, <2', false], ['1.2.3-beta', '^1.2.3-alpha, ^1.2', true], ['1.2.3-beta', '^1.2.3-alpha, ~1.2', false],
+		['2.0.0-beta', '^1.2.3, >=2.0.0-alpha', false], ['1.0.0-alpha', '*', false], ['1.0.0-alpha', 'garbage', null],
+		['1.5.0', '>1', false], ['1.5.0', '<=1', true]])
 		assert.equal(P.satisfies(v, req), expected, `${v} ${req}`);
 });
 
