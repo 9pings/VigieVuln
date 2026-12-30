@@ -1,5 +1,9 @@
 # Release notes — VigieVuln
 
+## Unreleased
+
+- **XML files that are not quite XML**: what the readers of Maven 3.9 and 4.0 accept is read too (`lib/xml/`). A `pom.xml`, a `.csproj` or a `packages.config` in UTF-16 (with or without a byte order mark) could not be read, nor a POM with an unknown entity, attributes without a space between them, or a namespace prefix on `<project>`. The encoding a file declares is followed. An entity is still never expanded, and no external file is read.
+
 ## [1.6.2] — 2026-12-30
 
 ### Summary
