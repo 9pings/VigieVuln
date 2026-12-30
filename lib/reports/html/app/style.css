@@ -32,6 +32,8 @@ svg.defs { position: absolute; width: 0; height: 0; }
 	display: flex; flex-direction: column;
 }
 .brand { display: flex; gap: 10px; align-items: center; padding: 14px 18px 10px; }
+a.brand, a.brand-home { color: inherit; text-decoration: none; } a.brand:hover .brand-name, a.brand-home:hover .brand-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.brand-home { display: flex; gap: 10px; align-items: center; }
 .brand img, .brand .mark { width: 44px; height: 39px; flex: none; object-fit: contain; }
 .brand .mark { border-radius: 7px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; }
 .brand-name { font-weight: 800; font-size: 1.32rem; line-height: 1.1; letter-spacing: -0.035em; }
@@ -56,7 +58,8 @@ svg.defs { position: absolute; width: 0; height: 0; }
 .nav .sub a { padding: 4px 9px 4px 14px; min-height: 28px; font-size: 0.9rem; }
 .nav .sub .more a { color: var(--side-ink-2); }
 .side-foot { padding: 10px 14px 14px; border-top: 1px solid var(--side-line); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.side-foot .ver { flex-basis: 100%; font-size: 0.78rem; color: var(--side-ink-2); margin-top: 4px; }
+.side-foot .ver { flex-basis: 100%; font-size: 0.78rem; color: var(--side-ink-2); margin-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.side-foot .repo { color: inherit; display: grid; flex: none; padding: 4px; border-radius: 6px; } .side-foot .repo:hover { color: var(--side-ink); background: var(--side-hover); }
 .side .seg { border-color: var(--side-line); } .side .seg button + button { border-color: var(--side-line); }
 .side .seg button[aria-pressed="true"] { background: var(--side-active); color: var(--side-active-ink); }
 .side .btn.ghost { color: var(--side-ink); } .side .btn.ghost:hover { background: var(--side-hover); }

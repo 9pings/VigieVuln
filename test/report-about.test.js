@@ -56,3 +56,22 @@ test('a template may hide the About page; any other unknown section is still ref
 	fs.writeFileSync(path.join(dir, 'template.json'), JSON.stringify({ schema: 'vigievuln-report-template/1', name: 'acme', sections: { hide: ['assessed'] } }));
 	assert.throws(() => renderHtml([doc()], { lang: 'en', template: dir }), e => e.code === 'VV_TEMPLATE_INVALID');
 });
+
+test('the logo and the icon under the menu lead to the repository; a client\'s logo does not', t => {
+	const page = options => rendered(renderHtml([doc()], { lang: 'en', ...options }).html);
+	const logo = /<a class="brand" href="https:\/\/github\.com\/9pings\/VigieVuln" target="_blank" rel="noopener noreferrer"/, icon = /<a class="repo" href="https:\/\/github\.com\/9pings\/VigieVuln"[^>]* aria-label="[^"]+"><svg/;
+	const own = page({});
+	assert.match(own, logo);
+	assert.match(own, icon);
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-tpl-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const branded = extra => {
+		fs.writeFileSync(path.join(dir, 'template.json'), JSON.stringify({ schema: 'vigievuln-report-template/1', name: 'acme', brand: { name: 'Acme' }, ...extra }));
+		return page({ template: dir });
+	};
+	const client = branded({});
+	assert.doesNotMatch(client, logo);
+	assert.match(client, /<div class="brand">/);
+	assert.match(client, icon);
+	assert.doesNotMatch(branded({ sections: { hide: ['about'] } }), icon);
+});
