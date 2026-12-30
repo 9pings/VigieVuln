@@ -194,7 +194,7 @@
     "p-limit": "^3.1.0",
     "retire": "^6.1.2",
     "rimraf": "^6.1.4",
-    "sax": "^1.6.1",
+    "sax": "^2.0.1",
     "smol-toml": "^1.8.0",
     "stream-chain": "^4.4.2",
     "stream-json": "^3.9.0",
