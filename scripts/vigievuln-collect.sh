@@ -263,7 +263,7 @@ optional /proc/version
 # The project files the search collects, as find operands: one list for the search and for the count
 # of what lies below --max-depth. Split unquoted where pathname expansion is off (set -f below).
 MANIFEST_FIND='-name Gemfile.lock -o -name Gemfile
- -o -name package-lock.json -o -name npm-shrinkwrap.json -o -name yarn.lock -o -name pnpm-lock.yaml -o -name package.json
+ -o -name package-lock.json -o -name npm-shrinkwrap.json -o -name yarn.lock -o -name pnpm-lock.yaml -o -name bun.lock -o -name package.json
  -o -name composer.lock -o -name composer.json
  -o -name poetry.lock -o -name uv.lock -o -name pdm.lock -o -name Pipfile.lock -o -name Pipfile
  -o -name requirements*.txt -o -name pyproject.toml

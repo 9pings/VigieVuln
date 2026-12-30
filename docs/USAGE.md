@@ -192,7 +192,7 @@ vendored JavaScript, certificates and keys.
 | Ecosystem | Codec id | Main files read |
 | --- | --- | --- |
 | Java | `maven`, `gradle` | `pom.xml`, embedded `.jar`/`.war`/`.ear`; `gradle.lockfile`, `build.gradle(.kts)`, `*.versions.toml` |
-| JavaScript | `npm`, `yarn` | `package.json`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` |
+| JavaScript | `npm`, `yarn` | `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock` |
 | PHP | `composer` | `composer.json`, `composer.lock` |
 | Python | `pypi` | `poetry.lock`, `Pipfile.lock`, `uv.lock`, `pdm.lock`, `requirements*.txt`, `pyproject.toml` |
 | .NET | `nuget` | `packages.lock.json`, `*.csproj`, `Directory.Packages.props`, `packages.config` |

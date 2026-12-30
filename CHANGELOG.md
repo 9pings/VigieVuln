@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Bun**: `bun.lock` is read (Bun 1.2 and later, `lib/codecs/npm/bun.js`), with workspaces, catalogs, aliases, nested versions and what brings each package. Production is what `bun install --production` installs. The older binary `bun.lockb` is not read: the report gives the command that converts it.
+- `npm-shrinkwrap.json` is read by a source scan, before the `package-lock.json` beside it, as npm does. It was read only by `system collect` and `system scan`.
+- An npm, Yarn, pnpm or Bun lockfile that cannot be read is said. The project was reported as having none.
 - **XML files that are not quite XML**: what the readers of Maven 3.9 and 4.0 accept is read too (`lib/xml/`). A `pom.xml`, a `.csproj` or a `packages.config` in UTF-16 (with or without a byte order mark) could not be read, nor a POM with an unknown entity, attributes without a space between them, or a namespace prefix on `<project>`. The encoding a file declares is followed. An entity is still never expanded, and no external file is read.
 
 ## [1.6.2] — 2026-12-30

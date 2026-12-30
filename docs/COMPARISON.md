@@ -61,7 +61,7 @@ Primary documentation: [OSV-Scanner usage and licenses](https://google.github.io
 | --- | --- |
 | Maven | POMs, inheritance, BOMs and dependency POM traversal; missing metadata or unsupported reactor relationships can leave gaps. |
 | Gradle | Locks, catalogs and static build-file parsing. Without a lock, POM traversal can differ from Gradle; locked configurations may mix runtime, tests and tooling. |
-| npm / Yarn / pnpm / Composer | Supported locks; exact manifest pins provide a partial inventory without a lock. |
+| npm / Yarn / pnpm / Bun / Composer | Supported locks; exact manifest pins provide a partial inventory without a lock. |
 | Python | Supported locks or exact manifest pins; no pip-style transitive resolution. |
 | NuGet / Go / Ruby | Supported locks and manifests; coverage depends on format and target. |
 | Binaries and images | Supported content and identity metadata. Source-tree image analysis is opt-in (`--images`). |
