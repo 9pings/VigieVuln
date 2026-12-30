@@ -19,6 +19,7 @@
 - **A source that refuses requests** (HTTP 403 from ENISA EUVD) is left alone at once when the scan gives it up: the retries already started went on for up to 40 seconds.
 - **XML** (`lib/xml/`): POMs, NuGet files, Joomla and Magento manifests and the nginx advisories are read by one module over `sax`, which was already there; `xml2js` and `xmlbuilder` leave the dependencies. No DTD or external entity is loaded, and an entity declared by the document is refused, as before. An element named `constructor` or `toString` is read as data.
 - **Cargo requirements** are matched as Cargo matches them: a prerelease is judged over the whole requirement (reported and first fixed by @muhammadrauf786, #49, #50), and a partial version stands for all its releases (`>1` starts at 2.0.0). A locked crate is attributed to the declaration that admits it.
+- **Dependencies**: `minimatch` 11.0.25 or later (CVE-2026-162207: a glob pattern written for it, such as the `workspaces` of a scanned `package.json`, could block the scan); `js-yaml` 4.3.3, `retire` 6.1.3 (numeric prerelease versions compared correctly), `rimraf` 6.1.7, `sax` 1.8.1, `stream-json` 3.9.1.
 - **HTML report**: an icon at the bottom of the menu, and VigieVuln's logo, lead to its GitHub repository again, as before 1.6.0. The logo of a brand template has no link, and a template that hides the About page hides the icon.
 - **Status page**: the check has its own row on every card; findings that went away are counted as resolved, no longer "0 alerts"; "nothing new" is said apart from "up to date".
 
