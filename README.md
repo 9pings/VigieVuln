@@ -90,7 +90,8 @@ All regularly tested and compared with Trivy, Grype and OSV-Scanner on 87 real p
 > [!IMPORTANT]
 > **Although VigieVuln is an excellent tool—comprehensive, rigorously tested, and regularly updated; it is still relatively new, and like any other scanner, it may occasionally produce errors.
 > Whenever possible, cross-check important findings with another analysis tool — though, among the tools we compared, none offers reports as comprehensive as VigieVuln.**
-*Terminal demo recorded with VigieVuln 1.4.0.*
+
+*Terminal demo recorded with VigieVuln 1.6.2.*
 
 <p align="center"><img src="docs/assets/demo.gif" alt="vigievuln animated terminal demo: an offline Maven audit — dependencies absent from Maven Central flagged as private/internal, the compact single-line vulnerability-database progress, then findings coloured by severity" height="450"></p>
 
@@ -287,7 +288,7 @@ Private/custom components are inventoried separately and never sent to any publi
 - **[Multi-instance CMS & frameworks — open the report](https://9pings.github.io/VigieVuln/samples/multi-cms-frameworks.html)**: WordPress 6.4.2, Drupal 8.5.0, Symfony Demo (Symfony 7.1.1) and BookStack v24.10 (Laravel 10.48.22), every ecosystem assessed, with findings attributed to each instance.
 - **[Traefik v2.11.0 image](https://9pings.github.io/VigieVuln/samples/traefik-image.html)** and **[NGINX 1.24.0 image](https://9pings.github.io/VigieVuln/samples/nginx-image.html)**: container images acquired from the registry and inventoried without being run (Alpine and Debian packages, Go modules of the binary).
 
-These are standalone reports from real scans, generated on **2026-12-29** with VigieVuln **1.6.1**, online against the public sources; all four are complete as of that date. Image counts are one vulnerability per CVE and source package. [Sample scope, numbers, sources and reproduction commands](docs/samples/README.md).
+These are standalone reports from real scans, generated on **2026-12-30** with VigieVuln **1.6.2**, online against the public sources; all four are complete as of that date. Image counts are one vulnerability per CVE and source package. [Sample scope, numbers, sources and reproduction commands](docs/samples/README.md).
 
 ### Resolution and coverage
 

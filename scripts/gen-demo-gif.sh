@@ -6,7 +6,7 @@
 #    under WSL, exiting 0 with an empty temp dir. This path has no browser.)
 #
 # Requires: util-linux `script`, `agg` (https://github.com/asciinema/agg),
-#           JetBrains Mono installed, and a warm cache (~/.cache/vigie-vuln).
+#           JetBrains Mono and Noto Color Emoji (the severity signs) installed, and a warm cache (~/.cache/vigie-vuln).
 # Set DEMO_CACHE_DIR to reuse a specific local snapshot without changing settings.
 #
 # The run is --offline on purpose: deterministic (no network timing in the
@@ -15,8 +15,8 @@
 # "Maven POM analysis" block shows the dependencies VigieVuln could NOT reach — the
 # failure mode that otherwise reads as a clean scan.
 #
-# Geometry: 120x54 at font 13 / line-height 1.185 stays below the previous
-# 952x940 asset. Steps share a row; the final findings remain readable.
+# Geometry: 126x59 at font 13 / line-height 1.185 (998x924): no line wraps and the
+# command stays on screen. Steps share a row; the final findings remain readable.
 # Pass --warm to refresh the cache online before recording; otherwise use it as-is.
 set -euo pipefail
 # script(1) writes its header and footer in the session language; the converter strips the English ones.
@@ -42,13 +42,13 @@ fi
 printf -v RUN '%q ' node --disable-warning=ExperimentalWarning "${CACHE_ARGS[@]}" vigievuln.js scan "$FIXTURE" --offline --no-report
 TERM=xterm-256color script -q -e \
   --log-out "$TMP/raw" \
-  -c "stty cols 120 rows 54; $RUN" >/dev/null
+  -c "stty cols 126 rows 59; $RUN" >/dev/null
 
 # 2. -> asciicast v2 (adds the typed prompt line and the Tokyo Night palette)
-node scripts/asciicast-from-script.js "$TMP/raw" "$TMP/demo.cast" 120 54
+node scripts/asciicast-from-script.js "$TMP/raw" "$TMP/demo.cast" 126 59
 
 # 3. -> GIF
-"${AGG:-agg}" --font-size 13 --line-height 1.185 --fps-cap 8 \
+"${AGG:-agg}" --font-family "JetBrains Mono,DejaVu Sans Mono,Noto Color Emoji" --font-size 13 --line-height 1.185 --fps-cap 8 \
     --last-frame-duration 5 --idle-time-limit 1 "$TMP/demo.cast" "$OUT"
 
 echo "wrote $OUT ($(identify -format '%wx%h' "$OUT[0]" 2>/dev/null || echo '?'), $(( $(stat -c%s "$OUT") / 1024 )) KB)"

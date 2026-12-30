@@ -1,15 +1,15 @@
 # HTML report samples
 
-Real scans with **VigieVuln 1.6.1** on **2026-12-29**, online against public sources, without a hosted proxy or NVD API key; the standalone HTML files are the ones the scans wrote. Each report states its own source dates, exclusions and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases.
+Real scans with **VigieVuln 1.6.2** on **2026-12-30**, online against public sources, without a hosted proxy or NVD API key; the standalone HTML files are the ones the scans wrote. Each report states its own source dates, exclusions and limits, and closes on the disclaimer every VigieVuln report carries. Counts describe this snapshot, not the current upstream releases.
 
 | Sample | Source and scope | What to explore | 1.5.1 (2026-12-15) |
 | --- | --- | --- | --- |
 | [Dubbo](dubbo.html) | Apache Dubbo **2.7.8**, commit `0be2a1bbbf9168490acecaf1eed1bd16cb8db402`; **105 Maven descriptors**, **400 dependencies** | 685 production and 134 dev/test findings for 456 distinct advisories, 8 KEV, 4 end-of-life frameworks; per-POM ownership, evidence, priority and remediation | 674 + 128, 449 advisories, 7 KEV |
-| [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **272 application components**, **1 242 dependencies** (npm, Yarn, Composer) | 681 production and 256 dev findings for 667 distinct advisories, 9 KEV, one known-malicious package, 5 end-of-life entries; per-instance ownership, CMS advisories, vendored JavaScript and certificate inventory | 515 + 252, 562 advisories, 8 KEV |
+| [Multi-instance CMS/frameworks](multi-cms-frameworks.html) | **4 applications**, **272 application components**, **1 242 dependencies** (npm, Yarn, Composer) | 694 production and 265 dev findings for 689 distinct advisories, 9 KEV, one known-malicious package, 5 end-of-life entries; per-instance ownership, CMS advisories, vendored JavaScript and certificate inventory | 515 + 252, 562 advisories, 8 KEV |
 | [Traefik image](traefik-image.html) | `traefik:v2.11.0`, linux/amd64, Alpine 3.19.1; **328 components** | 268 vulnerabilities (298 occurrences) for 257 distinct advisories; Go modules of the binary, Alpine packages, update candidate on the same branch, the distribution's end of life | 284 findings, 249 advisories |
 | [NGINX image](nginx-image.html) | `nginx:1.24.0`, linux/amd64, Debian 11; **907 components** | 389 vulnerabilities (593 occurrences in 55 source packages) for 383 distinct advisories, 2 KEV; 81 CVEs Debian rates "unimportant" set aside; Debian tracker, Freexian Extended LTS evidence | 716 findings, 463 advisories, 2 KEV |
 
-All four reports are **complete as of 2026-12-29**: every package to check was checked by a required source, and the date is that of the oldest check that counts (the badge "Complete as of" and the *What was assessed* chapter). A report is partial only when VigieVuln itself, or a source it needed, failed; it then says how many packages were not checked, where and why. What the input leaves open (a manifest without a lockfile, a distribution past its support) is stated under *What was assessed*.
+All four reports are **complete as of 2026-12-30**: every package to check was checked by a required source, and the date is that of the oldest check that counts (the badge "Complete as of" and the *What was assessed* chapter). A report is partial only when VigieVuln itself, or a source it needed, failed; it then says how many packages were not checked, where and why. What the input leaves open (a manifest without a lockfile, a distribution past its support) is stated under *What was assessed*.
 
 **What changed since the 1.5.1 samples.** The page is the new HTML report (menu, overview, a page per target, remediation plan that copies as tickets or AI-agent prompts; [`report render`](../USAGE.md) renders it again from `findings.json`). Images count **one vulnerability per CVE and source package** (the 1.5.1 figures counted every binary package; the occurrences are still listed), the platforms of one image once. CVEs a distribution rates without security impact (Debian "unimportant", Ubuntu "negligible") are not counted, gated or alerted, and stay visible, with their reason, in the report and `findings.json`; `--include-minor` counts them (a KEV entry or a CVE with a published fix always counts). The rest of the differences come from the sources: advisories published and KEV entries added between the two dates.
 
@@ -35,7 +35,7 @@ Every ecosystem found is assessed (584 npm, 407 Yarn and 251 Composer dependenci
 - Retire.js reports 736 occurrences across 169 affected JavaScript files, with 50 distinct advisory identifiers. The instance tabs group copies by library and version. These figures are separate from the production and development totals.
 - The 146 certificates are WordPress's bundled CA trust store: public certificates, not leaked private keys.
 - Test directories are excluded on the command line; default exclusions are recorded in the report.
-- 60 production findings carry no severity, all of them WPVulnerability advisories on WordPress core for which no source gives a rating: the report shows them as unrated rather than guessing.
+- 72 production findings carry no severity, all of them WPVulnerability advisories on WordPress core for which no source gives a rating: the report shows them as unrated rather than guessing.
 
 ### Container images
 
