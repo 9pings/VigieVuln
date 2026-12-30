@@ -1,6 +1,6 @@
 # Release notes — VigieVuln
 
-## [Unreleased]
+## [1.6.2] — 2026-12-30
 
 ### Summary
 
