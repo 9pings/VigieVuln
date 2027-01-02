@@ -156,3 +156,21 @@ test('watch: a KEV finding the distribution dismisses, in a check without KEV da
 	const read = { ...dismissed, verification: { ...dismissed.verification, notCheckable: [] } };
 	assert.equal(Object.keys(watchCheck(kev, read, alerted).alerted).length, 0);
 });
+
+test('a package that left the lockfile but is still declared, or a project whose lockfile is gone, resolves nothing', t => {
+	const fs = require('node:fs'), path = require('node:path'), dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'behind-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const write = (name, data) => fs.writeFileSync(path.join(dir, name), JSON.stringify(data)), dependencies = { a: '^1.0.0', c: '2.0.0' };
+	write('package.json', { name: 'x', version: '1.0.0', dependencies });
+	write('package-lock.json', { name: 'x', version: '1.0.0', lockfileVersion: 3, packages: { '': { name: 'x', version: '1.0.0', dependencies }, 'node_modules/c': { version: '2.0.0' } } });
+	const note = () => require('../lib/codecs/npm/collect').collectNpmDeps(dir).warnings.filter(w => w.type === 'no-lockfile').map(w => ({ ...w, manifestPath: path.basename(w.manifestPath) }));
+	const at = f => { f.dep.manifestPaths = ['package-lock.json']; return f; };
+	const units = [unit('a', 'verified', { osv: T0 }), unit('b', 'verified', { osv: T0 })], before = doc([at(finding('CVE-A', 'a')), at(finding('CVE-B', 'b'))], units);
+	const after = warnings => ({ ...doc([], [unit('c', 'verified', { osv: T0 + DAY })]), warnings });
+	const behind = note(); assert.deepEqual(behind.map(w => w.unresolved), [['a']]);
+	assert.deepEqual(resolved(before, after([])), ['CVE-A', 'CVE-B'], 'gone from a lockfile up to date');
+	assert.deepEqual(notComparable(before, after(behind)), ['CVE-A', 'CVE-B'], 'b may have come with a');
+	assert.deepEqual(resolved({ ...before, warnings: [{ ...behind[0], unresolved: [] }] }, after(behind)), ['CVE-B'], 'the lockfile was already behind: only what it lacks now');
+	fs.rmSync(path.join(dir, 'package-lock.json'));
+	assert.deepEqual(notComparable(before, after(note())), ['CVE-A', 'CVE-B']);
+});
