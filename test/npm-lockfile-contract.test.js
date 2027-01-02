@@ -372,14 +372,15 @@ test('a directory the collection leaves out is not read as a member of a workspa
 			const read = [], readFile = fs.readFileSync, mock = t.mock.method(fs, 'readFileSync', (...args) => { read.push(String(args[0])); return readFile(...args); });
 			const target = await require('../lib/cli-collect').collectSystemTarget({ root, kind: 'rootfs', metadata: { format: 'directory' } }, { source: 'fixture', excludePath: [exclude] });
 			mock.mock.restore();
-			assert.deepEqual(target.deps.filter(d => d.name !== 'r').map(d => d.name), ['a'], `${file} ${exclude}`);
+			// Without a readable lockfile, a can be that member as well.
+			assert.deepEqual(target.deps.filter(d => d.name !== 'r').map(d => d.name), body === CONFLICT ? [] : ['a'], `${file} ${exclude}`);
 			assert.deepEqual(read.filter(f => f.includes(`${path.sep}web${path.sep}`)), [], `${file} ${exclude}`);
 			assert.deepEqual(target.warnings.filter(w => w.type === 'no-lockfile' && (w.manifestPath !== 'srv/app/package.json' || body !== CONFLICT)), [], `${file} ${exclude}`);
 		}
 	// A Yarn 1 lock does not write the members: a name it lacks can be the one left out.
 	const root = fs.realpathSync(project(t, { 'srv/app/package.json': { ...manifest, dependencies: { a: '1.0.0', web: '1.0.0' } }, 'srv/app/packages/web/package.json': member, 'srv/app/yarn.lock': LOCKS['yarn.lock v1'][1] }));
 	const target = await require('../lib/cli-collect').collectSystemTarget({ root, kind: 'rootfs', metadata: { format: 'directory' } }, { source: 'fixture', excludePath: ['srv/app/packages'] });
-	assert.deepEqual([target.deps.filter(d => d.name === 'web'), target.warnings.filter(w => w.type === 'no-lockfile')], [[], []]);
+	assert.deepEqual([target.deps.filter(d => d.name === 'web'), target.warnings.filter(w => w.type === 'no-lockfile').map(w => [w.unresolved, /not assessed/.test(w.message)])], [[], [[['web'], true]]]);
 });
 
 test('a package.json whose sections have another shape does not end the collection', async t => {
@@ -461,4 +462,66 @@ test('a project that cannot be compared with its lockfile does not end the syste
 	assert.deepEqual(target.deps.map(d => d.name).sort(), ['a', 'b']);
 	assert.ok(target.warnings.some(w => w.type === 'parse-error' && /package-lock\.json.*unforeseen/.test(w.message)));
 	assert.equal(target.coverage.find(c => c.collector === 'project-lockfiles').execution, 'partial');
+});
+
+// A root that declares `missing`, in none of its lockfiles, and a workspace member `local`.
+const NOTHING = { 'yarn.lock v1': ['yarn.lock', '# yarn lockfile v1\n\n'], 'package-lock.json v3': ['package-lock.json', { lockfileVersion: 3, packages: { '': {} } }], 'pnpm-lock.yaml': ['pnpm-lock.yaml', "lockfileVersion: '9.0'\nimporters:\n  .: {}\n"], 'bun.lock': ['bun.lock', { lockfileVersion: 1, workspaces: { '': {} }, packages: {} }] };
+const WITH_A = { 'yarn.lock v1': LOCKS['yarn.lock v1'], 'yarn.lock berry': LOCKS['yarn.lock berry'], 'package-lock.json v3': LOCKS['package-lock.json v3'], 'pnpm-lock.yaml': LOCKS['pnpm-lock.yaml'], 'bun.lock': LOCKS['bun.lock'] };
+const systemOf = async (t, files, excludePath = []) => {
+	const root = fs.realpathSync(project(t, Object.fromEntries(Object.entries(files).map(([name, x]) => [`srv/app/${name}`, x]))));
+	const { deps, warnings } = await require('../lib/cli-collect').collectSystemTarget({ root, kind: 'rootfs', metadata: { format: 'directory' } }, { source: 'fixture', excludePath: excludePath.map(p => `srv/app/${p}`) });
+	return { pins: deps.filter(d => d.artifactPath === 'srv/app/package.json' && !['a', 'r'].includes(d.name)).map(d => `${d.name}@${d.version}`).sort(), notes: warnings.filter(w => ['no-lockfile', 'parse-error'].includes(w.type)) };
+};
+const said = notes => notes.map(w => [w.type, /not assessed/.test(w.message), w.unresolved]);
+/** pnpm declares its members in its own file. */
+const workspace = (file, patterns, rest) => ({ 'package.json': { name: 'r', ...(file === 'pnpm-lock.yaml' ? {} : { workspaces: patterns }), ...rest }, ...(file === 'pnpm-lock.yaml' ? { 'pnpm-workspace.yaml': JSON.stringify({ packages: patterns }) } : {}) });
+
+test('the exact version of a name that can be a member nobody read is not given to a published package', async t => {
+	const member = { 'packages/local/package.json': { name: 'local', version: '4.4.1' } };
+	for (const [locks, dependencies] of [[NOTHING, { local: '4.4.1' }], [WITH_A, { a: '1.0.0', local: '4.4.1' }]]) for (const [label, [file, body]] of Object.entries(locks)) {
+		const files = { ...workspace(file, ['packages/*'], { dependencies }), ...member, [file]: body };
+		for (const exclude of ['packages', 'packages/local']) {
+			const { pins, notes } = await systemOf(t, files, [exclude]);
+			assert.deepEqual([pins, said(notes)], [[], [['no-lockfile', true, ['local']]]], `${label}, ${exclude} left out`);
+		}
+		const read = await systemOf(t, files), { deps, warnings } = await npm.collect(project(t, files));
+		assert.deepEqual([read.pins, read.notes], [[], []], `${label}: the member is read by the system collection`);
+		assert.deepEqual([names(deps).filter(n => !n.startsWith('a@')), warnings], [[], []], `${label}: and by a source scan`);
+	}
+	// The same without a readable lockfile.
+	for (const [file, body] of [['yarn.lock', CONFLICT], ['package-lock.json', CONFLICT], ['pnpm-lock.yaml', CONFLICT], ['bun.lock', CONFLICT]]) {
+		const files = { ...workspace(file, ['packages/*'], { dependencies: { local: '4.4.1' } }), ...member, [file]: body }, left = await systemOf(t, files, ['packages/local']);
+		assert.deepEqual([left.pins, said(left.notes).filter(n => n[0] === 'no-lockfile')], [[], [['no-lockfile', true, ['local']]]], file);
+		assert.deepEqual(names((await npm.collect(project(t, files))).deps), [], file);
+	}
+});
+
+test('a directory left out that holds no member does not hide a missing package', async t => {
+	for (const [label, [file, body]] of Object.entries(WITH_A)) for (const [folder, patterns, excluded] of [['vendor', ['packages/*'], []], ['docs', ['packages/*'], ['docs']], ['docs', ['**', '!docs/**', '!docs'], ['docs']], ['packages/web/src', ['packages/*'], ['packages/web/src']]]) {
+		const files = { ...workspace(file, patterns, { dependencies: { a: '1.0.0', missing: '2.0.0' } }), [file]: body, [`${folder}/readme`]: 'x', 'packages/web/package.json': { name: 'web' } };
+		const { pins, notes } = await systemOf(t, files, excluded), source = await npm.collect(project(t, files));
+		assert.deepEqual([pins, said(notes)], [['missing@2.0.0'], [['no-lockfile', false, []]]], `${label} ${folder} ${patterns}`);
+		assert.deepEqual([names(source.deps), said(source.warnings)], [['a@1.0.0', 'missing@2.0.0'], [['no-lockfile', false, []]]], `${label} ${folder} ${patterns}: source`);
+	}
+	// What cannot be a member is missing, whatever was left out.
+	const [file, body] = WITH_A['yarn.lock v1'], { pins, notes } = await systemOf(t, { ...workspace(file, ['packages/*'], { dependencies: { a: '1.0.0', x: 'npm:missing@2.0.0', y: '1.0.0' } }), [file]: body, 'packages/web/package.json': { name: 'web' } }, ['packages']);
+	assert.deepEqual([pins, said(notes)], [['missing@2.0.0'], [['no-lockfile', false, []], ['no-lockfile', true, ['y']]]]);
+});
+
+test('which directories can hold a member, by the patterns of the workspace', t => {
+	const root = project(t, { 'packages/web/src/x': 'x', 'apps/one/x': 'x' }), { expandWorkspaces } = require('../lib/codecs/npm/parse');
+	for (const [left, patterns, expected] of [['packages', ['packages/*'], true], ['packages', ['packages/web'], true], ['packages/web', ['packages/*'], true], ['packages/web', ['packages/**'], true], ['packages', ['./packages/*/'], true], ['packages', ['**'], true],
+		['apps', ['packages/*'], false], ['packages/web/src', ['packages/*'], false], ['packages/web', ['packages/*', '!packages/web'], false], ['packages', ['**', '!packages', '!packages/**'], false], ['packages', ['packages/*', '!packages/web'], true], ['packages', [], false]])
+		assert.equal(!!expandWorkspaces(root, patterns, dir => dir === path.join(root, left)).skipped, expected, `${left} ${patterns}`);
+});
+
+test('a project can depend on the published package of its own name', async t => {
+	const own = { 'package.json': { name: 'own', version: '1.0.0', dependencies: { own: '1.0.0' } } };
+	assert.deepEqual(names((await npm.collect(project(t, own))).deps), ['own@1.0.0']);
+	assert.deepEqual((await npm.collect(project(t, { 'package.json': { name: 'own', dependencies: { own: '*' } } }))).warnings.map(w => w.unresolved), [['own']]);
+	for (const [label, [file, body]] of Object.entries(WITH_A)) {
+		const files = { 'package.json': { name: 'own', version: '1.0.0', dependencies: { a: '1.0.0', own: '1.0.0' } }, [file]: body };
+		assert.deepEqual(names((await npm.collect(project(t, files))).deps), ['a@1.0.0', 'own@1.0.0'], label);
+		assert.equal((await systemOf(t, files)).notes.length, 1, label);
+	}
 });
