@@ -25,6 +25,7 @@
 - Comparing two scans of an Android device (`--baseline`): the device is recognised by its serial number, and what an update fixed is shown as resolved. Every finding was "not comparable", or new.
 - **Google applications of an Android device** are compared with Google's public, signed log of its releases: the report names those whose files are identical to a published version. Absence from the log is not reported as a problem.
 - Android device reports: the device is named by its maker and model instead of a long hash, and a complete collection no longer reads "2 checks not done". Android and Windows reports no longer show "No known vulnerability" beside their findings.
+- A scan interrupted while it downloaded the CVE list no longer makes the next one wait up to 30 minutes.
 - **Reports on a system** (Linux, Windows, Android, image) say that VigieVuln is not an antivirus and that software it could not detect is not in the report.
 - **Android applications**: the inventory of a device holds the version name of each application, what installed it (store, ADB, another application) and the SHA-256 of its files, computed by the device.
 - **Where Android applications come from**: the report counts them by origin and lists those with no official store established, with what Android recorded. A store named as the installer of an application something else installed (`adb install -i`) is said as such. It is information, never a finding.

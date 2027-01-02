@@ -178,3 +178,19 @@ test("a refresh releasing its lock leaves alone a lock another process took over
 	await cve.downloadCveData({ cacheDir: root, force: true });
 	assert.equal(fs.readFileSync(lock, "utf8"), "another holder");
 });
+
+test("the lock of a killed process is taken over at once; one of a live or unknown process is waited for", async t => {
+	const { execFileSync } = require("node:child_process");
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock");
+	// The child writes the lock as a refresh does, then ends without releasing it.
+	const hold = "const d=require(process.argv[1]);d.acquireRefreshLock(process.argv[2]).then(()=>process.kill(process.pid,'SIGKILL'))";
+	try { execFileSync(process.execPath, ["-e", hold, require.resolve("../lib/providers/cveproject/download"), root]); } catch { /* killed */ }
+	assert.ok(fs.existsSync(lock));
+	const { acquireRefreshLock } = require("../lib/providers/cveproject/download");
+	const release = await acquireRefreshLock(root, { refreshLock: { pollMs: 20, waitMs: 2000 } });
+	assert.equal(release.waited, false);
+	await assert.rejects(acquireRefreshLock(root, { refreshLock: { pollMs: 10, waitMs: 60 } }), /too long/);
+	release(); assert.ok(!fs.existsSync(lock));
+	fs.writeFileSync(lock, "token\n999999999\nanother-machine||");
+	await assert.rejects(acquireRefreshLock(root, { refreshLock: { pollMs: 10, waitMs: 60 } }), /too long/);
+});
