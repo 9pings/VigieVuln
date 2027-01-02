@@ -244,10 +244,17 @@ vigievuln system scan device.json
   before the others); the images that were not read are listed. A ZIP compresses its images:
   they are written to the temporary directory one at a time, a few GB each. If it is too small,
   set `TMPDIR` or extract the ZIP and scan its directory.
+- Integrity: every ZIP member that is read has its whole CRC checked first, compressed or not, and a
+  damaged archive is refused (about 0.5 s per GB). The first bytes of the other images, which say
+  whether they are a filesystem, are not checked. The checksums of `super` metadata are verified.
+  A partition image given on its own is read as it is. These checks find damage, not a
+  forgery: signatures are not verified.
 - Only a full OTA holds a system. An incremental or partial OTA is refused by name: it needs the
-  system it updates. The partitions of `payload.bin` are decoded in memory, with the hash of each
-  part verified, not written out (the ext4 applications are, as above). A 1.5 GB OTA takes about
-  35 seconds and 400 MB of memory.
+  system it updates. The partitions of `payload.bin` are decoded in memory, not written out (the
+  ext4 applications are, as above). The hash that the payload declares for an operation is verified
+  when that operation is read. The others (boot, firmware, files that are not opened) are not
+  verified one by one: in an OTA ZIP the CRC covers them, in a `payload.bin` alone nothing does.
+  A 1.5 GB OTA takes about 35 seconds and 400 MB of memory.
 - EROFS is read with LZ4, DEFLATE or Zstandard compression, in every layout of `mkfs.erofs` 1.9
   except 48-bit addresses, a separate metadata box and additional devices. LZMA is not read. A
   partition that cannot be read is named in the report, which is then partly checked; when it is

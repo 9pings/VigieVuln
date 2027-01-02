@@ -235,3 +235,70 @@ test('damaged and truncated images never crash the readers',()=>{
   try{const input=source(i%5?archive:archive.subarray(0,random(archive.length)));for(const entry of openZip(input))peek(input,entry,4096);}catch(error){assert.ok(!(error instanceof TypeError),error.stack);}
  }
 });
+
+test('ZIP: the first bytes of a member never inflate more than a small part of it',()=>{
+ const noise=Buffer.from(Array.from({length:15000},(_,i)=>Math.imul(i+1,2654435761)>>>24));
+ for(const data of [Buffer.alloc(64*1024*1024),Buffer.concat([noise,Buffer.alloc(64*1024*1024)]),Buffer.concat([noise,noise,noise]),Buffer.from('short')]){
+  const bytes=zip({'system.img':data}),[entry]=openZip(source(bytes)),zlib=require('node:zlib'),original=zlib.inflateRawSync;let most=0;
+  zlib.inflateRawSync=(input,options)=>{const limit=options.maxOutputLength;most=Math.max(most,limit);return original(input,options);};
+  let head;try{head=peek(source(bytes),entry,16384);}finally{zlib.inflateRawSync=original;}
+  assert.ok(head.equals(data.subarray(0,16384)));assert.ok(most<=256*1024,String(most));assert.ok(head.buffer.byteLength<=65536);
+ }
+});
+test('a damaged or modified member is refused, stored as well as compressed',async t=>{
+ const dir=directory(t),file=path.join(dir,'in.zip');
+ const change=bytes=>{const at=bytes.indexOf('2025-07-05');assert.ok(at>0);bytes[at+3]=0x36;return bytes;};
+ for(const bytes of [zip({'system.img':{data:system,stored:true}}),zip({'payload.bin':{data:payload([{name:'system',data:system}]),stored:true}}),zip({'a/flash-all.sh':Buffer.from('x'),'a/image-a.zip':{data:zip({'system.img':{data:system,stored:true}}),stored:true}})]){
+  fs.writeFileSync(file,bytes);assert.equal((await scan(file,dir))[0].distribution.android.securityPatch,'2025-07-05');
+  fs.writeFileSync(file,change(bytes));await assert.rejects(scan(file,dir),/Invalid ZIP archive: data of .*damaged or modified/);
+ }
+});
+test('super metadata: partitions cannot share extents, and the super partitions of one image are counted together',()=>{
+ const {sha256}=require('./helpers/android-image'),{superBudget}=require('../lib/system-inventory/android/image/partitions');
+ const image=superImage([{name:'a',data:vendor},{name:'b',data:vendor}],{slots:1}),shared=Buffer.from(image);
+ // The second partition starts at the first extent, and takes them all. The checksums are made valid again.
+ for(const copy of [0,1]){
+  const header=shared.subarray(12288+copy*65536,12288+(copy+1)*65536),tables=header.subarray(128,128+header.readUInt32LE(44));
+  tables.writeUInt32LE(0,52+40);tables.writeUInt32LE(header.readUInt32LE(96),52+44);sha256(tables).copy(header,48);header.fill(0,12,44);sha256(header.subarray(0,128)).copy(header,12);
+ }
+ assert.throws(()=>readSuper(source(shared)),/partitions that share extents/);
+ const budget=superBudget();for(let i=0;i<8;i++)assert.equal(readSuper(source(image),budget).partitions.length,2);
+ assert.throws(()=>readSuper(source(image),budget),/Too many Android super partitions/);
+ assert.throws(()=>readSuper(source(image),{supers:1,extents:1}),/Too many extents/);
+ // Dozens of partitions in each slot are an ordinary device.
+ const many=slot=>Array.from({length:60},(_,i)=>({name:`part${i}_${slot}`,data:Buffer.alloc(8192,i)}));
+ assert.equal(readSuper(source(superImage([...many('a'),...many('b')]))).partitions.length,120);
+});
+test('full OTA: hundreds of thousands of operations are read, millions are refused while they are parsed',async()=>{
+ const varint=value=>{const out=[];do{out.push(value%128|(value>127?128:0));value=Math.floor(value/128);}while(value);return out;};
+ // `operation` gives the bytes of operation i; the partition is the only one.
+ function manifest(count,operation,size){
+  const body=[10,1,0x73,0x3a,varint(size).length+1,8,...varint(size)],chunks=[Buffer.from(body)];for(let i=0;i<count;i++){const bytes=operation(i);chunks.push(Buffer.from([0x42,...varint(bytes.length),...bytes]));}
+  const partition=Buffer.concat(chunks),all=Buffer.concat([Buffer.from([24,128,32,0x6a,...varint(partition.length)]),partition]),header=Buffer.alloc(24);
+  header.write('CrAU');header.writeBigUInt64BE(2n,4);header.writeBigUInt64BE(BigInt(all.length),12);return Buffer.concat([header,all]);
+ }
+ const zero=i=>{const start=varint(i);return [8,6,0x32,start.length+3,8,...start,16,1];};
+ const [part]=await readPayload(source(manifest(200000,zero,200000*4096)));assert.equal(part.error,null);assert.equal(part.source.size,200000*4096);
+ assert.ok(part.source.read(199999*4096,4096).equals(Buffer.alloc(4096)));
+ await assert.rejects(readPayload(source(manifest(1000001,()=>[],4096))),/too many operations/);
+ const extents=Array(5000).fill([0x32,4,8,0,16,1]).flat();await assert.rejects(readPayload(source(manifest(301,()=>extents,4096))),/too many extents/);
+});
+test('one ext4 image is a set when it holds an Android system',async t=>{
+ const {isAndroidImage}=require('../lib/system-inventory/android/image/read'),{openExt}=require('../lib/system-inventory/android/image/ext');
+ const dir=directory(t),images=path.join(dir,'images'),file=path.join(dir,'small.zip'),ext4=gunzipSync(fs.readFileSync(path.join(__dirname,'fixtures/android/ext4.img.gz')));fs.mkdirSync(images);
+ const files=openExt(source(ext4));assert.ok(files.has('build.prop'));for(const name of ['build.pro','build.prop/x','system/build.prop'])assert.ok(!files.has(name),name);
+ fs.writeFileSync(path.join(images,'system.img'),ext4);fs.writeFileSync(file,zip({'system.img':ext4}));
+ for(const input of [images,file]){const [target]=await scan(input,dir);assert.equal(target.distribution.android.sdk,34);}
+ // The same filesystem without that file: a directory that is not Android stays a directory.
+ const other=Buffer.from(ext4);for(let at;(at=other.indexOf('build.prop'))>=0;)other[at]=0x78;
+ fs.writeFileSync(path.join(images,'system.img'),other);assert.equal(isAndroidImage(images),false);
+ let seed=3;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/2**32*n);};
+ for(let i=0;i<300;i++){const bad=Buffer.from(ext4);for(let j=0;j<6;j++)bad.writeUInt32LE(random(2)?0xffffffff:random(2**32),random(2)?1024+random(256):random(Math.min(bad.length,65536)-4));try{openExt(source(bad)).has('build.prop');}catch(error){assert.ok(!(error instanceof TypeError),error.stack);}}
+});
+test('a Linux EROFS filesystem is not presented as a system whose packages were read',async t=>{
+ const dir=directory(t),file=path.join(dir,'linux.img'),linux=erofs({'etc/os-release':Buffer.from('ID=debian\nVERSION_ID=12\n'),'var/lib/dpkg/status':Buffer.from('Package: example\nVersion: 1.0\nArchitecture: amd64\nStatus: install ok installed\n\n')});
+ fs.writeFileSync(file,linux);await assert.rejects(scan(file,dir),/EROFS image without Android build properties.*Extract the files and scan their directory/);
+ // On a disk, the reader of Linux partitions takes over: it reads the others and says that this one was not.
+ fs.writeFileSync(file,gpt([{name:'root',data:linux}]));
+ assert.equal(await require('../lib/system-inventory/android/image/read').readAndroidImage(file,dir,{budget:{bytes:1e9}}),null);
+});
