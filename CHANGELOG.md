@@ -4,7 +4,13 @@
 
 - **Bun**: `bun.lock` is read (Bun 1.2 and later, `lib/codecs/npm/bun.js`), with workspaces, catalogs, aliases, nested versions and what brings each package. Production is what `bun install --production` installs. The older binary `bun.lockb` is not read: the report gives the command that converts it.
 - `npm-shrinkwrap.json` is read by a source scan, before the `package-lock.json` beside it, as npm does. It was read only by `system collect` and `system scan`.
-- An npm, Yarn, pnpm or Bun lockfile that cannot be read is said. The project was reported as having none.
+- An npm, Yarn, pnpm or Bun lockfile that cannot be read is said, by a source scan and by `system collect`: another structure than a lockfile's, merge conflict markers, a declared package without an entry. The exact versions of `package.json` are still assessed, and no finding of the baseline is counted as resolved. The project was reported as having no lockfile, or no dependency.
+- **A malicious package next to a Git package of the same name** is reported: the advisory is set aside only when every copy of that version comes from outside the registry.
+- **A `package-lock.json` package declared for development that production needs** is production: `--ignore-test` and the production gate left it out. So is the version a workspace member ships.
+- A `package-lock.json` with an absolute path no longer blocks the scan, and very deep dependency graphs no longer exhaust the memory.
+- `system collect` reads `npm-shrinkwrap.json` and not the `package-lock.json` beside it, as npm does.
+- The line shown for an npm package is the one of its version, when the lockfile holds several.
+- A `bun.lockb` without any other lockfile is said once, with the command that converts it, even without a `package.json`.
 - **XML files that are not quite XML**: what the readers of Maven 3.9 and 4.0 accept is read too (`lib/xml/`). A `pom.xml`, a `.csproj` or a `packages.config` in UTF-16 (with or without a byte order mark) could not be read, nor a POM with an unknown entity, attributes without a space between them, or a namespace prefix on `<project>`. The encoding a file declares is followed. An entity is still never expanded, and no external file is read.
 - **`--ignore` rules with a `?`**: a rule naming a package URL with a qualifier (`pkg:cargo/foo@1.0?repository_url=…`) did not set aside the package it names. Only `*` is a wildcard (reported and fixed by @muhammadrauf786, #53, #54).
 - **Platforms of a CVE record**: "All Windows versions" or "Any Windows" is a restriction to Windows, no longer read as including Linux (reported by @muhammadrauf786, #52).
