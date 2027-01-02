@@ -117,3 +117,15 @@ test('a device is named by its maker and product; a complete collection is no fa
 	assert.equal(checkKind({ collector: 'android-adb-scope', execution: 'partial' }), LIMIT || 'limit');
 	assert.notEqual(checkKind({ collector: 'android-adb-files', execution: 'partial' }), 'limit');
 });
+
+test('a damaged saved copy recognises nothing offline, and is read again online', async t => {
+	const cacheDir = dir(t), source = server(66000), { createCacheRepository } = require('../lib/cache/repository');
+	await read(cacheDir, source);
+	const repo = createCacheRepository(cacheDir), { chunks } = repo.get(D.NAMESPACE, '2026-02').value, key = '2026-02:' + chunks[1].hash;
+	const altered = Buffer.from(repo.get(D.NAMESPACE, key).value); altered[40] ^= 1; repo.put(D.NAMESPACE, key, altered);
+	const offline = await read(cacheDir, null, { offline: true, fetcher: () => assert.fail('network offline') });
+	assert.throws(() => D.findFiles(offline, [release(1)]), /damaged/);
+	const again = server(66000), repaired = await read(cacheDir, again);
+	assert.equal(repaired.error, null); assert.ok(again.urls.length < 10, 'only the damaged part is read');
+	assert.deepEqual(D.findFiles(repaired, [release(1), release(65999)]), [true, true]);
+});

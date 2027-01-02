@@ -188,3 +188,19 @@ test('a device none of whose checks could be made is "nothing checked"; one chec
  assert.equal(state(check('android-security-updates', 'completed'), check('android-known-malicious', 'failed')), false);
  assert.equal(state(), false);
 });
+test('a file the device could not read is said: the others are still compared, and the application is not called complete', async () => {
+ const { parseFiles, filesOf } = require('../lib/system-inventory/android/applications'), a = 'a'.repeat(64), b = 'b'.repeat(64);
+ const files = parseFiles([`${a}  /data/app/x/base.apk`, 'unreadable  /data/app/x/base.apk', 'unreadable  /data/app/x/split_fr.apk', `${b}  /system/app/A/A.apk`, 'unreadable  /system/empty/*.apk'].join('\n'));
+ assert.deepEqual(filesOf('/data/app/x/base.apk', files), [{ name: 'base.apk', sha256: a }, { name: 'split_fr.apk', sha256: null }]);
+ assert.throws(() => parseFiles('unreadable  /data/app/x/base.apk'), /Empty/);
+ assert.deepEqual(filesOf('/product/app/M/M.apk', new Map([['/product/app/M/M.apk', a], ['/product/app/M/split_hdpi.apk', b], ['/product/app/M/Other.apk', b]])).map(f => f.name), ['M.apk', 'split_hdpi.apk']);
+});
+test('a long heading of a published list is read at once', async () => {
+ const { projectArchive } = require('../lib/providers/app-indicators/data'), pack = require('tar-stream').pack(), parts = [];
+ for (const [folder, heading] of [['one', 'Report ' + '-'.repeat(60) + ' Indicators of interest'], ['two', 'Operation X — Indicators of Compromise']]) {
+  pack.entry({ name: `repo/${folder}/README.md` }, `# ${heading}\n`); pack.entry({ name: `repo/${folder}/samples.sha256` }, folder[0].replace('o', 'a').replace('t', 'b').repeat(64) + '\n');
+ }
+ pack.finalize(); for await (const part of pack) parts.push(part);
+ const start = performance.now(), projection = await projectArchive('eset', require('node:zlib').gzipSync(Buffer.concat(parts)));
+ assert.ok(performance.now() - start < 1000); assert.equal(projection.names[1].name, 'Operation X');
+});

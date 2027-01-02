@@ -171,7 +171,8 @@ test('a device: findings on the applications known, one sentence for the others,
   assert.deepEqual(said('android-application-identity'), ["VLC for Android: recognised by package name, no official store being established; the CVE records apply if the program is the publisher's."]);
   // A file listed as malicious is not the publisher's program.
   const fake = device([apk('org.videolan.vlc', '3.5.4')]);
-  fake.androidApplications = { outside: [], known: { exact: [{ package: 'org.videolan.vlc', kind: 'malware' }] } };
+  fake.androidApplications = { outside: [], known: { exact: [{ package: 'org.videolan.vlc', kind: 'malware', files: [{ sha256: 'e'.repeat(64) }] }] } };
+  fake.deps[0].installEvidence.files = [{ name: 'base.apk', sha256: 'e'.repeat(64) }];
   assert.equal((await assessPublisherRecords(fake, { cacheDir, offline: true })).matches.length, 0);
   const { localizeMessage } = require('../lib/reports/tool-messages');
   for (const w of warnings) { assert.equal(w.kind, 'limit'); assert.notEqual(localizeMessage(w.message, 'fr'), w.message, w.message); }
@@ -252,4 +253,15 @@ test('texts that exclude Android, platforms with a release, and the release that
   assert.deepEqual(verdict('com.whatsapp', '2.3.0', { description: 'x', versions: [{ version: '2.1.0', status: 'affected' }, range('2.5.0', '2.2.0')] }), [true]);
   const app = applications.get('org.telegram.messenger'), all = index(app, [{ versions: [range('2.0', '1.0'), range('4.0', '3.0')] }, { versions: [range('3.1', '1.0')] }]);
   assert.equal(releaseToInstall(all, app, assessApplicationRecords(all, app, '1.5')), '4.0', '3.1 would bring the first flaw back');
+});
+test('a statement the text contradicts decides nothing, a long version list is read at once, another copy of a listed file is assessed', async () => {
+  const { applications, assessApplicationRecords } = require('../lib/advisories/android-app-records'), { productIdentityKeys } = require('../lib/advisories/product-records');
+  const read = (name, version, entry) => { const app = applications.get(name); return assessApplicationRecords({ byProductRecord: { [productIdentityKeys(app)[0]]: [{ recordLane: 1, id: 'CVE-2099-1', container: { kind: 'cna' }, entry: 0, ...app.cveProduct[0], ...entry }] } }, app, version).map(r => r.verdict); };
+  assert.deepEqual(read('com.android.chrome', '154.0.1000.20', { defaultStatus: 'affected', description: 'Bug in V8 in Google Chrome prior to 155.0.1000.30.', versions: [{ version: '154.0.1000.20', status: 'unaffected' }] }).includes(true), false);
+  const start = performance.now();
+  read('com.samsung.android.samsungpass', '1.2', { versions: [{ version: '1.0, '.repeat(40) + 'unknown', status: 'unaffected' }] });
+  assert.ok(performance.now() - start < 1000);
+  const { assessPublisherRecords } = require('../lib/artifacts/android-application-advisories'), copy = sha => ({ name: 'org.videolan.vlc', manager: 'android-apk', installEvidence: { versionName: null, files: [{ name: 'base.apk', sha256: sha }] } });
+  const target = { deps: [copy('a'), copy('b')], androidApplications: { known: { exact: [{ package: 'org.videolan.vlc', kind: 'malware', files: [{ sha256: 'b' }] }] } } };
+  assert.equal((await assessPublisherRecords(target, { offline: true })).warnings.filter(w => w.reason === 'android-application-version').length, 1);
 });

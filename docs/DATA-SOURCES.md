@@ -40,7 +40,10 @@ move the data to another machine (see [Usage](USAGE.md)).
 
 Package names and versions, CVE identifiers, file hashes of committed binaries and the
 SHA-1 of embedded archives without a Maven coordinate: never source code, file paths or
-manifest contents. An image reference is sent to its registry. Through a proxy
+manifest contents. An image reference is sent to its registry. For the
+applications of an Android device, a direct scan downloads the whole CVE list; a proxy receives the
+publisher and product names of the applications that list is read for (Signal, Chrome…), not
+their versions, file hashes or the device's serial number. Through a proxy
 (`--proxy-cache`, `--vigievuln-proxy`), the proxy receives these requests instead of the
 sources. `--source-profile eu` or `us` keeps only operators of that region; `proxy` sends
 everything through the proxy.
