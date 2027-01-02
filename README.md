@@ -98,7 +98,7 @@ All regularly tested and compared with Trivy, Grype and OSV-Scanner on 87 real p
 ## Features
 
 - **11 ecosystems in one pass** with **No build tools**, really autonomous → [how](docs/COMPARISON.md#how-its-autonomous-no-build-tools)
-- **CVE from multiple sources, merged & prioritised**; CVEProject + OSV.dev + ENISA **EUVD** + Packagist security advisories + Ruby advisory database + NVD, Microsoft MSRC, Android security bulletins for systems, ranked with **CISA KEV → EPSS → CVSS**.
+- **CVE from multiple sources, merged & prioritised**; CVEProject + OSV.dev + Packagist security advisories + Ruby advisory database + NVD, Microsoft MSRC, Android security bulletins for systems, ranked with **CISA KEV → EPSS → CVSS** and completed with ENISA **EUVD** (reported exploitation, rating).
 - **Beyond CVEs**; Report **EOL and out-of-active-support** frameworks, deprecated/abandoned/yanked, outdated, SPDX **licenses**, and **private/internal packages**
 - **CMS & frameworks audited as instances**; Symfony, Laravel, WordPress, Drupal, Joomla, PrestaShop, TYPO3, Magento/Adobe Commerce, SPIP, Ghost and Redmine with per-instance inventory (core, plugins, themes, bundles, components) → [the dedicated guide](docs/CMS-FRAMEWORKS.md)
 - **Crypto material**; committed **certificates**, **private vs public keys** across PEM/OpenSSH/PuTTY/PGP and JKS/PKCS#12 keystores.
