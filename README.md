@@ -97,27 +97,23 @@ All regularly tested and compared with Trivy, Grype and OSV-Scanner on 87 real p
 
 ## Features
 
-- **Multiple ecosystems in one pass**: Maven and Gradle, npm/Yarn/pnpm, Composer, PyPI, NuGet, Go, Ruby, Rust (Cargo) and C/C++ (Conan, Meson wraps, git submodules) — plus **vendored JS**, system images, committed **native binaries** and **embedded JARs**.
-- **No build tools**; No `mvn`/`gradle`/`npm`/`pip`/`dotnet`/`go`, no `node_modules/` → [how](docs/COMPARISON.md#how-its-autonomous-no-build-tools)
-- **CVE from multiple sources, merged & prioritised**; CVEProject + OSV.dev + Packagist security advisories + Ruby advisory database + NVD, plus the distributions' security trackers, Microsoft MSRC and the Android security bulletins for systems, ranked **CISA KEV → EPSS → CVSS**.
-- **European vulnerability references**: ENISA **EUVD** id + ENISA's exploited flag, **GCVE** id, and the **CERT-FR** advisories citing it. Hosted proxy lookups send relevant CVE identifiers to the proxy.
+- **11 ecosystems in one pass** with **No build tools**, really autonomous → [how](docs/COMPARISON.md#how-its-autonomous-no-build-tools)
+- **CVE from multiple sources, merged & prioritised**; CVEProject + OSV.dev + ENISA **EUVD** + Packagist security advisories + Ruby advisory database + NVD, Microsoft MSRC, Android security bulletins for systems, ranked with **CISA KEV → EPSS → CVSS**.
 - **Beyond CVEs**; Report **EOL and out-of-active-support** frameworks, deprecated/abandoned/yanked, outdated, SPDX **licenses**, and **private/internal packages**
 - **CMS & frameworks audited as instances**; Symfony, Laravel, WordPress, Drupal, Joomla, PrestaShop, TYPO3, Magento/Adobe Commerce, SPIP, Ghost and Redmine with per-instance inventory (core, plugins, themes, bundles, components) → [the dedicated guide](docs/CMS-FRAMEWORKS.md)
 - **Crypto material**; committed **certificates**, **private vs public keys** across PEM/OpenSSH/PuTTY/PGP and JKS/PKCS#12 keystores.
-- **Concealed content**; a native **executable under an image, text or archive name**, and **runs of invisible Unicode characters** in text files, reported with their position and the text they carry — facts, not a malware verdict.
 - **Air-gapped flow**; **zero network under `--offline`** → [Benchmark](docs/BENCHMARK.md) · [Air-gapped](#air-gapped-audits)
-- **Native image and system audits**; Docker/OCI archives, registries, root filesystems, VM disks and live-system inventories without Docker; Linux packages of [a dozen distribution families](docs/IMAGES.md#supported-distributions), Windows images and hosts (installed software, missing security updates from Microsoft's MSRC), Android systems (security bulletins by patch level), ELF/Go metadata and publisher SBOMs, with explicit coverage. Image analysis in source scans is off by default; use `--images` or the separate `vigievuln system scan` command → [image guide](docs/IMAGES.md)
+- **Native image / system**; Docker/OCI archives, root filesystems, VM disks and live-system inventories, including [linux](docs/IMAGES.md#supported-distributions), Windows & Android images → [image guide](docs/IMAGES.md)
 - **Hosted proxy/cache with a verified account**; `--set-proxy-cache vigievuln` → [hosted proxy](docs/USAGE.md#hosted-vigievuln-proxy)
 - **Shared cache for a scanner fleet**; `vigievuln serve-cache` + `--proxy-cache`  → [cache usage](docs/USAGE.md#shared-proxy-cache-server-serve-cache----proxy-cache)
 - **Supply-chain risk**; known-**malicious** advisories and suspected **typosquats** (`--typosquat`).
 - **Audit-grade**; every report carries a **provenance manifest** and a **Methodology & limitations** chapter; a `SHA256SUMS`;
 - **Says what was checked, and when**; every package carries the date of its last check per source: a report is **"Complete as of <date>"** or partial, with the packages not checked and why; `--freshness online|cached|offline|strict`, `--refresh-after`, `--max-age` → [freshness](docs/USAGE.md#freshness-and-completeness)
-- **Counts real exposure** in images and systems; one finding per CVE and source package, the platforms of one image once; older kernels that do not run, packages from another origin no record decides and the CVEs a distribution dismisses (Debian "unimportant", Ubuntu "negligible") are set aside with their reason, still listed (`--include-minor` counts the latter) → [image guide](docs/IMAGES.md#running-kernel-closing-gestures-and-end-of-life)
 - **Differential audits** diff against a prior run (`--baseline`) and CI can gate on *new* findings only.
 - **Watch with alerts**; named projects, this host, inventories and images checked on a schedule or after each package installation, alerting by mail, program, webhook (Slack, ntfy) on new, worse, fixable and resolved findings → [watch](docs/USAGE.md#watch)
-- **Reports in English or French** (`--lang fr`)
+- **Reports in English or French** 
 - **Outputs & CI**; Pro HTML report + JSON baseline by default + Word, Excel, CycloneDX 1.6 SBOM, CSAF 2.0 VEX, SARIF 2.1.0, JSON; gate with `--fail-on`, triage with `--ignore`/`--vex`.
-- Report **made for productivity**; one offline page with a menu, an overview per family, a page per target, a filterable findings view and a remediation plan that copies as tickets or **short AI-agent prompts**; every chart copies as an image; brand templates (`--report-template`); `vigievuln report render` re-renders a `findings.json`.
+- Report **made for productivity**; one offline page with a menu, a page per target, a filterable findings view and a remediation plan that copies as tickets or **short AI-agent prompts**; every chart copies as an image, remediation chapter, etc
 
 📖 **[Usage & all flags](docs/USAGE.md)** · **[Architecture](docs/ARCHITECTURE.md)** · **[Comparison vs other tools](docs/COMPARISON.md)** · **[Data sources](docs/DATA-SOURCES.md)**
 
@@ -168,6 +164,20 @@ vigievuln system scan server.json                       # on the auditor machine
 
 Debian, Ubuntu, Alpine, the Red Hat family, SUSE, Azure Linux, Wolfi and others are assessed from their own advisories, Windows images and hosts from Microsoft's MSRC guides, Android systems from the Android security bulletins; what could not be assessed is stated in the report. [Inputs, supported distributions and limits](docs/IMAGES.md#supported-distributions).
 
+### Keep projects and systems under watch
+
+Name what to watch; each check scans it again, compares with the last check and alerts on what changed: a new finding at or above the level, one that became worse or known exploited, a fix published, a finding resolved.
+
+```bash
+vigievuln watch add shop ./shop --mail ops@example.org        # first check now: the baseline
+vigievuln watch schedule 6h                                   # systemd user timer (or a printed crontab line)
+sudo vigievuln system watch add prod-1 / --webhook https://ntfy.sh/my-topic --webhook-format ntfy
+sudo vigievuln system watch schedule 1d                       # collection without network, then the check
+sudo vigievuln system watch hooks on                          # also after each package installation
+```
+
+Everything runs locally; `--hosted` also hands the entry to the hosted service, which then e-mails you itself (a project's coordinates and versions, a system's distribution and packages; never source, paths or hostnames). [Watch guide](docs/USAGE.md#watch).
+
 ### Air-gapped audits
 
 Scan a confidential or disconnected project by preparing its advisory and dependency cache on an online machine. The source code and detailed report stay offline.
@@ -187,20 +197,6 @@ vigievuln scan ./proj --offline
 Review the descriptor before sharing and the report's coverage and freshness information after scanning. An incomplete or outdated cache can limit results. [Offline workflow and cache options](docs/USAGE.md).
 
 VigieVuln keeps its configuration (keys, account session, report templates, watch state) in `~/.config/vigie-vuln/` and its disposable cache in `~/.cache/vigie-vuln/` (macOS `~/Library/Application Support/VigieVuln/` and `~/Library/Caches/VigieVuln/`, Windows `%APPDATA%\VigieVuln\` and `%LOCALAPPDATA%\VigieVuln\Cache\`; `VIGIEVULN_CONFIG_DIR`, `VIGIEVULN_CACHE_DIR`). Version 1.6 moves the `~/.vigie-vuln/` of earlier releases there at its first run. [Where VigieVuln keeps its files](docs/USAGE.md#where-vigievuln-keeps-its-files).
-
-### Keep projects and systems under watch
-
-Name what to watch; each check scans it again, compares with the last check and alerts on what changed: a new finding at or above the level, one that became worse or known exploited, a fix published, a finding resolved.
-
-```bash
-vigievuln watch add shop ./shop --mail ops@example.org        # first check now: the baseline
-vigievuln watch schedule 6h                                   # systemd user timer (or a printed crontab line)
-sudo vigievuln system watch add prod-1 / --webhook https://ntfy.sh/my-topic --webhook-format ntfy
-sudo vigievuln system watch schedule 1d                       # collection without network, then the check
-sudo vigievuln system watch hooks on                          # also after each package installation
-```
-
-Everything runs locally; `--hosted` also hands the entry to the hosted service, which then e-mails you itself (a project's coordinates and versions, a system's distribution and packages; never source, paths or hostnames). [Watch guide](docs/USAGE.md#watch).
 
 ### More synthetic usage infos
 
