@@ -3,6 +3,7 @@
   "id": "php",
   "label": "PHP",
   "category": "interpreter",
+  "lifecycle": "php",
   "executable": "^php(?:-?(?:fpm|cgi|cli|phpdbg))?(?:\\d+(?:\\.\\d+)?)?$|^phpdbg$",
   "osPackage": "^php(?:\\d+(?:\\.\\d+)?)?(?:-(?:cli|cgi|fpm|phpdbg))?$",
   "cpe": "php:php",

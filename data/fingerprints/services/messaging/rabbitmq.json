@@ -3,6 +3,7 @@
   "id": "rabbitmq",
   "label": "RabbitMQ",
   "category": "service",
+  "lifecycle": "rabbitmq",
   "executable": "^rabbitmq-server$",
   "osPackage": "^rabbitmq-server$"
 }

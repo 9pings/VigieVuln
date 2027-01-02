@@ -3,6 +3,7 @@
   "id": "proftpd",
   "label": "ProFTPD",
   "category": "service",
+  "lifecycle": "proftpd",
   "executable": "^proftpd$",
   "osPackage": "^proftpd(?:-core)?$"
 }

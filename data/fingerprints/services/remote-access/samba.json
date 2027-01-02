@@ -3,6 +3,7 @@
   "id": "samba",
   "label": "Samba",
   "category": "service",
+  "lifecycle": "samba",
   "executable": "^smbd$",
   "osPackage": "^(?:samba|samba-server)$"
 }

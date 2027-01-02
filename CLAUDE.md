@@ -57,6 +57,10 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
 - The update-advice chapter, the JSON `remediation` collection and the XLSX sheet are
   three renderings of one model (`lib/findings/remediation-plan.js`): owners (projects,
   CMS instances, images, systems) with the direct changes to make, and explicit exceptions.
+- The image advice never keeps an image on a branch its publisher ended (`lib/images/branches.js`): when the tag is the
+  version of a catalogued program (`lifecycle` in `data/fingerprints`), it names the last version of its branch (advised
+  only without a known vulnerability the newest branch lacks) and the last of the newest supported branch (with a warning).
+  Only the program is assessed at those versions; sources that do not answer give "not checked", never "none".
 - The binary codec uses hash lookups and also extracts bounded PE/ELF metadata and Go
   build information where available, including extensionless ELF executables. Metadata
   is evidence, not a guarantee of package identity. The function table of an ELF Go

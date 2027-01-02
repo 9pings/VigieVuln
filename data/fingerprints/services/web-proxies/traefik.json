@@ -3,6 +3,7 @@
   "id": "traefik",
   "label": "Traefik",
   "category": "service",
+  "lifecycle": "traefik",
   "executable": "^traefik$",
   "osPackage": "^traefik$",
   "goMainModule": "github.com/traefik/traefik"

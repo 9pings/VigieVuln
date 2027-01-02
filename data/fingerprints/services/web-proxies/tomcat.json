@@ -3,6 +3,7 @@
   "id": "tomcat",
   "label": "Apache Tomcat",
   "category": "service",
+  "lifecycle": "tomcat",
   "executable": "^jsvc-tomcat$",
   "osPackage": "^tomcat\\d*$"
 }

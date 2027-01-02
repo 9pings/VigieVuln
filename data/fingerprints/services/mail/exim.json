@@ -3,6 +3,7 @@
   "id": "exim",
   "label": "Exim",
   "category": "service",
+  "lifecycle": "exim",
   "executable": "^exim4?$",
   "osPackage": "^exim(?:4(?:-daemon-(?:light|heavy))?)?$",
   "cpe": "exim:exim",

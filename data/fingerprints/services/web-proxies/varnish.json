@@ -3,6 +3,7 @@
   "id": "varnish",
   "label": "Varnish Cache",
   "category": "service",
+  "lifecycle": "varnish",
   "executable": "^varnishd$",
   "osPackage": "^varnish$"
 }

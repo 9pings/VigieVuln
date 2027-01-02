@@ -3,6 +3,7 @@
   "id": "node",
   "label": "Node.js",
   "category": "interpreter",
+  "lifecycle": "nodejs",
   "executable": "^(?:node|nodejs)$",
   "osPackage": "^nodejs$",
   "cpe": "nodejs:node.js",

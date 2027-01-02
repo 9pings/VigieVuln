@@ -3,6 +3,7 @@
   "id": "mongo",
   "label": "MongoDB",
   "category": "service",
+  "lifecycle": "mongodb",
   "executable": "^mongod$",
   "osPackage": "^(?:mongodb-server|mongodb-org-server)$"
 }

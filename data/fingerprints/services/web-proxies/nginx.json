@@ -3,6 +3,7 @@
   "id": "nginx",
   "label": "NGINX",
   "category": "service",
+  "lifecycle": "nginx",
   "executable": "^nginx$",
   "osPackage": "^nginx(?:-(?:core|full|light|extras))?$",
   "cpe": "f5:nginx",

@@ -3,6 +3,7 @@
   "id": "electron",
   "label": "Electron",
   "category": "interpreter",
+  "lifecycle": "electron",
   "executable": "^electron$",
   "osPackage": "^electron(?:\\d+)?$",
   "cpe": "electronjs:electron",

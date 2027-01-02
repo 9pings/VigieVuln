@@ -3,6 +3,7 @@
   "id": "apache",
   "label": "Apache HTTP Server",
   "category": "service",
+  "lifecycle": "apache-http-server",
   "executable": "^(?:apache2|httpd)$",
   "osPackage": "^(?:apache2(?:-bin)?|httpd(?:-core)?)$",
   "cpe": "apache:http_server",

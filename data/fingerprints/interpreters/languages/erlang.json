@@ -3,6 +3,7 @@
   "id": "erlang",
   "label": "Erlang/OTP",
   "category": "interpreter",
+  "lifecycle": "erlang",
   "executable": "^(?:erl|beam\\.smp)$",
   "osPackage": "^erlang(?:-base)?$",
   "cpe": "erlang:otp",

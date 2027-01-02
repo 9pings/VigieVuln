@@ -3,6 +3,7 @@
   "id": "ruby",
   "label": "Ruby",
   "category": "interpreter",
+  "lifecycle": "ruby",
   "executable": "^ruby(?:\\d+(?:\\.\\d+)?)?$",
   "osPackage": "^ruby(?:\\d+(?:\\.\\d+)?)?$",
   "cpe": "ruby-lang:ruby",

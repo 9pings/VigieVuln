@@ -9,9 +9,13 @@
 - **npm, Yarn, pnpm and Bun**: `bun.lock` is read; a lockfile that is unreadable or behind its `package.json` is said, and no longer hides a dependency.
 - **Comparisons** no longer call a vulnerability resolved when the package was simply not checked.
 - **Version ordering** corrected for Maven, NuGet, npm, PyPI, Go and Alpine.
+- **End of life of the programs themselves** (Traefik, NGINX, Redis, PostgreSQL… 40 products), and an image is no longer advised to stay on a branch its publisher has ended.
 
 ### All changes
 
+- **End of life of the programs an image or a host runs**: the 40 products of the fingerprint catalogue that endoflife.date follows are checked, where ten runtimes were. A program installed by its distribution still follows the distribution; one from its publisher's own repository (nginx.org) or a Go program's main module follows its own branch. Traefik 2.11 and NGINX 1.24 were not reported.
+- **The versions an image can move to**, when its tag is the version of a program of that catalogue: the last one of its branch, advised only when the program has no known vulnerability there that the newest branch lacks, and the last one of the newest supported branch, with a warning and the identifiers when the program has known vulnerabilities there. Both tags are verified for the same variant and platform. `traefik:v2.11.0` was advised `v2.11.67`, the last tag of a branch ended on 2026-09-07 that still has 11 vulnerabilities. Only the program is assessed at those versions, not the rest of the image (`imageUpdate.branchLatest`, `newestBranch` and `branchEnded` in the JSON).
+- **NGINX compiled outside a package**: F5's CVE records end with an endless range for the branches they do not name; it was read as covering the fixed releases of the branches they do name. NGINX 1.31.11 was reported with 17 vulnerabilities it has fixed.
 - **Bun**: `bun.lock` is read (Bun 1.2 and later, `lib/codecs/npm/bun.js`), with workspaces, catalogs, aliases, nested versions and what brings each package. Production is what `bun install --production` installs. The older binary `bun.lockb` is not read: the report gives the command that converts it.
 - `npm-shrinkwrap.json` is read by a source scan, before the `package-lock.json` beside it, as npm does. It was read only by `system collect` and `system scan`.
 - An npm, Yarn, pnpm or Bun lockfile that cannot be read is said, by a source scan and by `system collect`: another structure than a lockfile's, merge conflict markers, a declared package without an entry. The exact versions of `package.json` are still assessed, and no finding of the baseline is counted as resolved. The project was reported as having no lockfile, or no dependency.

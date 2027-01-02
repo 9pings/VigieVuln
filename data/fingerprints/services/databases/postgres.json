@@ -3,6 +3,7 @@
   "id": "postgres",
   "label": "PostgreSQL",
   "category": "service",
+  "lifecycle": "postgresql",
   "executable": "^postgres$",
   "osPackage": "^postgresql(?:-?\\d+)?(?:-server)?$",
   "cpe": "postgresql:postgresql",

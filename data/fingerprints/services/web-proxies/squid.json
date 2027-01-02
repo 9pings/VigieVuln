@@ -3,6 +3,7 @@
   "id": "squid",
   "label": "Squid",
   "category": "service",
+  "lifecycle": "squid",
   "executable": "^squid$",
   "osPackage": "^squid$"
 }

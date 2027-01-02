@@ -3,6 +3,7 @@
   "id": "etcd",
   "label": "etcd",
   "category": "service",
+  "lifecycle": "etcd",
   "executable": "^etcd$",
   "osPackage": "^etcd(?:-server)?$",
   "goMainModule": "go.etcd.io/etcd/server"

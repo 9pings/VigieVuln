@@ -3,6 +3,7 @@
   "id": "python",
   "label": "CPython",
   "category": "interpreter",
+  "lifecycle": "python",
   "executable": "^python(?:[23](?:\\.\\d+)?t?)?$",
   "osPackage": "^python[23](?:\\.\\d+)?(?:-minimal)?$",
   "cpe": "python:python",

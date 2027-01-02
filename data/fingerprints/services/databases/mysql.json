@@ -3,6 +3,7 @@
   "id": "mysql",
   "label": "MySQL",
   "category": "service",
+  "lifecycle": "mysql",
   "executable": "^mysqld$",
   "osPackage": "^(?:mysql(?:-community)?-server(?:-core)?)(?:-\\d\\.\\d)?$",
   "cpe": "oracle:mysql",

@@ -3,6 +3,7 @@
   "id": "julia",
   "label": "Julia",
   "category": "interpreter",
+  "lifecycle": "julia",
   "executable": "^julia$",
   "osPackage": "^julia$",
   "cpe": "julialang:julia"

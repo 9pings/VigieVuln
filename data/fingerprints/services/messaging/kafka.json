@@ -3,6 +3,7 @@
   "id": "kafka",
   "label": "Apache Kafka",
   "category": "service",
+  "lifecycle": "apache-kafka",
   "executable": "^kafka-server-start$",
   "osPackage": "^kafka$"
 }

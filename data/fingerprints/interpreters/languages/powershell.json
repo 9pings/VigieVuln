@@ -3,6 +3,7 @@
   "id": "powershell",
   "label": "PowerShell",
   "category": "interpreter",
+  "lifecycle": "powershell",
   "executable": "^pwsh$",
   "osPackage": "^powershell$",
   "cpe": "microsoft:powershell",

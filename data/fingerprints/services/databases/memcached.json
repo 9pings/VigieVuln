@@ -3,6 +3,7 @@
   "id": "memcached",
   "label": "Memcached",
   "category": "service",
+  "lifecycle": "memcached",
   "executable": "^memcached$",
   "osPackage": "^memcached$",
   "cpe": "memcached:memcached",

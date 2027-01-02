@@ -3,6 +3,7 @@
   "id": "dovecot",
   "label": "Dovecot",
   "category": "service",
+  "lifecycle": "dovecot",
   "executable": "^dovecot$",
   "osPackage": "^dovecot(?:-core)?$"
 }

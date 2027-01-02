@@ -3,6 +3,7 @@
   "id": "deno",
   "label": "Deno",
   "category": "interpreter",
+  "lifecycle": "deno",
   "executable": "^deno$",
   "osPackage": "^deno$",
   "cpe": "deno:deno",

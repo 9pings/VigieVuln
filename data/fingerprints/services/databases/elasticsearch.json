@@ -3,6 +3,7 @@
   "id": "elasticsearch",
   "label": "Elasticsearch",
   "category": "service",
+  "lifecycle": "elasticsearch",
   "executable": "^elasticsearch$",
   "osPackage": "^elasticsearch$"
 }

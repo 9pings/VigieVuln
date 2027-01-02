@@ -3,6 +3,7 @@
   "id": "mariadb",
   "label": "MariaDB",
   "category": "service",
+  "lifecycle": "mariadb",
   "executable": "^mariadbd$",
   "osPackage": "^mariadb(?:-server(?:-core)?)?$",
   "cpe": "mariadb:mariadb",

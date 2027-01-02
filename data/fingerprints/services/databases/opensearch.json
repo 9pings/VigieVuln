@@ -3,6 +3,7 @@
   "id": "opensearch",
   "label": "OpenSearch",
   "category": "service",
+  "lifecycle": "opensearch",
   "executable": "^opensearch$",
   "osPackage": "^opensearch$"
 }

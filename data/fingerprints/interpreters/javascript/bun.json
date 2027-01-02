@@ -3,6 +3,7 @@
   "id": "bun",
   "label": "Bun",
   "category": "interpreter",
+  "lifecycle": "bun",
   "executable": "^bun$",
   "osPackage": "^bun$",
   "cpe": "anthropic:bun",

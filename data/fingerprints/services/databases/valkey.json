@@ -3,6 +3,7 @@
   "id": "valkey",
   "label": "Valkey",
   "category": "service",
+  "lifecycle": "valkey",
   "executable": "^valkey-server$",
   "osPackage": "^valkey(?:-server)?$"
 }

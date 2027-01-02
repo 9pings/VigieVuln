@@ -3,6 +3,7 @@
   "id": "haproxy",
   "label": "HAProxy",
   "category": "service",
+  "lifecycle": "haproxy",
   "executable": "^haproxy$",
   "osPackage": "^haproxy$",
   "cpe": "haproxy:haproxy",

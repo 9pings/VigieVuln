@@ -400,3 +400,15 @@ test("Red Hat's early records naming the fixed release as the affected one decid
   assert.equal(recordVerdict('7.53.0', entry('curl', null)).verdict, true);
   assert.equal(recordVerdict('7.53.0', entry('redhat', 'unaffected')).verdict, true);
 });
+
+test('an endless range beside one closed range per branch does not cover what those ranges call fixed (F5, CVE-2026-113425)', () => {
+  const { recordVerdict } = require('../lib/advisories/product-records');
+  const affected = (version, lessThan) => ({ version, lessThan, status: 'affected', versionType: 'custom' });
+  const verdict = (version, ...versions) => recordVerdict(version, [{ container: { kind: 'cna', name: 'f5' }, vendor: 'F5', product: 'NGINX Open Source', defaultStatus: 'unknown', versions }]).verdict;
+  const f5 = [affected('1.31.0', '1.31.9'), affected('1.30.0', '1.30.7'), affected('0.5.33', '*')];
+  for (const [version, expected] of [['1.31.8', true], ['1.31.9', false], ['1.31.11', false], ['1.32.0', false], ['1.30.6', true], ['1.30.7', false], ['1.29.8', true], ['1.24.0', true]])
+    assert.equal(verdict(version, ...f5), expected, version);
+  assert.equal(verdict('1.31.11', affected('1.31.0', '*')), true);
+  // An endless range that starts after the closed one is a later regression: it stands.
+  assert.equal(verdict('1.31.11', affected('1.30.0', '1.30.7'), affected('1.31.0', '*')), true);
+});

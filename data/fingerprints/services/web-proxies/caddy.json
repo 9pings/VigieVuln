@@ -3,6 +3,7 @@
   "id": "caddy",
   "label": "Caddy",
   "category": "service",
+  "lifecycle": "caddy",
   "executable": "^caddy$",
   "osPackage": "^caddy$",
   "goMainModule": "github.com/caddyserver/caddy"

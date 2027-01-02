@@ -3,6 +3,7 @@
   "id": "redis",
   "label": "Redis",
   "category": "service",
+  "lifecycle": "redis",
   "executable": "^redis-server$",
   "osPackage": "^redis(?:-server)?$",
   "cpe": "redis:redis",

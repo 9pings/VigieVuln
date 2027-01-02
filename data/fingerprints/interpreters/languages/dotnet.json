@@ -3,6 +3,7 @@
   "id": "dotnet",
   "label": ".NET",
   "category": "interpreter",
+  "lifecycle": "dotnet",
   "executable": "^dotnet$",
   "osPackage": "^(?:dotnet-runtime|aspnetcore-runtime)-\\d+\\.\\d+$"
 }

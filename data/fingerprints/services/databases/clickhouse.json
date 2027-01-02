@@ -3,6 +3,7 @@
   "id": "clickhouse",
   "label": "ClickHouse",
   "category": "service",
+  "lifecycle": "clickhouse",
   "executable": "^clickhouse-server$",
   "osPackage": "^clickhouse-server$"
 }

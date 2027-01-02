@@ -3,6 +3,7 @@
   "id": "postfix",
   "label": "Postfix",
   "category": "service",
+  "lifecycle": "postfix",
   "executable": "^master$",
   "osPackage": "^postfix$"
 }

@@ -3,6 +3,7 @@
   "id": "perl",
   "label": "Perl",
   "category": "interpreter",
+  "lifecycle": "perl",
   "executable": "^perl(?:5(?:\\.\\d+){0,2})?$",
   "osPackage": "^perl(?:-base)?$",
   "cpe": "perl:perl",

@@ -3,6 +3,7 @@
   "id": "envoy",
   "label": "Envoy",
   "category": "service",
+  "lifecycle": "envoy",
   "executable": "^envoy$",
   "osPackage": "^envoy$"
 }
