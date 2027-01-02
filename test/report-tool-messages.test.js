@@ -64,7 +64,7 @@ const ANDROID = [
 	generic('android-app-state', 'APK files are observed software; installation, enabled/active state, users, split/signature coherence and embedded libraries are not established.', 'inventory'),
 	generic('android-security-updates', 'Feed freshness is not established', 'advisories'),
 	generic('android-vendor', 'Vendor and SoC applicability and vendor bulletin fixes are not assessed.', 'advisories'),
-	generic('android-applications', 'APK identities are inventoried; application vulnerabilities and embedded libraries are not assessed by the Android feed.', 'advisories'),
+	generic('android-applications', 'Applications outside the table of known products, and the libraries embedded in applications, are not assessed.', 'advisories'),
 ];
 
 test('one incomplete check is one entry that names the check and its capability and keeps every detail', () => {
