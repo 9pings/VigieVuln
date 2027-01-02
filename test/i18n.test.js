@@ -229,7 +229,7 @@ const ENGLISH_CHROME = [
 	"Reachability / exploitability in your app.", "These entries were initially matched by name",
 	"Strong copyleft (GPL)", "Dispatch updates by owner",
 	"Target unknown", "Latest published version", "Components and evidence", "Exceptions to resolve",
-	"Possibly private / internal packages", "Manifests without a lockfile", "ranges / no lockfile",
+	"Possibly private / internal packages", "Manifests without an up-to-date lockfile", "ranges / no lockfile",
 	"Overview charts", "CWE — direct vulnerabilities", "Most vulnerable components", "Fix priority", "Production CVEs, direct and indirect",
 	"not warmed", "ecosystems", "Vulns",
 ];
