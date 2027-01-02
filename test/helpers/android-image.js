@@ -107,6 +107,26 @@ function sparse(data){
  return Buffer.concat([header,...chunks]);
 }
 
+const varint=value=>{const out=[];let v=BigInt(value);do{out.push(Number(v&127n)|(v>127n?128:0));v>>=7n;}while(v);return Buffer.from(out);};
+const field=(id,value)=>Buffer.isBuffer(value)?Buffer.concat([varint(id*8+2),varint(value.length),value]):Buffer.concat([varint(id*8),varint(value)]);
+// A full OTA. partitions: [{name, operations: [{type, data, extents: [[block, count]]}], old, size}], or {name, data} for plain copies.
+function payload(partitions,{minor=0,partial=false,version=2}={}){
+ const blobs=[];let at=0;
+ const parts=partitions.map(part=>{
+  const data=part.data&&pad(part.data,BLOCK),step=16*BLOCK;
+  const operations=part.operations||Array.from({length:Math.ceil(data.length/step)},(_,i)=>{const bytes=data.subarray(i*step,(i+1)*step);return {type:0,data:bytes,extents:[[i*16,bytes.length/BLOCK]]};});
+  const size=part.size??Math.max(...operations.flatMap(o=>o.extents.map(([start,count])=>(start+count)*BLOCK)));
+  return field(13,Buffer.concat([field(1,Buffer.from(part.name)),...(part.old?[field(6,field(1,1))]:[]),field(7,field(1,size)),...operations.map(o=>{
+   const fields=[field(1,o.type)];
+   if(o.data){fields.push(field(2,at),field(3,o.data.length),field(8,o.hash||sha256(o.data)));blobs.push(o.data);at+=o.data.length;}
+   return field(8,Buffer.concat([...fields,...o.extents.map(([start,count])=>field(6,Buffer.concat([field(1,start),field(2,count)])))]));
+  })]));
+ });
+ const manifest=Buffer.concat([field(3,BLOCK),field(12,minor),...parts,...(partial?[field(16,1)]:[])]),header=Buffer.alloc(24);
+ header.write('CrAU');header.writeBigUInt64BE(BigInt(version),4);header.writeBigUInt64BE(BigInt(manifest.length),12);header.writeUInt32BE(5,20);
+ return Buffer.concat([header,manifest,Buffer.alloc(5),...blobs]);
+}
+
 // members: {name: Buffer | {data, stored, flags}}; deflated unless `stored`. `zip64` writes every size in the ZIP64 fields.
 function zip(members,{zip64=false}={}){
  const {deflateRawSync,crc32}=require('node:zlib'),parts=[],directory=[];let at=0,count=0;
@@ -143,4 +163,4 @@ function content(){
  for(let i=0;i<220;i++)files[`many/entry-number-${String(i).padStart(4,'0')}`]=Buffer.from(String(i));
  return files;
 }
-module.exports={erofs,superImage,gpt,sparse,zip,properties,content,pad,sha256};
+module.exports={erofs,superImage,gpt,sparse,zip,payload,properties,content,pad,sha256};

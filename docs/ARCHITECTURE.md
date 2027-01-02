@@ -51,7 +51,9 @@ Options are resolved from the command line, the environment and configuration fi
 
 1. **Acquire.** `lib/images/` reads registries and the local Docker Engine;
    `lib/artifacts/index.js` opens archives, layers and OCI layouts; `lib/artifacts/disk.js`
-   reads VM disks with the embedded 7-Zip WebAssembly reader; `lib/artifacts/sbom.js` reads
+   reads VM disks with the embedded 7-Zip WebAssembly reader, and Android images with
+   `lib/system-inventory/android/image/` (GPT, `super`, EROFS, ZIP, `payload.bin`), both in a child
+   process; `lib/artifacts/sbom.js` reads
    SBOMs. A saved inventory skips this step.
 2. **Inventory.** `lib/system-inventory/` identifies the system (`os-release`, Windows hives
    read with hivex compiled to WebAssembly, Android properties, ADB) and reads the dpkg, APK

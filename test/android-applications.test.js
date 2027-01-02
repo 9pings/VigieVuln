@@ -95,6 +95,14 @@ test('a proxy-only scan states the lists its proxy does not serve; a region keep
  assert.equal(seen.length,2);assert.deepEqual(eu.summary.known.lists.map(l=>l.status),['read','excluded','excluded','read']);assert.equal(eu.coverage[0].execution,'completed');
  assert.equal((await assessAndroidApplications(target,{cacheDir:f.cacheDir,distributionSourceRegion:'us',fetcher:()=>assert.fail()})).coverage[0].execution,'not-applicable');
 });
+test('a listed file inside a partition image is found, its manifest readable or not',async t=>{
+ const f=setup(t),image=require('./helpers/android-image'),{acquireInventories}=require('../lib/artifacts/scan'),{assessAndroidApplications}=require('../lib/artifacts/android-applications');
+ const good=apk({packageName:'org.example.spy2'}),odd=Buffer.alloc(5000,3),file=path.join(f.cacheDir,'..','super.img');
+ fs.mkdirSync(f.cacheDir,{recursive:true});fs.writeFileSync(file,image.superImage([{name:'system_a',data:image.erofs({'system/build.prop':image.properties('system'),'system/app/S/S.apk':good,'system/app/Odd/Odd.apk':odd})}]));
+ const [target]=await acquireInventories(file,{system:true,offline:true,cacheDir:f.cacheDir});
+ const result=await assessAndroidApplications(target,{cacheDir:f.cacheDir,fetcher:fetcherOf(lists(sha(good),H(2),sha(odd)))});
+ assert.deepEqual(result.matches.map(m=>[m.cve.malicious,m.cve.vendorEvidence.files[0].path]).sort(),[[true,'system/app/Odd/Odd.apk'],[true,'system/app/S/S.apk']]);
+});
 test('requests are enumerated; a relay that knows them answers the projection alone, read once from the source',async t=>{
  const f=setup(t),{validateResource}=require('../lib/cache/resource/validate'),{createResourceEngine}=require('../lib/cache/resource/engine'),{createCacheStore}=require('../lib/cache/resource/fs-store');
  const ask=params=>({provider:'app-indicators',type:'archive',params});

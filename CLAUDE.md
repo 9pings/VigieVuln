@@ -40,13 +40,13 @@ their historical `fad` prefix; do not infer cache-format compatibility from that
   The host's own Windows PowerShell protects the staging directory, tells why an export was
   refused and walks the file system; both are run from `SystemRoot`, without a shell, and
   nothing else is executed.
-- Android: an extracted root, a partition set or a raw/sparse ext4 image is identified
-  from its build properties and assessed against the Android security bulletins by patch
+- Android: an extracted root, a partition set or an image (`super`, ext4, EROFS, factory
+  ZIP, full OTA) is identified from its build properties and assessed against the Android security bulletins by patch
   level; applications (APK) and factory APEX modules are software, the system's native
   files are not listed. `system collect --adb` asks a device through an ADB server that is
   already running (a loopback socket, the one network access outside `lib/providers/index.js`);
-  the tool starts nothing and installs nothing. Factory ZIP, super
-  partitions, EROFS and payload.bin are refused by name. No real device was tested.
+  the tool starts nothing and installs nothing. Incremental
+  OTA, LZMA-compressed EROFS and F2FS are refused by name. No real device was tested.
 - Rust (`Cargo.lock`/`Cargo.toml`) and a first C/C++ support (Conan, Meson wraps, git
   submodules) are codecs like the others; C/C++ coverage is limited to what those files
   declare. ConanCenter packages listed in a curated recipe-to-CPE table

@@ -31,6 +31,8 @@
 - **Known malicious Android applications**: the SHA-256 of each installed APK (device, image, extracted root) is compared with the lists of Echap (stalkerware), Amnesty International, MVT and ESET. The same file is a malicious finding, which always blocks; a listed package name alone is only shown.
 - **Android images are read directly**: a GPT disk with a `super` partition (the official emulator images), `super` alone and EROFS partitions, raw or sparse. The logical partitions form one system, with its applications and their SHA-256. LZMA-compressed EROFS and F2FS are refused by name.
 - **Android factory ZIP** archives (with the image archive inside) and directories of `.img` files are read as one system.
+- **Android full OTA** archives (`payload.bin`) are read without extracting them; incremental and partial ones are refused by name.
+- The fingerprint of an Android system is that of the device: the different one of its generic system partition left the security updates of a recent image unassessed.
 - **Contradictory VEX statements** clear nothing, in whatever case they write the identifier; a VEX entry that names no CVE clears nothing either.
 - Fixes: a release with build metadata (`1.0.1+c1`) is proposed, a NuGet release withdrawn from the listing is not; a CVE range in SemVer keeps its fix for an installed Maven prerelease.
 - A very long version, published or installed, no longer blocks or stops a scan. Maven versions with numbers of 16 digits and more (timestamps) are decided.

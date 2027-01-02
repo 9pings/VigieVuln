@@ -5,9 +5,10 @@ const {acquireInventories}=require('../lib/artifacts/scan');
 const {openErofs}=require('../lib/system-inventory/android/image/erofs');
 const {checkRange,sparseSource}=require('../lib/system-inventory/android/image/source');
 const {readSuper}=require('../lib/system-inventory/android/image/partitions');
+const {readPayload}=require('../lib/system-inventory/android/image/payload');
 const {openZip,peek}=require('../lib/system-inventory/android/image/zip');
 const {lz4Block}=require('../lib/system-inventory/android/image/lz4');
-const {erofs,superImage,gpt,sparse,zip,properties,content}=require('./helpers/android-image');
+const {erofs,superImage,gpt,sparse,zip,payload,properties,content}=require('./helpers/android-image');
 const {apk}=require('./fixtures/android/synthetic');
 const fixtures=path.join(__dirname,'fixtures/android/erofs');
 const fixture=name=>gunzipSync(fs.readFileSync(path.join(fixtures,name+'.img.gz')));
@@ -172,6 +173,51 @@ test('archives that are not read are refused by name',async t=>{
  await refuse({'android-info.txt':Buffer.from('x'),'system.img':Buffer.alloc(20000,5)},/system\.img cannot be read: no known filesystem/);
  const damaged=zip({'android-info.txt':Buffer.from('x'),'system.img':system});damaged[damaged.indexOf('system.img')+300]^=0xff;fs.writeFileSync(file,damaged);
  await assert.rejects(scan(file,dir),/Invalid ZIP archive: data of system\.img/);
+});
+const words=Buffer.alloc(8192,'VigieVuln '),XZ=Buffer.from('/Td6WFoAAATm1rRGBMA6gEAhARwAAAAAAAAAAJAKOrfgH/8AMl0AKxpI5rj2Il0g0tFl3UYRcDK1lCTGIkPJOo6UfmFMbRmZeIq73tDiUhgl8qaFZcHx4AAAAAAp6YtDFvC/5gABVoBAAAAAmNdwM7HEZ/sCAAAAAARZWg==','base64'),
+ BZ=Buffer.from('QlpoOTFBWSZTWUt9AVAAAzMTgEAAAQACpQIAIABQhgQJqlGDhRTCim9FFMiimtlFMKKdKKdKKfFFPC7kinChIJb6AqA=','base64');
+test('full OTA: every operation type, in any order, over several extents',async()=>{
+ const copy=Buffer.alloc(4096,9);
+ const bytes=payload([{name:'demo',size:9*4096,operations:[{type:8,data:XZ,extents:[[5,1],[0,1]]},{type:1,data:BZ,extents:[[1,2]]},{type:6,extents:[[3,1]]},{type:0,data:copy,extents:[[4,1]]},{type:7,extents:[[6,2]]}]}]);
+ const [{source:demo,error}]=await readPayload(source(bytes));assert.equal(error,null);assert.equal(demo.size,9*4096);
+ const expected=Buffer.concat([words.subarray(4096),words,Buffer.alloc(4096),copy,words.subarray(0,4096),Buffer.alloc(8192)]);
+ assert.ok(demo.read(0,8*4096).equals(expected));assert.ok(demo.read(4000,5000).equals(expected.subarray(4000,9000)));
+ // The last block is computed by the device (verity): it is absent, not zero.
+ assert.throws(()=>demo.read(8*4096,1),/data of a partition is missing/);
+});
+test('full OTA: the decoder serves a large payload, and damaged data is an error',async()=>{
+ const many=Array.from({length:900},(_,i)=>({type:i%2?1:8,data:i%2?BZ:XZ,extents:[[i*2,2]]})),[{source:demo}]=await readPayload(source(payload([{name:'demo',operations:many}])));
+ for(let i=0;i<900;i++)assert.ok(demo.read(i*8192,8192).equals(words));
+ const broken=Buffer.from(XZ);broken[40]^=0xff;
+ for(const [operation,reason] of [[{type:8,data:broken,extents:[[0,2]]},/compressed data/],[{type:8,data:XZ,extents:[[0,1]]},/compressed data/],[{type:8,data:XZ,extents:[[0,3]]},/compressed data/],[{type:8,data:XZ,hash:Buffer.alloc(32),extents:[[0,2]]},/hash mismatch/],[{type:0,data:Buffer.alloc(8192),extents:[[0,1]]},/operation size/]]){
+  const [part]=await readPayload(source(payload([{name:'demo',operations:[operation]}])));assert.throws(()=>part.source.read(0,4096),reason);
+ }
+ const [overlap]=await readPayload(source(payload([{name:'demo',operations:[{type:6,extents:[[0,2]]},{type:6,extents:[[1,2]]}]}])));assert.match(overlap.error,/overlap/);
+});
+test('OTA ZIP, payload.bin alone and its directory give the same system; partial and incremental ones are refused',async t=>{
+ const dir=directory(t),partitions=[{name:'boot',data:Buffer.alloc(5000,1)},{name:'system',data:system},{name:'vendor',data:vendor}],bytes=payload(partitions);
+ const ota=path.join(dir,'ota.zip'),alone=path.join(dir,'payload.bin');
+ fs.writeFileSync(ota,zip({'payload.bin':{data:bytes,stored:true},'META-INF/com/android/metadata':Buffer.from('x')}));fs.writeFileSync(alone,bytes);
+ for(const input of [ota,alone,dir]){
+  const [target]=await scan(input,dir);assert.deepEqual(appsOf(target),expectedApps);assert.equal(target.distribution.android.sdk,36);
+  assert.ok(target.warnings.some(w=>/Partitions not read .*: boot\./.test(w.message)));
+ }
+ for(const [data,reason] of [[payload(partitions,{partial:true}),/Partial OTA \(boot, system, vendor\) is not supported/],[payload(partitions,{minor:9}),/Incremental OTA is not supported.*Use the full OTA/],
+  [payload([{name:'system',data:system,old:true}]),/Incremental OTA/],[payload([{name:'system',operations:[{type:4,extents:[[0,1]]}]}]),/Incremental OTA/],[payload(partitions,{version:1}),/version 1 is not supported/],[bytes.subarray(0,60),/payload\.bin: truncated manifest/]]){
+  fs.writeFileSync(alone,data);await assert.rejects(scan(alone,dir),reason);
+ }
+});
+test('the fingerprint is that of the device, not that of its generic system partition',async t=>{
+ const dir=directory(t),file=path.join(dir,'system.img');
+ fs.writeFileSync(file,erofs({'system/build.prop':Buffer.concat([properties('system'),Buffer.from('ro.system.build.fingerprint=google/generic_system/generic:16/X/1:user/release-keys\n')])}));
+ const [target]=await scan(file,dir);assert.deepEqual(target.distribution.android.conflicts,[]);assert.equal(target.distribution.android.fingerprint,'google/demo/demo:16/X/1:user/release-keys');
+});
+test('the files of an image are compared with the lists of known malicious applications, even without a readable manifest',async t=>{
+ const dir=directory(t),file=path.join(dir,'system.img'),odd=Buffer.alloc(5000,1);
+ fs.writeFileSync(file,erofs({'system/build.prop':properties('system'),'system/app/Bad/Bad.apk':odd,'system/app/Demo/Demo.apk':app}));
+ const [target]=await scan(file,dir);assert.deepEqual(target.distribution.android.unreadApks,[{path:'system/app/Bad/Bad.apk',sha256:sha(odd)}]);
+ const result=await require('../lib/artifacts/android-applications').assessAndroidApplications(target,{offline:true,cacheDir:path.join(dir,'cache')});
+ assert.equal(result.summary.known.compared,2);assert.equal(result.summary.known.withoutHash,0);
 });
 test('damaged and truncated images never crash the readers',()=>{
  let seed=7;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/2**32*n);};

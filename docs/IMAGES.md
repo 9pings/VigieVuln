@@ -20,7 +20,7 @@ are described in [Usage](USAGE.md). This page covers what is specific to images 
 | Publisher SBOM | SPDX 2 or CycloneDX JSON, in-toto/DSSE; or attached to a registry image | `system scan <file>`, `--prefer-sbom` |
 | Inventory | JSON from `system collect` or `--export-inventory` | `system scan <file>` |
 | Windows | container image; system drive (directory, archive or VM disk); live host | `system scan`; live: `system collect` |
-| Android | extracted root or partition directories; disk, `super` or partition image, raw or sparse, in ext4 or EROFS; factory ZIP; directory of `.img` files; device through ADB | `system scan`; device: `system collect --adb` |
+| Android | extracted root or partition directories; disk, `super` or partition image, raw or sparse, in ext4 or EROFS; factory ZIP; full OTA (ZIP or `payload.bin`); directory of `.img` files; device through ADB | `system scan`; device: `system collect --adb` |
 | Images a project declares | Dockerfile, Containerfile, Compose, Kubernetes YAML | `scan <path> --images` |
 
 JSON inputs are recognised by their content: `--inventory` and `--sbom` are only needed to
@@ -221,6 +221,7 @@ Then assess the JSON anywhere with `vigievuln system scan inventory.json`.
 vigievuln system scan ./android-root/                  # extracted root or partition directories
 vigievuln system scan ./system.img                     # disk, super or partition image, raw or sparse
 vigievuln system scan ./husky-factory.zip              # factory ZIP, or a ZIP of partition images
+vigievuln system scan ./akita-ota.zip                  # full OTA, or its payload.bin
 vigievuln system scan ./images/                        # directory of .img files
 
 # A device: start ADB yourself and authorise this computer on the device first
@@ -243,6 +244,10 @@ vigievuln system scan device.json
   before the others); the images that were not read are listed. A ZIP compresses its images:
   they are written to the temporary directory one at a time, a few GB each. If it is too small,
   set `TMPDIR` or extract the ZIP and scan its directory.
+- Only a full OTA holds a system. An incremental or partial OTA is refused by name: it needs the
+  system it updates. The partitions of `payload.bin` are decoded in memory, with the hash of each
+  part verified, not written out (the ext4 applications are, as above). A 1.5 GB OTA takes about
+  35 seconds and 400 MB of memory.
 - EROFS is read with LZ4, DEFLATE or Zstandard compression, in every layout of `mkfs.erofs` 1.9
   except 48-bit addresses, a separate metadata box and additional devices. LZMA is not read. A
   partition that cannot be read is named in the report, which is then partly checked; when it is
@@ -643,9 +648,10 @@ never a silent truncation.
   installed package is not proof that it executes.
 - Disks: LVM, encrypted volumes, backing chains, multi-file VMDK and filesystems other than
   ext4 (and EROFS, for Android) are not read.
-- Android: OTA archives (`payload.bin`, `system.new.dat`), split sparse images
+- Android: incremental and partial OTA, older OTA archives (`system.new.dat`), split sparse images
   (`super.img_sparsechunk.0`), XZ-compressed images and F2FS are refused by name; unpack them first. Signatures and
-  encrypted user data are not checked. ADB collection has been tested on the official
+  encrypted user data are not checked. Images have been tested on the official emulator, AOSP
+  builds and a LineageOS OTA for a Pixel, not on a Google factory archive. ADB collection has been tested on the official
   Android 16 emulator, not on a real device.
 - Stripped or statically linked C/C++ binaries cannot always be tied to a package; they stay
   in the inventory without a verdict.
