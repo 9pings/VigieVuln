@@ -8,6 +8,12 @@
 - **XML files that are not quite XML**: what the readers of Maven 3.9 and 4.0 accept is read too (`lib/xml/`). A `pom.xml`, a `.csproj` or a `packages.config` in UTF-16 (with or without a byte order mark) could not be read, nor a POM with an unknown entity, attributes without a space between them, or a namespace prefix on `<project>`. The encoding a file declares is followed. An entity is still never expanded, and no external file is read.
 - **`--ignore` rules with a `?`**: a rule naming a package URL with a qualifier (`pkg:cargo/foo@1.0?repository_url=…`) did not set aside the package it names. Only `*` is a wildcard (reported and fixed by @muhammadrauf786, #53, #54).
 - **Platforms of a CVE record**: "All Windows versions" or "Any Windows" is a restriction to Windows, no longer read as including Linux (reported by @muhammadrauf786, #52).
+- **Maven versions with `_` or `+`** are ordered as Maven orders them: `fastjson 1.2.83_noneautotype` was read as older than 1.2.25 and could be reported with vulnerabilities it does not have. The comparison now follows Maven's own algorithm, numbers of any length included; no difference with Maven 3.9.16 on 31,975 pairs of versions.
+- **An installed prerelease is outdated once its release is published** (`2.0.0rc1` → `2.0.0`): PyPI, Packagist, NuGet, Go and RubyGems packages were reported as up to date. A PyPI post-release (`1.0.post1`) is seen too.
+- **NVD ranges** are read with the ordering of the package's ecosystem: `15.0.0-canary.5` (npm) is before `15.0.0`.
+- **`go.sum` without `go.mod`**: among several versions of a module, a release is kept over its prereleases.
+- **Alpine versions such as `1.9.5p2-r0`** (sudo, OpenSSH) are ordered; an advisory that names one was left undecided.
+- NuGet prerelease labels are compared without case; an `--ignore` rule accepts an identifier in any case (`cve-2021-44228`).
 
 ## [1.6.2] — 2026-12-30
 
