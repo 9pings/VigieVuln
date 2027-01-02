@@ -591,14 +591,18 @@ never a silent truncation.
 
 ## Limits
 
+- **VigieVuln is not an antivirus.** On Linux, Windows and Android alike, it compares the software
+  and versions it can detect with known vulnerabilities. It does not search for hidden malicious
+  programs, and software it could not detect is not in the report: a report without findings does
+  not mean that the system is clean. Every system report says so.
 - Inspection is static: it cannot tell which process runs or which port is reachable, and an
   installed package is not proof that it executes.
 - Disks: LVM, encrypted volumes, backing chains, multi-file VMDK and filesystems other than
   ext4 are not read.
 - Android: factory or OTA ZIP, XZ-compressed images, super (logical) partitions, OTA
   `payload.bin`, EROFS and F2FS are refused by name; unpack them first. Signatures and
-  encrypted user data are not checked. ADB collection has been tested against a simulated
-  server, not a real device.
+  encrypted user data are not checked. ADB collection has been tested on the official
+  Android 16 emulator, not on a real device.
 - Stripped or statically linked C/C++ binaries cannot always be tied to a package; they stay
   in the inventory without a verdict.
 - Live collections (Linux, Windows, ADB) are successive reads, not a snapshot. On Linux the

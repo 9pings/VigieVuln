@@ -21,6 +21,7 @@
 - **Alpine versions such as `1.9.5p2-r0`** (sudo, OpenSSH) are ordered; an advisory that names one was left undecided.
 - NuGet prerelease labels are compared without case; an `--ignore` rule accepts an identifier in any case (`cve-2021-44228`).
 - **Android devices (`system collect --adb`)** could not be read at all with a real ADB server: the list of devices it returns was refused. Tested on the official Android 16 emulator.
+- **Reports on a system** (Linux, Windows, Android, image) say that VigieVuln is not an antivirus and that software it could not detect is not in the report.
 - **Android applications**: the inventory of a device holds the version name of each application, what installed it (store, ADB, another application) and the SHA-256 of its files, computed by the device.
 - **Contradictory VEX statements** clear nothing, in whatever case they write the identifier; a VEX entry that names no CVE clears nothing either.
 - Fixes: a release with build metadata (`1.0.1+c1`) is proposed, a NuGet release withdrawn from the listing is not; a CVE range in SemVer keeps its fix for an installed Maven prerelease.
