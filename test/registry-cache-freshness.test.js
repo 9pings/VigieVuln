@@ -68,3 +68,21 @@ const seed = stamp => cache.save(dir,cacheKey,{ meta: { fetchedAt: stamp }, entr
 		assert.ok(typeof output === "string");
 	});
 }
+
+test('offline, the latest version saved is compared again: an entry says what the registry publishes, not an old decision', t => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'registry-newest-'));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	const output = execFileSync(process.execPath, ['-e', `
+require("node:os").homedir = () => process.argv[1];
+const cache = require("./lib/cache/json"), dir = require("./lib/cache/directory").getCacheDir(), out = {};
+let calls = 0; globalThis.fetch = async () => { calls++; return Response.json({ info: { version: "2.0.0" }, releases: {} }); };
+const { checkPypiRegistryDeps } = require("./lib/codecs/pypi/registry");
+const deps = new Map([["demo", { ecosystem: "pypi", name: "demo", version: "2.0.0rc1" }]]);
+const seed = entry => cache.save(dir, "pypi", { meta: { fetchedAt: Date.now() }, entries: { "demo@2.0.0rc1": entry } });
+(async () => {
+	seed({ newest: "2.0.0", latest: null }); out.saved = (await checkPypiRegistryDeps(deps, { offline: true })).outdated.map(o => o.latest);
+	seed({ yanked: null, latest: null }); out.old = (await checkPypiRegistryDeps(deps, {})).outdated.map(o => o.latest); out.calls = calls;
+	console.log(JSON.stringify(out));
+})();`, root], { cwd: path.join(__dirname, '..'), encoding: 'utf8', env: { ...process.env, HOME: root, USERPROFILE: root } });
+	assert.deepEqual(JSON.parse(output.trim().split('\n').at(-1)), { saved: ['2.0.0'], old: ['2.0.0'], calls: 1 });
+});

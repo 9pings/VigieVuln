@@ -14,6 +14,10 @@
 - **`go.sum` without `go.mod`**: among several versions of a module, a release is kept over its prereleases.
 - **Alpine versions such as `1.9.5p2-r0`** (sudo, OpenSSH) are ordered; an advisory that names one was left undecided.
 - NuGet prerelease labels are compared without case; an `--ignore` rule accepts an identifier in any case (`cve-2021-44228`).
+- **Contradictory VEX statements** clear nothing, in whatever case they write the identifier; a VEX entry that names no CVE clears nothing either.
+- Fixes: a release with build metadata (`1.0.1+c1`) is proposed, a NuGet release withdrawn from the listing is not; a CVE range in SemVer keeps its fix for an installed Maven prerelease.
+- A very long version, published or installed, no longer blocks or stops a scan. Maven versions with numbers of 16 digits and more (timestamps) are decided.
+- NVD sets a finding aside only when the order of the two versions is established. A CVE record restricted to Windows no longer reports a Debian, Ubuntu, Red Hat or Alpine package.
 
 ## [1.6.2] — 2026-12-30
 

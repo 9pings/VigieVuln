@@ -72,7 +72,8 @@ test('streamed seed matches a never-queried version and rejects tampering', asyn
  } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
 
-test('Maven numeric components beyond safe precision remain unknown', () => {
+test('Maven numeric components of any length are compared exactly', () => {
  const {rangeVerdict}=require('../lib/providers/osv/db');
- assert.equal(rangeVerdict('9007199254740992',{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'9007199254740993'}]},'Maven'),null);
+ assert.equal(rangeVerdict('9007199254740992',{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'9007199254740993'}]},'Maven'),true);
+ assert.equal(rangeVerdict('9007199254740993',{type:'ECOSYSTEM',events:[{introduced:'0'},{fixed:'9007199254740993'}]},'Maven'),false);
 });

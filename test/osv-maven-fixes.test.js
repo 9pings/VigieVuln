@@ -31,7 +31,7 @@ test('all affected entries for one Maven package participate in fix validation',
   assert.equal(result.branchFix, undefined);
 });
 
-test('Maven unknown, malformed or imprecise ranges cannot certify a correction', async t => {
+test('Maven unknown, or malformed ranges cannot certify a correction', async t => {
   for (const [label, unknown] of [
     ['GIT', { type: 'GIT', events: [{ introduced: '0' }] }],
     ['unknown kind', { type: 'FUTURE', events: [{ introduced: '0' }] }],
@@ -41,15 +41,13 @@ test('Maven unknown, malformed or imprecise ranges cannot certify a correction',
     ['non-array events', { type: 'ECOSYSTEM', events: { introduced: '0' } }],
     ['null event', { type: 'ECOSYSTEM', events: [null] }],
     ['invalid semver', { type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '4.0' }] }],
-    ['numeric precision', range('1.0', '9007199254740993')],
   ]) await t.test(label, () => {
     const result = match([affected([range('1.0', '2.0'), unknown])]);
     assert.equal(result.fixVersion, null);
     assert.equal(result.branchFix, undefined);
   });
-  const unsafeCurrent = match([affected([range('0', '9007199254740993')])], '9007199254740992');
-  assert.equal(unsafeCurrent.fixVersion, null);
-  assert.equal(unsafeCurrent.branchFix, undefined);
+  const longNumber = match([affected([range('0', '9007199254740993')])], '9007199254740992');
+  assert.equal(longNumber.fixVersion, '9007199254740993', 'numbers of any length are ordered exactly');
   assert.equal(match([affected([range('1.0', '2.0')])], '${revision}').fixVersion, null);
 });
 
