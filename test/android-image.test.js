@@ -5,8 +5,9 @@ const {acquireInventories}=require('../lib/artifacts/scan');
 const {openErofs}=require('../lib/system-inventory/android/image/erofs');
 const {checkRange,sparseSource}=require('../lib/system-inventory/android/image/source');
 const {readSuper}=require('../lib/system-inventory/android/image/partitions');
+const {openZip,peek}=require('../lib/system-inventory/android/image/zip');
 const {lz4Block}=require('../lib/system-inventory/android/image/lz4');
-const {erofs,superImage,gpt,sparse,properties,content}=require('./helpers/android-image');
+const {erofs,superImage,gpt,sparse,zip,properties,content}=require('./helpers/android-image');
 const {apk}=require('./fixtures/android/synthetic');
 const fixtures=path.join(__dirname,'fixtures/android/erofs');
 const fixture=name=>gunzipSync(fs.readFileSync(path.join(fixtures,name+'.img.gz')));
@@ -131,9 +132,50 @@ test('sparse images with damaged chunks are refused',()=>{
  const image=sparse(Buffer.concat([Buffer.alloc(8192,3),Buffer.from(vendor)]));assert.equal(sparseSource(source(image)).size%4096,0);
  for(const [at,value] of [[16,1],[20,0xffffffff],[28+8,5],[28,0xcac9]]){const bad=Buffer.from(image);bad.writeUInt32LE(value,at);assert.throws(()=>sparseSource(source(bad)),/Android sparse image with/);}
 });
+const appsOf=target=>target.deps.filter(d=>d.manager==='android-apk').map(d=>[d.name,d.installEvidence.path,d.installEvidence.files[0].sha256]).sort();
+const expectedApps=[['com.vendor.app','vendor/app/V/V.apk',sha(vendorApp)],['org.example.app','system/app/Demo/Demo.apk',sha(app)]];
+const set={'android-info.txt':Buffer.from('board=demo\n'),'boot.img':Buffer.alloc(9000,1),'vbmeta.img':Buffer.alloc(4096),'super_empty.img':Buffer.alloc(4096),'system_other.img':Buffer.from(vendor),'system.img':system,'vendor.img':sparse(vendor)};
+test('factory ZIP: the image archive inside is read, stored or deflated, with ZIP64 sizes',async t=>{
+ const dir=directory(t),file=path.join(dir,'demo-factory.zip');
+ for(const [inner,stored] of [[zip(set),true],[zip(set,{zip64:true}),false]]){
+  fs.writeFileSync(file,zip({'demo/flash-all.sh':Buffer.from('#!/bin/sh'),'demo/bootloader-demo.img':Buffer.alloc(100),'demo/image-demo.zip':{data:inner,stored}},{zip64:!stored}));
+  const [target,...others]=await scan(file,dir);assert.equal(others.length,0);assert.deepEqual(appsOf(target),expectedApps);
+  assert.equal(target.metadata.diskFormat,'Android (ZIP, EROFS)');assert.deepEqual(target.metadata.warnings,[]);
+  assert.ok(target.warnings.some(w=>/Partitions not read .*: boot, super_empty, system_other, vbmeta\./.test(w.message)));
+ }
+});
+test('a ZIP or a directory of partition images is one system; an image that super already holds is not read twice',async t=>{
+ const dir=directory(t),file=path.join(dir,'img.zip'),images=path.join(dir,'images');fs.mkdirSync(images);
+ const members={'super.img':sparse(superImage([{name:'system_a',data:system},{name:'vendor_a',data:vendor}])),'product.img':erofs({'etc/build.prop':properties('product')})};
+ fs.writeFileSync(file,zip(members));assert.deepEqual(appsOf((await scan(file,dir))[0]),expectedApps);
+ for(const [name,bytes] of Object.entries(members))fs.writeFileSync(path.join(images,name),bytes);
+ // The layout of the emulator packages: a disk, and one of its partitions beside it.
+ fs.writeFileSync(path.join(images,'vendor.img'),gpt([{name:'vendor',data:vendor}]));
+ let [target]=await scan(images,dir);assert.deepEqual(appsOf(target),expectedApps);
+ assert.deepEqual(target.metadata.androidPartitions.map(p=>p.name),['system','vendor','product']);
+ fs.writeFileSync(path.join(images,'vendor.img'),vendor);fs.writeFileSync(path.join(images,'super.img'),superImage([{name:'system',data:system},{name:'vendor',data:vendor}]));
+ [target]=await scan(images,dir);assert.ok(target.warnings.some(w=>/another image holds the same partition: vendor\.img/.test(w.message)));
+});
+test('what is not an Android image set stays what it was',t=>{
+ const {isAndroidImage}=require('../lib/system-inventory/android/image/read'),dir=directory(t),put=(name,bytes)=>{const file=path.join(dir,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return file;};
+ assert.equal(isAndroidImage(put('project.zip',zip({'image-tools.zip':zip({'a.txt':Buffer.from('a')}),'index.js':Buffer.from('1')}))),false);
+ put('plain/system.img',Buffer.alloc(20000));put('plain/product.img',Buffer.from('a photo'));assert.equal(isAndroidImage(path.join(dir,'plain')),false);
+ put('root/system/build.prop',properties('system'));put('root/vendor.img',vendor);assert.equal(isAndroidImage(path.join(dir,'root')),false);
+ assert.equal(isAndroidImage(path.join(dir,'missing')),false);assert.equal(isAndroidImage(put('empty.img',Buffer.alloc(0))),false);
+});
+test('archives that are not read are refused by name',async t=>{
+ const dir=directory(t),file=path.join(dir,'in.zip'),refuse=async(members,reason)=>{fs.writeFileSync(file,zip(members));await assert.rejects(scan(file,dir),reason);};
+ await refuse({'system.new.dat.br':Buffer.from('x'),'system.transfer.list':Buffer.from('4')},/Block-based OTA archive \(system\.new\.dat\) is not supported/);
+ await refuse({'super.img_sparsechunk.0':Buffer.from('x')},/Split sparse images .* join them with simg2img/);
+ await refuse({'a/system.img':system,'b/system.img':system},/Several sets of Android partition images/);
+ await refuse({'android-info.txt':Buffer.from('x'),'system.img':{data:system,flags:1}},/encrypted in the ZIP/);
+ await refuse({'android-info.txt':Buffer.from('x'),'system.img':Buffer.alloc(20000,5)},/system\.img cannot be read: no known filesystem/);
+ const damaged=zip({'android-info.txt':Buffer.from('x'),'system.img':system});damaged[damaged.indexOf('system.img')+300]^=0xff;fs.writeFileSync(file,damaged);
+ await assert.rejects(scan(file,dir),/Invalid ZIP archive: data of system\.img/);
+});
 test('damaged and truncated images never crash the readers',()=>{
  let seed=7;const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/2**32*n);};
- const images=[vendor,...['lz4','fragments-dedupe','ztailpacking','chunks'].map(fixture)],container=superImage([{name:'system_a',data:vendor}]);
+ const images=[vendor,...['lz4','fragments-dedupe','ztailpacking','chunks'].map(fixture)],container=superImage([{name:'system_a',data:vendor}]),zipped=zip({...set,'super.img':{data:container,stored:true}},{zip64:true});
  const run=bytes=>{try{for(const f of openErofs(source(bytes)).walk())if(f.type==='file'){const o=f.open();o.read(0,Math.min(o.size,1<<20));}}catch(error){
   assert.ok(!(error instanceof TypeError)&&!/call stack|Invalid array|out of range\. It/.test(error.message),error.stack);}};
  for(let i=0;i<400;i++){
@@ -143,5 +185,7 @@ test('damaged and truncated images never crash the readers',()=>{
   run(bytes);
   const outer=Buffer.from(container);outer[4096+random(8192+65536*4)]=random(256);
   try{readSuper(source(outer));}catch(error){assert.ok(!(error instanceof TypeError),error.stack);}
+  const archive=Buffer.from(zipped);for(let j=0;j<3;j++)archive[random(2)?random(archive.length):archive.length-1-random(300)]=random(256);
+  try{const input=source(i%5?archive:archive.subarray(0,random(archive.length)));for(const entry of openZip(input))peek(input,entry,4096);}catch(error){assert.ok(!(error instanceof TypeError),error.stack);}
  }
 });

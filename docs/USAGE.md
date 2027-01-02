@@ -299,8 +299,8 @@ vigievuln system scan device.json
 ```
 
 The system is assessed against the Android security bulletins by patch level; APKs and APEX
-modules are listed as software. Limit: factory ZIPs and `payload.bin` are
-refused, and ADB collection is not yet tested on a real device. Details:
+modules are listed as software. A factory ZIP or a directory of `.img` files is
+read too. Limit: `payload.bin` is refused, and ADB collection is not yet tested on a real device. Details:
 [IMAGES.md](IMAGES.md#android).
 
 ### Audit a CMS site

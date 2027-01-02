@@ -107,6 +107,26 @@ function sparse(data){
  return Buffer.concat([header,...chunks]);
 }
 
+// members: {name: Buffer | {data, stored, flags}}; deflated unless `stored`. `zip64` writes every size in the ZIP64 fields.
+function zip(members,{zip64=false}={}){
+ const {deflateRawSync,crc32}=require('node:zlib'),parts=[],directory=[];let at=0,count=0;
+ for(const [name,value] of Object.entries(members)){
+  const member=Buffer.isBuffer(value)?{data:value}:value,title=Buffer.from(name),method=member.stored?0:8,body=method?deflateRawSync(member.data):member.data,crc=crc32(member.data);
+  const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50);local.writeUInt16LE(member.flags||0,6);local.writeUInt16LE(method,8);local.writeUInt32LE(crc,14);local.writeUInt32LE(body.length,18);local.writeUInt32LE(member.data.length,22);local.writeUInt16LE(title.length,26);
+  const extra=zip64?Buffer.alloc(28):Buffer.alloc(0),entry=Buffer.alloc(46);
+  if(zip64){extra.writeUInt16LE(1);extra.writeUInt16LE(24,2);extra.writeBigUInt64LE(BigInt(member.data.length),4);extra.writeBigUInt64LE(BigInt(body.length),12);extra.writeBigUInt64LE(BigInt(at),20);}
+  entry.writeUInt32LE(0x02014b50);entry.writeUInt16LE(member.flags||0,8);entry.writeUInt16LE(method,10);entry.writeUInt32LE(crc,16);
+  entry.writeUInt32LE(zip64?0xffffffff:body.length,20);entry.writeUInt32LE(zip64?0xffffffff:member.data.length,24);entry.writeUInt16LE(title.length,28);entry.writeUInt16LE(extra.length,30);entry.writeUInt32LE(zip64?0xffffffff:at,42);
+  parts.push(local,title,body);at+=30+title.length+body.length;directory.push(entry,title,extra);count++;
+ }
+ const table=Buffer.concat(directory),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);
+ end.writeUInt16LE(zip64?0xffff:count,8);end.writeUInt16LE(zip64?0xffff:count,10);end.writeUInt32LE(zip64?0xffffffff:table.length,12);end.writeUInt32LE(zip64?0xffffffff:at,16);
+ if(!zip64)return Buffer.concat([...parts,table,end]);
+ const record=Buffer.alloc(56),locator=Buffer.alloc(20);record.writeUInt32LE(0x06064b50);record.writeBigUInt64LE(44n,4);record.writeBigUInt64LE(BigInt(count),24);record.writeBigUInt64LE(BigInt(count),32);record.writeBigUInt64LE(BigInt(table.length),40);record.writeBigUInt64LE(BigInt(at),48);
+ locator.writeUInt32LE(0x07064b50);locator.writeBigUInt64LE(BigInt(at+table.length),8);locator.writeUInt32LE(1,16);
+ return Buffer.concat([...parts,table,record,locator,end]);
+}
+
 const properties=(partition,values={})=>{
  const v={release:'16',sdk:'36',security_patch:'2025-07-05',...values},prefix=partition==='system'?'ro.build':`ro.${partition}.build`;
  return Buffer.from(partition==='system'
@@ -123,4 +143,4 @@ function content(){
  for(let i=0;i<220;i++)files[`many/entry-number-${String(i).padStart(4,'0')}`]=Buffer.from(String(i));
  return files;
 }
-module.exports={erofs,superImage,gpt,sparse,properties,content,pad,sha256};
+module.exports={erofs,superImage,gpt,sparse,zip,properties,content,pad,sha256};
