@@ -15,7 +15,7 @@ test('unsupported Android containers have named refusals, regardless of extensio
  const f2fs=Buffer.alloc(12288);f2fs.writeUInt32LE(0xf2f52010,1024);
  const superImage=Buffer.alloc(12288);superImage.writeUInt32LE(0x616c4467,4096);
  const sparse=Buffer.alloc(40);sparse.writeUInt32LE(0xed26ff3a);sparse.writeUInt16LE(1,4);sparse.writeUInt16LE(28,8);sparse.writeUInt16LE(12,10);sparse.writeUInt32LE(4096,12);sparse.writeUInt32LE(3,16);sparse.writeUInt32LE(1,20);sparse.writeUInt16LE(0xcac1,28);sparse.writeUInt32LE(3,32);sparse.writeUInt32LE(12300,36);
- for(const [data,format] of [[erofs,/EROFS/],[f2fs,/F2FS/],[superImage,/super\/logical/],[Buffer.concat([sparse,superImage]),/super\/logical/],[Buffer.concat([sparse,erofs]),/EROFS/],[Buffer.from('CrAU'),/payload.bin/],[Buffer.from('PK\x03\x04'),/ZIP/],[Buffer.from([0xfd,0x37,0x7a,0x58,0x5a,0]),/XZ/]]){
+ for(const [data,format] of [[erofs,/EROFS/],[f2fs,/F2FS/],[superImage,/super partition/],[Buffer.concat([sparse,superImage]),/super partition/],[Buffer.concat([sparse,erofs]),/EROFS/],[Buffer.from('CrAU'),/payload.bin/],[Buffer.from('PK\x03\x04'),/ZIP/],[Buffer.from([0xfd,0x37,0x7a,0x58,0x5a,0]),/XZ/]]){
   for(const suffix of ['img','bin']){
    const file=path.join(dir,'input.'+suffix);fs.writeFileSync(file,data);
    await assert.rejects(acquireInventories(file,{system:true,offline:true}),format);

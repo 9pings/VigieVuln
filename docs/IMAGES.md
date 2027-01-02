@@ -20,7 +20,7 @@ are described in [Usage](USAGE.md). This page covers what is specific to images 
 | Publisher SBOM | SPDX 2 or CycloneDX JSON, in-toto/DSSE; or attached to a registry image | `system scan <file>`, `--prefer-sbom` |
 | Inventory | JSON from `system collect` or `--export-inventory` | `system scan <file>` |
 | Windows | container image; system drive (directory, archive or VM disk); live host | `system scan`; live: `system collect` |
-| Android | extracted root or partition directories; raw or sparse ext4 partition image (`.img`, `.raw`); device through ADB | `system scan`; device: `system collect --adb` |
+| Android | extracted root or partition directories; disk, `super` or partition image, raw or sparse, in ext4 or EROFS; device through ADB | `system scan`; device: `system collect --adb` |
 | Images a project declares | Dockerfile, Containerfile, Compose, Kubernetes YAML | `scan <path> --images` |
 
 JSON inputs are recognised by their content: `--inventory` and `--sbom` are only needed to
@@ -219,7 +219,7 @@ Then assess the JSON anywhere with `vigievuln system scan inventory.json`.
 
 ```bash
 vigievuln system scan ./android-root/                  # extracted root or partition directories
-vigievuln system scan ./system.img                     # raw or sparse ext4 partition image
+vigievuln system scan ./system.img                     # disk, super or partition image, raw or sparse
 
 # A device: start ADB yourself and authorise this computer on the device first
 vigievuln system collect --adb -o device.json
@@ -230,6 +230,18 @@ vigievuln system scan device.json
 - Side-by-side partition directories named after their mount points form one system. A
   product partition alone lists its applications but cannot establish the system's patch
   level.
+- An image is recognised by its content: a GPT disk that holds a `super` partition (the official
+  emulator images), `super` alone, or one partition. The logical partitions of `super` (system,
+  system_ext, product, vendor, odm…) are assembled into one system. When both slots (A and B)
+  hold a system, each one is assessed. Nothing is mounted or executed, and no root is needed.
+- Applications are read inside the image, with their SHA-256; nothing of the size of a partition is
+  written to the temporary directory (ext4 partitions: the applications, up to 1 GB at a time).
+  The 2.3 GB image of the Android 16 emulator takes about 7 seconds.
+- EROFS is read with LZ4, DEFLATE or Zstandard compression, in every layout of `mkfs.erofs` 1.9
+  except 48-bit addresses, a separate metadata box and additional devices. LZMA is not read. A
+  partition that cannot be read is named in the report, which is then partly checked; when it is
+  the system partition, the image is refused.
+- The applications inside APEX modules are not listed; the module itself is.
 - `--adb` talks to the ADB server already running on `127.0.0.1:5037`. It starts nothing,
   installs nothing and writes nothing to the device. It runs only `/system/bin/getprop` for
   fourteen properties (release, SDK, codename, patch levels, fingerprints, boot slot), and
@@ -624,9 +636,9 @@ never a silent truncation.
 - Inspection is static: it cannot tell which process runs or which port is reachable, and an
   installed package is not proof that it executes.
 - Disks: LVM, encrypted volumes, backing chains, multi-file VMDK and filesystems other than
-  ext4 are not read.
-- Android: factory or OTA ZIP, XZ-compressed images, super (logical) partitions, OTA
-  `payload.bin`, EROFS and F2FS are refused by name; unpack them first. Signatures and
+  ext4 (and EROFS, for Android) are not read.
+- Android: factory or OTA ZIP, XZ-compressed images, OTA `payload.bin` and F2FS are refused by
+  name; unpack them first. Signatures and
   encrypted user data are not checked. ADB collection has been tested on the official
   Android 16 emulator, not on a real device.
 - Stripped or statically linked C/C++ binaries cannot always be tied to a package; they stay

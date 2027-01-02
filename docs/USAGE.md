@@ -293,13 +293,13 @@ Use it on the partitions of an Android build, or on a device.
 
 ```bash
 vigievuln system scan ./android-root           # extracted root, or partition directories side by side
-vigievuln system scan ./system.img             # raw or sparse ext4 partition image
+vigievuln system scan ./system.img             # disk, super or partition image (ext4 or EROFS, raw or sparse)
 vigievuln system collect --adb -o device.json  # a device, through an ADB server you already started
 vigievuln system scan device.json
 ```
 
 The system is assessed against the Android security bulletins by patch level; APKs and APEX
-modules are listed as software. Limit: factory ZIPs, super partitions, EROFS and `payload.bin` are
+modules are listed as software. Limit: factory ZIPs and `payload.bin` are
 refused, and ADB collection is not yet tested on a real device. Details:
 [IMAGES.md](IMAGES.md#android).
 
