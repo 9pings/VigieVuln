@@ -1,6 +1,16 @@
 # Release notes — VigieVuln
 
-## Unreleased
+## [1.6.3] — 2027-01-02
+
+### Summary
+
+- **Android applications.** The applications of a device or of an image are compared with the CVE records of their publishers (about 70 common ones) and, by the SHA-256 of their files, with public lists of stalkerware and malware. The report says where each comes from and which are Google's own published files.
+- **Android images without a device**: emulator disks, factory archives and full OTA archives are read directly.
+- **npm, Yarn, pnpm and Bun**: `bun.lock` is read; a lockfile that is unreadable or behind its `package.json` is said, and no longer hides a dependency.
+- **Comparisons** no longer call a vulnerability resolved when the package was simply not checked.
+- **Version ordering** corrected for Maven, NuGet, npm, PyPI, Go and Alpine.
+
+### All changes
 
 - **Bun**: `bun.lock` is read (Bun 1.2 and later, `lib/codecs/npm/bun.js`), with workspaces, catalogs, aliases, nested versions and what brings each package. Production is what `bun install --production` installs. The older binary `bun.lockb` is not read: the report gives the command that converts it.
 - `npm-shrinkwrap.json` is read by a source scan, before the `package-lock.json` beside it, as npm does. It was read only by `system collect` and `system scan`.
