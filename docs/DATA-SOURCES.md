@@ -28,6 +28,7 @@ move the data to another machine (see [Usage](USAGE.md)).
 | Distribution archives, Alpine APKINDEX, release-monitoring.org | newest package versions, for update advice | system scans | | `--no-all-libs` |
 | [Microsoft MSRC](https://msrc.microsoft.com/update-guide) | Windows security updates by full build | Windows systems | guides replayed offline | `--no-distro-advisories` |
 | [Android bulletins](https://android-api.osv.dev/) | security bulletins by SDK level | Android systems | | none |
+| Lists of malicious applications: [Echap](https://github.com/AssoEchap/stalkerware-indicators), [Amnesty International](https://github.com/AmnestyTech/investigations), [MVT](https://github.com/mvt-project/mvt-indicators), [ESET](https://github.com/eset/malware-ioc) | SHA-256 and package names of known stalkerware and malware, downloaded whole: no application name or hash is sent | Android applications | kept one day, then revalidated | none |
 | GitHub security advisories of Go applications | publisher advisories | Go binaries in system scans | | `--no-publisher-advisories` |
 | OCI registries | manifests, layers, tags for update suggestions | image references | inventory cached by digest | scan an archive instead |
 | WPVulnerability, Wordfence, packages.drupal.org, GitHub advisories of PrestaShop and TYPO3, NVD (SPIP), WordPress.org checksums | CMS advisories and core checksums ([by product](CMS-FRAMEWORKS.md)) | CMS instances found | snapshots travel in cache archives | `--app-plugins none` |
@@ -48,5 +49,7 @@ everything through the proxy.
 CVEProject cvelistV5: CC0-1.0. OSV.dev, EPSS, Red Hat security data: CC BY 4.0. NVD, KEV: US
 government public domain. EUVD: reproduction authorised with acknowledgment. CERT-FR: Licence
 Ouverte / Etalab 2.0. endoflife.date, Azure Linux data: MIT. Ruby advisory database: public
-domain. retire.js: Apache-2.0. deps.dev: CC BY. Other sources: their own terms, which apply as
+domain. retire.js: Apache-2.0. deps.dev: CC BY. Echap
+stalkerware-indicators: CC BY 4.0. Amnesty International investigations: CC BY. MVT indicators: MIT.
+ESET malware-ioc: BSD-2-Clause. Other sources: their own terms, which apply as
 currently published. CWE links point to MITRE; no request is made.

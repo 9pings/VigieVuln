@@ -501,6 +501,19 @@ directory, archive or VM disk, and to a live host collected with `system collect
   its drivers beyond the patch level, the active state of Mainline modules, and the
   vulnerabilities of the applications. The patch level is declared by the system, not verified:
   the report never certifies that a device is up to date.
+- **Origin of each application** (`system collect --adb`). What Android recorded: factory,
+  factory and updated since, Google Play, another known official store, an alternative store
+  (F-Droid…), ADB, a file, another application. When a store is named as the installer but
+  something else started the installation (`adb install -i`), the report says exactly that.
+  The applications with no official store established are listed with this evidence. It is information: no
+  finding, and it never fails the build. Android 10 and earlier do not record what started an
+  installation; the files of an image say nothing of it.
+- **Known malicious applications.** The SHA-256 of every installed APK (device, image or
+  extracted root) is compared with four published lists: Echap (stalkerware), Amnesty
+  International, MVT and ESET. The same file is a finding that always blocks. A monitoring
+  application that does not hide (watchware) and a package name that is in a list are only
+  shown, to be checked: a name can be reused. No match means "not in the lists consulted", with
+  their dates, never that an application is harmless.
 - **Software.** Applications (APK) are listed by package and version code; factory APEX
   modules by their manifest. The system's own native files are not listed one by one.
 

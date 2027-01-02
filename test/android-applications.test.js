@@ -1,0 +1,140 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{createHash}=require('node:crypto'),{gzipSync}=require('node:zlib');
+const {originOf,applicationOrigins}=require('../lib/system-inventory/android/origin');
+const {projectArchive,validateProjection,readLists}=require('../lib/providers/app-indicators/data');
+const {LISTS}=require('../lib/providers/app-indicators');
+const {assessInventories,incompleteCapabilities}=require('../lib/artifacts/scan');
+const {collectSystemTarget}=require('../lib/cli-collect');
+const {apk}=require('./fixtures/android/synthetic');
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+const user='/data/app/~~a==/org.example.app-b==/base.apk';
+const device=(name,origin,path=user)=>({name,manager:'android-apk',installEvidence:{path,origin:{installer:null,initiator:null,originator:null,packageSource:0,updatedSystem:false,...origin}}});
+
+test('the origin is what Android recorded; only a store named by something else is contradictory',()=>{
+ const of=(origin,path)=>{const r=originOf(device('x',origin,path).installEvidence);return [r.origin,r.by??null,...(r.update?[r.update]:[])];};
+ const shell='com.android.shell',play='com.android.vending',galaxy='com.sec.android.app.samsungapps',files='com.google.android.packageinstaller';
+ assert.deepEqual(of({},'/system/app/A/A.apk'),['factory',null]);
+ assert.deepEqual(of({},'/my_product/app/A/A.apk'),['factory',null]);
+ assert.deepEqual(of({installer:play,initiator:play,updatedSystem:true}),['factory-updated','Google Play','google-play']);
+ assert.deepEqual(of({installer:play,initiator:play}),['google-play','Google Play']);
+ assert.deepEqual(of({installer:galaxy,initiator:galaxy}),['store','Samsung Galaxy Store']);
+ // Measured on Android 16: adb install, then adb install -i com.android.vending.
+ assert.deepEqual(of({initiator:shell,packageSource:1}),['adb',null]);
+ assert.deepEqual(of({installer:play,initiator:shell,packageSource:1}),['contradictory','Google Play']);
+ assert.deepEqual(of({installer:files,initiator:files,originator:'com.android.chrome'}),['file','com.android.chrome']);
+ assert.deepEqual(of({installer:'org.fdroid.fdroid',initiator:'org.fdroid.fdroid.privileged'}),['alternative','F-Droid']);
+ // Another store updated it, a store removed since: the store that started the installation is the fact.
+ assert.deepEqual(of({installer:play,initiator:galaxy}),['store','Samsung Galaxy Store']);
+ assert.deepEqual(of({initiator:play}),['google-play','Google Play']);
+ assert.deepEqual(of({installer:'com.corp.agent',initiator:'com.corp.agent'}),['application','com.corp.agent']);
+ assert.deepEqual(of({}),['not-stated',null]);
+ // Android 10 and earlier state no initiator: said, not suspected.
+ assert.equal(originOf(device('x',{installer:play}).installEvidence).initiatorStated,false);
+});
+test('factory applications are counted; an update by the maker is not listed, one from outside is',()=>{
+ const result=applicationOrigins([device('com.maker.update',{},'/system/app/U.apk'),device('com.maker.mail',{installer:'com.maker.update',initiator:'com.maker.update',updatedSystem:true}),
+  device('com.maker.photo',{initiator:'com.android.shell',updatedSystem:true}),device('org.play',{installer:'com.android.vending',initiator:'com.android.vending'})]);
+ assert.deepEqual(result.counts,{factory:1,'factory-updated':2,'google-play':1});
+ assert.deepEqual(result.outside.map(x=>[x.package,x.origin,x.update]),[['com.maker.photo','factory-updated','adb']]);
+});
+
+async function archive(files){
+ const pack=require('tar-stream').pack(),chunks=[];for(const [name,body] of Object.entries(files))pack.entry({name:'repo-main/'+name},body);pack.finalize();
+ for await(const chunk of pack)chunks.push(chunk);return gzipSync(Buffer.concat(chunks));
+}
+const stix=entries=>JSON.stringify({type:'bundle',objects:entries.flatMap(([name,description,patterns],n)=>[{type:'malware',id:'malware--'+n,name,description},
+ ...patterns.flatMap((pattern,i)=>[{type:'indicator',id:`indicator--${n}-${i}`,pattern},{type:'relationship',source_ref:`indicator--${n}-${i}`,target_ref:'malware--'+n}])])});
+const H=n=>String(n).repeat(64);
+const lists=(stalker,watch,malware)=>({
+ echap:{'generated/stalkerware.stix2':stix([['SpyTest','Stalkerware application',[`[file:hashes.sha256='${stalker}']`,"[app:id='org.example.spy']",`[app:cert.sha1='${'1'.repeat(40)}']`]],['KidWatch','Watchware application',[`[file:hashes.sha256='${watch}']`,"[app:id='org.example.kid']"]]])},
+ amnesty:{'2020_campaign/sha256.txt':H(3)+'\n','2020_campaign/README.md':'# Technical Report\n'},
+ mvt:{'indicators.yaml':'indicators:\n  - name: X\n    references: [https://example.org/report]\n    github: {owner: mvt-project, repo: mvt-indicators, branch: main, path: x/x.stix2}\n',
+  'x/x.stix2':stix([['Xspy','IOCs',[`[file:hashes.sha256='${H(4)}']`,`[app:cert.sha256='${H(5)}']`,"[app:id = 'com.x']"]]])},
+ eset:{'fake/README.adoc':':toc:\n\n= Fake news -- Indicators of Compromise\n','fake/samples.sha256':malware.toUpperCase()+'\n','fake/samples.sha1':'a'.repeat(40)}});
+const fetcherOf=(data,seen=[],fail=[])=>async(url,init)=>{seen.push([String(url),new Headers(init?.headers).get('if-none-match')]);const id=Object.keys(LISTS).find(k=>String(url).includes(LISTS[k].repository));
+ if(fail.includes(id))return new Response('',{status:500});
+ if(new Headers(init?.headers).get('if-none-match')==='"1"')return new Response(null,{status:304});
+ return new Response(await archive(data[id]),{headers:{etag:'"1"'}});};
+function setup(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'android-apps-')),root=path.join(dir,'root');
+ t.after(()=>{require('../lib/cache/db').closeCacheDbs();require('../lib/providers').configureResourceRoute({proxyUrl:null,hosted:false,fetcher:null});fs.rmSync(dir,{recursive:true,force:true});});
+ const put=(name,body)=>{const file=path.join(root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,body);};
+ put('system/build.prop','ro.build.version.release=14\nro.build.version.sdk=34\nro.build.version.codename=REL\nro.build.version.security_patch=2025-05-05\n');
+ return {cacheDir:path.join(dir,'cache'),put,target:{root,kind:'rootfs',metadata:{format:'directory',source:root}}};
+}
+
+test('each list keeps file hashes and package names only: certificates are not files',async()=>{
+ const data=lists(H(1),H(2),H('a'));
+ const mvt=await projectArchive('mvt',await archive(data.mvt));
+ assert.deepEqual(Object.keys(mvt.files),[H(4)]);assert.deepEqual(Object.keys(mvt.packages),['com.x']);assert.equal(mvt.names[0].reference,'https://example.org/report');
+ const echap=await projectArchive('echap',await archive(data.echap));assert.deepEqual(echap.names.map(n=>n.kind),['stalkerware','watchware']);
+ const eset=await projectArchive('eset',await archive(data.eset));assert.deepEqual(eset.names.map(n=>n.name),['Fake news']);assert.ok(eset.files[H('a')]);
+ assert.match((await projectArchive('amnesty',await archive(data.amnesty))).names[0].name,/2020_campaign/);
+ await assert.rejects(projectArchive('eset',await archive({'README.adoc':'= Moved'})),/no file hash/);
+ assert.throws(()=>validateProjection('eset',{...eset,files:{[H('a')]:[9]}}),/record/);
+});
+test('lists are revalidated, replayed offline, and an old proxy falls back to the source',async t=>{
+ const f=setup(t),seen=[],data=lists(H(1),H(2),H('a')),fetcher=fetcherOf(data,seen);
+ assert.ok((await readLists({cacheDir:f.cacheDir,fetcher})).every(l=>l.current&&l.data));assert.equal(seen.length,4);
+ await readLists({cacheDir:f.cacheDir,fetcher});assert.equal(seen.length,4);
+ assert.ok((await readLists({cacheDir:f.cacheDir,fetcher,refresh:true})).every(l=>l.current));assert.ok(seen.slice(4).every(([,etag])=>etag==='"1"'));
+ assert.ok((await readLists({cacheDir:f.cacheDir,offline:true,fetcher:()=>assert.fail('offline')})).every(l=>l.current&&l.data));
+ require('../lib/providers').configureResourceRoute({proxyUrl:'http://127.0.0.1:9'});
+ const through=[];const proxied=await readLists({cacheDir:f.cacheDir+'2',fetcher:async(url,init)=>{if(String(url).startsWith('http://127.0.0.1:9')){through.push(url);return Response.json({error:'invalid resource request'},{status:400});}return fetcher(url,init);}});
+ assert.equal(through.length,4);assert.ok(proxied.every(l=>l.data&&!l.error));
+});
+test('a proxy-only scan states the lists its proxy does not serve; a region keeps the lists of its operators',async t=>{
+ const f=setup(t),{proxyOnlyFetch}=require('../lib/scan/source-profile'),{assessAndroidApplications}=require('../lib/artifacts/android-applications'),origin='http://127.0.0.1:9';
+ const target={id:'t',distribution:{id:'android'},deps:[{...device('org.example.app',{}),installEvidence:{path:user,files:[{name:'base.apk',sha256:H(9)}]}}]};
+ const blocked=proxyOnlyFetch(async()=>Response.json({error:'invalid resource request'},{status:400}),origin);
+ require('../lib/providers').configureResourceRoute({proxyUrl:origin,directFallback:false,notify:null,fetcher:blocked});
+ const gap=await assessAndroidApplications(target,{cacheDir:f.cacheDir,fetcher:blocked});
+ assert.deepEqual([gap.coverage[0].execution,gap.coverage[0].result,gap.coverage[0].kind],['failed','indeterminate','limit']);assert.ok(gap.summary.known.lists.every(l=>l.status==='not-served'));
+ require('../lib/providers').configureResourceRoute({proxyUrl:null,fetcher:null});
+ const seen=[],eu=await assessAndroidApplications(target,{cacheDir:f.cacheDir,distributionSourceRegion:'eu',fetcher:fetcherOf(lists(H(1),H(2),H('a')),seen)});
+ assert.equal(seen.length,2);assert.deepEqual(eu.summary.known.lists.map(l=>l.status),['read','excluded','excluded','read']);assert.equal(eu.coverage[0].execution,'completed');
+ assert.equal((await assessAndroidApplications(target,{cacheDir:f.cacheDir,distributionSourceRegion:'us',fetcher:()=>assert.fail()})).coverage[0].execution,'not-applicable');
+});
+test('requests are enumerated; a relay that knows them answers the projection alone, read once from the source',async t=>{
+ const f=setup(t),{validateResource}=require('../lib/cache/resource/validate'),{createResourceEngine}=require('../lib/cache/resource/engine'),{createCacheStore}=require('../lib/cache/resource/fs-store');
+ const ask=params=>({provider:'app-indicators',type:'archive',params});
+ for(const list of Object.keys(LISTS))assert.ok(validateResource(ask({list})));
+ for(const bad of [{},{list:'other'},{list:'eset',url:'https://example.org'},{list:['eset']}])assert.throws(()=>validateResource(ask(bad)));
+ const seen=[],engine=createResourceEngine({store:createCacheStore(path.join(f.cacheDir,'relay')),fetcher:fetcherOf(lists(H(1),H(2),H('a')),seen)});
+ const server=require('node:http').createServer(async(req,res)=>{let body='';for await(const c of req)body+=c;engine.handleResource(JSON.parse(body),res).catch(e=>{res.writeHead(502);res.end(e.message);});});
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok));t.after(()=>server.close());
+ require('../lib/providers').configureResourceRoute({proxyUrl:`http://127.0.0.1:${server.address().port}`,directFallback:false,notify:null,fetcher:null});
+ for(const dir of ['a','b']){const read=await readLists({cacheDir:path.join(f.cacheDir,dir)});assert.ok(read.every(l=>l.data&&l.current&&!l.error),JSON.stringify(read.map(l=>l.error)));}
+ assert.equal(seen.length,4);
+});
+test('an exact file is a malicious finding that blocks; monitoring software and names are only shown',async t=>{
+ const f=setup(t),spy=apk({packageName:'org.example.other'}),kid=apk({packageName:'org.example.family'}),renamed=apk({packageName:'org.example.spy',versionCode:9}),broken=Buffer.from('PK not really a zip');
+ f.put('data/app/spy/base.apk',spy);f.put('data/app/kid/base.apk',kid);f.put('data/app/renamed/base.apk',renamed);f.put('data/app/broken/base.apk',broken);f.put('system/app/Ok/Ok.apk',apk({packageName:'org.example.ok'}));
+ await readLists({cacheDir:f.cacheDir,fetcher:fetcherOf(lists(sha(spy),sha(kid),sha(broken)))});
+ const options={cacheDir:f.cacheDir,offline:true,eol:false,enrich:[],publisherAdvisories:false,disableCveProject:true,disableGcve:true,fetcher:()=>assert.fail('offline network')};
+ const target=await collectSystemTarget(f.target,options),result=await assessInventories([target],options),artifact=result.artifacts[0],a=artifact.androidApplications;
+ const found=result.cveMatches.filter(m=>m.malicious);
+ assert.deepEqual(found.map(m=>[m.cve.id,m.dep.name]).sort(),[['MALWARE:fake','data/app/broken/base.apk'],['STALKERWARE:SpyTest','org.example.other']]);
+ assert.match(found.find(m=>/^STALK/.test(m.cve.id)).cve.description,/stopstalkerware/);
+ assert.deepEqual(a.known.exact.map(x=>x.kind).sort(),['malware','stalkerware','watchware']);
+ assert.deepEqual(a.known.names.map(x=>[x.package,x.listed[0].name]),[['org.example.spy','SpyTest']]);
+ assert.deepEqual(a.counts,{factory:1,'not-stated':3});
+ const doc=require('../lib/reports/json-export').buildFindings({...result,projectInfo:{artifacts:result.artifacts}});
+ assert.equal(doc.summary.malicious,2);assert.equal(doc.artifacts[0].androidApplications.known.lists.length,4);
+ assert.deepEqual(doc.remediation.owners.flatMap(o=>o.exceptions).filter(e=>e.reason==='known-malicious-application').length,2);
+ // The update of the system closes its own vulnerabilities, not a malicious application.
+ const {buildReportModel}=require('../lib/reports/model'),owners=doc.remediation.owners.map(o=>({...o,changes:[{id:'rem-x',ownerId:o.id,kind:'android-update',component:'Android system update',target:'2025-06-01',targetStatus:'latest-known',components:[]}]}));
+ const actions=buildReportModel([{...doc,remediation:{...doc.remediation,owners}}]).core.actions;
+ assert.ok(actions.filter(x=>x.kind==='android-update').every(x=>x.f.length===0));
+ assert.deepEqual(actions.filter(x=>x.exception==='known-malicious-application').map(x=>[x.comp,x.f.length]).sort(),[['data/app/broken/base.apk',1],['org.example.other',1]]);
+ assert.ok(!incompleteCapabilities(result,['advisories']).some(g=>/malicious/.test(JSON.stringify(g))));
+});
+test('a list that cannot be read leaves the check partial, never clean',async t=>{
+ const f=setup(t),{assessAndroidApplications}=require('../lib/artifacts/android-applications');
+ const target={id:'t',distribution:{id:'android'},deps:[{...device('org.example.app',{}),installEvidence:{path:user,files:[{name:'base.apk',sha256:H(9)}]}}]};
+ const run=(fail,offline)=>assessAndroidApplications(target,{cacheDir:f.cacheDir+fail.length+!!offline,offline,fetcher:fetcherOf(lists(H(1),H(2),H('a')),[],fail)});
+ const clean=(await run([])).coverage[0];assert.deepEqual([clean.execution,clean.result],['completed','no-match']);
+ const partial=(await run(['eset'])).coverage[0];assert.deepEqual([partial.execution,partial.result,partial.kind],['partial','indeterminate','failure']);assert.match(partial.reason,/ESET/);
+ const none=await run([],true);assert.equal(none.coverage[0].execution,'failed');assert.equal(none.coverage[0].savedData.state,'missing');
+ assert.equal(require('../lib/freshness/from-scan').checkRole(none.coverage[0],true).role,'failure');
+});

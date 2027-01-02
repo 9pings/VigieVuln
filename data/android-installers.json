@@ -1,0 +1,28 @@
+{
+  "about": "Packages Android records as the installer of an application (lib/system-inventory/android/origin.js). Each name was checked against its reference on 2027-01-02; a package absent from this table is reported by its name, as another application.",
+  "stores": [
+    { "package": "com.android.vending", "kind": "google-play", "name": "Google Play", "reference": "https://pub.dev/documentation/package_info_plus/latest/" },
+    { "package": "com.sec.android.app.samsungapps", "kind": "store", "name": "Samsung Galaxy Store", "reference": "https://sysapps.bayton.org/packages/com.sec.android.app.samsungapps" },
+    { "package": "com.huawei.appmarket", "kind": "store", "name": "Huawei AppGallery", "reference": "https://pub.dev/documentation/package_info_plus/latest/" },
+    { "package": "com.xiaomi.mipicks", "kind": "store", "name": "Xiaomi GetApps", "reference": "https://sysapps.bayton.org/packages/com.xiaomi.mipicks" },
+    { "package": "com.heytap.market", "kind": "store", "name": "OPPO App Market", "reference": "https://sysapps.bayton.org/packages/com.heytap.market" },
+    { "package": "com.oppo.market", "kind": "store", "name": "OPPO App Market", "reference": "https://pub.dev/documentation/package_info_plus/latest/" },
+    { "package": "com.vivo.appstore", "kind": "store", "name": "vivo App Store", "reference": "https://pub.dev/documentation/package_info_plus/latest/" },
+    { "package": "com.hihonor.appmarket", "kind": "store", "name": "Honor App Market", "reference": "https://sysapps.bayton.org/packages/com.hihonor.appmarket" },
+    { "package": "com.transsnet.store", "kind": "store", "name": "Palm Store", "reference": "https://sysapps.bayton.org/packages/com.transsnet.store" },
+    { "package": "com.amazon.venezia", "kind": "store", "name": "Amazon Appstore", "reference": "https://pub.dev/documentation/package_info_plus/latest/" },
+    { "package": "ru.vk.store", "kind": "store", "name": "RuStore", "reference": "https://rustore.ru/help/en/sdk/payments/kotlin-java/faq" },
+    { "package": "org.fdroid.fdroid", "kind": "alternative", "name": "F-Droid", "services": ["org.fdroid.fdroid.privileged"], "reference": "https://f-droid.org/packages/org.fdroid.fdroid/" },
+    { "package": "org.fdroid.basic", "kind": "alternative", "name": "F-Droid Basic", "reference": "https://f-droid.org/packages/org.fdroid.basic/" },
+    { "package": "com.aurora.store", "kind": "alternative", "name": "Aurora Store", "reference": "https://f-droid.org/packages/com.aurora.store/" },
+    { "package": "com.looker.droidify", "kind": "alternative", "name": "Droid-ify", "reference": "https://f-droid.org/packages/com.looker.droidify/" },
+    { "package": "com.machiav3lli.fdroid", "kind": "alternative", "name": "Neo Store", "reference": "https://f-droid.org/packages/com.machiav3lli.fdroid/" },
+    { "package": "dev.imranr.obtainium.fdroid", "kind": "alternative", "name": "Obtainium", "reference": "https://f-droid.org/packages/dev.imranr.obtainium.fdroid/" },
+    { "package": "nya.kitsunyan.foxydroid", "kind": "alternative", "name": "Foxy Droid", "reference": "https://f-droid.org/packages/nya.kitsunyan.foxydroid/" }
+  ],
+  "fileInstallers": [
+    { "package": "com.google.android.packageinstaller", "reference": "https://sysapps.bayton.org/packages/com.google.android.packageinstaller" },
+    { "package": "com.android.packageinstaller", "reference": "https://sysapps.bayton.org/packages/com.android.packageinstaller" }
+  ],
+  "shell": ["com.android.shell"]
+}

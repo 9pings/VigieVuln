@@ -365,7 +365,7 @@ dialog.modal::backdrop { background: rgb(10 12 16 / 0.45); }
 .notice-list li { padding: 7px 0 7px 22px; border-top: 1px solid var(--line); position: relative; overflow-wrap: anywhere; }
 .notice-list li:first-child { border-top: 0; }
 .notice-list li .ico { position: absolute; left: 0; top: 9px; }
-.notice-list.fail li .ico { color: var(--fail); }
+.notice-list.fail li .ico, .notice-list li.bad .ico { color: var(--fail); }
 .notice-list .who { display: block; font-size: 0.8rem; color: var(--ink-2); }
 
 /* ---------- cover & print */
@@ -544,6 +544,7 @@ code.cmd { display: block; margin-top: 4px; padding: 8px 10px; background: var(-
 .gesture.g-no-fix { color: var(--ink-2); }
 .decision { margin-top: 14px; }
 .decision h3 { margin-bottom: 4px; }
+.applications { margin-top: 14px; } .applications > * { margin: 0; } .applications > * + * { margin-top: 10px; } .applications > h4, .applications > details { margin-top: 16px; }
 .chip.eol-chip { background: var(--eol-soft); color: var(--eol-text); border-color: var(--eol-bg); }
 .ev h3 { margin: 14px 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); }
 .ev-ul, .ev-list { margin: 0; padding-left: 18px; }
