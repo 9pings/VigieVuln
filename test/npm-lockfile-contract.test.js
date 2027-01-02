@@ -251,3 +251,10 @@ test('bun.lockb alone is said once, with the command that converts it', async t 
 	assert.deepEqual(target.warnings.filter(w => /--save-text-lockfile/.test(w.message)).map(w => [w.type, w.manifestPath]), [['no-lockfile', 'srv/app/bun.lockb']]);
 	assert.equal(target.coverage.find(c => c.collector === 'project-lockfiles').execution, 'completed');
 });
+
+test('Yarn 1 writes a dependency of empty range with its name alone: it is read, not an unreadable entry', async t => {
+	const lock = '# yarn lockfile v1\n\n\noauth:\n  version "0.9.14"\n\n"@a/b":\n  version "1.0.0"\n  dependencies:\n    oauth ""\n\nms@^2.0.0:\n  version "2.1.0"\n';
+	const { deps, warnings } = await npm.collect(project(t, { 'yarn.lock': lock, 'package.json': { name: 'x', dependencies: { '@a/b': '', ms: '^2.0.0' } } }));
+	assert.deepEqual([names(deps), warnings], [['@a/b@1.0.0', 'ms@2.1.0', 'oauth@0.9.14'], []]);
+	assert.deepEqual(findInText('yarn.lock', lock, { ecosystem: 'npm', name: 'oauth', version: '0.9.14' }).map(e => e.line), [4]);
+});
