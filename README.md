@@ -283,8 +283,9 @@ Private/custom components are inventoried separately and never sent to any publi
 - **[Apache Dubbo 2.7.8 — open the report](https://9pings.github.io/VigieVuln/samples/dubbo.html)**: the project used for the report screenshot below; 105 Maven descriptors, 400 dependencies, direct/transitive CVEs, KEV matches, EOL and fix recommendations.
 - **[Multi-instance CMS & frameworks — open the report](https://9pings.github.io/VigieVuln/samples/multi-cms-frameworks.html)**: WordPress 6.4.2, Drupal 8.5.0, Symfony Demo (Symfony 7.1.1) and BookStack v24.10 (Laravel 10.48.22), every ecosystem assessed, with findings attributed to each instance.
 - **[Traefik v2.11.0 image](https://9pings.github.io/VigieVuln/samples/traefik-image.html)** and **[NGINX 1.24.0 image](https://9pings.github.io/VigieVuln/samples/nginx-image.html)**: container images acquired from the registry and inventoried without being run (Alpine and Debian packages, Go modules of the binary).
+- **[Android 16 device](https://9pings.github.io/VigieVuln/samples/android-device.html)**: the inventory of an official emulator with Google Play, collected through ADB (security patch level, 250 applications, their origin and the public lists they were compared with).
 
-These are standalone reports from real scans, generated on **2026-12-30** with VigieVuln **1.6.2**, online against the public sources; all four are complete as of that date. Image counts are one vulnerability per CVE and source package. [Sample scope, numbers, sources and reproduction commands](docs/samples/README.md).
+These are standalone reports from real scans, generated on **2027-01-02** with VigieVuln **1.6.3**, online against the public sources; all five are complete as of that date. Image counts are one vulnerability per CVE and source package. [Sample scope, numbers, sources and reproduction commands](docs/samples/README.md).
 
 ### Resolution and coverage
 
