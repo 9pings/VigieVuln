@@ -238,3 +238,18 @@ test('comparing two scans of a device: an updated application is resolved, one t
   assert.deepEqual(counts(doc('device-b', '159.0.8154.112', { undecidableIds: ['CVE-2026-2'] })), [0, 1, 1], 'a record not decided for the new version');
   assert.deepEqual(counts(doc('device-b', '159.0.8154.112', { serial: 'R6' })), [0, 0, 2], 'another device');
 });
+
+// ---- After the independent review of 2027-01-02 ----
+test('texts that exclude Android, platforms with a release, and the release that closes every record', () => {
+  const { applications, assessApplicationRecords, installedVersion, releaseToInstall } = require('../lib/advisories/android-app-records');
+  const { productIdentityKeys } = require('../lib/advisories/product-records');
+  const index = (app, entries) => ({ byProductRecord: { [productIdentityKeys(app)[0]]: entries.map((e, i) => ({ recordLane: 1, id: 'CVE-2099-100' + i, container: { kind: 'cna' }, entry: 0, ...app.cveProduct[0], defaultStatus: 'unaffected', ...e })) } });
+  const range = (lessThan, version = '0') => ({ version, lessThan, status: 'affected' });
+  const verdict = (name, version, entry) => { const app = applications.get(name); return assessApplicationRecords(index(app, [entry]), app, installedVersion(app, version)).map(r => r.verdict); };
+  assert.deepEqual(verdict('com.android.chrome', '154.0.1000.20', { description: 'Bug in V8 in Google Chrome prior to 155.0.1000.30. This issue affects only Windows.', versions: [range('155.0.1000.30')] }), [null]);
+  assert.deepEqual(verdict('org.mozilla.firefox', '107.0', { description: 'Firefox for Android is not affected. This issue only affects Firefox on Windows.', versions: [range('120')] }), []);
+  assert.deepEqual(verdict('us.zoom.videomeetings', '7.0.1', { description: 'x', platforms: ['Android 15'], versions: [range('7.0.2')] }), [true]);
+  assert.deepEqual(verdict('com.whatsapp', '2.3.0', { description: 'x', versions: [{ version: '2.1.0', status: 'affected' }, range('2.5.0', '2.2.0')] }), [true]);
+  const app = applications.get('org.telegram.messenger'), all = index(app, [{ versions: [range('2.0', '1.0'), range('4.0', '3.0')] }, { versions: [range('3.1', '1.0')] }]);
+  assert.equal(releaseToInstall(all, app, assessApplicationRecords(all, app, '1.5')), '4.0', '3.1 would bring the first flaw back');
+});

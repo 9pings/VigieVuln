@@ -43,7 +43,7 @@ async function archive(files){
  for await(const chunk of pack)chunks.push(chunk);return gzipSync(Buffer.concat(chunks));
 }
 const stix=entries=>JSON.stringify({type:'bundle',objects:entries.flatMap(([name,description,patterns],n)=>[{type:'malware',id:'malware--'+n,name,description},
- ...patterns.flatMap((pattern,i)=>[{type:'indicator',id:`indicator--${n}-${i}`,pattern},{type:'relationship',source_ref:`indicator--${n}-${i}`,target_ref:'malware--'+n}])])});
+ ...patterns.flatMap((pattern,i)=>[{type:'indicator',id:`indicator--${n}-${i}`,pattern},{type:'relationship',relationship_type:'indicates',source_ref:`indicator--${n}-${i}`,target_ref:'malware--'+n}])])});
 const H=n=>String(n).repeat(64);
 const lists=(stalker,watch,malware)=>({
  echap:{'generated/stalkerware.stix2':stix([['SpyTest','Stalkerware application',[`[file:hashes.sha256='${stalker}']`,"[app:id='org.example.spy']",`[app:cert.sha1='${'1'.repeat(40)}']`]],['KidWatch','Watchware application',[`[file:hashes.sha256='${watch}']`,"[app:id='org.example.kid']"]]])},
@@ -145,4 +145,46 @@ test('a list that cannot be read leaves the check partial, never clean',async t=
  const partial=(await run(['eset'])).coverage[0];assert.deepEqual([partial.execution,partial.result,partial.kind],['partial','indeterminate','failure']);assert.match(partial.reason,/ESET/);
  const none=await run([],true);assert.equal(none.coverage[0].execution,'failed');assert.equal(none.coverage[0].savedData.state,'missing');
  assert.equal(require('../lib/freshness/from-scan').checkRole(none.coverage[0],true).role,'failure');
+});
+
+// ---- After the independent review of 2027-01-02 ----
+test('a list entry withdrawn by its author, expired, or only related to a malware decides nothing', async () => {
+ const { projectArchive } = require('../lib/providers/app-indicators/data'), hash = n => String(n).repeat(64);
+ const indicator = (n, extra = {}) => ({ type: 'indicator', id: 'indicator--' + n, pattern: `[file:hashes.'SHA-256' = '${hash(n)}']`, ...extra });
+ const relation = (n, type = 'indicates') => ({ type: 'relationship', relationship_type: type, source_ref: 'indicator--' + n, target_ref: 'malware--1' });
+ const objects = [{ type: 'malware', id: 'malware--1', name: 'Synthetic' }, indicator(1), relation(1), indicator(2, { revoked: true }), relation(2),
+  indicator(3, { valid_until: '2020-01-01T00:00:00Z' }), relation(3), indicator(4), relation(4, 'related-to'), indicator(5, { valid_until: '2999-01-01T00:00:00Z' }), relation(5)];
+ const pack = require('tar-stream').pack(), parts = [];
+ pack.entry({ name: 'repo/generated/stalkerware.stix2' }, JSON.stringify({ type: 'bundle', objects })); pack.finalize();
+ for await (const part of pack) parts.push(part);
+ const projection = await projectArchive('echap', require('node:zlib').gzipSync(Buffer.concat(parts)));
+ assert.deepEqual(Object.keys(projection.files).sort(), [hash(1), hash(5)]);
+});
+test('the splits of an application on adopted storage belong to it', () => {
+ const { filesOf } = require('../lib/system-inventory/android/applications'), folder = '/mnt/expand/3f2a/app/~~x==/org.example-1/';
+ const files = new Map([[folder + 'base.apk', 'a'], [folder + 'split_fr.apk', 'b'], ['/system/app/A/A.apk', 'c'], ['/system/app/A/B.apk', 'd']]);
+ assert.deepEqual(filesOf(folder + 'base.apk', files).map(f => f.name), ['base.apk', 'split_fr.apk']);
+ assert.deepEqual(filesOf('/system/app/A/A.apk', files).map(f => f.name), ['A.apk']);
+});
+test('two scans of a device: a new folder is the same finding; older data or files without a hash resolve nothing', () => {
+ const { diffFindings } = require('../lib/findings/diff');
+ for (const [source, collector] of [['CVEProject', 'cve-record-android-application'], ['app-indicators', 'android-known-malicious']]) {
+  const doc = (id, date, found, folder = 'aaa', extra = {}) => ({ verification: { state: 'complete', units: [] },
+   cve: found ? [{ id: 'X-1', source, dep: { manager: 'android-apk', ecosystem: 'system', coord: 'org.example.app', version: '1.0', artifactPath: `/data/app/${folder}/base.apk`, artifactTargetId: id } }] : [],
+   artifacts: [{ id, metadata: { acquisition: { kind: 'adb-server', serial: 'X' } }, distribution: { id: 'android' }, components: [{ name: 'org.example.app', version: '1.0' }],
+    coverage: [{ product: 'org.example.app', collector, source, execution: 'completed', fetchedAt: Date.parse(date), capability: 'advisories', ...extra }] }] });
+  const count = next => { const { cve } = diffFindings(doc('p', '2026-01-01', true), next); return [cve.added.length, cve.removed.length, cve.unchanged.length, cve.unassessed.length]; };
+  assert.deepEqual(count(doc('q', '2026-02-01', true, 'bbb')), [0, 0, 1, 0]);
+  assert.deepEqual(count(doc('q', '2025-01-01', false)), [0, 0, 0, 1]);
+  assert.deepEqual(count(doc('q', '2026-02-01', false)), [0, 1, 0, 0]);
+  if (source === 'app-indicators') assert.deepEqual(count(doc('q', '2026-02-01', false, 'aaa', { withoutHash: 1 })), [0, 0, 0, 1]);
+ }
+});
+test('a device none of whose checks could be made is "nothing checked"; one check is enough', () => {
+ const { fromScan } = require('../lib/freshness/from-scan'), { buildVerification } = require('../lib/freshness/verification');
+ const check = (collector, execution) => ({ collector, execution, capability: 'advisories', artifactTargetId: 'd' });
+ const state = (...coverage) => buildVerification({ ...fromScan({ coverage, offline: true }), offline: true }).nothingChecked;
+ assert.equal(state(check('android-security-updates', 'failed'), check('android-known-malicious', 'failed')), true);
+ assert.equal(state(check('android-security-updates', 'completed'), check('android-known-malicious', 'failed')), false);
+ assert.equal(state(), false);
 });
