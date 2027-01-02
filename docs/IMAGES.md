@@ -498,9 +498,18 @@ directory, archive or VM disk, and to a live host collected with `system collect
   operating-system component, with the bulletin severity. The report shows the declared and
   newest patch levels, one row per missing level with its bulletin link, and one update action.
 - **Outside the bulletins**, and stated in every report: vendor and SoC fixes, the kernel and
-  its drivers beyond the patch level, the active state of Mainline modules, and the
-  vulnerabilities of the applications. The patch level is declared by the system, not verified:
+  its drivers beyond the patch level, and the active state of Mainline modules. The patch level is declared by the system, not verified:
   the report never certifies that a device is up to date.
+- **Vulnerabilities of applications.** About 70 applications (Chrome, WebView, Firefox, WhatsApp,
+  Signal, Telegram, Zoom, Teams, Outlook, Samsung's own...) are compared with the CVE records of
+  their publishers. They are recognised by their exact package name and read by their version
+  name (`data/android-app-products.json`, each entry with its evidence). One action per
+  application: update it from its store. The report counts the applications assessed; the others,
+  and the libraries embedded in applications, are not. A record that cannot be decided for
+  Android (fixed versions given for desktop alone, text and ranges that disagree) is counted in a
+  note, not reported as a finding. An application without a version name, or a beta, is not
+  compared. Browsers built on Chromium (Edge, Brave, Samsung Internet) are compared with their
+  own publisher's records, not with Chromium's.
 - **Origin of each application** (`system collect --adb`). What Android recorded: factory,
   factory and updated since, Google Play, another known official store, an alternative store
   (F-Droid…), ADB, a file, another application. When a store is named as the installer but

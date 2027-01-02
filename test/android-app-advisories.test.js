@@ -88,6 +88,16 @@ test('Firefox: release bounds, extended support branches, and flaws of other sys
   assert.equal(verdict('org.mozilla.firefox', '162.0.2', 'CVE-2013-5594'), null, '"before 2013" is no release');
 });
 
+test('a text that contradicts the structure forbids an "affected" verdict', () => {
+  assert.equal(verdict('org.mozilla.firefox', '115.2.1', 'CVE-2025-12380'), null, '"Starting with Firefox 142"');
+  assert.equal(verdict('org.mozilla.firefox', '143.0', 'CVE-2025-12380'), true);
+  assert.equal(verdict('org.mozilla.firefox', '115.2.1', 'CVE-2024-0752'), null, 'a crash on macOS');
+  assert.equal(verdict('org.mozilla.firefox', '140.0.4', 'CVE-2025-11713'), undefined, '"did not affect ... other operating systems"');
+  assert.equal(verdict('org.mozilla.focus', '97.2.0', 'CVE-2023-29541'), null, 'Focus is listed, the text says Firefox for Linux only');
+  // Samsung Pass: 1.0.00.33 in the text, 4.0.00.33 in the structure.
+  assert.deepEqual(['0.9.0.1', '3.0.0.1', '4.0.00.33'].map(v => verdict('com.samsung.android.samsungpass', v, 'CVE-2022-30730')), [true, null, false]);
+});
+
 test('WhatsApp: the first version of the old records is the fix; the iOS and desktop ranges are not read', () => {
   const r = read('com.whatsapp', '2.18.200', 'CVE-2018-6339');
   assert.deepEqual([r.verdict, r.fixVersion], [true, '2.18.295']);
