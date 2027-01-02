@@ -271,7 +271,7 @@ test('second review: releases named by a platform, clauses, lists, ranges, and e
   const range = (version, lessThan) => ({ version, lessThan, status: 'affected' });
   const index = (name, entries) => ({ byProductRecord: { [productIdentityKeys(applications.get(name))[0]]: entries.map((e, i) => ({ id: 'CVE-2099-' + i, entry: 0, recordLane: 1, container: { kind: 'cna' }, ...applications.get(name).cveProduct[0], defaultStatus: 'unaffected', ...e })) } });
   const read = (name, version, androidRelease, ...entries) => assessApplicationRecords(index(name, entries), applications.get(name), version, { androidRelease }).map(r => r.verdict);
-  for (const [platform, release, verdict] of [['Android 15', '15', true], ['Android 15', '14', null], ['Android 12 and above', '14', true], ['Android 12 and above', '11', null], ['Android', '14', true], ['Android 15 QPR1', '15', null]])
+  for (const [platform, release, verdict] of [['Android 15', '15', true], ['Android 15', '14', null], ['Android 12 and above', '14', true], ['Android 12 and above', '11', null], ['Android', '14', true], ['Android 15 QPR1', '15', null], ['Android 8.1', '8.0.0', null], ['Android 8.1', '8.1.0', true], ['Android 8', '8.1.0', true], ['Android 8.1 and above', '8.0.0', null], ['Android 8.1 and above', '14', true]])
     assert.deepEqual(read('us.zoom.videomeetings', '7.0.1', release, { platforms: [platform], versions: [range('0', '7.0.2')] }), [verdict], platform + ' on ' + release);
   const firefox = description => read('org.mozilla.firefox', '107.0', '14', { description, versions: [range('0', '120')] });
   assert.deepEqual(firefox('Firefox for Android is affected, but Windows and Linux are not affected.'), [true]);

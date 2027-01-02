@@ -175,6 +175,9 @@ test('a package that left the lockfile but is still declared, or a project whose
 	assert.ok(notComparable(before, elsewhere).includes('CVE-A'), 'another project holds another version');
 	const cargo = doc([{ ...finding('CVE-C', 'a'), dep: { ecosystem: 'cargo', coord: 'a', version: '1.0.0', manifestPaths: ['Cargo.lock'] } }], [{ ...unit('a', 'verified', { osv: T0 }), kind: 'cargo', purl: undefined }]);
 	assert.deepEqual(resolved(cargo, after(behind.map(w => ({ ...w, ecosystem: 'npm' })))), ['CVE-C'], 'another ecosystem in the same folder');
+	const member = { type: 'no-lockfile', ecosystem: 'npm', manifestPath: 'packages/web/package.json', unresolved: ['a'] };
+	assert.deepEqual(notComparable(before, after([member])), ['CVE-A', 'CVE-B'], 'the lockfile of the workspace root is gone');
+	assert.deepEqual(resolved({ ...before, warnings: [member] }, after([member])), ['CVE-A', 'CVE-B'], 'a project below that never had one');
 	const other = doc([finding('CVE-A', 'a')], units); other.cve[0].dep.manifestPaths = ['api/package-lock.json'];
 	assert.deepEqual(resolved(other, after(behind)), ['CVE-A'], 'another project');
 	fs.rmSync(path.join(dir, 'package-lock.json'));
