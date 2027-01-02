@@ -200,7 +200,7 @@ test('a relay that refuses one product too large still answers for the others, a
   const chrome = 'cve-record:pair:["google","chrome"]';
   const getResource = async (provider, type, { identities }) => {
     asked.push(identities);
-    if (identities.includes(chrome)) return new Response(JSON.stringify({ error: 'CVE product record response limit exceeded', code: 'result_limit' }), { status: 503 });
+    if (identities.includes(chrome)) return new Response(JSON.stringify({ error: 'CVE product record response limit exceeded', code: 'result_limit' }), { status: 503, headers: { 'content-type': 'application/json' } });
     const wanted = new Set(identities), { entryIdentityKeys } = require('../lib/advisories/product-records');
     return new Response(JSON.stringify({ complete: true, records: all.filter(r => r.containers.cna.affected.some(a => entryIdentityKeys(a).some(k => wanted.has(k)))) }),
       { headers: { 'x-fad-proxy-fetched-at': new Date().toISOString() } });
@@ -211,5 +211,30 @@ test('a relay that refuses one product too large still answers for the others, a
   const { matches, coverage } = await assessPublisherRecords(target, { cacheDir, offline: true });
   assert.deepEqual(matches.map(m => [m.dep.name, m.cve.id]), [['org.videolan.vlc', 'CVE-2026-26227']]);
   assert.deepEqual(coverage.slice(0, 2).map(c => c.execution), ['not-run', 'completed']);
+  // Through the network layer: asked once per key, never retried, and no outage of a source.
+  const providers = require('../lib/providers'), outages = []; let calls = 0;
+  const health = { markOutage: (...a) => outages.push(a), markStale() {}, recover() {} };
+  providers.configureResourceRoute({ proxyUrl: 'https://relay.invalid', hosted: true, token: 'x', health, fetcher: async (url, init) => { calls++; return getResource('github', 'cve-product-records', JSON.parse(init.body).params); } });
+  try { await assert.rejects(importProductRecordsFromRelay(wanted, { cacheDir: path.join(cacheDir, 'layer') }), /more records than it returns at once/); }
+  finally { providers.configureResourceRoute({ proxyUrl: null, hosted: false, token: null, health: null, fetcher: null }); }
+  assert.deepEqual([calls, outages], [1 + new Set(wanted.flatMap(productIdentityKeys)).size, []]);
   await assert.rejects(importProductRecordsFromRelay(wanted, { cacheDir: path.join(cacheDir, 'x'), getResource: async () => new Response('{}', { status: 503 }) }), /HTTP 503/, 'another refusal is not split');
+});
+
+test('comparing two scans of a device: an updated application is resolved, one that was not checked is not', () => {
+  const { diffFindings } = require('../lib/findings/diff');
+  const doc = (id, version, { execution = 'completed', serial = 'R5', present = true, findings = [], undecidableIds } = {}) => ({
+    cve: findings.map(cve => ({ id: cve, source: 'CVEProject+nvd', dep: { ecosystem: 'system', coord: 'com.android.chrome', version, artifactTargetId: id } })),
+    artifacts: [{ id, kind: 'rootfs', distribution: { id: 'android', versionId: '16' }, metadata: { acquisition: { kind: 'adb-server', serial } },
+      components: [{ name: 'Android' }, ...(present ? [{ name: 'com.android.chrome' }] : [])],
+      coverage: present && execution ? [{ capability: 'advisories', collector: 'cve-record-android-application', product: 'com.android.chrome', version, execution, ...(undecidableIds ? { affectsAssessment: true, undecidableIds } : {}) }] : [] }],
+    warnings: [{ type: 'dependency-coverage', kind: 'limit', capability: 'inventory', reason: 'android-partitions', artifactTargetId: id, message: 'Inventory read from the device properties.' }] });
+  const before = doc('device-a', '133.0.6943.137', { findings: ['CVE-2026-1', 'CVE-2026-2'] });
+  const counts = after => { const { cve } = diffFindings(before, after); return [cve.added.length, cve.removed.length, cve.unassessed.length]; };
+  assert.deepEqual(counts(doc('device-b', '159.0.8154.112')), [0, 2, 0], 'updated');
+  assert.deepEqual(counts(doc('device-b', null, { present: false })), [0, 2, 0], 'uninstalled');
+  assert.deepEqual(counts(doc('device-b', '159.0.8154.112', { execution: 'not-run' })), [0, 0, 2], 'the CVE list was missing');
+  assert.deepEqual(counts(doc('device-b', null, { execution: null })), [0, 0, 2], 'no version name any more');
+  assert.deepEqual(counts(doc('device-b', '159.0.8154.112', { undecidableIds: ['CVE-2026-2'] })), [0, 1, 1], 'a record not decided for the new version');
+  assert.deepEqual(counts(doc('device-b', '159.0.8154.112', { serial: 'R6' })), [0, 0, 2], 'another device');
 });

@@ -22,6 +22,7 @@
 - NuGet prerelease labels are compared without case; an `--ignore` rule accepts an identifier in any case (`cve-2021-44228`).
 - **Android devices (`system collect --adb`)** could not be read at all with a real ADB server: the list of devices it returns was refused. Tested on the official Android 16 emulator.
 - **Vulnerabilities of Android applications**: about 70 common applications (Chrome, WebView, Firefox, WhatsApp, Signal, Zoom, Teams, Samsung's own...) are compared with the CVE records of their publishers, by exact package name and version name. One action per application, "update from its app store". The report counts the applications that are not assessed, and the records that cannot be decided for Android.
+- Comparing two scans of an Android device (`--baseline`): the device is recognised by its serial number, and what an update fixed is shown as resolved. Every finding was "not comparable", or new.
 - **Google applications of an Android device** are compared with Google's public, signed log of its releases: the report names those whose files are identical to a published version. Absence from the log is not reported as a problem.
 - Android device reports: the device is named by its maker and model instead of a long hash, and a complete collection no longer reads "2 checks not done". Android and Windows reports no longer show "No known vulnerability" beside their findings.
 - **Reports on a system** (Linux, Windows, Android, image) say that VigieVuln is not an antivirus and that software it could not detect is not in the report.
