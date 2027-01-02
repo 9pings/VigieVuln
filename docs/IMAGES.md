@@ -514,6 +514,10 @@ directory, archive or VM disk, and to a live host collected with `system collect
   application that does not hide (watchware) and a package name that is in a list are only
   shown, to be checked: a name can be reused. No match means "not in the lists consulted", with
   their dates, never that an application is harmless.
+- **Google applications** (device). Their files are compared with Google's public, signed log of
+  the applications it releases: the same files are a version published by Google, whatever
+  installed them. The signature and the completeness of the copy are verified. The log does not
+  hold every version, above all factory versions and those before May 2026: absence proves nothing.
 - **Software.** Applications (APK) are listed by package and version code; factory APEX
   modules by their manifest. The system's own native files are not listed one by one.
 

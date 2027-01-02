@@ -53,4 +53,4 @@ Nothing else lives at the root of `lib/`. A new module goes in the folder of its
 - Code specific to one ecosystem goes in `codecs/<ecosystem>/`.
 - The server repository loads some of these modules by path (`vigievuln/lib/<name>`). The
   `exports` map of `package.json` keeps the paths it knows working when a file moves. After
-  moving or removing a module, run `node scripts/check-server-modules.js ../server`.
+  moving or removing a module, run `node scripts/check-server-modules.js ../server-main`.

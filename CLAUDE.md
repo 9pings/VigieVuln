@@ -4,7 +4,7 @@
 This Git repository contains the `vigievuln` npm CLI at its root. Run `npm ci`,
 `npm test`, and `npm run pack:release` here. The package version is 1.6.2;
 `package.json` is authoritative for the version and supported Node.js releases.
-The independent server repository lives alongside this checkout at `../server`.
+The independent server repository lives alongside this checkout at `../server-main`.
 It consumes the CLI through its npm dependency. There is no parent repository.
 The configuration directory is `~/.config/vigie-vuln/` (config.json, session/, templates/, watch/)
 and the cache directory `~/.cache/vigie-vuln/` (`cache.sqlite`, proxy-scopes/, serve-cache/), with
