@@ -244,6 +244,12 @@ vigievuln system scan device.json
   before the others); the images that were not read are listed. A ZIP compresses its images:
   they are written to the temporary directory one at a time, a few GB each. If it is too small,
   set `TMPDIR` or extract the ZIP and scan its directory.
+- One archive is one device. Two systems in it (two sets of images, a `payload.bin` and images of
+  another build, a factory archive beside either) are refused: extract it and scan one. The
+  partitions extracted from a `payload.bin` may lie beside it. ZIP archives named `image-*.zip` that
+  hold no Android image are listed as not read.
+- The root of an installed Linux or Windows system stays that system: image files lying in it are
+  not read. Scan the image file itself.
 - Integrity: every ZIP member that is read has its whole CRC checked first, compressed or not, and a
   damaged archive is refused (about 0.5 s per GB). The first bytes of the other images, which say
   whether they are a filesystem, are not checked. The checksums of `super` metadata are verified.

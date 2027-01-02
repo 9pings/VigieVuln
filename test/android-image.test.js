@@ -302,3 +302,49 @@ test('a Linux EROFS filesystem is not presented as a system whose packages were 
  fs.writeFileSync(file,gpt([{name:'root',data:linux}]));
  assert.equal(await require('../lib/system-inventory/android/image/read').readAndroidImage(file,dir,{budget:{bytes:1e9}}),null);
 });
+test('the root of a Linux or Windows system keeps its own inventory, whatever image lies in it',async t=>{
+ const {isAndroidImage}=require('../lib/system-inventory/android/image/read'),dir=directory(t),ext4=gunzipSync(fs.readFileSync(path.join(__dirname,'fixtures/android/ext4.img.gz')));
+ const put=(root,files)=>{for(const [name,bytes] of Object.entries(files)){const file=path.join(dir,root,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);}return path.join(dir,root);};
+ const images={'system.img':ext4,'vendor.img':vendor,'super.img':superImage([{name:'system',data:system}]),'payload.bin':payload([{name:'system',data:system}]),'android-info.txt':'x'};
+ const status='Package: example\nVersion: 1.0\nArchitecture: amd64\nStatus: install ok installed\n\n';
+ // Without os-release too: the package database is enough.
+ for(const [name,files] of [['debian',{'etc/os-release':'ID=debian\nVERSION_ID=12\n','var/lib/dpkg/status':status}],['bare',{'var/lib/dpkg/status':status}]]){
+  const root=put(name,{...images,...files}),[target,...others]=await scan(root,dir);
+  assert.equal(others.length,0);assert.notEqual(target.distribution?.id,'android');assert.deepEqual(target.packages.map(p=>p.name),['example'],name);
+ }
+ assert.equal(isAndroidImage(put('windows',{...images,'WINDOWS/system32/config/SOFTWARE':'x'})),false);
+ // The package of the official emulator: a build.prop and a data directory beside the images.
+ const emulator=put('emulator',{'system.img':system,'vendor.img':vendor,'build.prop':'ro.a=1\n','data/misc/x':'x'});
+ assert.equal(isAndroidImage(emulator),true);assert.deepEqual(appsOf((await scan(emulator,dir))[0]),expectedApps);
+});
+test('files that only have the name of an archive or of an image do not hide the system beside them',async t=>{
+ const dir=directory(t),file=path.join(dir,'in.zip'),text=Buffer.from('text'),other=zip({'readme.txt':text}),inner=zip(set);
+ const read=async members=>{fs.writeFileSync(file,zip(members));const targets=await scan(file,dir);assert.equal(targets.length,1);assert.deepEqual(appsOf(targets[0]),expectedApps);return targets[0].warnings.map(w=>w.message).join('\n');};
+ const unread=/ZIP archives of the input not read: refs\/image-x\.zip, refs\/image-y\.zip\./;
+ assert.match(await read({...set,'refs/image-x.zip':other,'refs/image-y.zip':other}),unread);
+ // The same with a flashing script, as in the archives of some custom systems, and beside a real factory archive.
+ assert.match(await read({...set,'flash-all.sh':text,'refs/image-x.zip':other,'refs/image-y.zip':text}),unread);
+ const broken=zip({'image.txt':Buffer.alloc(5000,7)});broken[45]^=0xff;
+ assert.match(await read({'d/flash-all.sh':text,'refs/image-x.zip':other,'refs/image-y.zip':{data:broken,stored:true},'d/image-d.zip':inner}),unread);
+ assert.match(await read({'refs/image-a.zip':other,'d/flash-all.sh':text,'d/image-d.zip':inner}),/not read: refs\/image-a\.zip\./);
+ await read({...set,'docs/payload.bin':text,'docs/product.img':text});
+});
+test('two systems in one archive are refused, never one of them chosen',async t=>{
+ const dir=directory(t),file=path.join(dir,'in.zip'),text=Buffer.from('x'),other=erofs({'system/build.prop':properties('system',{release:'15',sdk:'35'})}),ota=payload([{name:'system',data:system}]);
+ for(const [members,reason] of [
+  [{'firmware/payload.bin':ota,'other/system.img':other},/payload\.bin and partition images of another system \(other\/system\.img\)/],
+  [{'firmware/payload.bin':ota,'vendor.img':vendor},/another system \(vendor\.img\)/],
+  [{'firmware/payload.bin':ota,'flash-all.sh':text,'image-demo.zip':zip({'system.img':other})},/Several Android systems in one archive \(image-demo\.zip, firmware\/payload\.bin\)/],
+  [{'system.img':system,'flash-all.sh':text,'image-demo.zip':zip({'system.img':other})},/Several Android systems in one archive \(image-demo\.zip, system\.img\)/],
+  [{'a/flash-all.sh':text,'a/image-a.zip':zip({'system.img':system}),'b/image-b.zip':zip({'system.img':other})},/Several Android factory images/],
+  [{'a/payload.bin':ota,'b/payload.bin':ota},/Several Android OTA payloads/],
+ ]){fs.writeFileSync(file,zip(members));await assert.rejects(scan(file,dir),reason);}
+});
+test('a payload beside the partitions extracted from it is one system',async t=>{
+ const dir=directory(t),images=path.join(dir,'images'),file=path.join(dir,'in.zip'),bytes=payload([{name:'boot',data:Buffer.alloc(5000,1)},{name:'system',data:system},{name:'vendor',data:vendor,size:vendor.length+40960}]);fs.mkdirSync(images);
+ const members={'payload.bin':bytes,'boot.img':Buffer.alloc(5000,1),'system.img':system,'vendor.img':vendor};
+ for(const [name,data] of Object.entries(members))fs.writeFileSync(path.join(images,name),data);fs.writeFileSync(file,zip(members));
+ for(const input of [images,file]){
+  const [target]=await scan(input,dir);assert.deepEqual(appsOf(target),expectedApps);assert.ok(target.warnings.some(w=>/another image holds the same partition: system\.img, vendor\.img\./.test(w.message)));
+ }
+});
