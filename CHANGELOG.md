@@ -6,6 +6,8 @@
 - `npm-shrinkwrap.json` is read by a source scan, before the `package-lock.json` beside it, as npm does. It was read only by `system collect` and `system scan`.
 - An npm, Yarn, pnpm or Bun lockfile that cannot be read is said. The project was reported as having none.
 - **XML files that are not quite XML**: what the readers of Maven 3.9 and 4.0 accept is read too (`lib/xml/`). A `pom.xml`, a `.csproj` or a `packages.config` in UTF-16 (with or without a byte order mark) could not be read, nor a POM with an unknown entity, attributes without a space between them, or a namespace prefix on `<project>`. The encoding a file declares is followed. An entity is still never expanded, and no external file is read.
+- **`--ignore` rules with a `?`**: a rule naming a package URL with a qualifier (`pkg:cargo/foo@1.0?repository_url=…`) did not set aside the package it names. Only `*` is a wildcard (reported and fixed by @muhammadrauf786, #53, #54).
+- **Platforms of a CVE record**: "All Windows versions" or "Any Windows" is a restriction to Windows, no longer read as including Linux (reported by @muhammadrauf786, #52).
 
 ## [1.6.2] — 2026-12-30
 
