@@ -204,3 +204,33 @@ test('a long heading of a published list is read at once', async () => {
  const start = performance.now(), projection = await projectArchive('eset', require('node:zlib').gzipSync(Buffer.concat(parts)));
  assert.ok(performance.now() - start < 1000); assert.equal(projection.names[1].name, 'Operation X');
 });
+
+test('what a comparison rests on: the list that named the file, and the hash of this application', () => {
+ const { diffFindings } = require('../lib/findings/diff'), at = Date.parse;
+ const doc = (id, found, lists, extra = {}) => ({ verification: { state: 'complete', units: [] },
+  cve: found ? [{ id: 'X-1', source: 'app-indicators', vendorEvidence: { list: 'A' }, dep: { manager: 'android-apk', ecosystem: 'system', coord: 'org.example.app', version: '1.0', artifactTargetId: id } }] : [],
+  artifacts: [{ id, metadata: { acquisition: { kind: 'adb-server', serial: 'X' } }, distribution: { id: 'android' }, components: [{ name: 'org.example.app', version: '1.0' }],
+   coverage: [{ collector: 'android-known-malicious', source: 'app-indicators', execution: 'completed', capability: 'advisories', fetchedAt: Math.min(...Object.values(lists)), listDates: lists, ...extra }] }] });
+ const before = doc('p', true, { A: at('2026-10-10'), B: at('2026-09-10') }), count = next => { const { cve } = diffFindings(before, next); return [cve.removed.length, cve.unassessed.length]; };
+ assert.deepEqual(count(doc('q', false, { A: at('2026-10-01'), B: at('2026-09-10') })), [0, 1]);
+ assert.deepEqual(count(doc('q', false, { A: at('2026-10-11'), B: at('2026-09-01') })), [1, 0]);
+ assert.deepEqual(count(doc('q', false, { A: at('2026-10-11') }, { withoutHash: 1, withoutHashNames: ['org.example.other'] })), [1, 0]);
+ assert.deepEqual(count(doc('q', false, { A: at('2026-10-11') }, { withoutHash: 1, withoutHashNames: ['org.example.app'] })), [0, 1]);
+});
+test('a check of a device older than the limit the user set makes the report partial', () => {
+ const { fromScan } = require('../lib/freshness/from-scan'), { buildVerification } = require('../lib/freshness/verification'), P = require('../lib/freshness/policy');
+ const coverage = [{ collector: 'android-security-updates', source: 'android', execution: 'completed', capability: 'advisories', artifactTargetId: 'd', fetchedAt: Date.parse('2023-01-01') }];
+ const state = options => buildVerification({ policy: P.resolve(options), ...fromScan({ coverage, offline: true }), offline: true });
+ assert.equal(state({ preset: 'offline' }).state, 'complete'); assert.match(state({ preset: 'offline' }).asOf, /^2023/);
+ const limited = state({ preset: 'offline', maxAge: 'advisories=1d' });
+ assert.equal(limited.state, 'partial'); assert.equal(limited.unverified[0].cause, 'expired');
+});
+test('indicators: the last revision of an object counts, and one not valid yet does not', async () => {
+ const { projectArchive } = require('../lib/providers/app-indicators/data'), hash = c => c.repeat(64);
+ const indicator = (id, c, extra = {}) => ({ type: 'indicator', id, pattern: `[file:hashes.'SHA-256' = '${hash(c)}']`, modified: '2024-01-01T00:00:00Z', ...extra }), link = id => ({ type: 'relationship', id: 'r' + id, relationship_type: 'indicates', source_ref: id, target_ref: 'm' });
+ const pack = require('tar-stream').pack(), parts = [];
+ pack.entry({ name: 'repo/generated/stalkerware.stix2' }, JSON.stringify({ objects: [{ type: 'malware', id: 'm', name: 'Synthetic' }, indicator('1', 'a'), link('1'),
+  indicator('2', 'b', { modified: '2025-01-01T00:00:00Z', revoked: true }), indicator('2', 'b'), link('2'), indicator('3', 'c', { valid_from: '2999-01-01T00:00:00Z' }), link('3')] }));
+ pack.finalize(); for await (const part of pack) parts.push(part);
+ assert.deepEqual(Object.keys((await projectArchive('echap', require('node:zlib').gzipSync(Buffer.concat(parts)))).files), [hash('a')]);
+});

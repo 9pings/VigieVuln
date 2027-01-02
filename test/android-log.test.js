@@ -129,3 +129,16 @@ test('a damaged saved copy recognises nothing offline, and is read again online'
 	assert.equal(repaired.error, null); assert.ok(again.urls.length < 10, 'only the damaged part is read');
 	assert.deepEqual(D.findFiles(repaired, [release(1), release(65999)]), [true, true]);
 });
+
+test('a saved state that is incomplete, or cannot be decoded, is no copy: offline says so, online reads the log again', async t => {
+	const cacheDir = dir(t); await read(cacheDir, server(66000));
+	const repo = require('../lib/cache/repository').createCacheRepository(cacheDir), good = repo.get(D.NAMESPACE, '2026-02').value;
+	for (const broken of [{ ...good, chunks: good.chunks.slice(0, 1) }, { ...good, root: 'x' }]) {
+		repo.put(D.NAMESPACE, '2026-02', broken);
+		assert.equal((await read(cacheDir, null, { offline: true, fetcher: () => assert.fail('network offline') })).size, 0);
+	}
+	const again = await read(cacheDir, server(66000));
+	assert.equal(again.error, null); assert.deepEqual(D.findFiles(again, [release(65999)]), [true]);
+	const undecodable = { get: (ns, key) => { if (key.includes(':')) throw Error('incorrect header check'); return repo.get(ns, key); }, put: (...a) => repo.put(...a), delete: (...a) => repo.delete(...a) };
+	assert.equal((await read(cacheDir, server(66000), { cacheRepository: undecodable })).size, 66000);
+});

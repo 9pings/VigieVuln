@@ -249,7 +249,7 @@ test('texts that exclude Android, platforms with a release, and the release that
   const verdict = (name, version, entry) => { const app = applications.get(name); return assessApplicationRecords(index(app, [entry]), app, installedVersion(app, version)).map(r => r.verdict); };
   assert.deepEqual(verdict('com.android.chrome', '154.0.1000.20', { description: 'Bug in V8 in Google Chrome prior to 155.0.1000.30. This issue affects only Windows.', versions: [range('155.0.1000.30')] }), [null]);
   assert.deepEqual(verdict('org.mozilla.firefox', '107.0', { description: 'Firefox for Android is not affected. This issue only affects Firefox on Windows.', versions: [range('120')] }), []);
-  assert.deepEqual(verdict('us.zoom.videomeetings', '7.0.1', { description: 'x', platforms: ['Android 15'], versions: [range('7.0.2')] }), [true]);
+  assert.deepEqual(verdict('us.zoom.videomeetings', '7.0.1', { description: 'x', platforms: ['Android 15'], versions: [range('7.0.2')] }), [null]);  // no release known for the device
   assert.deepEqual(verdict('com.whatsapp', '2.3.0', { description: 'x', versions: [{ version: '2.1.0', status: 'affected' }, range('2.5.0', '2.2.0')] }), [true]);
   const app = applications.get('org.telegram.messenger'), all = index(app, [{ versions: [range('2.0', '1.0'), range('4.0', '3.0')] }, { versions: [range('3.1', '1.0')] }]);
   assert.equal(releaseToInstall(all, app, assessApplicationRecords(all, app, '1.5')), '4.0', '3.1 would bring the first flaw back');
@@ -264,4 +264,29 @@ test('a statement the text contradicts decides nothing, a long version list is r
   const { assessPublisherRecords } = require('../lib/artifacts/android-application-advisories'), copy = sha => ({ name: 'org.videolan.vlc', manager: 'android-apk', installEvidence: { versionName: null, files: [{ name: 'base.apk', sha256: sha }] } });
   const target = { deps: [copy('a'), copy('b')], androidApplications: { known: { exact: [{ package: 'org.videolan.vlc', kind: 'malware', files: [{ sha256: 'b' }] }] } } };
   assert.equal((await assessPublisherRecords(target, { offline: true })).warnings.filter(w => w.reason === 'android-application-version').length, 1);
+});
+
+test('second review: releases named by a platform, clauses, lists, ranges, and every record before "verified"', async t => {
+  const { applications, assessApplicationRecords, releaseToInstall } = require('../lib/advisories/android-app-records'), { productIdentityKeys } = require('../lib/advisories/product-records');
+  const range = (version, lessThan) => ({ version, lessThan, status: 'affected' });
+  const index = (name, entries) => ({ byProductRecord: { [productIdentityKeys(applications.get(name))[0]]: entries.map((e, i) => ({ id: 'CVE-2099-' + i, entry: 0, recordLane: 1, container: { kind: 'cna' }, ...applications.get(name).cveProduct[0], defaultStatus: 'unaffected', ...e })) } });
+  const read = (name, version, androidRelease, ...entries) => assessApplicationRecords(index(name, entries), applications.get(name), version, { androidRelease }).map(r => r.verdict);
+  for (const [platform, release, verdict] of [['Android 15', '15', true], ['Android 15', '14', null], ['Android 12 and above', '14', true], ['Android 12 and above', '11', null], ['Android', '14', true], ['Android 15 QPR1', '15', null]])
+    assert.deepEqual(read('us.zoom.videomeetings', '7.0.1', release, { platforms: [platform], versions: [range('0', '7.0.2')] }), [verdict], platform + ' on ' + release);
+  const firefox = description => read('org.mozilla.firefox', '107.0', '14', { description, versions: [range('0', '120')] });
+  assert.deepEqual(firefox('Firefox for Android is affected, but Windows and Linux are not affected.'), [true]);
+  assert.deepEqual(firefox('Firefox for Android is not affected.'), []);
+  assert.deepEqual(firefox('This does not affect Firefox for iOS and Android.'), []);
+  assert.deepEqual(read('com.samsung.android.samsungpass', '1.0', '14', { versions: [{ version: '2.0,3.0', status: 'unaffected' }] }), [true]);
+  assert.deepEqual(read('com.whatsapp', '2.4.0', '14', { versions: [{ version: '2.3.0', status: 'affected' }, range('2.2.0', '2.5.0')] }), [true]);
+  const description = 'Bug in V8 in Google Chrome on Android prior to 155.0.1000.30.', fixed = { version: '155.0.1000.30', status: 'unaffected' };
+  assert.deepEqual(read('com.android.chrome', '154.0.1000.20', '14', { description, versions: [range('0', '155.0.1000.30'), fixed] }), [true]);
+  // A later record that the installed release does not have, but its proposed update does.
+  const app = applications.get('org.telegram.messenger'), records = index(app.id, [{ versions: [range('1.0', '2.0')] }, { versions: [range('2.0', '3.1')] }]);
+  assert.equal(releaseToInstall(records, app, assessApplicationRecords(records, app, '1.5').filter(r => r.verdict)), '3.1');
+  // Two files of one release, one of them listed: the other is still the publisher's.
+  const cacheDir = await localCache(t), observation = (path, sha256) => ({ path, files: [{ path, sha256 }] });
+  const both = device([apk('org.videolan.vlc', '3.5.4')]), listed = { outside: [], known: { exact: [{ package: 'org.videolan.vlc', kind: 'malware', files: [{ sha256: 'e' }] }] } };
+  both.androidApplications = listed; both.deps[0].installEvidence.observations = [observation('a', 'e'), observation('b', 'f')];
+  assert.ok((await assessPublisherRecords(both, { cacheDir, offline: true })).matches.length > 0);
 });
