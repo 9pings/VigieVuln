@@ -36,7 +36,7 @@ test("a Gemfile without Gemfile.lock gives its exactly pinned gems and a no-lock
 	assert.equal(rails.scope, "compile"); // development groups are not established, as with the lock
 	assert.equal(rails.isDev, false);
 	assert.deepEqual(parsedManifests, [gemfile]);
-	assert.deepEqual(warnings, [{ type: "no-lockfile", manifestPath: gemfile,
+	assert.deepEqual(warnings, [{ type: "no-lockfile", ecosystem: "ruby", manifestPath: gemfile,
 		message: 'Gemfile without Gemfile.lock — best-effort: 1 pinned, 9 not resolvable (range, no version, other source or unread declaration) skipped (run "bundle lock")' }]);
 });
 
@@ -47,7 +47,7 @@ test("the Ruby no-lockfile warning is treated like the Composer one: a limit, st
 	const { deps, warnings } = await ruby.collect(FIXTURE, { srcRoot: FIXTURE });
 	assert.equal(warnings.length, 1);
 	const { manifestPath, message, ...rest } = warnings[0], { manifestPath: p, message: m, ...expected } = reference;
-	assert.deepEqual(rest, expected); // same type, no field that would change its treatment
+	assert.deepEqual(rest, { ...expected, ecosystem: "ruby" }); // same type, no field that would change its treatment
 	// Without a lock the report is complete for what the Gemfile pins (lib/scan/reliability.js).
 	assert.equal(isBlocking(reference), false);
 	assert.equal(isBlocking(warnings[0]), false);
