@@ -160,3 +160,40 @@ test("fetchRegistration inlines the pages needed for latest + the dep's version"
 	assert.ok(fetched.includes("https://reg.example/nj/page/0.json"));
 	assert.ok(fetched.includes("https://reg.example/nj/page/1.json"));
 });
+
+test("the newest listed stable release is searched back through the pages, and a page that does not answer is not \"no update\"", async () => {
+	const { fetchRegistration, nugetRegistrationToFindings } = require("../lib/codecs/nuget/registry");
+	const look = async (versions, version, { down = [], filler } = {}) => {
+		const asked = [], all = filler || versions;
+		const items = all.map(([v], i) => ({ "@id": `https://reg.example/demo/page/${i}.json`, lower: v, upper: v }));
+		const fetcher = async url => {
+			const at = items.findIndex(p => p["@id"] === String(url));
+			if (at < 0) return Response.json({ items: structuredClone(items) });
+			asked.push(all[at][0]);
+			return down.includes(all[at][0]) ? new Response("", { status: 404 }) : Response.json({ items: [{ catalogEntry: { version: all[at][0], listed: all[at][1] !== false } }] });
+		};
+		const reg = await fetchRegistration("demo", { version, registries: [{ name: "t", url: "https://reg.example/" }], fetcher });
+		const { outdated, newest, pagesUnread } = nugetRegistrationToFindings(reg, { version });
+		return { latest: outdated?.latest || null, newest, unread: !!pagesUnread, asked };
+	};
+	const pages = [["1.0.0"], ["2.0.0"], ["3.0.0", false], ["4.0.0-beta"]];
+	const found = await look(pages, "1.0.0");
+	assert.deepEqual([found.latest, found.unread], ["2.0.0", false]);
+	assert.deepEqual((await look([["1.0.0"], ["2.0.0"], ["3.0.0"]], "1.0.0")).asked.sort(), ["1.0.0", "3.0.0"], "no page more than needed");
+	assert.deepEqual((await look([["0.1.0"], ["1.0.0"], ["3.0.0", false]], "1.0.0")).asked.sort(), ["1.0.0", "3.0.0"], "nothing later before the installed version");
+	assert.deepEqual(await look([["1.0.0"], ["2.0.0"]], "1.0.0", { down: ["2.0.0"] }).then(r => [r.latest, r.newest, r.unread]), [null, null, true]);
+	// The requests are bounded, and what was not read is known.
+	const many = await look(null, "1.0.0", { filler: [["1.0.0"], ...Array.from({ length: 40 }, (_, i) => [`2.0.0-beta.${i + 1}`])] });
+	assert.ok(many.asked.length <= 12); assert.deepEqual([many.newest, many.unread], [null, true]);
+});
+
+test("a registry answer without one of its pages is not saved as \"up to date\"", async t => {
+	const { checkNugetRegistryDeps } = require("../lib/codecs/nuget/registry"), json = require("../lib/cache/json");
+	let saved; t.mock.method(json, "load", () => ({ entries: {}, meta: {} })); t.mock.method(json, "save", (_dir, _name, data) => { saved = data; });
+	const page = { "@id": "https://reg.example/p/1.json", lower: "1.0.0", upper: "2.0.0" };
+	for (const [status, kept] of [[200, 1], [404, 0]]) {
+		const fetcher = async url => String(url) === page["@id"] ? Response.json({ items: [{ catalogEntry: { version: "1.0.0" } }] }, { status }) : Response.json({ items: [{ ...page }] });
+		await checkNugetRegistryDeps(new Map([["demo", { ecosystem: "nuget", name: "demo", version: "1.0.0" }]]), { registries: [{ name: "t", url: "https://reg.example/" }], fetcher });
+		assert.equal(Object.keys(saved.entries).length, kept, String(status));
+	}
+});

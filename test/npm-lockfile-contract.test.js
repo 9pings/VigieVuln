@@ -258,3 +258,91 @@ test('Yarn 1 writes a dependency of empty range with its name alone: it is read,
 	assert.deepEqual([names(deps), warnings], [['@a/b@1.0.0', 'ms@2.1.0', 'oauth@0.9.14'], []]);
 	assert.deepEqual(findInText('yarn.lock', lock, { ecosystem: 'npm', name: 'oauth', version: '0.9.14' }).map(e => e.line), [4]);
 });
+
+// A lockfile behind its package.json: what it lacks is said once, and the report stays complete.
+const LOCKS = {
+	'package-lock.json v3': ['package-lock.json', { lockfileVersion: 3, packages: { '': { dependencies: { a: '1.0.0' } }, 'node_modules/a': { version: '1.0.0' } } }],
+	'package-lock.json v1': ['package-lock.json', { lockfileVersion: 1, dependencies: { a: { version: '1.0.0' } } }],
+	'yarn.lock v1': ['yarn.lock', '# yarn lockfile v1\n\na@1.0.0:\n  version "1.0.0"\n'],
+	'yarn.lock berry': ['yarn.lock', '__metadata:\n  version: 8\n"a@npm:1.0.0":\n  version: 1.0.0\n  resolution: "a@npm:1.0.0"\n"x@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "x@workspace:."\n  dependencies:\n    a: "npm:1.0.0"\n'],
+	'pnpm-lock.yaml': ['pnpm-lock.yaml', "lockfileVersion: '9.0'\noverrides:\n  gone@1: '-'\nimporters:\n  .:\n    dependencies:\n      a:\n        specifier: 1.0.0\n        version: 1.0.0\nsnapshots:\n  a@1.0.0: {}\n"],
+	'bun.lock': ['bun.lock', { workspaces: { '': { dependencies: { a: '1.0.0' } } }, packages: { a: ['a@1.0.0', '', {}, 'sha512-a'] } }],
+};
+test('a lockfile behind package.json is said once, its exact pins are assessed and nothing is unreadable', async t => {
+	const { warningKind } = require('../lib/scan/reliability');
+	for (const [label, [file, body]] of Object.entries(LOCKS)) {
+		const manifest = { name: 'x', dependencies: { a: '1.0.0', b: '2.0.0', real: 'npm:alias-target@3.0.0', c: '^3.0.0', any: '*' }, devDependencies: { d: '1' } };
+		const root = project(t, { 'package.json': manifest, [file]: body }), { deps, warnings } = await npm.collect(root);
+		assert.deepEqual(names(deps), ['a@1.0.0', 'alias-target@3.0.0', 'b@2.0.0'], label);
+		assert.deepEqual(warnings.map(w => [w.type, w.manifestPath, warningKind(w)]), [['no-lockfile', path.join(root, file), 'limit']], label);
+		assert.match(warnings[0].message, /is behind package\.json: 5 declared package\(s\) not in it \(b, real, c, …\) — best-effort: 2 pinned dep\(s\) scanned, 3 range\(s\) skipped \(run "(?:npm|yarn|pnpm|bun) install"/, label);
+		assert.match((await npm.collect(root, { ignoreTest: true })).warnings[0].message, /4 declared package/, label);
+
+		const target = await collectSystem(project(t, { 'srv/app/package.json': manifest, [`srv/app/${file}`]: body }));
+		assert.deepEqual(target.deps.map(d => `${d.name}@${d.version} ${d.artifactPath}`).sort(), [`a@1.0.0 srv/app/${file}`, 'alias-target@3.0.0 srv/app/package.json', 'b@2.0.0 srv/app/package.json'], label);
+		assert.deepEqual(target.warnings.filter(w => /behind package\.json/.test(w.message)).map(w => [w.type, w.manifestPath]), [['no-lockfile', `srv/app/${file}`]], label);
+		assert.equal(target.coverage.find(c => c.collector === 'project-lockfiles').execution, 'completed', label);
+	}
+});
+
+test('what a package manager does not write in an up-to-date lockfile is not missing from it', async t => {
+	for (const [label, [file, body]] of Object.entries(LOCKS)) {
+		const manifest = { name: 'x', dependencies: { a: '1.0.0', maybe: '1.0.0', f: 'file:./f', l: 'link:../l', w: 'workspace:*', p: 'portal:../p', h: './h', ...(file === 'pnpm-lock.yaml' ? { gone: '1.0.0' } : {}) },
+			optionalDependencies: { maybe: '1.0.0', 'os-only': '1.0.0' }, peerDependencies: { react: '18.0.0' } };
+		const { deps, warnings } = await npm.collect(project(t, { 'package.json': manifest, [file]: body }));
+		assert.deepEqual([names(deps), warnings], [['a@1.0.0'], []], label);
+	}
+	// A member of a Yarn 1 workspace depends on another one, whose directory the walk does not enter.
+	const members = { 'package.json': { private: true, workspaces: ['packages/*'] }, 'yarn.lock': LOCKS['yarn.lock v1'][1], 'packages/build/package.json': { name: '@x/build' } };
+	assert.deepEqual((await npm.collect(project(t, { ...members, 'packages/web/package.json': { name: 'web', dependencies: { '@x/build': '1.0.0', a: '1.0.0' } } }))).warnings, []);
+	// Another lockfile of the project is up to date.
+	const both = await npm.collect(project(t, { 'package.json': { name: 'x', dependencies: { a: '1.0.0', b: '2.0.0' } }, 'package-lock.json': LOCKS['package-lock.json v3'][1], 'yarn.lock': LOCKS['yarn.lock v1'][1] + '\nb@2.0.0:\n  version "2.0.0"\n' }));
+	assert.deepEqual([names(both.deps), both.warnings], [['a@1.0.0', 'b@2.0.0'], []]);
+});
+
+test('the members of a workspace are compared with its lockfile, each at its own place', async t => {
+	const files = { 'package.json': { name: 'r', workspaces: ['packages/*'] }, 'packages/web/package.json': { name: 'web', dependencies: { a: '1.0.0', b: '2.0.0' } },
+		'package-lock.json': { lockfileVersion: 3, packages: { '': { name: 'r', workspaces: ['packages/*'] }, 'node_modules/web': { resolved: 'packages/web', link: true }, 'packages/web': { dependencies: { a: '1.0.0' } },
+			'node_modules/a': { version: '1.0.0', dependencies: { b: '1' } }, 'node_modules/a/node_modules/b': { version: '1.0.0' } } } };
+	const root = project(t, files), { deps, warnings } = await npm.collect(root);
+	assert.deepEqual(names(deps), ['a@1.0.0', 'b@1.0.0', 'b@2.0.0'], 'the b of another package is not the one web declares');
+	assert.deepEqual(deps.get('npm:b').versionPaths['2.0.0'], [path.join(root, 'packages/web/package.json')]);
+	assert.equal(warnings.length, 1);
+});
+
+test('a lockfile without a package that another one needs is read in part, as npm and pnpm refuse it', async t => {
+	const lock = entry => ({ lockfileVersion: 3, packages: { '': { dependencies: { a: '1' } }, 'node_modules/a': { version: '1.0.0', dependencies: { b: '2' }, ...entry } } });
+	const types = async (file, body) => (await npm.collect(project(t, { [file]: body }))).warnings.map(w => w.type);
+	assert.deepEqual(await types('package-lock.json', lock({})), ['parse-error']);
+	for (const healthy of [{ optional: true }, { inBundle: true }, { bundleDependencies: ['b'] }, { optionalDependencies: { b: '2' } }]) assert.deepEqual(await types('package-lock.json', lock(healthy)), [], JSON.stringify(healthy));
+	const pnpm = section => `lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      a:\n        specifier: 1.0.0\n        version: 1.0.0\nsnapshots:\n  a@1.0.0:\n    ${section}:\n      b: 2.0.0\n`;
+	assert.deepEqual(await types('pnpm-lock.yaml', pnpm('dependencies')), ['parse-error']);
+	assert.deepEqual(await types('pnpm-lock.yaml', pnpm('optionalDependencies')), []);
+});
+
+test('the system collection keeps the same pins as the source one: shrinkwrap, members of a workspace', async t => {
+	const pin = { name: 'web', dependencies: { pin: '1.2.3' } }, workspace = { name: 'r', workspaces: ['packages/*'] };
+	for (const [label, files, expected] of [
+		['a readable package-lock.json that npm ignores', { 'package.json': pin, 'npm-shrinkwrap.json': '{', 'package-lock.json': { lockfileVersion: 3, packages: { 'node_modules/other': { version: '1.0.0' } } } }, 'package.json'],
+		['Yarn workspace', { 'package.json': workspace, 'packages/web/package.json': pin, 'yarn.lock': CONFLICT }, 'packages/web/package.json'],
+		['pnpm workspace', { 'package.json': { name: 'r' }, 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n', 'packages/web/package.json': pin, 'pnpm-lock.yaml': CONFLICT }, 'packages/web/package.json'],
+	]) {
+		assert.deepEqual(names((await npm.collect(project(t, files))).deps), ['pin@1.2.3'], label);
+		const target = await collectSystem(project(t, Object.fromEntries(Object.entries(files).map(([file, body]) => [`srv/app/${file}`, body]))));
+		assert.deepEqual(target.deps.map(d => `${d.name}@${d.version} ${d.artifactPath}`), [`pin@1.2.3 srv/app/${expected}`], label);
+	}
+	// A member directory written in the lockfile stays within the project.
+	const root = project(t, { 'srv/app/package.json': { name: 'r' }, 'srv/out/package.json': pin,
+		'srv/app/pnpm-lock.yaml': "lockfileVersion: '9.0'\nimporters:\n  ../out:\n    dependencies: {}\n  linked:\n    dependencies: {}\npackages:\n  a@1.0.0: {}\n" });
+	fs.symlinkSync(path.join(root, 'srv/out'), path.join(root, 'srv/app/linked'), 'junction');
+	assert.deepEqual((await collectSystem(root)).deps.map(d => d.name), ['a']);
+});
+
+test('only a full version is a pin: "1", "2.0" and "1.2.x" are ranges for npm', async t => {
+	const manifest = { name: 'x', dependencies: { one: '1', two: '2.0', star: '1.2.x', hyphen: '1.2.3 - 2.0.0', either: '1.2.3||2.0.0', exact: '1.2.3', equal: '=1.2.4', v: 'v1.2.5', pre: '1.0.0-rc.1' } };
+	const expected = ['equal@1.2.4', 'exact@1.2.3', 'pre@1.0.0-rc.1', 'v@1.2.5'];
+	const { deps, warnings } = await npm.collect(project(t, { 'package.json': manifest }));
+	assert.deepEqual(names(deps), expected);
+	assert.match(warnings[0].message, /4 pinned dep\(s\) scanned, 5 range\(s\) skipped/);
+	assert.deepEqual(names((await collectSystem(project(t, { 'srv/app/package.json': manifest, 'srv/app/bun.lock': '{' }))).deps.map(d => ({ ...d, versions: [d.version] }))), expected);
+});

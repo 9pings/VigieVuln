@@ -194,3 +194,23 @@ test("the lock of a killed process is taken over at once; one of a live or unkno
 	fs.writeFileSync(lock, "token\n999999999\nanother-machine||");
 	await assert.rejects(acquireRefreshLock(root, { refreshLock: { pollMs: 10, waitMs: 60 } }), /too long/);
 });
+
+test("of several processes that find an abandoned lock, one holds it, however they interleave", async t => {
+	const { spawnSync } = require("node:child_process");
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), module = require.resolve("../lib/providers/cveproject/download");
+	fs.writeFileSync(lock, "1"); const old = new Date(Date.now() - 3600 * 1000); fs.utimesSync(lock, old, old);
+	// Another process, which would still be at work (it takes the process id of this test).
+	const script = "Object.defineProperty(process,'pid',{value:Number(process.argv[3])});const db=require(process.argv[4]).getCacheDb(process.argv[2]);db.exec('PRAGMA busy_timeout=50');" +
+		"require(process.argv[1]).acquireRefreshLock(process.argv[2],{refreshLock:{pollMs:10,waitMs:200}}).then(()=>{console.log('held');process.exit()},()=>process.exit())";
+	let held = 0;
+	const other = () => { const run = spawnSync(process.execPath, ["-e", script, module, root, String(process.pid), require.resolve("../lib/cache/db")], { encoding: "utf8", timeout: 20000 }); held += run.stdout.includes("held") ? 1 : 0; };
+	// They run just before and just after this one removes the abandoned lock.
+	for (const name of ["renameSync", "unlinkSync"]) {
+		const original = fs[name];
+		t.mock.method(fs, name, (file, ...rest) => { if (file !== lock) return original(file, ...rest); other(); original(file, ...rest); other(); });
+	}
+	const release = await cve.acquireRefreshLock(root, { refreshLock: { pollMs: 20, waitMs: 300 } }).catch(() => null);
+	t.mock.restoreAll();
+	assert.equal(held + (release ? 1 : 0), 1);
+	release?.();
+});

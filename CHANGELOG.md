@@ -5,6 +5,8 @@
 - **Bun**: `bun.lock` is read (Bun 1.2 and later, `lib/codecs/npm/bun.js`), with workspaces, catalogs, aliases, nested versions and what brings each package. Production is what `bun install --production` installs. The older binary `bun.lockb` is not read: the report gives the command that converts it.
 - `npm-shrinkwrap.json` is read by a source scan, before the `package-lock.json` beside it, as npm does. It was read only by `system collect` and `system scan`.
 - An npm, Yarn, pnpm or Bun lockfile that cannot be read is said, by a source scan and by `system collect`: another structure than a lockfile's, merge conflict markers, a declared package without an entry. The exact versions of `package.json` are still assessed, and no finding of the baseline is counted as resolved. The project was reported as having no lockfile, or no dependency.
+- **A lockfile behind its `package.json`** is said, once per lockfile, with the number of declared packages it lacks and the first names; those declared in an exact version are assessed. Nothing said that they were missing. It is a note: the report stays complete.
+- **`"1"`, `"2.0"` or `"1.2.x"` in a `package.json` without a lockfile** are ranges, as for npm: they were assessed as if that version were installed. `"=1.2.3"` and `"v1.2.3"` are exact versions.
 - **A malicious package next to a Git package of the same name** is reported: the advisory is set aside only when every copy of that version comes from outside the registry.
 - **A `package-lock.json` package declared for development that production needs** is production: `--ignore-test` and the production gate left it out. So is the version a workspace member ships.
 - A `package-lock.json` with an absolute path no longer blocks the scan, and very deep dependency graphs no longer exhaust the memory.
@@ -36,9 +38,9 @@
 - **Android full OTA** archives (`payload.bin`) are read without extracting them; incremental and partial ones are refused by name.
 - The fingerprint of an Android system is that of the device: the different one of its generic system partition left the security updates of a recent image unassessed.
 - **Contradictory VEX statements** clear nothing, in whatever case they write the identifier; a VEX entry that names no CVE clears nothing either.
-- Fixes: a release with build metadata (`1.0.1+c1`) is proposed, a NuGet release withdrawn from the listing is not; a CVE range in SemVer keeps its fix for an installed Maven prerelease.
+- Fixes: a release with build metadata (`1.0.1+c1`) is proposed, a NuGet release withdrawn from the listing is not, and the newest one still listed is searched further back; a CVE range in SemVer keeps its fix for an installed Maven prerelease.
 - A very long version, published or installed, no longer blocks or stops a scan. Maven versions with numbers of 16 digits and more (timestamps) are decided.
-- NVD sets a finding aside only when the order of the two versions is established. A CVE record restricted to Windows no longer reports a Debian, Ubuntu, Red Hat or Alpine package.
+- NVD sets a finding aside only when the order of the two versions is established, the update field of a CPE included (`1.2.3:rc_1`). A CVE record restricted to Windows no longer reports a Debian, Ubuntu, Red Hat or Alpine package.
 
 ## [1.6.2] — 2026-12-30
 

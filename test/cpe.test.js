@@ -221,3 +221,18 @@ test("AND config with a vulnerable:false context node still affects the dep", ()
 	// a fixed version (>= 2.5.20) is still NOT affected
 	assert.equal(evaluateCveForDep(andCve, { ...dep, version: "2.5.25" }, map).affected, false);
 });
+
+test("a CPE pin sets a finding aside only when it is established that the version is another one", () => {
+	const filtered = (version, pin, update, ecosystem = "npm") => {
+		const match = { source: "CVEProject", dep: { ecosystem, artifactId: "demo", name: "demo", version }, cve: { configurations: [{ nodes: [{ cpeMatch: [{ vulnerable: true, criteria: `cpe:2.3:a:org:demo:${pin}:${update}:*:*:*:*:*:*` }] }] }] } };
+		refineMatchesWithCpe([match]);
+		return match.cpeFiltered === true;
+	};
+	assert.equal(filtered("1.2.3-rc.1", "1.2.3", "rc_1"), false, "SemVer does not read rc_1: perhaps the same version");
+	assert.equal(filtered("1.2.3", "1.2.3", "n/a"), false);
+	// Other numbers, or a release beside a prerelease: another version, whatever the label.
+	assert.equal(filtered("2.0.0-rc.1", "1.2.3", "rc_1"), true);
+	assert.equal(filtered("1.2.3", "1.2.3", "beta_1"), true);
+	assert.equal(filtered("1.2.3-rc.1", "1.2.3", "rc2"), true);
+	assert.equal(filtered("1.2.4", "1.2.3", "*"), true);
+});
