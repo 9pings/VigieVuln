@@ -12,9 +12,18 @@ const recordName = `cves/2021/44xxx/${raw.cveMetadata.cveId}.json`;
 const zip = zipSync({ "all.zip": zipSync({ [recordName]: Buffer.from(JSON.stringify(raw)) }) });
 const packageName = "org.apache.logging.log4j:log4j-core";
 
+const contenders = new Set();
+function stopContenders() {
+	return Promise.all([...contenders].map(child => new Promise(resolve => {
+		contenders.delete(child);
+		if (child.exitCode !== null || child.signalCode !== null) return resolve();
+		child.once("exit", resolve); child.kill("SIGKILL");
+	})));
+}
 async function setup(t) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "vv-cve-refresh-"));
-	t.after(() => { closeCacheDbs(); fs.rmSync(root, { recursive: true, force: true }); });
+	// Windows refuses to remove a database another process has open: those of the test end first.
+	t.after(async () => { await stopContenders(); closeCacheDbs(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); });
 	const records = path.join(root, "seed"); fs.mkdirSync(records);
 	fs.writeFileSync(path.join(records, `${raw.cveMetadata.cveId}.json`), JSON.stringify(raw));
 	await cve.buildCveIndex(records, { cacheDir: root, releaseTag: "previous" });
@@ -209,9 +218,9 @@ const CONTENDER = `
 		}).catch(error => say(/too long/.test(error.message) ? "refused" : error.stack));
 	}, 2);
 	say("ready");`;
-function contender(t, root, id, { waitMs = 60, work = 0 } = {}) {
+function contender(root, id, { waitMs = 60, work = 0 } = {}) {
 	const child = require("node:child_process").spawn(process.execPath, ["-e", CONTENDER, require.resolve("../lib/providers/cveproject/download"), require.resolve("../lib/cache/db"), root, id, String(waitMs), String(work)], { stdio: "ignore" });
-	t.after(() => child.kill("SIGKILL"));
+	contenders.add(child);
 	const file = path.join(root, id);
 	// Synchronous: the test asks in the middle of what this process does.
 	const answer = () => {
@@ -233,7 +242,7 @@ function askAround(t, other, lock) {
 }
 
 test("nobody takes the refresh lock while another process takes it over", async t => {
-	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), other = contender(t, root, "other");
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), other = contender(root, "other");
 	fs.writeFileSync(lock, "1"); aged(lock);
 	const answers = askAround(t, other, lock);
 	const release = await cve.acquireRefreshLock(root, { refreshLock: { pollMs: 5, waitMs: 1000 } });
@@ -245,7 +254,7 @@ test("nobody takes the refresh lock while another process takes it over", async 
 });
 
 test("a holder that looked dead does not release the lock of the one that replaced it", async t => {
-	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), other = contender(t, root, "other");
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), other = contender(root, "other");
 	const release = await cve.acquireRefreshLock(root, { refreshLock: { pollMs: 5, waitMs: 1000 } });
 	aged(lock);
 	const answers = askAround(t, other, lock);
@@ -257,7 +266,7 @@ test("a holder that looked dead does not release the lock of the one that replac
 
 test("several processes that start on an abandoned lock hold it one after the other", async t => {
 	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), log = path.join(root, "log");
-	const others = Array.from({ length: 5 }, (_, i) => contender(t, root, `p${i}`, { waitMs: 10000, work: 10 }));
+	const others = Array.from({ length: 5 }, (_, i) => contender(root, `p${i}`, { waitMs: 10000, work: 10 }));
 	fs.writeFileSync(lock, "1"); aged(lock);
 	for (const other of others) other.request();
 	assert.deepEqual(others.map(other => other.answer()), Array(5).fill("held"));

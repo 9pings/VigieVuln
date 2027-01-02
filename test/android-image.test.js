@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {gunzipSync}=require('node:zlib'),{createHash}=require('node:crypto');
 const {acquireInventories}=require('../lib/artifacts/scan');
+const {closeCacheDbs}=require('../lib/cache/db');
 const {openErofs}=require('../lib/system-inventory/android/image/erofs');
 const {checkRange,sparseSource}=require('../lib/system-inventory/android/image/source');
 const {readSuper}=require('../lib/system-inventory/android/image/partitions');
@@ -14,7 +15,7 @@ const fixtures=path.join(__dirname,'fixtures/android/erofs');
 const fixture=name=>gunzipSync(fs.readFileSync(path.join(fixtures,name+'.img.gz')));
 const source=bytes=>({size:bytes.length,read(offset,length){checkRange(bytes.length,offset,length);return Buffer.from(bytes.subarray(offset,offset+length));}});
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-function directory(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'android-image-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
+function directory(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'android-image-'));t.after(()=>{closeCacheDbs();fs.rmSync(dir,{recursive:true,force:true});});return dir;}
 const scan=(file,dir)=>acquireInventories(file,{system:true,offline:true,cacheDir:path.join(dir,'cache')});
 const app=apk({packageName:'org.example.app',versionName:'1.0',versionCode:7}),vendorApp=apk({packageName:'com.vendor.app',versionName:'2.0',versionCode:9});
 const system=erofs({'system/build.prop':properties('system'),'system/app/Demo/Demo.apk':app,'system/app/Linked/Linked.apk':{link:'/vendor/app/V/V.apk'},'vendor':{link:'/system/vendor'},'system/bin/sh':Buffer.from('binary')});
