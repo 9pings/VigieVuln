@@ -177,3 +177,15 @@ test('global ignore detection flags unrestricted stars but preserves scoped poli
  for(const text of ['*','* # accepted deliberately','* *','* **'])assert.equal(hasGlobalIgnoreRule(parseIgnoreFile(text)),true);
  for(const text of ['','CVE-2024-1234','* org.apache.*','* pkg:npm/*'])assert.equal(hasGlobalIgnoreRule(parseIgnoreFile(text)),false);
 });
+
+test('a ? in an ignore coord is literal, not a regex quantifier', () => {
+	const { globToRe } = require('../lib/findings/suppress');
+	const purl = 'pkg:cargo/foo@1.0?repository_url=https%3A%2F%2Fexample.com';
+	assert.equal(globToRe(purl).test(purl), true);
+	assert.equal(globToRe(purl).test('pkg:cargo/foo@1.repository_url=https%3A%2F%2Fexample.com'), false);
+	assert.equal(globToRe('a?b').test('a?b'), true);
+	assert.equal(globToRe('a?b').test('ab'), false);
+	assert.equal(globToRe('a?b').test('b'), false);
+	// The wildcard still wildcards around a literal question mark.
+	assert.equal(globToRe('pkg:cargo/*?repository_url=*').test(purl), true);
+});
