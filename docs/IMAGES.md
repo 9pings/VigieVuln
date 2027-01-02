@@ -234,8 +234,11 @@ vigievuln system scan device.json
   installs nothing and writes nothing to the device. It runs only `/system/bin/getprop` for
   fourteen properties (release, SDK, codename, patch levels, fingerprints, boot slot), and
   `cmd package list packages` for the installed packages of user 0 and the active APEX
-  modules, each twice to detect changes during collection.
-- Application versions from a device are version codes. No APK or application data is pulled.
+  modules, each twice to detect changes during collection. Once each, `dumpsys package
+  packages` gives the version name and what installed each application, and `sha256sum`, run
+  by the device, the hash of every APK file, splits included. No root is needed.
+- No APK or application data is pulled. Hashing takes a few seconds to a few minutes,
+  depending on the size of the applications.
 
 ### Offline and air-gapped audits
 
