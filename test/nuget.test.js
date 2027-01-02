@@ -197,3 +197,17 @@ test("a registry answer without one of its pages is not saved as \"up to date\""
 		assert.equal(Object.keys(saved.entries).length, kept, String(status));
 	}
 });
+
+test("an upgrade established without every page is not given as the latest release", async () => {
+	const { checkNugetRegistryDeps } = require("../lib/codecs/nuget/registry"), { buildRemediationPlan } = require("../lib/findings/remediation-plan");
+	const items = ["1.0.0", "2.0.0", "3.0.0"].map((v, i) => ({ lower: v, upper: v, "@id": `https://reg.example/latest/${i}.json` }));
+	const check = async down => {
+		const fetcher = async url => { const p = items.find(i => i["@id"] === String(url)); return !p ? Response.json({ items: structuredClone(items) }) : p.upper === down ? new Response("", { status: 404 }) : Response.json({ items: [{ catalogEntry: { version: p.lower } }] }); };
+		const dep = { ecosystem: "nuget", name: "latestpkg", artifactId: "latestpkg", coordKey: "nuget:latestpkg", version: "1.0.0", scope: "prod", manifestPaths: ["/p/packages.lock.json"] };
+		return (await checkNugetRegistryDeps(new Map([["a", dep]]), { registries: [{ name: "t", url: "https://reg.example/" }], fetcher })).outdated;
+	};
+	const partial = await check("3.0.0");
+	assert.deepEqual(partial.map(o => [o.latest, o.atLeast]), [[null, "2.0.0"]]);
+	assert.ok(!JSON.stringify(buildRemediationPlan({ outdatedResults: partial })).includes("2.0.0"));
+	assert.deepEqual((await check(null)).map(o => [o.latest, o.atLeast]), [["3.0.0", undefined]]);
+});

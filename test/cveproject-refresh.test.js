@@ -195,22 +195,89 @@ test("the lock of a killed process is taken over at once; one of a live or unkno
 	await assert.rejects(acquireRefreshLock(root, { refreshLock: { pollMs: 10, waitMs: 60 } }), /too long/);
 });
 
-test("of several processes that find an abandoned lock, one holds it, however they interleave", async t => {
-	const { spawnSync } = require("node:child_process");
-	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), module = require.resolve("../lib/providers/cveproject/download");
-	fs.writeFileSync(lock, "1"); const old = new Date(Date.now() - 3600 * 1000); fs.utimesSync(lock, old, old);
-	// Another process, which would still be at work (it takes the process id of this test).
-	const script = "Object.defineProperty(process,'pid',{value:Number(process.argv[3])});const db=require(process.argv[4]).getCacheDb(process.argv[2]);db.exec('PRAGMA busy_timeout=50');" +
-		"require(process.argv[1]).acquireRefreshLock(process.argv[2],{refreshLock:{pollMs:10,waitMs:200}}).then(()=>{console.log('held');process.exit()},()=>process.exit())";
-	let held = 0;
-	const other = () => { const run = spawnSync(process.execPath, ["-e", script, module, root, String(process.pid), require.resolve("../lib/cache/db")], { encoding: "utf8", timeout: 20000 }); held += run.stdout.includes("held") ? 1 : 0; };
-	// They run just before and just after this one removes the abandoned lock.
-	for (const name of ["renameSync", "unlinkSync"]) {
-		const original = fs[name];
-		t.mock.method(fs, name, (file, ...rest) => { if (file !== lock) return original(file, ...rest); other(); original(file, ...rest); other(); });
-	}
-	const release = await cve.acquireRefreshLock(root, { refreshLock: { pollMs: 20, waitMs: 300 } }).catch(() => null);
+// Other processes that ask for the lock. Each says "ready" once its cache database is open, then answers each request (a file)
+// with "held", or "refused" when it is told that somebody has the lock: anything else, silence included, is a failure of the test.
+const CONTENDER = `
+	const fs = require("node:fs"), [, download, database, root, id, waitMs, work] = process.argv, file = require("node:path").join(root, id);
+	require(database).getCacheDb(root);
+	const say = text => { fs.writeFileSync(file + ".tmp", text); fs.renameSync(file + ".tmp", file + ".answer"); };
+	const note = text => fs.appendFileSync(require("node:path").join(root, "log"), text + " " + id + "\\n");
+	setInterval(() => {
+		try { fs.unlinkSync(file + ".ask"); } catch { return; }
+		require(download).acquireRefreshLock(root, { refreshLock: { pollMs: 5, waitMs: Number(waitMs) } }).then(release => {
+			note("in"); setTimeout(() => { note("out"); release(); say("held"); }, Number(work));
+		}).catch(error => say(/too long/.test(error.message) ? "refused" : error.stack));
+	}, 2);
+	say("ready");`;
+function contender(t, root, id, { waitMs = 60, work = 0 } = {}) {
+	const child = require("node:child_process").spawn(process.execPath, ["-e", CONTENDER, require.resolve("../lib/providers/cveproject/download"), require.resolve("../lib/cache/db"), root, id, String(waitMs), String(work)], { stdio: "ignore" });
+	t.after(() => child.kill("SIGKILL"));
+	const file = path.join(root, id);
+	// Synchronous: the test asks in the middle of what this process does.
+	const answer = () => {
+		for (const end = Date.now() + 15000; Date.now() < end;) {
+			try { const text = fs.readFileSync(file + ".answer", "utf8"); fs.rmSync(file + ".answer"); return text; } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2); }
+		}
+		return "no answer";
+	};
+	assert.equal(answer(), "ready");
+	const request = () => fs.writeFileSync(file + ".ask", "");
+	return { request, answer, ask: () => { request(); return answer(); } };
+}
+const aged = lock => { const old = new Date(Date.now() - 3600 * 1000); fs.utimesSync(lock, old, old); };
+/** Ask from another process just before and just after this one removes the lock. */
+function askAround(t, other, lock) {
+	const answers = [], unlink = fs.unlinkSync;
+	t.mock.method(fs, "unlinkSync", (file, ...rest) => { if (file !== lock) return unlink(file, ...rest); answers.push(other.ask()); unlink(file, ...rest); answers.push(other.ask()); });
+	return answers;
+}
+
+test("nobody takes the refresh lock while another process takes it over", async t => {
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), other = contender(t, root, "other");
+	fs.writeFileSync(lock, "1"); aged(lock);
+	const answers = askAround(t, other, lock);
+	const release = await cve.acquireRefreshLock(root, { refreshLock: { pollMs: 5, waitMs: 1000 } });
+	assert.deepEqual(answers, ["refused", "refused"]);
 	t.mock.restoreAll();
-	assert.equal(held + (release ? 1 : 0), 1);
-	release?.();
+	assert.equal(other.ask(), "refused", "it is held");
+	release();
+	assert.equal(other.ask(), "held", "it is free, and the process that asks does get it");
+});
+
+test("a holder that looked dead does not release the lock of the one that replaced it", async t => {
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), other = contender(t, root, "other");
+	const release = await cve.acquireRefreshLock(root, { refreshLock: { pollMs: 5, waitMs: 1000 } });
+	aged(lock);
+	const answers = askAround(t, other, lock);
+	release(); // at the very moment another process could take it over
+	assert.deepEqual(answers, ["refused", "refused"]);
+	t.mock.restoreAll();
+	assert.equal(other.ask(), "held");
+});
+
+test("several processes that start on an abandoned lock hold it one after the other", async t => {
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), log = path.join(root, "log");
+	const others = Array.from({ length: 5 }, (_, i) => contender(t, root, `p${i}`, { waitMs: 10000, work: 10 }));
+	fs.writeFileSync(lock, "1"); aged(lock);
+	for (const other of others) other.request();
+	assert.deepEqual(others.map(other => other.answer()), Array(5).fill("held"));
+	const lines = fs.readFileSync(log, "utf8").trim().split("\n");
+	assert.equal(lines.length, 10);
+	for (let i = 0; i < 10; i += 2) assert.equal(lines[i].replace("in", "out"), lines[i + 1], "nobody enters before the one inside has left");
+	assert.equal(fs.existsSync(lock), false);
+});
+
+test("a cache database busy with an import does not hold up the wait for the refresh lock, nor its release", async t => {
+	const root = await setup(t), lock = path.join(root, ".cve-refresh.lock"), other = require("../lib/cache/db").openCacheDb({ cacheDir: root });
+	const release = await cve.acquireRefreshLock(root, { refreshLock: { waitMs: 1000 } });
+	other.exec("BEGIN IMMEDIATE");
+	try {
+		const started = Date.now();
+		release();
+		assert.equal(fs.existsSync(lock), false, "a lock refreshed lately is released all the same");
+		fs.writeFileSync(lock, "1"); aged(lock);
+		await assert.rejects(cve.acquireRefreshLock(root, { refreshLock: { pollMs: 5, waitMs: 50 } }), /too long/);
+		assert.ok(Date.now() - started < 2000);
+		assert.equal(getCacheDb(root).prepare("PRAGMA busy_timeout").get().timeout, 120000, "the other writers still wait");
+	} finally { other.exec("ROLLBACK"); other.close(); }
 });

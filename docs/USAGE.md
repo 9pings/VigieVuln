@@ -201,8 +201,8 @@ vendored JavaScript, certificates and keys.
 
 No package manager runs. Without a lock file, npm, Python, Ruby and Rust manifests yield exact
 pins only, and Gradle build files are read statically, which can differ from Gradle's own
-resolution. The same goes for the packages a `package.json` declares and its lock file lacks: a note gives
-their number. The walk skips package stores, build output, VCS metadata and test fixtures
+resolution. The same goes for the packages a `package.json` declares and its lock file lacks, or holds only
+in versions the manifest excludes: a note gives their number. The walk skips package stores, build output, VCS metadata and test fixtures
 (`node_modules`, `target`, `.git`…), and the report lists them. Limits per ecosystem:
 [COVERAGE.md](COVERAGE.md).
 

@@ -229,6 +229,8 @@ test("a CPE pin sets a finding aside only when it is established that the versio
 		return match.cpeFiltered === true;
 	};
 	assert.equal(filtered("1.2.3-rc.1", "1.2.3", "rc_1"), false, "SemVer does not read rc_1: perhaps the same version");
+	assert.equal(filtered("v1.2.3-rc.1", "1.2.3", "rc_1"), false);
+	assert.equal(filtered("v1.2.4-rc.1", "1.2.3", "rc_1"), true);
 	assert.equal(filtered("1.2.3", "1.2.3", "n/a"), false);
 	// Other numbers, or a release beside a prerelease: another version, whatever the label.
 	assert.equal(filtered("2.0.0-rc.1", "1.2.3", "rc_1"), true);

@@ -275,7 +275,7 @@ test('a lockfile behind package.json is said once, its exact pins are assessed a
 		const root = project(t, { 'package.json': manifest, [file]: body }), { deps, warnings } = await npm.collect(root);
 		assert.deepEqual(names(deps), ['a@1.0.0', 'alias-target@3.0.0', 'b@2.0.0'], label);
 		assert.deepEqual(warnings.map(w => [w.type, w.manifestPath, warningKind(w)]), [['no-lockfile', path.join(root, file), 'limit']], label);
-		assert.match(warnings[0].message, /is behind package\.json: 5 declared package\(s\) not in it \(b, real, c, …\) — best-effort: 2 pinned dep\(s\) scanned, 3 range\(s\) skipped \(run "(?:npm|yarn|pnpm|bun) install"/, label);
+		assert.match(warnings[0].message, /is behind package\.json: 5 declared package\(s\) not in it, or in another version \(b, real, c, …\) — best-effort: 2 pinned dep\(s\) scanned, 3 range\(s\) skipped \(run "(?:npm|yarn|pnpm|bun) install"/, label);
 		assert.match((await npm.collect(root, { ignoreTest: true })).warnings[0].message, /4 declared package/, label);
 
 		const target = await collectSystem(project(t, { 'srv/app/package.json': manifest, [`srv/app/${file}`]: body }));
@@ -345,4 +345,120 @@ test('only a full version is a pin: "1", "2.0" and "1.2.x" are ranges for npm', 
 	assert.deepEqual(names(deps), expected);
 	assert.match(warnings[0].message, /4 pinned dep\(s\) scanned, 5 range\(s\) skipped/);
 	assert.deepEqual(names((await collectSystem(project(t, { 'srv/app/package.json': manifest, 'srv/app/bun.lock': '{' }))).deps.map(d => ({ ...d, versions: [d.version] }))), expected);
+});
+
+const GIT = 'https://github.com/x/a.git', berry = (...entries) => '__metadata:\n  version: 8\n"r@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "r@workspace:."\n  dependencies:\n    a: "' + GIT + '"\n    p: "npm:1.0.0"\n"p@npm:1.0.0":\n  version: 1.0.0\n  resolution: "p@npm:1.0.0"\n  dependencies:\n    a: "npm:^1.0.0"\n' + entries.join('');
+const berryGit = `"a@${GIT}":\n  version: 1.0.0\n  resolution: "a@${GIT}#commit=12345678"\n`, berryNpm = '"a@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "a@npm:1.0.0"\n';
+const yarnGit = `"a@git+${GIT}":\n  version "1.0.0"\n  resolved "git+${GIT}#1234"\n\n`, yarnNpm = 'a@^1.0.0:\n  version "1.0.0"\n  resolved "https://registry.yarnpkg.com/a/-/a-1.0.0.tgz"\n\n';
+const npmLock = (...copies) => ({ lockfileVersion: 3, packages: Object.fromEntries([['', { dependencies: {} }], ...copies]) });
+const npmGit = ['node_modules/p/node_modules/a', { version: '1.0.0', resolved: `git+${GIT}#1234` }], npmRegistry = ['node_modules/a', { version: '1.0.0', resolved: 'https://registry.npmjs.org/a/-/a-1.0.0.tgz' }];
+test('one registry copy keeps the malicious-package advisory, in any order, for both collectors', async t => {
+	for (const [label, file, git, registry, join] of [['Berry', 'yarn.lock', berryGit, berryNpm, berry], ['Yarn 1', 'yarn.lock', yarnGit, yarnNpm, (...x) => x.join('')], ['npm', 'package-lock.json', npmGit, npmRegistry, npmLock]])
+		for (const [order, copies, kept] of [['Git first', [git, registry], 1], ['registry first', [registry, git], 1], ['Git alone', [git], 0]]) {
+			const body = join(...copies), { deps } = await npm.collect(project(t, { [file]: body }));
+			assert.equal(withoutForeignMalicious([mal({ ...deps.get('npm:a'), version: '1.0.0' })]).matches.length, kept, `${label}, ${order}: source`);
+			if (kept) assert.equal(deps.get('npm:a').versionSources['1.0.0'].length, 2, `${label}, ${order}: both origins`);
+			const found = (await collectSystem(project(t, { [`srv/app/${file}`]: body }))).deps.filter(d => d.name === 'a');
+			assert.equal(withoutForeignMalicious(found.map(mal)).matches.length, kept, `${label}, ${order}: system`);
+		}
+});
+
+test('a directory the collection leaves out is not read as a member of a workspace', async t => {
+	const member = { name: 'web', dependencies: { skipped: '2.0.0' } }, manifest = { name: 'r', workspaces: ['packages/*'], dependencies: { a: '1.0.0' } };
+	for (const [file, body] of [LOCKS['package-lock.json v3'], LOCKS['yarn.lock v1'], LOCKS['yarn.lock berry'], ['yarn.lock', CONFLICT],
+		['pnpm-lock.yaml', "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      a:\n        specifier: 1.0.0\n        version: 1.0.0\n  packages/web: {}\nsnapshots:\n  a@1.0.0: {}\n"]])
+		for (const exclude of ['srv/app/packages', 'srv/app/packages/web']) {
+			const root = fs.realpathSync(project(t, { 'srv/app/package.json': manifest, 'srv/app/packages/web/package.json': member, [`srv/app/${file}`]: body }));
+			const read = [], readFile = fs.readFileSync, mock = t.mock.method(fs, 'readFileSync', (...args) => { read.push(String(args[0])); return readFile(...args); });
+			const target = await require('../lib/cli-collect').collectSystemTarget({ root, kind: 'rootfs', metadata: { format: 'directory' } }, { source: 'fixture', excludePath: [exclude] });
+			mock.mock.restore();
+			assert.deepEqual(target.deps.filter(d => d.name !== 'r').map(d => d.name), ['a'], `${file} ${exclude}`);
+			assert.deepEqual(read.filter(f => f.includes(`${path.sep}web${path.sep}`)), [], `${file} ${exclude}`);
+			assert.deepEqual(target.warnings.filter(w => w.type === 'no-lockfile' && (w.manifestPath !== 'srv/app/package.json' || body !== CONFLICT)), [], `${file} ${exclude}`);
+		}
+	// A Yarn 1 lock does not write the members: a name it lacks can be the one left out.
+	const root = fs.realpathSync(project(t, { 'srv/app/package.json': { ...manifest, dependencies: { a: '1.0.0', web: '1.0.0' } }, 'srv/app/packages/web/package.json': member, 'srv/app/yarn.lock': LOCKS['yarn.lock v1'][1] }));
+	const target = await require('../lib/cli-collect').collectSystemTarget({ root, kind: 'rootfs', metadata: { format: 'directory' } }, { source: 'fixture', excludePath: ['srv/app/packages'] });
+	assert.deepEqual([target.deps.filter(d => d.name === 'web'), target.warnings.filter(w => w.type === 'no-lockfile')], [[], []]);
+});
+
+test('a package.json whose sections have another shape does not end the collection', async t => {
+	for (const workspaces of [{ packages: 'packages/*' }, 'packages/*', { packages: null }, { nohoist: ['x'] }, [null, 3, {}, 'x'.repeat(70000)], 7, null, true])
+		for (const [file, body] of [LOCKS['package-lock.json v3'], LOCKS['yarn.lock v1'], LOCKS['yarn.lock berry'], LOCKS['pnpm-lock.yaml'], LOCKS['bun.lock']]) {
+			const files = { 'package.json': { name: 'r', workspaces, dependencies: { a: '1.0.0' }, devDependencies: 'text', overrides: 'x', resolutions: [], pnpm: { overrides: 3 } }, [file]: body, 'packages/web/package.json': { name: 'web' } };
+			const label = `${file} ${JSON.stringify(workspaces).slice(0, 40)}`, { deps, warnings } = await npm.collect(project(t, files));
+			assert.deepEqual([names(deps), warnings], [['a@1.0.0'], []], label);
+			const target = await collectSystem(project(t, Object.fromEntries(Object.entries(files).map(([name, x]) => [`srv/app/${name}`, x]))));
+			assert.deepEqual(target.deps.filter(d => d.artifactPath === `srv/app/${file}`).map(d => d.name), ['a'], label);
+			assert.equal(target.coverage.find(c => c.collector === 'project-lockfiles').execution, 'completed', label);
+		}
+});
+
+// The same a@1.0.0, locked for the range the manifest had then.
+const held = (spec, version = '1.0.0') => ({
+	'package-lock.json v3': ['package-lock.json', { lockfileVersion: 3, packages: { '': { dependencies: { a: spec } }, 'node_modules/a': { version } } }],
+	'package-lock.json v1': ['package-lock.json', { lockfileVersion: 1, dependencies: { a: { version } } }],
+	'yarn.lock v1': ['yarn.lock', `# yarn lockfile v1\n\na@${spec}:\n  version "${version}"\n`],
+	'yarn.lock berry': ['yarn.lock', `__metadata:\n  version: 8\n"a@npm:${spec}":\n  version: ${version}\n  resolution: "a@npm:${version}"\n"x@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "x@workspace:."\n  dependencies:\n    a: "npm:${spec}"\n`],
+	'pnpm-lock.yaml v9': ['pnpm-lock.yaml', `lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      a:\n        specifier: ${spec}\n        version: ${version}\nsnapshots:\n  a@${version}: {}\n`],
+	'pnpm-lock.yaml v5': ['pnpm-lock.yaml', `lockfileVersion: 5.4\nspecifiers:\n  a: ${spec}\ndependencies:\n  a: ${version}\npackages:\n  /a/${version}:\n    resolution: {integrity: sha512-a}\n`],
+	'bun.lock': ['bun.lock', { workspaces: { '': { dependencies: { a: spec } } }, packages: { a: [`a@${version}`, '', {}, 'sha512-a'] } }],
+});
+test('a lockfile that holds another version than the manifest allows is behind it; in doubt, nothing is said', async t => {
+	for (const [label, [file, body]] of Object.entries(held('^1.0.0'))) {
+		const look = async manifest => (await npm.collect(project(t, { 'package.json': { name: 'x', ...manifest }, [file]: body })));
+		const pinned = await look({ dependencies: { a: '2.0.0' } });
+		assert.deepEqual([names(pinned.deps), pinned.warnings.map(w => w.type)], [['a@1.0.0', 'a@2.0.0'], ['no-lockfile']], label);
+		assert.deepEqual((await look({ dependencies: { a: '^2.0.0' } })).warnings.map(w => [w.ecosystem, w.unresolved]), [['npm', ['a']]], label);
+		for (const healthy of [{ dependencies: { a: '^1.0.0' } }, { dependencies: { a: '~1.0.0' } }, { devDependencies: { a: '>=0.9 <3' } }, { dependencies: { a: '*' } }, { dependencies: { a: 'latest' } }, { dependencies: { a: 'catalog:' } }, { dependencies: { a: `git+${GIT}` } },
+			{ dependencies: { a: '^2.0.0' }, overrides: { a: '1.0.0' } }, { dependencies: { a: '^2.0.0' }, resolutions: { '**/a': '1.0.0' } }, { dependencies: { a: '^2.0.0' }, pnpm: { overrides: { 'a@2': '1.0.0' } } }])
+			assert.deepEqual((await look(healthy)).warnings, [], `${label} ${JSON.stringify(healthy)}`);
+	}
+	// What the package manager wrote for this very range is its own answer (an override kept elsewhere, a registry that renumbers).
+	for (const [label, [file, body]] of Object.entries(held('^2.0.0'))) if (label !== 'package-lock.json v1')
+		assert.deepEqual((await npm.collect(project(t, { 'package.json': { name: 'x', dependencies: { a: '^2.0.0' } }, [file]: body }))).warnings, [], label);
+	// An entry without its version states none.
+	const bare = { lockfileVersion: 3, packages: { '': PINNED, 'node_modules/lodash': {} } }, { deps, warnings } = await npm.collect(project(t, { 'package.json': PINNED, 'package-lock.json': bare }));
+	assert.deepEqual([deps.get('npm:lodash').versions, warnings.map(w => w.type)], [['4.17.15'], ['no-lockfile']]);
+});
+
+test('the cases of a workspace: a member the lockfile does not know, or of another version, and a linked folder', async t => {
+	const both = async (files, expected, label) => {
+		const source = (await npm.collect(project(t, files))).warnings, system = (await collectSystem(project(t, Object.fromEntries(Object.entries(files).map(([name, x]) => [`srv/app/${name}`, x]))))).warnings;
+		for (const warnings of [source, system.filter(w => w.type === 'no-lockfile')]) assert.deepEqual(warnings.map(w => [w.type, w.ecosystem, w.unresolved]), expected.map(names => ['no-lockfile', 'npm', names]), label);
+	};
+	const npmLock = LOCKS['package-lock.json v3'][1], root = { name: 'r', workspaces: ['./packages/*'], dependencies: { a: '1.0.0' } };
+	await both({ 'package.json': root, 'package-lock.json': npmLock, 'packages/web/package.json': { name: 'web', dependencies: { missing: '^2.0.0', any: '*' } } }, [['missing', 'any']], 'a member added since');
+	await both({ 'package.json': { ...root, dependencies: { a: '1.0.0', lib: '^2.0.0' } }, 'yarn.lock': LOCKS['yarn.lock v1'][1], 'packages/lib/package.json': { name: 'lib', version: '1.0.0' } }, [['lib']], 'a member of another version');
+	await both({ 'package.json': { ...root, dependencies: { a: '1.0.0', lib: '^1.0.0' } }, 'yarn.lock': LOCKS['yarn.lock v1'][1], 'packages/lib/package.json': { name: 'lib', version: '1.2.0' } }, [], 'the member asked for');
+	await both({ 'package.json': { name: 'r', dependencies: { a: '1.0.0', local: 'file:./local' } }, 'local/package.json': { name: 'local', devDependencies: { runner: '1.2.3' } },
+		'package-lock.json': { lockfileVersion: 3, packages: { ...npmLock.packages, local: {}, 'node_modules/local': { resolved: 'local', link: true } } } }, [], 'a linked folder');
+	await both({ 'packages/app/package.json': { name: 'app', dependencies: { a: '1.0.0', b: '^1.0.0' } }, 'pnpm-lock.yaml': "lockfileVersion: '9.0'\nimporters:\n  packages/app:\n    dependencies:\n      a:\n        specifier: 1.0.0\n        version: 1.0.0\nsnapshots:\n  a@1.0.0: {}\n" }, [['b']], 'no package.json at the root');
+	await both({ 'package.json': { name: 'r', dependencies: { foo: '1.0.0', bar: '^1.0.0' } }, 'pnpm-lock.yaml': "lockfileVersion: '9.0'\noverrides:\n  foo@1>bar: '-'\nimporters:\n  .:\n    dependencies:\n      foo:\n        specifier: 1.0.0\n        version: 1.0.0\nsnapshots:\n  foo@1.0.0: {}\n" }, [['bar']], 'an override below another package');
+});
+
+test('"*" is a declared package without a known version', async t => {
+	const collect = async manifest => (await npm.collect(project(t, { 'package.json': manifest, 'packages/own/package.json': { name: 'own' } }))).warnings.map(w => [w.type, w.ecosystem, w.unresolved, /(\d+) range/.exec(w.message)[1]]);
+	assert.deepEqual(await collect({ dependencies: { a: '*' } }), [['no-lockfile', 'npm', ['a'], '1']]);
+	assert.deepEqual(await collect({ dependencies: { own: '*' }, peerDependencies: { react: '*' } }), [], 'a package of the project, and a peer');
+	const { warnings } = await npm.collect(project(t, { 'package.json': { dependencies: { a: '1.0.0', b: '*' } }, 'package-lock.json': LOCKS['package-lock.json v3'][1] }));
+	assert.deepEqual(warnings[0].unresolved, ['b']);
+});
+
+test('a very large number of missing packages is compared in proportion', async t => {
+	const { lockCoverage } = require('../lib/codecs/npm/collect'), n = 60000;
+	const deps = Array.from({ length: n }, (_, i) => ({ name: `p${i}`, version: '^1.0.0', scope: 'prod' })), started = Date.now();
+	const { outdated } = lockCoverage([{ packageLock: '/w/package-lock.json', yarnLock: '/w/yarn.lock', packageJson: '/w/package.json' }], () => ({ lock: { find: () => null } }), () => ({ manifestType: 'package.json', deps, anyVersion: [] }));
+	assert.equal(outdated[0].missing.length, n);
+	assert.ok(Date.now() - started < 3000);
+});
+
+test('a project that cannot be compared with its lockfile does not end the system collection', async t => {
+	const root = project(t, { 'srv/app/package.json': PINNED, 'srv/app/package-lock.json': LOCKS['package-lock.json v3'][1], 'srv/other/yarn.lock': 'b@1.0.0:\n  version "1.0.0"\n' });
+	const collect = require('../lib/codecs/npm/collect'), real = collect.lockCoverage;
+	t.mock.method(collect, 'lockCoverage', (groups, ...rest) => { if (groups[0]?.packageLock) throw new Error('unforeseen'); return real(groups, ...rest); });
+	const target = await collectSystem(root);
+	assert.deepEqual(target.deps.map(d => d.name).sort(), ['a', 'b']);
+	assert.ok(target.warnings.some(w => w.type === 'parse-error' && /package-lock\.json.*unforeseen/.test(w.message)));
+	assert.equal(target.coverage.find(c => c.collector === 'project-lockfiles').execution, 'partial');
 });
